@@ -6,10 +6,9 @@ import csrf from '~/lib/utils/csrf';
 import { STATUS_MERGED } from '~/issues/constants';
 import { BV_HIDE_MODAL, BV_SHOW_MODAL } from '~/lib/utils/constants';
 import { HTTP_STATUS_UNAUTHORIZED } from '~/lib/utils/http_status';
-import { s__, __, n__, sprintf } from '~/locale';
+import { s__, n__, sprintf } from '~/locale';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { useBatchComments } from '~/batch_comments/store';
-import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import mergeSourceQuery from '../../queries/states/merge_source.query.graphql';
 import approvalsMixin from '../../mixins/approvals';
 import eventHub from '../../event_hub';
@@ -30,7 +29,7 @@ export default {
     GlForm,
   },
   csrf,
-  mixins: [approvalsMixin, glFeatureFlagsMixin()],
+  mixins: [approvalsMixin],
   props: {
     mr: {
       type: Object,
@@ -204,8 +203,6 @@ export default {
     },
   },
   created() {
-    if (!this.glFeatures.mergeRequestWidgetMergeSource) return;
-
     // Added imperatively: the Vue 3 compat Apollo shim registers its option merge strategy late, so an `apollo` option here can replace the mixin's
     this.$apollo.addSmartQuery('mergeSource', {
       query: mergeSourceQuery,
@@ -219,7 +216,7 @@ export default {
       update: (data) => data?.project?.mergeRequest?.mergeSource,
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.subscriptionFallbackTimeout);
   },
   methods: {
@@ -309,9 +306,6 @@ export default {
   },
   FETCH_LOADING,
   linkToInvalidRules: INVALID_RULES_DOCS_PATH,
-  i18n: {
-    learnMore: __('Learn more.'),
-  },
 };
 </script>
 <template>

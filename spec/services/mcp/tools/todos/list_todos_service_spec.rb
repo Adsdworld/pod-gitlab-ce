@@ -98,6 +98,30 @@ RSpec.describe Mcp::Tools::Todos::ListTodosService, feature_category: :mcp_serve
     end
   end
 
+  describe '#governed_containers' do
+    let_it_be(:group) { create(:group, :public) }
+
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access)
+    end
+
+    it 'governs by the project named with project_id' do
+      expect(governed(project_id: project.full_path).containers).to contain_exactly(project)
+    end
+
+    it 'governs by the group named with group_id' do
+      expect(governed(group_id: group.id.to_s).containers).to contain_exactly(group)
+    end
+
+    it 'governs by nothing when neither is named' do
+      expect(governed({}).containers).to be_empty
+    end
+
+    it 'governs by nothing when the project is not accessible' do
+      expect(governed(project_id: private_project.full_path).containers).to be_empty
+    end
+  end
+
   describe '#execute' do
     let(:request) { Grape::Request.new(Rack::MockRequest.env_for('/api/v4/mcp')) }
     let(:params) { { arguments: {} } }

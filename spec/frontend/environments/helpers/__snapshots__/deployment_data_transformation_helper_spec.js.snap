@@ -13,13 +13,13 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
   "commit": {
     "author": {
       "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-      "path": "http://gdk.test:3000/root",
+      "path": "/root",
       "username": "Administrator",
     },
     "commitRef": {
       "name": "main",
     },
-    "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+    "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
     "shortSha": "0cb48dd5",
     "tag": false,
     "title": "Update .gitlab-ci.yml file",
@@ -43,7 +43,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
           "avatarUrl": "/uploads/-/system/user/avatar/1/avatar.png",
           "id": "gid://gitlab/User/1",
           "name": "Administrator",
-          "webUrl": "http://gdk.test:3000/root",
+          "webPath": "/root",
         },
         "authorEmail": "admin@example.com",
         "authorGravatar": "https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon",
@@ -51,7 +51,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
         "id": "gid://gitlab/CommitPresenter/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
         "message": "Update .gitlab-ci.yml file",
         "shortId": "0cb48dd5",
-        "webUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+        "webPath": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
       },
       "isLast": false,
     },
@@ -82,13 +82,13 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
   "commit": {
     "author": {
       "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-      "path": "http://gdk.test:3000/root",
+      "path": "/root",
       "username": "Administrator",
     },
     "commitRef": {
       "name": "main",
     },
-    "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+    "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
     "shortSha": "0cb48dd5",
     "tag": false,
     "title": "Update .gitlab-ci.yml file",
@@ -115,7 +115,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
           "avatarUrl": "/uploads/-/system/user/avatar/1/avatar.png",
           "id": "gid://gitlab/User/1",
           "name": "Administrator",
-          "webUrl": "http://gdk.test:3000/root",
+          "webPath": "/root",
         },
         "authorEmail": "admin@example.com",
         "authorGravatar": "https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon",
@@ -123,7 +123,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
         "id": "gid://gitlab/CommitPresenter/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
         "message": "Update .gitlab-ci.yml file",
         "shortId": "0cb48dd5",
-        "webUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+        "webPath": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
       },
       "isLast": false,
     },
@@ -154,13 +154,13 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
   "commit": {
     "author": {
       "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-      "path": "http://gdk.test:3000/root",
+      "path": "/root",
       "username": "Administrator",
     },
     "commitRef": {
       "name": "main",
     },
-    "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+    "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
     "shortSha": "0cb48dd5",
     "tag": false,
     "title": "Update .gitlab-ci.yml file",
@@ -187,7 +187,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
           "avatarUrl": "/uploads/-/system/user/avatar/1/avatar.png",
           "id": "gid://gitlab/User/1",
           "name": "Administrator",
-          "webUrl": "http://gdk.test:3000/root",
+          "webPath": "/root",
         },
         "authorEmail": "admin@example.com",
         "authorGravatar": "https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon",
@@ -195,7 +195,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
         "id": "gid://gitlab/CommitPresenter/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
         "message": "Update .gitlab-ci.yml file",
         "shortId": "0cb48dd5",
-        "webUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+        "webPath": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
       },
       "isLast": false,
     },
@@ -219,13 +219,13 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
   "commit": {
     "author": {
       "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-      "path": "http://gdk.test:3000/root",
+      "path": "/root",
       "username": "Administrator",
     },
     "commitRef": {
       "name": "main",
     },
-    "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+    "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
     "shortSha": "0cb48dd5",
     "tag": false,
     "title": "Update .gitlab-ci.yml file",
@@ -255,13 +255,13 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
   "commit": {
     "author": {
       "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-      "path": "http://gdk.test:3000/root",
+      "path": "/root",
       "username": "Administrator",
     },
     "commitRef": {
       "name": "main",
     },
-    "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+    "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
     "shortSha": "0cb48dd5",
     "tag": false,
     "title": "Update .gitlab-ci.yml file",
@@ -288,7 +288,7 @@ exports[`deployment_data_transformation_helper convertToDeploymentTableRow shoul
 exports[`deployment_data_transformation_helper getAuthorFromCommit should be properly converted 1`] = `
 {
   "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-  "path": "http://gdk.test:3000/root",
+  "path": "/root",
   "username": "Administrator",
 }
 `;
@@ -301,17 +301,17 @@ exports[`deployment_data_transformation_helper getAuthorFromCommit should be pro
 }
 `;
 
-exports[`deployment_data_transformation_helper getCommitFromDeploymentNode should get correclty formatted commit object 1`] = `
+exports[`deployment_data_transformation_helper getCommitFromDeploymentNode should get correctly formatted commit object 1`] = `
 {
   "author": {
     "avatar_url": "/uploads/-/system/user/avatar/1/avatar.png",
-    "path": "http://gdk.test:3000/root",
+    "path": "/root",
     "username": "Administrator",
   },
   "commitRef": {
     "name": "main",
   },
-  "commitUrl": "http://gdk.test:3000/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
+  "commitUrl": "/gitlab-org/pipelinestest/-/commit/0cb48dd5deddb7632fd7c3defb16075fc6c3ca74",
   "shortSha": "0cb48dd5",
   "tag": false,
   "title": "Update .gitlab-ci.yml file",

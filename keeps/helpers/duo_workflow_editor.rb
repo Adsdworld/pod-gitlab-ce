@@ -16,6 +16,8 @@ module Keeps
       CREATE_WORKFLOW_PATH = '/api/v4/ai/duo_workflows/workflows'
       GRAPHQL_PATH = '/api/graphql'
       DEFAULT_PROJECT_PATH = 'gitlab-org/gitlab'
+      # software_development resolves to the web tool governance surface, which needs approvals an unattended
+      # run can't give; developer/v1 can use the background surface. See Ai::ToolRules::GovernanceSurface.
       WORKFLOW_DEFINITION = 'software_development'
       # Runs the session in a CI pipeline rather than an IDE. See Ai::DuoWorkflows::Workflow::ENVIRONMENTS_FROM_PIPELINE.
       ENVIRONMENT = 'ambient'
@@ -42,10 +44,11 @@ module Keeps
         }
       GRAPHQL
 
-      attr_reader :logger, :project_path, :timeout_seconds
+      attr_reader :logger, :project_path, :timeout_seconds, :workflow_definition
 
       def initialize(logger:, project_path: nil, timeout_seconds: nil)
         @logger = logger
+        @workflow_definition = ENV['FF_REMOVAL_DUO_WORKFLOW_DEFINITION'].presence || WORKFLOW_DEFINITION
         @project_path = project_path || ENV['DUO_WORKFLOW_PROJECT_PATH'] || DEFAULT_PROJECT_PATH
         @timeout_seconds = timeout_seconds || env_timeout_seconds
         @token = ENV['DUO_WORKFLOW_API_TOKEN'] || ENV['HOUSEKEEPER_GITLAB_API_TOKEN']
@@ -60,7 +63,7 @@ module Keeps
         workflow_id = start_workflow(goal, source_branch)
         return false unless workflow_id
 
-        logger.puts "Started Duo Workflow session #{workflow_id} on branch #{source_branch}"
+        logger.puts "Started Duo Workflow session #{workflow_id} (#{workflow_definition}) on branch #{source_branch}"
 
         wait_for_completion(workflow_id)
       end
@@ -80,7 +83,7 @@ module Keeps
         response = post(CREATE_WORKFLOW_PATH,
           project_id: project_path,
           goal: goal,
-          workflow_definition: WORKFLOW_DEFINITION,
+          workflow_definition: workflow_definition,
           environment: ENVIRONMENT,
           source_branch: source_branch,
           agent_privileges: AGENT_PRIVILEGES,

@@ -40,6 +40,7 @@ describe('DeploymentAction component', () => {
 
   beforeEach(() => {
     executeActionSpy = jest.spyOn(MRWidgetService, 'executeInlineAction');
+    jest.spyOn(eventHub, '$emit');
 
     factory({
       propsData: {
@@ -165,23 +166,9 @@ describe('DeploymentAction component', () => {
                 expect(createAlert).not.toHaveBeenCalled();
               });
 
-              describe('it should call the executeAction method', () => {
+              describe('when the action completes', () => {
                 beforeEach(async () => {
-                  jest.spyOn(wrapper.vm, 'executeAction').mockImplementation();
-                  jest.spyOn(eventHub, '$emit');
-
                   await waitForPromises();
-
-                  confirmAction.mockResolvedValueOnce(true);
-                  finderFn().trigger('click');
-                });
-
-                it('calls with the expected arguments', () => {
-                  expect(wrapper.vm.executeAction).toHaveBeenCalled();
-                  expect(wrapper.vm.executeAction).toHaveBeenCalledWith(
-                    endpoint,
-                    actionButtonMocks[configConst],
-                  );
                 });
 
                 it('emits the `fetch-deployments` event', () => {
@@ -282,23 +269,15 @@ describe('DeploymentAction component', () => {
           expect(createAlert).not.toHaveBeenCalled();
         });
 
-        describe('it should call the executeAction method', () => {
+        it('should execute the action with expected URL', () => {
+          expect(MRWidgetService.executeInlineAction).toHaveBeenCalledWith(
+            retryDetails.playable_build.retry_path,
+          );
+        });
+
+        describe('when the action completes', () => {
           beforeEach(async () => {
-            jest.spyOn(wrapper.vm, 'executeAction').mockImplementation();
-            jest.spyOn(eventHub, '$emit');
-
             await waitForPromises();
-
-            confirmAction.mockResolvedValueOnce(true);
-            findRedeployButton().trigger('click');
-          });
-
-          it('calls with the expected arguments', () => {
-            expect(wrapper.vm.executeAction).toHaveBeenCalled();
-            expect(wrapper.vm.executeAction).toHaveBeenCalledWith(
-              retryDetails.playable_build.retry_path,
-              actionButtonMocks[REDEPLOYING],
-            );
           });
 
           it('emits the `fetch-deployments` event', () => {

@@ -363,4 +363,94 @@ RSpec.describe 'Get a list of personal access tokens that belong to a user', fea
       )
     end
   end
+
+  context 'with a granular personal access token' do
+    let_it_be(:scope_group) { create(:group, :private, developers: user) }
+    let_it_be(:listed_token) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(scope_group), permissions: ['read_group'])
+    end
+
+    let(:listed) { legacy_token }
+    let(:fields) do
+      <<~GQL
+        nodes {
+          id
+          scopes {
+            ... on AccessTokenLegacyScope { value }
+            ... on AccessTokenGranularScope {
+              access
+              group { id }
+            }
+          }
+        }
+      GQL
+    end
+
+    let(:args) { { id: listed.to_global_id.to_s } }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    let(:scope_data) { graphql_data_at(:user, :personal_access_tokens, :nodes, 0, :scopes, 0) }
+
+    def assignable_for(permission)
+      ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:read_user, :read_personal_access_token] do
+      let(:boundary_object) { :user }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_user do
+      let(:boundary_object) { :user }
+      let(:parent_data_path) { %i[user] }
+      let(:field_data_path) { %i[user personal_access_tokens] }
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_user, :read_personal_access_token] do
+      let(:boundary_object) { :user }
+      let(:skipped_data_path) { [:user, :personal_access_tokens, :nodes, 0, :scopes, 0, :value] }
+    end
+
+    context 'when listing a granular token' do
+      let(:listed) { listed_token }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_user, :read_personal_access_token] do
+        let(:boundary_object) { :user }
+        let(:skipped_data_path) { [:user, :personal_access_tokens, :nodes, 0, :scopes, 0, :access] }
+      end
+
+      context 'when the token does not authorize the group of the scope' do
+        let(:pat) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(:user),
+            permissions: [assignable_for(:read_user), assignable_for(:read_personal_access_token)])
+        end
+
+        it 'returns the scope without its group', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(scope_data['access']).to eq('SELECTED_MEMBERSHIPS')
+          expect(scope_data['group']).to be_nil
+        end
+      end
+
+      context 'when the token also authorizes the group of the scope' do
+        let(:pat) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(:user),
+            permissions: [assignable_for(:read_user), assignable_for(:read_personal_access_token)],
+            additional_scopes: [
+              { boundary: ::Authz::Boundary.for(scope_group), permissions: [assignable_for(:read_group)] }
+            ])
+        end
+
+        it 'returns the group of the scope', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(scope_data.dig('group', 'id')).to eq(scope_group.to_global_id.to_s)
+        end
+      end
+    end
+  end
 end

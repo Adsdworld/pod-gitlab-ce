@@ -335,6 +335,14 @@ RSpec.describe Gitlab::Database::TablesTruncate, :reestablished_active_record_ba
     it_behaves_like 'truncating legacy tables on a database'
   end
 
+  context 'when the database is not supported' do
+    it 'raises an error' do
+      expect do
+        described_class.new(database_name: 'geo', min_batch_size: min_batch_size).execute
+      end.to raise_error(/database is not supported/)
+    end
+  end
+
   context 'when a table removed from schema docs still has FK constraints in the database' do
     let(:ci_db_unregistered_model) { table("_test_unregistered_ref", database: "ci") }
     let(:tables_to_lock) do

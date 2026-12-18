@@ -190,10 +190,13 @@ module API
 
         desc 'Retrieve the status of an relations export for a group' do
           detail 'Retrieves the status of a relations export for a group. The status is one of `0` (started), ' \
-            '`1` (finished), or `-1` (failed).'
-          is_array true
+            '`1` (finished), or `-1` (failed). Without `relation`, returns a list with the status of each ' \
+            'relation. With `relation`, returns the status of that relation as a single object.'
           tags %w[group_import_and_export]
-          success code: 200, model: Entities::BulkImports::ExportStatus
+          success [
+            { code: 200, model: Entities::BulkImports::ExportStatus, is_array: true },
+            { code: 200, model: Entities::BulkImports::ExportStatus, is_array: false }
+          ]
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' },
@@ -206,7 +209,7 @@ module API
         end
         route_setting :authorization,
           permissions: :read_project_relation_export, boundary_type: :group
-        get ':id/export_relations/status' do
+        get ':id/export_relations/status' do # rubocop:disable API/ListEndpointPagination -- one export per relation, a fixed list from code
           if params[:relation]
             export = user_group.bulk_import_exports.for_user_and_relation(current_user, params[:relation])
               .for_offline_export(nil).first

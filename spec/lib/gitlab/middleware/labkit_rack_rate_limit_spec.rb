@@ -118,6 +118,33 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
       )
     end
 
+    it 'does not flag the request as allowlisted when another rule decided it' do
+      middleware.call(env)
+
+      expect(env).not_to have_key(described_class::USER_ALLOWLISTED_ENV_KEY)
+    end
+
+    context 'when the user_allowlist rule skips the request' do
+      let(:allowlist_rule) do
+        instance_double(Labkit::RateLimit::Rule, name: limiters::ALLOWLIST_RULE_NAME, action: :skip)
+      end
+
+      before do
+        allow(limiter).to receive(:check).and_return(
+          instance_double(
+            Labkit::RateLimit::Result,
+            action: :allow, error?: false, rule: allowlist_rule, evaluations: [], skipped?: true
+          )
+        )
+      end
+
+      it 'flags the request for the Rack::Attack throttle_user_allowlist safelist' do
+        middleware.call(env)
+
+        expect(env[described_class::USER_ALLOWLISTED_ENV_KEY]).to be(true)
+      end
+    end
+
     it 'never returns a 429 when only the shadow flag is on (enforce off)' do
       allow(limiter).to receive(:check)
         .and_return(instance_double(Labkit::RateLimit::Result, action: :block, error?: false, rule: rule))
@@ -190,7 +217,8 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
       # Instrumentation shares the request path but must never decide it.
       it 'still renders the 429 when instrumentation raises', :request_store, :aggregate_failures do
         allow(::Gitlab::Instrumentation::RateLimitState).to receive(:track).and_raise(StandardError, 'boom')
-        expect(::Gitlab::ErrorTracking).to receive(:track_exception).with(an_instance_of(StandardError))
+        expect(::Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          .with(an_instance_of(StandardError))
         expect(app).not_to receive(:call)
 
         status, = middleware.call(env)
@@ -414,7 +442,8 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
 
         it 'still renders the 429 when the logger raises', :request_store, :aggregate_failures do
           allow(Gitlab::AuthLogger).to receive(:error).and_raise(StandardError, 'boom')
-          expect(::Gitlab::ErrorTracking).to receive(:track_exception).with(an_instance_of(StandardError))
+          expect(::Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+            .with(an_instance_of(StandardError))
 
           status, = middleware.call(env)
 
@@ -429,17 +458,32 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
           allow(summary).to receive(:add)
         end
 
-        it 'counts the block against the endpoint and the rule' do
-          expect(summary).to receive(:add).with(endpoint_id: 'GET /api/:version/projects', rule: 'unauthenticated_web')
+        it 'counts the block against the endpoint and the rule, with its feature category' do
+          expect(summary).to receive(:add).with(
+            endpoint_id: 'GET /api/:version/projects',
+            rule: 'unauthenticated_web',
+            feature_category: 'groups_and_projects'
+          )
 
           middleware.call(Rack::MockRequest.env_for('/api/v4/projects'))
         end
 
         it 'counts an unresolved endpoint as unknown' do
           allow(Gitlab::RackAttack::LabkitRateLimit::EndpointResolver.instance)
-            .to receive(:endpoint_id).and_return(nil)
+            .to receive(:resolve).and_return([nil, nil])
 
-          expect(summary).to receive(:add).with(endpoint_id: 'unknown', rule: 'unauthenticated_web')
+          expect(summary).to receive(:add)
+            .with(endpoint_id: 'unknown', rule: 'unauthenticated_web', feature_category: 'unknown')
+
+          middleware.call(env)
+        end
+
+        it 'gives an endpoint with no declared feature category the default' do
+          allow(Gitlab::RackAttack::LabkitRateLimit::EndpointResolver.instance)
+            .to receive(:resolve).and_return(['SomeController#show', nil])
+
+          expect(summary).to receive(:add)
+            .with(endpoint_id: 'SomeController#show', rule: 'unauthenticated_web', feature_category: 'unknown')
 
           middleware.call(env)
         end
@@ -454,9 +498,10 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
 
         it 'counts a raising lookup as unknown and reports it once', :aggregate_failures do
           allow(Gitlab::RackAttack::LabkitRateLimit::EndpointResolver.instance)
-            .to receive(:endpoint_id).and_raise(StandardError, 'boom')
+            .to receive(:resolve).and_raise(StandardError, 'boom')
           expect(::Gitlab::ErrorTracking).to receive(:track_exception).with(an_instance_of(StandardError)).once
-          expect(summary).to receive(:add).with(endpoint_id: 'unknown', rule: 'unauthenticated_web').twice
+          expect(summary).to receive(:add)
+            .with(endpoint_id: 'unknown', rule: 'unauthenticated_web', feature_category: 'unknown').twice
 
           statuses = Array.new(2) { middleware.call(env).first }
 
@@ -465,7 +510,8 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
 
         it 'still renders the 429 when the summary raises', :aggregate_failures do
           allow(summary).to receive(:add).and_raise(StandardError, 'boom')
-          expect(::Gitlab::ErrorTracking).to receive(:track_exception).with(an_instance_of(StandardError))
+          expect(::Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+            .with(an_instance_of(StandardError))
 
           status, = middleware.call(env)
 
@@ -669,6 +715,28 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
       end
     end
 
+    context 'when response Cache-Control includes public' do
+      it 'does not add rate limit headers' do
+        allow(app).to receive(:call).and_return([200, { 'Cache-Control' => 'public, max-age=3600' }, ['ok']])
+
+        _status, headers, _body = middleware.call(env)
+
+        expect(headers).not_to include('RateLimit-Name')
+        expect(headers).not_to include('RateLimit-Limit')
+      end
+    end
+
+    context 'when response Cache-Control is private' do
+      it 'adds rate limit headers' do
+        allow(app).to receive(:call)
+          .and_return([200, { 'Cache-Control' => 'max-age=0, private, must-revalidate' }, ['ok']])
+
+        _status, headers, _body = middleware.call(env)
+
+        expect(headers).to include('RateLimit-Name' => 'throttle_unauthenticated_web')
+      end
+    end
+
     it 'still adds headers to non-2xx responses, as RackAttackHeaders did' do
       not_found = ->(_env) { [404, {}, ['not found']] }
 
@@ -855,16 +923,27 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
       end
     end
 
-    it 'fails open when header generation errors, leaving the response intact', :aggregate_failures do
-      allow(Gitlab::RackAttack::RequestThrottleData)
-        .to receive(:from_labkit_result).and_raise(StandardError, 'boom')
-      expect(Gitlab::ErrorTracking).to receive(:track_exception).with(instance_of(StandardError))
+    context 'when header generation errors' do
+      before do
+        allow(Gitlab::RackAttack::RequestThrottleData)
+          .to receive(:from_labkit_result).and_raise(StandardError, 'boom')
+      end
 
-      status, headers, body = middleware.call(env)
+      it 'raises in development and test so the bug surfaces' do
+        expect { middleware.call(env) }.to raise_error(StandardError, 'boom')
+      end
 
-      expect(status).to eq(200)
-      expect(body).to eq(['ok'])
-      expect(headers).not_to include('RateLimit-Name')
+      it 'fails open in production, leaving the response intact', :aggregate_failures do
+        allow(Gitlab::ErrorTracking).to receive(:should_raise_for_dev?).and_return(false)
+        expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          .with(instance_of(StandardError)).and_call_original
+
+        status, headers, body = middleware.call(env)
+
+        expect(status).to eq(200)
+        expect(body).to eq(['ok'])
+        expect(headers).not_to include('RateLimit-Name')
+      end
     end
   end
 
@@ -943,6 +1022,162 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
     end
   end
 
+  # A cost-mode limiter runs with the throttles: peeked on the way in, charged the
+  # measurement it declares once the app returns. The limiter is a double, so the
+  # fact gating its rules (EE's system_load_active) plays no part here.
+  context 'when a cost-mode limiter is built' do
+    let(:cost_limiter) { instance_double(Labkit::RateLimit::Limiter, peek: result, check: result) }
+
+    before do
+      allow(limiters).to receive(:all).and_return(
+        { registry::GENERAL => limiter, limiters::COST_BUDGET => cost_limiter }
+      )
+    end
+
+    it 'checks the throttles, peeks the budget, then charges it after the app', :aggregate_failures do
+      expect(limiter).to receive(:check).ordered.and_return(result)
+      expect(cost_limiter).to receive(:peek)
+        .with(hash_including(:ip, :requester_id, :requester_type, :runner_id, :path, :method))
+        .ordered.and_return(result)
+      expect(cost_limiter).to receive(:check)
+        .with(hash_including(:ip, :requester_id, :path), cost: a_value >= 0)
+        .ordered.and_return(result)
+
+      status, = middleware.call(env)
+
+      expect(status).to eq(200)
+    end
+
+    it 'charges the request duration, the measurement the budget declares' do
+      allow(Gitlab::Metrics::System).to receive(:monotonic_time).and_return(10.0, 11.5)
+
+      expect(cost_limiter).to receive(:check).with(anything, cost: 1.5)
+
+      middleware.call(env)
+    end
+
+    # A COST_MODE value the middleware does not measure raises KeyError inside
+    # the guard: the request passes and no client is charged.
+    it 'measures what every cost-mode limiter charges', :aggregate_failures do
+      limiters::COST_MODE.each_key do |name|
+        allow(limiters).to receive(:all).and_return({ name => cost_limiter })
+
+        expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+        expect(cost_limiter).to receive(:check).with(anything, cost: a_kind_of(Numeric))
+
+        middleware.call(env)
+      end
+    end
+
+    it 'builds the request facts once for both' do
+      expect(Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest).to receive(:new).once.and_call_original
+
+      middleware.call(env)
+    end
+
+    it 'records the peek for the request log', :request_store do
+      cost_rule = instance_double(Labkit::RateLimit::Rule, name: 'system_load_per_requester_log', action: :log,
+        ban_for: nil)
+      over_budget = instance_double(Labkit::RateLimit::Result::Evaluation, rule: cost_rule, exceeded?: true)
+      allow(cost_limiter).to receive(:peek).and_return(
+        instance_double(
+          Labkit::RateLimit::Result,
+          action: :allow, error?: false, rule: cost_rule, evaluations: [over_budget], skipped?: false
+        )
+      )
+
+      middleware.call(env)
+
+      expect(Gitlab::Instrumentation::RateLimitState.payload[Gitlab::Instrumentation::RateLimitState::STATE])
+        .to include('cost_budget:system_load_per_requester_log:log')
+    end
+
+    it 'still charges a request whose app raises' do
+      expect(cost_limiter).to receive(:check)
+
+      expect { described_class.new(->(_env) { raise IOError, 'app failed' }).call(env) }
+        .to raise_error(IOError, 'app failed')
+    end
+
+    it 'never fails the request when charging raises' do
+      allow(cost_limiter).to receive(:check).and_raise(StandardError, 'boom')
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(an_instance_of(StandardError))
+
+      status, = middleware.call(env)
+
+      expect(status).to eq(200)
+    end
+
+    context 'when a throttle blocks' do
+      let(:info) do
+        instance_double(
+          Labkit::RateLimit::Result::Info,
+          resolved_limit: 100, resolved_period: 3600, count: 101, remaining: 0, reset_at: Time.current
+        )
+      end
+
+      before do
+        allow(limiter).to receive(:check).and_return(
+          instance_double(Labkit::RateLimit::Result, action: :block, error?: false, rule: rule, info: info,
+            evaluations: [], skipped?: false)
+        )
+      end
+
+      it 'renders its 429 without calling the app or charging once its cohort enforces', :aggregate_failures do
+        stub_feature_flags(rate_limiter_use_labkit_rack_cohort_2_enforce: true)
+        expect(app).not_to receive(:call)
+        expect(cost_limiter).not_to receive(:check)
+
+        status, headers, = middleware.call(env)
+
+        expect(status).to eq(429)
+        expect(headers['RateLimit-Name']).to eq('throttle_unauthenticated_web')
+      end
+
+      it 'calls the app and charges the request while its cohort does not enforce', :aggregate_failures do
+        expect(cost_limiter).to receive(:check)
+
+        status, = middleware.call(env)
+
+        expect(status).to eq(200)
+      end
+    end
+
+    # The enforcing twins arrive with the CPU-time cost. A cost rule has no registry
+    # entry, so a block goes through the same 429 path as a plan rule.
+    context 'when a cost rule blocks' do
+      let(:cost_rule) do
+        instance_double(Labkit::RateLimit::Rule, name: 'system_load_per_requester', action: :limit,
+          characteristics: [:requester_type, :requester_id])
+      end
+
+      let(:info) do
+        instance_double(
+          Labkit::RateLimit::Result::Info,
+          resolved_limit: 100, resolved_period: 60, count: 101, remaining: 0, reset_at: Time.current
+        )
+      end
+
+      before do
+        allow(cost_limiter).to receive(:peek).and_return(
+          instance_double(Labkit::RateLimit::Result, action: :block, error?: false, rule: cost_rule, info: info,
+            evaluations: [], skipped?: false)
+        )
+      end
+
+      it 'returns its 429 without calling the app or charging', :aggregate_failures do
+        expect(app).not_to receive(:call)
+        expect(cost_limiter).not_to receive(:check)
+
+        status, headers, = middleware.call(env)
+
+        expect(status).to eq(429)
+        expect(headers['RateLimit-Name']).to eq('system_load_per_requester')
+      end
+    end
+  end
+
   describe 'error handling and isolation' do
     # A raise here means our classification is wrong, not that a defect went hidden.
     # It should surface rather than be tracked and dropped.
@@ -957,6 +1192,55 @@ RSpec.describe Gitlab::Middleware::LabkitRackRateLimit, feature_category: :rate_
       boom = ->(_env) { raise IOError, 'app failed' }
 
       expect { described_class.new(boom).call(env) }.to raise_error(IOError, 'app failed')
+    end
+
+    context 'when a fact regex times out' do
+      let(:cost_limiter) { instance_double(Labkit::RateLimit::Limiter) }
+
+      before do
+        allow(limiters).to receive(:all).and_return(
+          { registry::GENERAL => limiter, limiters::COST_BUDGET => cost_limiter }
+        )
+        allow_next_instance_of(Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest) do |request|
+          allow(request).to receive(:labkit_facts).and_raise(Regexp::TimeoutError)
+        end
+        allow(Gitlab::ErrorTracking).to receive(:track_exception)
+        allow(Labkit::RateLimit::Metrics).to receive(:safe_increment)
+      end
+
+      it 'serves the request without rate limiting', :aggregate_failures do
+        expect(limiter).not_to receive(:check)
+
+        status, headers, = middleware.call(env)
+
+        expect(status).to eq(200)
+        expect(headers.keys.grep(/\Aratelimit/i)).to be_empty
+      end
+
+      it 'reports the timeout as a fail-open check or peek of every limiter', :aggregate_failures do
+        middleware.call(env)
+
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).with(an_instance_of(Regexp::TimeoutError))
+        expect(Labkit::RateLimit::Metrics).to have_received(:safe_increment).with(
+          :checks_total, { rate_limiter: registry::GENERAL, action: 'allow', matched: 'false', error: 'true' }
+        )
+        expect(Labkit::RateLimit::Metrics).to have_received(:safe_increment).with(
+          :peeks_total, { rate_limiter: limiters::COST_BUDGET, error: 'true' }
+        )
+      end
+
+      it 'reports the timeout to error tracking once, and counts every request', :aggregate_failures do
+        middleware.call(env)
+        allow_next_instance_of(Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest) do |request|
+          allow(request).to receive(:labkit_facts).and_raise(Regexp::TimeoutError)
+        end
+        middleware.call(env)
+
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception).once
+        expect(Labkit::RateLimit::Metrics).to have_received(:safe_increment).with(
+          :checks_total, { rate_limiter: registry::GENERAL, action: 'allow', matched: 'false', error: 'true' }
+        ).twice
+      end
     end
 
     it 'restores any throttle instrumentation a fact lookup touched', :request_store do

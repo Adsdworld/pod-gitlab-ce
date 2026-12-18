@@ -72,11 +72,16 @@ describe('User Lists Table', () => {
       expect(wrapper.emitted('delete')).toEqual([[userLists[0]]]);
     });
 
-    it('does not emit delete when dismissed', async () => {
-      findModal().vm.$emit('canceled');
+    describe('when dismissed', () => {
+      beforeEach(async () => {
+        findModal().vm.$emit('canceled');
 
-      await nextTick();
-      expect(wrapper.emitted('delete')).toBeUndefined();
+        await nextTick();
+      });
+
+      it('does not emit delete', () => {
+        expect(wrapper.emitted('delete')).toBeUndefined();
+      });
     });
   });
 });

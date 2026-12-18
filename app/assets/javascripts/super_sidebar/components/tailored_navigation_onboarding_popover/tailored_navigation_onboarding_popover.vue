@@ -1,6 +1,10 @@
 <script>
 import { GlButton, GlFormRadio, GlFormRadioGroup, GlPopover } from '@gitlab/ui';
-import { __, sprintf } from '~/locale';
+import { uniqueId } from 'lodash-es';
+import sidebarLayoutIllustration from 'images/tailored_navigation/onboarding-sidebar-layout.svg?raw';
+import pinFeaturesIllustration from 'images/tailored_navigation/onboarding-pin-features.svg?raw';
+import SafeHtml from '~/vue_shared/directives/safe_html';
+import { __, s__, sprintf } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import {
   SIDEBAR_NAV_MODE_ITEMS,
@@ -12,8 +16,23 @@ import { EVENT_SELECT_SIDEBAR_NAVIGATION_MODE_IN_SIDEBAR_PREFERENCES } from '../
 const STEP_LAYOUT = 1;
 const STEP_CATALOG = 2;
 const STEP_COUNT = 2;
+const STEP_ILLUSTRATIONS = {
+  [STEP_LAYOUT]: sidebarLayoutIllustration,
+  [STEP_CATALOG]: pinFeaturesIllustration,
+};
+const TABBABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const AUTOFOCUSED_LANDMARK_SELECTOR =
   '[autofocus]:not(input, textarea, select, [contenteditable]:not([contenteditable="false"]))';
+
+const tabbableElements = (root) =>
+  [...root.querySelectorAll(TABBABLE_SELECTOR)].filter(
+    (element) =>
+      element.tabIndex >= 0 &&
+      !element.closest('[inert]') &&
+      (typeof element.checkVisibility !== 'function' ||
+        element.checkVisibility({ visibilityProperty: true })),
+  );
 
 export default {
   name: 'TailoredNavigationOnboardingPopover',
@@ -22,6 +41,9 @@ export default {
     GlFormRadio,
     GlFormRadioGroup,
     GlPopover,
+  },
+  directives: {
+    SafeHtml,
   },
   mixins: [InternalEvents.mixin()],
   STEP_LAYOUT,
@@ -52,6 +74,7 @@ export default {
   data() {
     return {
       step: STEP_LAYOUT,
+      titleId: uniqueId('tailored-navigation-onboarding-title-'),
       // The popover remounts whenever it's hidden and shown again (sidebar collapse,
       // catalog item scrolled away), so only take focus on each step's first show.
       focusOnShow: true,
@@ -65,6 +88,14 @@ export default {
     },
     popoverKey() {
       return this.step === STEP_CATALOG ? `${this.step}-${this.catalogLayoutKey}` : `${this.step}`;
+    },
+    illustration() {
+      return STEP_ILLUSTRATIONS[this.step];
+    },
+    title() {
+      return this.step === STEP_CATALOG
+        ? s__('TailoredNav|Pin your features')
+        : s__('TailoredNav|Tailor your sidebar experience');
     },
     isFirstStep() {
       return this.step === STEP_LAYOUT;
@@ -84,17 +115,22 @@ export default {
       this.$emit('catalog-step', step === STEP_CATALOG);
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.popoverElement?.removeEventListener('keydown', this.onPopoverKeydown);
+    document.removeEventListener('keydown', this.onDocumentKeydown, true);
   },
   methods: {
     onShown({ relatedTarget }) {
-      // The popover remounts on each step, so move the listener to the new element.
+      // The popover remounts on each step, so move the listeners to the new elements.
       this.popoverElement?.removeEventListener('keydown', this.onPopoverKeydown);
+      document.removeEventListener('keydown', this.onDocumentKeydown, true);
 
       // Listen on the whole popover so Esc also works from the title's close button.
       this.popoverElement = relatedTarget;
       this.popoverElement?.addEventListener('keydown', this.onPopoverKeydown);
+      this.anchorElement = document.getElementById(this.target);
+      document.addEventListener('keydown', this.onDocumentKeydown, true);
+      this.exposeAsDialog();
 
       // Focus the popover itself (it has tabindex="-1") so it is read from the top and Tab
       // starts at its first control. It opens by itself, so only take focus nobody holds.
@@ -104,6 +140,23 @@ export default {
       this.stepChanged = false;
       if (autoOpened && !this.focusIsFree()) return;
       this.popoverElement?.focus();
+    },
+    exposeAsDialog() {
+      const { popoverElement, anchorElement } = this;
+      if (!popoverElement) return;
+
+      popoverElement.setAttribute('role', 'dialog');
+      popoverElement.setAttribute('aria-labelledby', this.titleId);
+
+      const describedBy = anchorElement?.getAttribute('aria-describedby');
+      if (!describedBy) return;
+
+      const otherIds = describedBy.split(' ').filter((id) => id && id !== popoverElement.id);
+      if (otherIds.length) {
+        anchorElement.setAttribute('aria-describedby', otherIds.join(' '));
+      } else {
+        anchorElement.removeAttribute('aria-describedby');
+      }
     },
     focusIsFree() {
       const { activeElement } = document;
@@ -119,10 +172,45 @@ export default {
       this.$emit('close');
     },
     onPopoverKeydown(event) {
-      if (event.key !== 'Escape') return;
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        this.close();
+        return;
+      }
 
-      event.stopPropagation();
-      this.close();
+      if (event.key === 'Tab') this.keepTabOrderAfterAnchor(event);
+    },
+    keepTabOrderAfterAnchor(event) {
+      const controls = tabbableElements(this.popoverElement);
+
+      if (event.shiftKey) {
+        if (event.target === this.popoverElement || event.target === controls[0]) {
+          this.moveFocus(event, this.anchorElement);
+        }
+        return;
+      }
+
+      if (event.target === controls.at(-1)) this.moveFocus(event, this.elementAfterAnchor());
+    },
+    onDocumentKeydown(event) {
+      if (event.key !== 'Tab' || !this.popoverElement?.isConnected || !this.anchorElement) return;
+
+      if (!event.shiftKey && event.target === this.anchorElement) {
+        this.moveFocus(event, this.popoverElement);
+      } else if (event.shiftKey && event.target === this.elementAfterAnchor()) {
+        this.moveFocus(event, tabbableElements(this.popoverElement).at(-1));
+      }
+    },
+    elementAfterAnchor() {
+      const pageControls = tabbableElements(document).filter(
+        (element) => !this.popoverElement.contains(element),
+      );
+      const anchorIndex = pageControls.indexOf(this.anchorElement);
+      return anchorIndex === -1 ? null : pageControls[anchorIndex + 1];
+    },
+    moveFocus(event, element) {
+      element?.focus();
+      if (element && document.activeElement === element) event.preventDefault();
     },
     goToStep(step) {
       this.focusOnShow = true;
@@ -157,7 +245,7 @@ export default {
     show
     show-close-button
     :target="target"
-    :title="s__('TailoredNav|Tailor your sidebar experience')"
+    :title="title"
     placement="right"
     boundary="viewport"
     triggers=""
@@ -165,6 +253,16 @@ export default {
     @close-button-clicked="close"
     @shown="onShown"
   >
+    <template #title>
+      <span :id="titleId">{{ title }}</span>
+    </template>
+    <div
+      v-safe-html="illustration"
+      class="gl-mb-3 gl-mt-2 gl-flex"
+      aria-hidden="true"
+      data-testid="onboarding-illustration"
+    ></div>
+
     <template v-if="step === $options.STEP_LAYOUT">
       <p class="gl-mb-3 gl-text-subtle">
         {{
@@ -192,7 +290,7 @@ export default {
     </template>
 
     <p v-else-if="step === $options.STEP_CATALOG" class="gl-mb-3 gl-text-subtle">
-      {{ s__('TailoredNav|Explore and pin more features at any time from the Feature catalog.') }}
+      {{ s__('TailoredNav|Explore and pin more features at any time from the feature catalog.') }}
     </p>
 
     <div class="gl-mt-4 gl-flex gl-items-center gl-justify-between gl-gap-3">

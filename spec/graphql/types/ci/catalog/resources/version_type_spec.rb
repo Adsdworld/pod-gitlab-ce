@@ -25,6 +25,17 @@ RSpec.describe Types::Ci::Catalog::Resources::VersionType, feature_category: :pi
     expect(described_class).to have_graphql_fields(*expected_fields)
   end
 
+  describe 'readmeHtml field' do
+    subject(:field) { described_class.fields['readmeHtml'] }
+
+    it 'limits field call count' do
+      extension = field.extensions.find { |e| e.is_a?(::Gitlab::Graphql::Limit::FieldCallCount) }
+
+      expect(extension).to be_present
+      expect(extension.options).to eq(limit: 1)
+    end
+  end
+
   describe 'readme fields' do
     let_it_be(:project, freeze: false) { create(:project, :public, :custom_repo, files: { 'README.md' => '**Test**' }) }
     let_it_be(:resource, freeze: false) { create(:ci_catalog_resource, :published, project: project) }

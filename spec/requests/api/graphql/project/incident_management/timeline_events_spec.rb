@@ -173,4 +173,86 @@ RSpec.describe 'getting incident timeline events', feature_category: :incident_m
       )
     end
   end
+
+  context 'when authenticated with a granular personal access token' do
+    let_it_be(:tag) { create(:incident_management_timeline_event_tag, project: project, name: 'Start time') }
+    let_it_be(:tag_link) do
+      create(:incident_management_timeline_event_tag_link, timeline_event: timeline_event, timeline_event_tag: tag)
+    end
+
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'when reading timeline events' do
+      let(:timeline_event_fields) { 'nodes { id timelineEventTags { nodes { name } } }' }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_timeline_event]
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+        let(:parent_data_path) { %i[project] }
+        let(:field_data_path) { %i[project incident_management_timeline_events] }
+      end
+
+      context 'with read_project and read_timeline_event' do
+        let(:permissions) { [:read_project, :read_timeline_event] }
+
+        it 'returns the timeline events with their tags', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(graphql_data_at(:project, :incident_management_timeline_events, :nodes, :id))
+            .to contain_exactly(timeline_event.to_global_id.to_s, second_timeline_event.to_global_id.to_s)
+          expect(graphql_data_at(:project, :incident_management_timeline_events, :nodes, 0, :timeline_event_tags,
+            :nodes, :name)).to contain_exactly(tag.name)
+        end
+
+        it 'avoids N+1 queries' do
+          post_graphql(query, token: { personal_access_token: pat })
+
+          control = ActiveRecord::QueryRecorder.new { post_graphql(query, token: { personal_access_token: pat }) }
+
+          event = create(:incident_management_timeline_event, incident: incident, project: project)
+          create(:incident_management_timeline_event_tag_link, timeline_event: event, timeline_event_tag: tag)
+
+          expect { post_graphql(query, token: { personal_access_token: pat }) }.not_to exceed_query_limit(control)
+        end
+      end
+    end
+
+    context 'when reading timeline event tags' do
+      let(:query) do
+        graphql_query_for(
+          'project',
+          { 'fullPath' => project.full_path },
+          query_graphql_field('incidentManagementTimelineEventTags', {}, 'id name')
+        )
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_timeline_event_tag]
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+        let(:parent_data_path) { %i[project] }
+        let(:field_data_path) { [:project, :incident_management_timeline_event_tags, 0] }
+      end
+
+      context 'with read_project and read_timeline_event_tag' do
+        let(:permissions) { [:read_project, :read_timeline_event_tag] }
+
+        it 'returns the tags', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(graphql_data_at(:project, :incident_management_timeline_event_tags, :id))
+            .to contain_exactly(tag.to_global_id.to_s)
+        end
+      end
+    end
+  end
 end

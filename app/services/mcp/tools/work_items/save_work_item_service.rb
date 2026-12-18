@@ -12,8 +12,9 @@ module Mcp
         # URL parsing instead of silently creating a duplicate work item.
         UPDATE_INTENT_URL = %r{/-/(?:work_items|issues|epics)/\d+(?:[/?#]|\z)}
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'Create or update a work item in a GitLab group or project.',
           description: <<~DESC.strip,
             Create or update a GitLab work item, such as an issue, task, or epic.
             Omit work_item_iid to create a new work item; provide work_item_iid or a
@@ -139,6 +140,10 @@ module Mcp
                 description: 'Title of the milestone to assign, resolved among the milestones of ' \
                   'the project or group and its ancestor groups.'
               },
+              clear_milestone: {
+                type: 'boolean',
+                description: 'Update only. Removes the milestone. Cannot be used with milestone or milestone_id.'
+              },
               confidential: {
                 type: 'boolean',
                 description: 'Sets the work item confidentiality.'
@@ -184,23 +189,22 @@ module Mcp
         protected
 
         def perform_v0_1_0(arguments)
-          tool = tool_class(arguments).new(
+          build_graphql_tool(arguments).execute
+        end
+
+        private
+
+        override :build_graphql_tool
+        def build_graphql_tool(arguments)
+          tool_class(arguments).new(
             current_user: current_user,
             params: arguments,
             version: version,
             access_token: access_token,
-            request: request
+            request: request,
+            **recorded_lookups
           )
-
-          tool.execute
         end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
-        end
-
-        private
 
         def tool_class(arguments)
           return Mcp::Tools::WorkItems::UpdateWorkItemTool if update?(arguments)
@@ -209,9 +213,7 @@ module Mcp
         end
 
         def update?(arguments)
-          # Not present?: integer 0 is Rails-present, but zero-filling clients
-          # send work_item_iid: 0 meaning "unset", and iids start at 1.
-          arguments[:work_item_iid].to_i > 0 || arguments[:url].to_s.match?(UPDATE_INTENT_URL)
+          arguments[:work_item_iid].present? || arguments[:url].to_s.match?(UPDATE_INTENT_URL)
         end
       end
     end

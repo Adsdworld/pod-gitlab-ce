@@ -3,7 +3,7 @@
 module Authn
   module IamService
     class RejectLoginChallengeService
-      def initialize(challenge:, client: GrpcClient.new(report_invalid_requests: false))
+      def initialize(challenge:, client: GrpcClient.new)
         @challenge = challenge
         @client = client
       end
@@ -17,9 +17,7 @@ module Authn
         ServiceResponse.success(payload: { redirect_to: redirect_to })
       rescue GrpcClient::RequestError => e
         log_failure(reason: GrpcClient.error_label(e))
-        # IAM answers INVALID_ARGUMENT for an expired or already decided challenge: a stale request, not an outage.
-        reason = e.reason == :invalid_request ? :invalid_request : :service_unavailable
-        ServiceResponse.error(message: e.message, reason: reason)
+        ServiceResponse.error(message: e.message, reason: e.expected? ? :invalid_request : :service_unavailable)
       end
 
       private

@@ -7,6 +7,7 @@ RSpec.describe PlanLimitsHelper, feature_category: :continuous_integration do
     it 'describes known limits', :aggregate_failures do
       [
         :ci_instance_level_variables,
+        :ci_pipeline_inputs_count,
         :dotenv_size,
         :dotenv_variables,
         :ci_max_artifact_size_cyclonedx,
@@ -19,6 +20,9 @@ RSpec.describe PlanLimitsHelper, feature_category: :continuous_integration do
         :ci_pipeline_schedules,
         :ci_needs_size_limit,
         :ci_job_variables_count,
+        :ci_project_variables_count,
+        :ci_group_variables_count,
+        :ci_pipeline_schedule_variables_count,
         :ci_registered_group_runners,
         :ci_registered_project_runners,
         :pipeline_hierarchy_size,

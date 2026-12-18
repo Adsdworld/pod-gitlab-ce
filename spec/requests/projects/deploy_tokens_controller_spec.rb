@@ -24,6 +24,19 @@ RSpec.describe Projects::DeployTokensController, feature_category: :continuous_d
       )
     end
 
+    context 'when the user cannot delete deploy tokens' do
+      before do
+        allow(Ability).to receive(:allowed?).and_call_original
+        allow(Ability).to receive(:allowed?).with(user, :delete_deploy_token, project).and_return(false)
+      end
+
+      it 'responds with not found and does not revoke the token' do
+        expect { put_revoke }.not_to change { deploy_token.reload.revoked? }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
     context 'when the deploy token belongs to another project' do
       let_it_be(:deploy_token) { create(:deploy_token, projects: [create(:project)]) }
 

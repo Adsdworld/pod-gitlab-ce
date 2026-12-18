@@ -14,13 +14,13 @@ RSpec.describe 'Internal Snippets', :js, feature_category: :source_code_manageme
     it 'sees internal snippets' do
       visit snippet_path(internal_snippet)
 
-      expect(page).to have_content(content)
+      expect(page).to have_text(content)
     end
 
     it 'sees raw internal snippets' do
       visit raw_snippet_path(internal_snippet)
 
-      expect(page).to have_content(content)
+      expect(page).to have_text(content)
     end
   end
 end

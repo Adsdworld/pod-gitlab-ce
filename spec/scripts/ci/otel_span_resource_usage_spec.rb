@@ -30,11 +30,12 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
     FileUtils.rm_rf(tmp_dir)
   end
 
-  def write_counters(path, cpu: 100, memory: 200, limit: 1000, events: 0)
+  def write_counters(path, cpu: 100, memory: 200, limit: 1000, events: 0, io: nil)
     File.write(File.join(path, 'cpu.stat'), "usage_usec #{cpu}\nuser_usec 50\n")
     File.write(File.join(path, 'memory.current'), memory.to_s)
     File.write(File.join(path, 'memory.max'), limit.to_s)
     File.write(File.join(path, 'memory.events'), "high #{events}\nmax #{events}\noom #{events}\noom_kill #{events}\n")
+    File.write(File.join(path, 'io.stat'), io) unless io.nil?
   end
 
   describe '#attributes' do
@@ -104,7 +105,8 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
         )
       end
 
-      it 'keeps disk and cgroup attributes when the network observation is invalid', :aggregate_failures do
+      it 'keeps disk and cgroup attributes and reports network status when the network observation is invalid',
+        :aggregate_failures do
         allow(disk).to receive(:attributes).and_return('gitlab.cicd.disk.space_available_end_bytes' => 100)
         previous = Gitlab::Json.generate(collector.snapshot)
         write_network_counters(receive: 50, transmit: 230)
@@ -112,8 +114,27 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
         attributes = collector.attributes(previous)
 
         expect(attributes).to include("#{prefix}memory_end_bytes" => 200,
-          'gitlab.cicd.disk.space_available_end_bytes' => 100)
-        expect(attributes.keys.grep(/\Agitlab\.cicd\.network\./)).to be_empty
+          'gitlab.cicd.disk.space_available_end_bytes' => 100,
+          'gitlab.cicd.network.status' => 'counter_reset')
+        expect(attributes.keys.grep(/\Agitlab\.cicd\.network\./)).to eq(['gitlab.cicd.network.status'])
+      end
+
+      context 'when the start snapshot omits network measurements' do
+        let(:second_ethernet) { instance_double(Socket::Ifaddr, name: 'eth1', ifindex: 3, flags: 0x11043) }
+
+        before do
+          allow(Socket).to receive(:getifaddrs).and_return([ethernet, second_ethernet], [ethernet], [ethernet])
+        end
+
+        it 'preserves the start-snapshot omission status across JSON serialization', :aggregate_failures do
+          previous = Gitlab::Json.generate(collector.snapshot)
+
+          attributes = collector.attributes(previous)
+
+          expect(attributes).to include("#{prefix}scope" => 'current_cgroup',
+            'gitlab.cicd.network.status' => 'multiple_active_interfaces')
+          expect(attributes.keys.grep(/\Agitlab\.cicd\.network\./)).to eq(['gitlab.cicd.network.status'])
+        end
       end
     end
 
@@ -212,10 +233,233 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
     end
 
     it 'omits measurements when the process changes cgroup' do
+      write_counters(directory, io: "8:0 rbytes=100 wbytes=200\n")
       previous = Gitlab::Json.generate(collector.snapshot)
       File.write(cgroup_file, "0::/\n")
 
       expect(collector.attributes(previous)).to be_empty
+    end
+
+    describe 'cgroup v2 block I/O counters' do
+      let(:io_stat) do
+        "8:0 rbytes=100 wbytes=200 rios=1 wios=2 dbytes=0 dios=0 cost.usage=5\n8:16 wbytes=50 rbytes=300\n"
+      end
+
+      before do
+        File.write(File.join(directory, 'io.stat'), io_stat)
+      end
+
+      it 'sums read and write byte deltas across devices' do
+        previous = Gitlab::Json.generate(collector.snapshot)
+        File.write(
+          File.join(directory, 'io.stat'),
+          "8:16 rbytes=450 wbytes=150 rios=4 wios=5\n8:0 rbytes=350 wbytes=500 dbytes=0\n"
+        )
+
+        expect(collector.attributes(previous)).to include(
+          "#{prefix}scope" => 'current_cgroup',
+          "#{prefix}source" => 'cgroup_v2',
+          "#{prefix}io_read_bytes" => 400,
+          "#{prefix}io_write_bytes" => 400
+        )
+      end
+
+      it 'preserves genuine zero deltas when counters do not change' do
+        previous = Gitlab::Json.generate(collector.snapshot)
+
+        expect(collector.attributes(previous)).to include(
+          "#{prefix}io_read_bytes" => 0,
+          "#{prefix}io_write_bytes" => 0
+        )
+      end
+
+      context 'when io.stat is empty' do
+        let(:io_stat) { '' }
+
+        it 'preserves genuine zero deltas when no devices record I/O' do
+          previous = Gitlab::Json.generate(collector.snapshot)
+
+          expect(collector.attributes(previous)).to include(
+            "#{prefix}io_read_bytes" => 0,
+            "#{prefix}io_write_bytes" => 0
+          )
+        end
+
+        it 'starts newly appearing devices from zero' do
+          previous = Gitlab::Json.generate(collector.snapshot)
+          File.write(File.join(directory, 'io.stat'), "8:0 rbytes=4096 wbytes=8192 rios=1 wios=2\n")
+
+          expect(collector.attributes(previous)).to include(
+            "#{prefix}io_read_bytes" => 4096,
+            "#{prefix}io_write_bytes" => 8192
+          )
+        end
+      end
+
+      it 'adds a newly appearing device alongside existing devices' do
+        previous = Gitlab::Json.generate(collector.snapshot)
+        File.write(
+          File.join(directory, 'io.stat'),
+          "8:0 rbytes=150 wbytes=250\n8:16 rbytes=300 wbytes=50\n259:0 rbytes=1024 wbytes=2048\n"
+        )
+
+        expect(collector.attributes(previous)).to include(
+          "#{prefix}io_read_bytes" => 1074,
+          "#{prefix}io_write_bytes" => 2098
+        )
+      end
+
+      it 'treats device-only and policy-only rows as zero without losing other device deltas' do
+        File.write(File.join(directory, 'io.stat'), "8:0 \n8:16 cost.usage=0\n8:32 rbytes=100 wbytes=200\n")
+        previous = Gitlab::Json.generate(collector.snapshot)
+        File.write(File.join(directory, 'io.stat'), "8:0 rbytes=10 wbytes=20\n8:16 \n8:32 rbytes=140 wbytes=250\n")
+
+        expect(collector.attributes(previous)).to include(
+          "#{prefix}io_read_bytes" => 50,
+          "#{prefix}io_write_bytes" => 70
+        )
+      end
+
+      it 'omits I/O attributes when a device disappears between snapshots', :aggregate_failures do
+        previous = Gitlab::Json.generate(collector.snapshot)
+        File.write(File.join(directory, 'io.stat'), "8:0 rbytes=500 wbytes=600\n")
+
+        attributes = collector.attributes(previous)
+
+        expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+        expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+      end
+
+      context 'when a single device counter resets even if the aggregate would increase' do
+        where(:end_io_stat) do
+          [
+            ["8:0 rbytes=50 wbytes=200\n8:16 rbytes=900 wbytes=50\n"],
+            ["8:0 rbytes=100 wbytes=150\n8:16 rbytes=300 wbytes=900\n"],
+            ["8:0 cost.usage=0\n8:16 rbytes=900 wbytes=900\n"]
+          ]
+        end
+
+        with_them do
+          it 'omits both I/O attributes and keeps other cgroup measurements', :aggregate_failures do
+            previous = Gitlab::Json.generate(collector.snapshot)
+            File.write(File.join(directory, 'io.stat'), end_io_stat)
+
+            attributes = collector.attributes(previous)
+
+            expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+            expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+          end
+        end
+      end
+
+      context 'when io.stat is unavailable' do
+        it 'omits I/O attributes when missing at both boundaries', :aggregate_failures do
+          File.unlink(File.join(directory, 'io.stat'))
+          previous = Gitlab::Json.generate(collector.snapshot)
+
+          attributes = collector.attributes(previous)
+
+          expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+          expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+        end
+
+        it 'omits I/O attributes when removed before export', :aggregate_failures do
+          previous = Gitlab::Json.generate(collector.snapshot)
+          File.unlink(File.join(directory, 'io.stat'))
+
+          attributes = collector.attributes(previous)
+
+          expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+          expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+        end
+
+        it 'omits I/O attributes when unreadable', :aggregate_failures do
+          io_path = File.join(directory, 'io.stat')
+          allow(File).to receive(:open).and_call_original
+          allow(File).to receive(:open).with(io_path).and_raise(Errno::EACCES)
+
+          attributes = collector.attributes(Gitlab::Json.generate(collector.snapshot))
+
+          expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+          expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+        end
+      end
+
+      context 'when only io.stat is available' do
+        before do
+          %w[cpu.stat memory.current memory.max memory.events].each do |filename|
+            File.unlink(File.join(directory, filename))
+          end
+        end
+
+        it 'reports the cgroup scope and I/O deltas' do
+          previous = Gitlab::Json.generate(collector.snapshot)
+          File.write(File.join(directory, 'io.stat'), "8:0 rbytes=120 wbytes=250\n8:16 rbytes=300 wbytes=50\n")
+
+          expect(collector.attributes(previous)).to eq(
+            "#{prefix}scope" => 'current_cgroup',
+            "#{prefix}source" => 'cgroup_v2',
+            "#{prefix}io_read_bytes" => 20,
+            "#{prefix}io_write_bytes" => 50
+          )
+        end
+      end
+
+      context 'when io.stat is malformed' do
+        where(:malformed) do
+          [
+            ["\n"],
+            ["sda rbytes=1 wbytes=2\n"],
+            ["8: rbytes=1 wbytes=2\n"],
+            ["8:0 rbytes=1\n"],
+            ["8:0 wbytes=2\n"],
+            ["8:0 rbytes=1 rbytes=2 wbytes=3\n"],
+            ["8:0 rbytes=1 wbytes=2\n8:0 rbytes=3 wbytes=4\n"],
+            ["8:0 rbytes=1 wbytes=2 garbage\n"],
+            ["8:0 rbytes=1 wbytes=2 =1\n"],
+            ["8:0 rbytes=1 wbytes=2 foo=\n"],
+            ["8:0 rbytes=-1 wbytes=2\n"],
+            ["8:0 rbytes=abc wbytes=2\n"],
+            ["8:0 rbytes=#{1 << 63} wbytes=0\n"]
+          ]
+        end
+
+        with_them do
+          it 'omits I/O attributes and keeps other measurements', :aggregate_failures do
+            previous = Gitlab::Json.generate(collector.snapshot)
+            File.write(File.join(directory, 'io.stat'), malformed)
+
+            attributes = collector.attributes(previous)
+
+            expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+            expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+          end
+        end
+      end
+
+      context 'when the summed delta exceeds the OTLP integer range' do
+        let(:io_stat) { "8:0 rbytes=0 wbytes=0\n8:16 rbytes=0 wbytes=0\n" }
+
+        where(:end_io_stat) do
+          max_int64 = described_class::MAX_INT64
+          [
+            ["8:0 rbytes=#{max_int64} wbytes=0\n8:16 rbytes=1 wbytes=0\n"],
+            ["8:0 rbytes=0 wbytes=#{max_int64}\n8:16 rbytes=0 wbytes=1\n"]
+          ]
+        end
+
+        with_them do
+          it 'omits I/O attributes and keeps other measurements', :aggregate_failures do
+            previous = Gitlab::Json.generate(collector.snapshot)
+            File.write(File.join(directory, 'io.stat'), end_io_stat)
+
+            attributes = collector.attributes(previous)
+
+            expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+            expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+          end
+        end
+      end
     end
 
     context 'with invalid snapshot data' do
@@ -287,6 +531,39 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
           previous = Gitlab::Json.generate(collector.snapshot.merge(overrides))
 
           expect(collector.attributes(previous)).to include("#{prefix}memory_end_bytes" => 200)
+        end
+      end
+
+      context 'with malformed previous I/O data' do
+        before do
+          File.write(File.join(directory, 'io.stat'), "8:0 rbytes=100 wbytes=200\n")
+        end
+
+        where(:io_override) do
+          [
+            [[]],
+            ['8:0'],
+            [{ '8:0' => 'bad' }],
+            [{ '8:0' => [1] }],
+            [{ '8:0' => [1, 2, 3] }],
+            [{ '8:0' => [1.5, 0] }],
+            [{ '8:0' => ['1', 0] }],
+            [{ '8:0' => [nil, 0] }],
+            [{ '8:0' => [-1, 0] }],
+            [{ '8:0' => [1 << 63, 0] }],
+            [{ 'sda' => [1, 2] }]
+          ]
+        end
+
+        with_them do
+          it 'omits I/O attributes and keeps the valid measurements', :aggregate_failures do
+            previous = Gitlab::Json.generate(collector.snapshot.merge('io' => io_override))
+
+            attributes = collector.attributes(previous)
+
+            expect(attributes).to include("#{prefix}memory_end_bytes" => 200)
+            expect(attributes.keys).not_to include("#{prefix}io_read_bytes", "#{prefix}io_write_bytes")
+          end
         end
       end
     end
@@ -385,6 +662,93 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
 
         it 'records that counter as unavailable instead of failing the snapshot' do
           expect(collector.snapshot).to include(key => value, 'identity' => be_present)
+        end
+      end
+    end
+
+    context 'with an empty io.stat file' do
+      before do
+        File.write(File.join(directory, 'io.stat'), '')
+      end
+
+      it 'records an empty device map as a valid zero-I/O observation' do
+        expect(collector.snapshot).to include('io' => {}, 'identity' => be_present)
+      end
+    end
+
+    context 'with device rows without byte counters' do
+      before do
+        File.write(File.join(directory, 'io.stat'), "8:0 \n8:16 cost.usage=0\n")
+      end
+
+      it 'records both devices with zero byte counters' do
+        expect(collector.snapshot).to include('io' => { '8:0' => [0, 0], '8:16' => [0, 0] })
+      end
+    end
+
+    context 'with block I/O snapshot size limits' do
+      let(:io_stat) { "8:0 rbytes=100 wbytes=200\n8:16 rbytes=300 wbytes=50\n" }
+
+      before do
+        File.write(File.join(directory, 'io.stat'), io_stat)
+      end
+
+      context 'with an io.stat file at the size bound' do
+        # Pad with valid extra fields so the raw file is larger than the serialized cgroup JSON snapshot.
+        let(:io_stat) { "8:0 rbytes=100 wbytes=200 #{Array.new(100) { |i| "extra#{i}=0" }.join(' ')}\n" }
+
+        where(:size_delta, :measured) { [[0, true], [-1, false]] }
+
+        with_them do
+          before do
+            stub_const('OtelSpanResourceUsage::MAX_BYTES', io_stat.bytesize + size_delta)
+          end
+
+          it 'reads only files within the bound while keeping other cgroup measurements', :aggregate_failures do
+            snapshot = collector.snapshot
+
+            expect(snapshot).to include('memory_bytes' => 200)
+            expect(snapshot.key?('io')).to be(measured)
+          end
+        end
+      end
+
+      context 'when I/O data pushes the cgroup snapshot past the size bound' do
+        it 'drops only I/O data and retains CPU and memory measurements', :aggregate_failures do
+          base_size = Gitlab::Json.generate(collector.snapshot.except('io')).bytesize
+          stub_const('OtelSpanResourceUsage::MAX_BYTES', base_size + 5)
+
+          snapshot = collector.snapshot
+
+          expect(snapshot).to include('memory_bytes' => 200)
+          expect(snapshot).not_to have_key('io')
+        end
+      end
+
+      context 'when I/O data pushes the combined snapshot with disk enrichment past the size bound' do
+        let(:disk_snapshot) do
+          {
+            'identity' => [1, 'abcdef0123456789'],
+            'space_total_bytes' => 10_000_000_000,
+            'space_available_bytes' => 5_000_000_000,
+            'inodes_available' => 100_000
+          }
+        end
+
+        let(:disk) { instance_double(OtelSpanDiskUsage, snapshot: disk_snapshot, attributes: {}) }
+
+        it 'drops only I/O data and retains cgroup and disk measurements', :aggregate_failures do
+          full_snapshot = collector.snapshot
+          base_size = Gitlab::Json.generate(full_snapshot.except('io')).bytesize
+          cgroup_with_io_size = Gitlab::Json.generate(full_snapshot.except('disk')).bytesize
+          max_bytes = [base_size, cgroup_with_io_size].max + 5
+          expect(max_bytes).to be < Gitlab::Json.generate(full_snapshot).bytesize
+          stub_const('OtelSpanResourceUsage::MAX_BYTES', max_bytes)
+
+          snapshot = collector.snapshot
+
+          expect(snapshot).to include('memory_bytes' => 200, 'disk' => disk_snapshot)
+          expect(snapshot).not_to have_key('io')
         end
       end
     end
@@ -490,6 +854,16 @@ RSpec.describe OtelSpanResourceUsage, feature_category: :tooling do
 
       it 'returns no snapshot' do
         expect(collector.snapshot).to be_empty
+      end
+
+      context 'with block I/O counters' do
+        before do
+          File.write(File.join(directory, 'io.stat'), "8:0 rbytes=100 wbytes=200\n")
+        end
+
+        it 'still returns no snapshot after dropping the I/O counters' do
+          expect(collector.snapshot).to be_empty
+        end
       end
     end
 

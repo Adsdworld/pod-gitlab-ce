@@ -29,6 +29,7 @@ import {
   TODO_ACTION_TYPE_DUO_WORKFLOW_INPUT_REQUIRED,
   TODO_NOTE_PREVIEW_SAFE_HTML_CONFIG,
   TODO_ACTION_TYPE_TRANSFER_FAILED,
+  TODO_UNMERGEABLE_REASONS,
 } from '../constants';
 import {
   getTransferFailedReason,
@@ -72,8 +73,12 @@ export default {
     },
   },
   computed: {
+    isUnmergeable() {
+      return this.todo.action === TODO_ACTION_TYPE_UNMERGEABLE;
+    },
     noteText() {
-      if (!this.todo.note) {
+      // Unmergeable to-dos show a translated reason instead of the English system note.
+      if (!this.todo.note || this.isUnmergeable) {
         return null;
       }
       return this.todo.note.bodyFirstLineHtml;
@@ -120,11 +125,23 @@ export default {
     authorOnNote() {
       return this.userIsAuthor ? s__('Todos|You') : this.author.name;
     },
+    noteAuthor() {
+      return this.todo.note?.author ?? null;
+    },
+    showCommentAuthor() {
+      return (
+        !this.isHiddenBySaml &&
+        this.userIsAuthor &&
+        this.todo.action === TODO_ACTION_TYPE_MARKED &&
+        Boolean(this.noteAuthor) &&
+        this.noteAuthor.id !== this.todo.author.id
+      );
+    },
     actionSubject() {
       return this.userIsAuthor && !this.isHiddenBySaml ? s__('Todos|yourself') : s__('Todos|you');
     },
     actionName() {
-      if (this.todo.note) {
+      if (this.todo.note && !this.isUnmergeable) {
         return null;
       }
 
@@ -162,8 +179,10 @@ export default {
         name = s__('Todos|created a merge request you can approve');
       }
 
-      if (this.todo.action === TODO_ACTION_TYPE_UNMERGEABLE) {
-        name = s__('Todos|Could not merge');
+      if (this.isUnmergeable) {
+        name =
+          TODO_UNMERGEABLE_REASONS[this.todo.note?.systemNoteMetadata?.action] ??
+          s__('Todos|Could not merge');
       }
 
       if (this.todo.action === TODO_ACTION_TYPE_MERGE_TRAIN_REMOVED) {
@@ -248,19 +267,13 @@ export default {
     },
     transferFailedMessage() {
       return this.transferFailedReason
-        ? this.$options.i18n.transferFailedMessageWithReason
-        : this.$options.i18n.transferFailedMessage;
+        ? s__(
+            'Todos|Failed to transfer %{source} to %{target}: %{reason}. %{retryLinkStart}Try again.%{retryLinkEnd}',
+          )
+        : s__(
+            'Todos|Failed to transfer %{source} to %{target}. %{retryLinkStart}Try again.%{retryLinkEnd}',
+          );
     },
-  },
-  i18n: {
-    removed: s__('Todos|(removed)'),
-    retryTransferError: s__('Todos|Failed to retry transfer. Please try again.'),
-    transferFailedMessage: s__(
-      'Todos|Failed to transfer %{source} to %{target}. %{retryLinkStart}Try again.%{retryLinkEnd}',
-    ),
-    transferFailedMessageWithReason: s__(
-      'Todos|Failed to transfer %{source} to %{target}: %{reason}. %{retryLinkStart}Try again.%{retryLinkEnd}',
-    ),
   },
   methods: {
     async retryTransfer() {
@@ -272,7 +285,7 @@ export default {
         const response = await axios.put(this.transferFailedRetryUrl);
         visitUrl(response?.request?.responseURL || this.transferFailedSourceUrl);
       } catch {
-        createAlert({ message: this.$options.i18n.retryTransferError });
+        createAlert({ message: s__('Todos|Failed to retry transfer. Please try again.') });
       }
     },
   },
@@ -310,7 +323,27 @@ export default {
       />
 
       <div>
-        <div v-if="showAuthorOnNote" class="gl-inline-flex gl-font-bold">
+        <span v-if="showCommentAuthor" data-testid="todo-comment-author-content">
+          <gl-sprintf
+            :message="
+              s__(
+                'Todos|%{linkStart}You%{linkEnd} added a to-do item for a comment by %{noteAuthor}:',
+              )
+            "
+          >
+            <template #link="{ content }">
+              <gl-link :href="author.webPath" class="gl-font-bold !gl-text-default">{{
+                content
+              }}</gl-link>
+            </template>
+            <template #noteAuthor>
+              <gl-link :href="noteAuthor.webPath" class="gl-font-bold !gl-text-default">{{
+                noteAuthor.name
+              }}</gl-link>
+            </template>
+          </gl-sprintf>
+        </span>
+        <div v-else-if="showAuthorOnNote" class="gl-inline-flex gl-font-bold">
           <gl-link
             v-if="author"
             :href="author.webPath"
@@ -318,7 +351,7 @@ export default {
             data-testid="todo-author-name-content"
             >{{ authorOnNote }}</gl-link
           >
-          <span v-else>{{ $options.i18n.removed }}</span>
+          <span v-else>{{ s__('Todos|(removed)') }}</span>
           <span v-if="todo.note">:</span>
         </div>
         <template v-if="isTransferFailedAction">

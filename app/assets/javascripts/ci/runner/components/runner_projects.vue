@@ -134,7 +134,7 @@ export default {
         <runner-assigned-item
           v-for="project in projects.items"
           :key="project.id"
-          :href="project.webUrl"
+          :href="project.webPath"
           :name="project.name"
           :full-name="project.nameWithNamespace"
           :avatar-url="project.avatarUrl"

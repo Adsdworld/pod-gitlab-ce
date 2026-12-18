@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { GlBreakpointInstance, breakpoints } from '@gitlab/ui/src/utils'; // eslint-disable-line no-restricted-syntax -- GlBreakpointInstance is used intentionally here. In this case we must obtain viewport breakpoints
 import { GlNavItem, GlModalDirective, GlTooltipDirective, GlToastMixin } from '@gitlab/ui';
 import { Portal } from 'portal-vue';
@@ -26,6 +27,7 @@ import {
 import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import dismissUserCalloutMutation from '~/graphql_shared/mutations/dismiss_user_callout.mutation.graphql';
 import {
+  PANELS_WITH_FOOTER_SETTINGS_DISCLOSURE,
   PANEL_TYPES,
   PANELS_WITH_PINS,
   PANELS_WITH_HIDEABLE_UNPINNED_ITEMS,
@@ -44,11 +46,31 @@ import { SIDEBAR_TRANSITION_DURATION } from '../super_sidebar_collapsed_state_ma
 import NavItem from './nav_item.vue';
 import PinnedSection from './pinned_section.vue';
 import MenuSection from './menu_section.vue';
-import FeatureLibraryModal from './feature_library/feature_library_modal.vue';
 import { MODAL_ID, SHIMMER_CALLOUT_FEATURE_NAME } from './feature_library/constants';
-import TailoredNavigationOnboardingPopover from './tailored_navigation_onboarding_popover/tailored_navigation_onboarding_popover.vue';
 
 const TAILORED_NAV_ONBOARDING_CALLOUT = 'tailored_navigation_onboarding';
+
+const FeatureLibraryModal = defineAsyncComponent({
+  loader: () =>
+    import(
+      /* webpackChunkName: 'feature_library_modal' */ './feature_library/feature_library_modal.vue'
+    ),
+  onError(error, _retry, fail) {
+    Sentry.captureException(error, { tags: { feature_category: 'navigation' } });
+    fail();
+  },
+});
+
+const TailoredNavigationOnboardingPopover = defineAsyncComponent({
+  loader: () =>
+    import(
+      /* webpackChunkName: 'tailored_navigation_onboarding_popover' */ './tailored_navigation_onboarding_popover/tailored_navigation_onboarding_popover.vue'
+    ),
+  onError(error, _retry, fail) {
+    Sentry.captureException(error, { tags: { feature_category: 'navigation' } });
+    fail();
+  },
+});
 
 export default {
   name: 'SidebarMenu',
@@ -71,9 +93,6 @@ export default {
   featureLibraryTriggerId: FEATURE_LIBRARY_TRIGGER_ID,
   i18n: {
     browseMoreFeatures: __('Browse all features'),
-    pinAdded: s__('Navigation|%{title} added to pinned items'),
-    pinRemoved: s__('Navigation|%{title} removed from pinned items'),
-    emptyPinsHint: s__('Navigation|Pin frequently used features for quick access.'),
   },
   inject: {
     currentPath: {},
@@ -117,12 +136,6 @@ export default {
       required: false,
       default: false,
     },
-    // Whether SuperSidebar portals the settings disclosure into the context header.
-    settingsInHeader: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
     showTailoredNavigationOnboarding: {
       type: Boolean,
       required: false,
@@ -142,6 +155,7 @@ export default {
 
     return {
       showFlyoutMenus: false,
+      featureLibraryModalReady: false,
       // Lags canShowOnboarding by the sidebar's expand transition, so the
       // popover positions against the settled ellipsis, not a half-open sidebar.
       onboardingVisible: false,
@@ -172,8 +186,9 @@ export default {
       pinsExpanded: getCookie(SIDEBAR_PINS_EXPANDED_COOKIE) !== 'false' || wasPinnedNav,
 
       // Sections holding a pinned current page, collapsed while the pinned
-      // section shows that page. Only updated on load and when the pinned
-      // section is toggled, so pinning at runtime doesn't collapse a section
+      // section shows that page. Only updated on load, when the pinned section
+      // is toggled, and when a client-side route change moves the current page
+      // to another section, so pinning at runtime doesn't collapse a section
       // the user is interacting with.
       pinCollapsedSectionIds: [],
     };
@@ -261,15 +276,20 @@ export default {
       return !this.showUnpinnedItems || this.pinsExpanded;
     },
 
-    // Returns a flat list of all items that are in sections, but not the sections.
-    // Only items from sections (item.items) can be pinned.
-    flatPinnableItems() {
-      return this.nonStaticItems.flatMap((item) => item.items).filter(Boolean);
+    // Flat list of the items in sections, which are the only pinnable ones.
+    // Under the flag settings are left out, but saved settings pins stay in
+    // changedPinnedItemIds, which is what updatePins saves.
+    pinnableItems() {
+      const sections = this.showUnpinnedItems
+        ? this.nonStaticItems
+        : this.nonStaticItems.filter((section) => !this.isSettingsSection(section));
+
+      return sections.flatMap((section) => section.items).filter(Boolean);
     },
 
     pinnedItems() {
       return this.changedPinnedItemIds.ids
-        .map((id) => this.flatPinnableItems.find((item) => item.id === id))
+        .map((id) => this.pinnableItems.find((item) => item.id === id))
         .filter(Boolean);
     },
     // Pinned items grouped under their parent category, in nonStaticItems order.
@@ -346,6 +366,9 @@ export default {
 
       return !this.canShowOnboarding || this.onboardingOnCatalogStep;
     },
+    activeSectionId() {
+      return this.nonStaticItems.find((section) => section.is_active)?.id;
+    },
     sectionsToRender() {
       if (!this.showUnpinnedItems && !this.showOldCategories) {
         return this.nonStaticItems.filter((item) => item.id === SETTINGS_MENU_ITEM_ID);
@@ -378,14 +401,6 @@ export default {
             !isNavItemHidden(item),
         );
     },
-    // Pin context passed to the portalled settings disclosure.
-    settingsPinContext() {
-      return {
-        pinnedItemIds: this.changedPinnedItemIds,
-        panelSupportsPins: this.supportsPins,
-        panelType: this.panelType,
-      };
-    },
   },
   watch: {
     canShowOnboarding: {
@@ -403,6 +418,11 @@ export default {
         }, SIDEBAR_TRANSITION_DURATION);
       },
     },
+    // Runs before the section's own is_active watcher, so a section whose
+    // current page is pinned stays collapsed instead of listing it twice.
+    activeSectionId() {
+      this.pinCollapsedSectionIds = this.sectionIdsToCollapse();
+    },
   },
   created() {
     this.pinCollapsedSectionIds = this.sectionIdsToCollapse();
@@ -415,7 +435,7 @@ export default {
       Mousetrap.bind(keysFor(OPEN_FEATURE_LIBRARY), this.openFeatureLibrary);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.decideFlyoutState);
     clearTimeout(this.onboardingVisibleTimer);
     this.stopObservingCatalogTrigger();
@@ -423,6 +443,16 @@ export default {
     if (this.showFeatureLibrary) {
       Mousetrap.unbind(keysFor(OPEN_FEATURE_LIBRARY));
     }
+  },
+  errorCaptured(_error, vm) {
+    if (vm?.$?.type === FeatureLibraryModal) {
+      this.featureLibraryModalReady = false;
+      return false;
+    }
+    if (vm?.$?.type === TailoredNavigationOnboardingPopover) {
+      return false;
+    }
+    return true;
   },
   methods: {
     async dismissShimmerCallout() {
@@ -449,6 +479,8 @@ export default {
       return false;
     },
     onFeatureLibraryTriggerClick() {
+      this.featureLibraryModalReady = true;
+
       // The popover sits above modals, so it would otherwise cover the catalog. Only
       // when it's on screen, though: don't dismiss a tour the user never saw.
       if (this.onboardingVisible) this.closeOnboarding();
@@ -505,7 +537,7 @@ export default {
       this.changedPinnedItemIds.ids.push(itemId);
       this.expandGroupFormedBy(itemId);
       this.$toast.show(
-        sprintf(this.$options.i18n.pinAdded, {
+        sprintf(s__('Navigation|%{title} added to pinned items'), {
           title: itemTitle,
         }),
       );
@@ -529,7 +561,7 @@ export default {
     destroyPin(itemId, itemTitle, source = {}) {
       this.changedPinnedItemIds.ids = this.changedPinnedItemIds.ids.filter((id) => id !== itemId);
       this.$toast.show(
-        sprintf(this.$options.i18n.pinRemoved, {
+        sprintf(s__('Navigation|%{title} removed from pinned items'), {
           title: itemTitle,
         }),
       );
@@ -622,11 +654,17 @@ export default {
     isSettingsSection(navItem) {
       return navItem.id === SETTINGS_MENU_ITEM_ID;
     },
-    // Derive from showUnpinnedItems (not the raw flag) so the organization
-    // panel, which is exempt from unpinned-hiding, keeps its in-place section.
-    // Settings moves to the top disclosure in every mode the flag applies to,
+    // Mapped panels keep all their categories, so they check the flag directly.
+    // Others derive from showUnpinnedItems so the organization panel, exempt
+    // from unpinned-hiding, keeps its in-place section. Either way settings
+    // moves to the footer disclosure in every mode the flag applies to,
     // including the Full mode fallback.
     settingsAsDisclosure(navItem) {
+      const footerSettingsId = PANELS_WITH_FOOTER_SETTINGS_DISCLOSURE[this.panelType];
+      if (footerSettingsId) {
+        return this.glFeatures.hideUnpinnedSidebarItems && navItem.id === footerSettingsId;
+      }
+
       return !this.showUnpinnedItems && this.isSettingsSection(navItem);
     },
     decideFlyoutState() {
@@ -649,6 +687,9 @@ export default {
     // so a pinned-nav click doesn't clobber other groups' collapse state.
     groupWasPinnedNav(group) {
       return this.wasPinnedNav && group.items.some((item) => item.is_active);
+    },
+    groupHasGapBelow(index) {
+      return !this.isIconOnly && index < this.autoGroupedPins.length - 1;
     },
   },
 };
@@ -719,8 +760,8 @@ export default {
           :has-flyout="showFlyoutMenus"
           :was-pinned-nav="groupWasPinnedNav(group)"
           :async-count="asyncCount"
+          :gap-below="groupHasGapBelow(index)"
           :class="{
-            'gl-mt-3': !isIconOnly && index > 0,
             'gl-mt-2': !isIconOnly && index === 0,
             'gl-mb-2': !isIconOnly && index === autoGroupedPins.length - 1,
           }"
@@ -753,14 +794,14 @@ export default {
       :data-testid="showEmptyPinsHint ? 'empty-pins-hint' : null"
     >
       <p v-if="showEmptyPinsHint" class="gl-mb-2 gl-px-3 gl-pt-1 gl-text-sm gl-text-subtle">
-        {{ $options.i18n.emptyPinsHint }}
+        {{ s__('Navigation|Pin frequently used features for quick access.') }}
       </p>
       <gl-nav-item
         v-if="showFeatureLibrary"
         :id="$options.featureLibraryTriggerId"
         ref="featureLibraryTrigger"
         v-gl-modal="$options.modalId"
-        v-gl-tooltip.right.viewport="isIconOnly ? $options.i18n.browseMoreFeatures : ''"
+        v-gl-tooltip.right="isIconOnly ? $options.i18n.browseMoreFeatures : ''"
         :aria-label="$options.i18n.browseMoreFeatures"
         class="super-sidebar-feature-library-trigger"
         :class="{ 'feature-library-shimmer': showShimmer }"
@@ -790,7 +831,7 @@ export default {
       </ul>
     </template>
     <feature-library-modal
-      v-if="showFeatureLibrary"
+      v-if="showFeatureLibrary && featureLibraryModalReady"
       :supports-pins="supportsPins"
       :sections="nonStaticItems"
       :current-pinned-ids="changedPinnedItemIds.ids"
@@ -831,11 +872,8 @@ export default {
             :item="item"
             :separated="item.separated"
             :async-count="asyncCount"
-            :pin-context="settingsPinContext"
-            :icon-only-toggle="settingsInHeader"
+            :panel-type="panelType"
             disclosure
-            @pin-add="createPin"
-            @pin-remove="destroyPin"
           />
         </portal>
         <menu-section

@@ -4,6 +4,14 @@ database: main
 replication_targets:
 - name: clickhouse_main
   target: siphon_project_group_links
+  consistency_checks:
+    - identifier: project_group_links
+      columns:
+        - group_access
+        - group_id
+        - id
+        - member_role_id
+        - project_id
   dedup_by:
   - id
   dedup_by_columns_lookup_table: siphon_project_group_links_pg_pkey_ordered

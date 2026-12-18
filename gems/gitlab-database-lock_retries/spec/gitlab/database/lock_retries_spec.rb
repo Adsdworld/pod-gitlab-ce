@@ -2,7 +2,7 @@
 
 RSpec.describe Gitlab::Database::LockRetries do
   it "has a version number" do
-    expect(Gitlab::Database::LockRetries::VERSION).not_to be nil
+    expect(Gitlab::Database::LockRetries::VERSION).not_to be_nil
   end
 
   it "can use database" do

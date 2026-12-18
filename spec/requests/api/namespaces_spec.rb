@@ -202,6 +202,35 @@ RSpec.describe API::Namespaces, :aggregate_failures, feature_category: :groups_a
         end
       end
     end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespaces_api do
+      let(:current_user) { user }
+      let_it_be(:other_user) { create(:user) }
+
+      def request
+        get api(path, user)
+      end
+
+      def request_with_second_scope
+        get api(path, other_user)
+      end
+    end
+
+    context 'when the namespace_topic_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_topic_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api(path, user)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespaces_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
   end
 
   describe 'GET /namespaces/:id' do
@@ -367,6 +396,35 @@ RSpec.describe API::Namespaces, :aggregate_failures, feature_category: :groups_a
 
       context 'when requested namespace is owned by user' do
         it_behaves_like 'namespace reader'
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_api do
+      let(:current_user) { user }
+      let_it_be(:other_user) { create(:user) }
+
+      def request
+        get api("#{path}/#{user.namespace.id}", user)
+      end
+
+      def request_with_second_scope
+        get api("#{path}/#{other_user.namespace.id}", other_user)
+      end
+    end
+
+    context 'when the namespace_topic_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_topic_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("#{path}/#{user.namespace.id}", user)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespace_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
       end
     end
   end

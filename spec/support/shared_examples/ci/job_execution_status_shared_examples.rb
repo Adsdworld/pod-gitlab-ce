@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.shared_examples 'job_execution_status field' do |resource_type|
+RSpec.shared_examples 'job_execution_status field' do |resource_type, status_helper|
   let(:entity_key) { :"#{resource_type}_entity" }
 
   describe 'for job_execution_status field' do
@@ -33,8 +33,8 @@ RSpec.shared_examples 'job_execution_status field' do |resource_type|
     context "when #{resource_type} does not exist" do
       let(resource_type) { nil }
 
-      it 'returns nil and does not call lazy_job_execution_status' do
-        expect(entity).not_to receive(:lazy_job_execution_status)
+      it "returns nil and does not call #{status_helper}" do
+        expect(entity).not_to receive(status_helper)
         expect(send(entity_key)).to be_nil
       end
     end

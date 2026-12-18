@@ -19,7 +19,7 @@ module Projects
           flash_update_warnings(result)
           redirect_to project_settings_merge_requests_path(@project)
         else
-          flash[:alert] = result[:message]
+          flash.now[:alert] = update_failure_alert(result)
           @project.reset
           render 'show'
         end
@@ -61,7 +61,7 @@ module Projects
           :mr_default_title_template
         ]
 
-        attrs + [project_setting_attributes: project_setting_attributes]
+        attrs + [{ project_setting_attributes: project_setting_attributes }]
       end
     end
   end

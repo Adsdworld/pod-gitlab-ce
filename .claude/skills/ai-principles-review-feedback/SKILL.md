@@ -1,7 +1,7 @@
 ---
 name: ai-principles-review-feedback
 description: Act on automated review feedback left on the weekly AI principles distillation sync merge requests. Use when asked to address, respond to, or work through Duo review comments on `docs-sync/principles-*` branches, or on merge requests titled "Update AI development principles from SSOT". Classifies each finding, verifies it against the SSOT documentation, applies fixes on the sync branch, drafts replies, escalates distiller defects, and marks the Draft MR ready once Duo's review of the latest revision is clean.
-allowed-tools: Bash(git show:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(glab mr:*), Bash(glab api:*), Bash(jq:*), Bash(scripts/lint-ai-principles-manifest.sh), Bash(scripts/lint-duo-review-instructions.sh), Bash(python3:*), Read, Grep, Glob
+allowed-tools: Bash(git show:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(glab mr:*), Bash(glab api:*), Bash(jq:*), Bash(scripts/lint-ai-principles-manifest.sh), Bash(scripts/lint-duo-review-instructions.sh), Bash(env WARN_STALE=1 scripts/lint-duo-review-instructions.sh), Bash(env RUBY_RUN=ruby scripts/lint-ai-principles-manifest.sh), Bash(env RUBY_RUN=ruby WARN_STALE=1 scripts/lint-duo-review-instructions.sh), Bash(env RUBY_RUN=ruby scripts/lint-duo-review-instructions.sh), Bash(python3:*), Read, Grep, Glob
 ---
 
 # Acting on review feedback on principles sync MRs
@@ -176,10 +176,23 @@ place, say so before pushing and let the user decide.
 
 **Run both guards** before declaring the work done:
 
+Use `env` to set variables in these commands. Some agent shells reject a bare leading `VAR=value` assignment.
+
 ```bash
 scripts/lint-ai-principles-manifest.sh
-WARN_STALE=1 scripts/lint-duo-review-instructions.sh
+env WARN_STALE=1 scripts/lint-duo-review-instructions.sh
 ```
+
+If Bundler reports missing GitLab gems, run both guards with standalone Ruby.
+This mode needs the `rainbow` gem installed for the Ruby on your `PATH`, not the GitLab bundle.
+
+```bash
+env RUBY_RUN=ruby scripts/lint-ai-principles-manifest.sh
+env RUBY_RUN=ruby WARN_STALE=1 scripts/lint-duo-review-instructions.sh
+```
+
+Omit `WARN_STALE=1` in either mode for changes covered by the strict Duo fence guard.
+See `ai-duo-review-instructions-owned-patterns` in `.gitlab/ci/rules.gitlab-ci.yml`.
 
 **Then add a reply for every addressed thread.** State what changed and link the
 fix commit, or explain why the finding was not actioned. Include every finding
@@ -190,6 +203,13 @@ With explicit reply authorization, save pending replies. Otherwise draft them
 locally, present them in chat, and request approval. Report which replies are
 pending, published, or awaiting approval. Do not resolve threads without explicit
 approval; leave a thread open when a human reviewer still needs to answer it.
+
+Publishing a reply that mentions `@GitLabDuo` can start a new review session.
+If the MR needs a fresh review, push any fixes first and get explicit approval
+to trigger the review by mention. Include the mention in at most one reply per
+MR per batch. Reply to the other threads without tagging Duo. If a review of
+the current head is already running or complete, or you don't have approval to
+trigger one, omit the mention from all replies.
 
 Saving and publishing pending replies are separate **write actions**, each
 requiring explicit user approval. Use these commands after obtaining it:
@@ -206,23 +226,70 @@ glab mr note draft publish <mr-iid> --yes
 ```
 
 Publication affects every pending reply by the current user on that MR, including
-drafts from other work. If approval does not cover all of them, do not publish the
-batch. After publication, verify the replies appear in the original discussions.
+drafts from other work. Publish only if approval covers every reply and the
+batch contains no more than one Duo mention. After publication, verify the
+replies appear in the original discussions.
 
-## 6. Re-request Duo review and mark ready
+## 6. Verify Duo review and mark ready
 
-Duo must review the current head SHA. Re-request its review after pushing
-fixes, or whenever the lookup below cannot verify the head: the sync's own
-review session belongs to the service account and is not visible to you.
+Take every merge request from step 1 through this step, including those with
+no findings or no fixes. A clean MR is still Draft and still needs to be marked
+ready.
+
+Duo must review the current head SHA. The sync's own review session belongs to
+the service account and is not visible to you, so for an MR you did not push
+to, use Duo's notes to verify the initial review: a
+"finished my review" note created after the head's diff version, with no
+failure note after it, satisfies the session gate below. Duo posts that note
+only for a review with no findings; a review with findings ends in a free-form
+summary. If this check does not confirm a review, or you pushed fixes, verify
+whether a new session already covers the current head before requesting one.
+
+Set `iid` to the MR IID and look up the newest review session. To check whether
+it covers the current head, compare its start time with the creation time of
+the MR diff version, rather than the commit timestamp. Rerun this lookup for
+every check below:
 
 ```bash
-iid=<mr-iid>
-bot=$(glab api 'users?username=GitLabDuo' | jq '.[0].id')
+set -o pipefail
+head=$(glab mr view "$iid" -F json | jq -r .sha)
+version_at=$(glab api "projects/:id/merge_requests/$iid/versions" |
+  jq -r --arg sha "$head" 'map(select(.head_commit_sha == $sha))[0].created_at')
+glab api graphql -f query='query($iid: String!) { duoWorkflowWorkflows(projectPath: "gitlab-org/gitlab", mergeRequestIid: $iid, type: "code_review/v1", first: 1, sort: CREATED_DESC) { nodes { createdAt status lastExecutorLogsUrl webUrl } } }' -f iid="$iid" |
+  jq --arg since "$version_at" '
+    def ts: sub("\\.[0-9]+"; "") | fromdate;
+    if (.errors | length) > 0 or .data.duoWorkflowWorkflows.nodes == null or $since == "null" or $since == ""
+    then error("Unable to verify review sessions or the current diff version")
+    else .data.duoWorkflowWorkflows.nodes[0] // empty end
+    | {createdAt, status, webUrl, covers_head: ((.createdAt | ts) >= ($since | ts)),
+       job: (.lastExecutorLogsUrl // "" | split("/") | last)}'
 ```
 
-Re-request its review (write action; needs approval):
+**Check for a session before requesting one.** If you published a mention, give
+it a few minutes to start a session. Check the MR activity for a review-start
+note after publication. Match its session URL to the lookup and check for
+`covers_head: true`. If the note shows a start but you can't verify the session,
+report that uncertainty rather than triggering another review. A failed lookup
+doesn't establish that no session started.
+
+Reuse a current-head session that is running or has finished. If the session is
+still `CREATED` or `RUNNING`, confirm its CI job is `pending` or `running`:
 
 ```bash
+glab api "projects/:id/jobs/<job>" | jq -r .status
+```
+
+Check the job, not only the session: the session can stay `CREATED` while the
+job runs. If a current-head session failed or its job is missing, failed, or
+canceled after a few minutes, report it with the session URL and retry at most
+once with explicit approval.
+
+**Request a review explicitly only if no current-head session started**, or
+when making the approved retry above. Re-requesting is a write action and
+requires explicit approval:
+
+```bash
+bot=$(glab api 'users?username=GitLabDuo' | jq '.[0].id')
 glab api graphql -f query='mutation($projectPath: ID!, $iid: String!, $userId: UserID!) { mergeRequestReviewerRereview(input: {projectPath: $projectPath, iid: $iid, userId: $userId}) { errors } }' -f projectPath=gitlab-org/gitlab -f iid="$iid" -f userId="gid://gitlab/User/$bot"
 ```
 
@@ -234,37 +301,11 @@ reviewer instead, which starts the review (write action; needs approval):
 glab mr update "$iid" --reviewer +GitLabDuo
 ```
 
-Look up the newest review session. Commit timestamps are not push times, so
-`covers_head` compares the session's start with the server-side creation of
-the head's diff version. Rerun this lookup for every check below:
-
-```bash
-head=$(glab mr view "$iid" -F json | jq -r .sha)
-version_at=$(glab api "projects/:id/merge_requests/$iid/versions" |
-  jq -r --arg sha "$head" 'map(select(.head_commit_sha == $sha))[0].created_at')
-glab api graphql -f query='query { duoWorkflowWorkflows(projectPath: "gitlab-org/gitlab", type: "code_review/v1", first: 20, sort: CREATED_DESC) { nodes { createdAt status resourceIid lastExecutorLogsUrl webUrl } } }' |
-  jq --argjson iid "$iid" --arg since "$version_at" '
-    def ts: sub("\\.[0-9]+"; "") | fromdate;
-    [.data.duoWorkflowWorkflows.nodes[] | select(.resourceIid == $iid)][0] // empty
-    | {createdAt, status, webUrl, covers_head: ((.createdAt | ts) >= ($since | ts)),
-       job: (.lastExecutorLogsUrl // "" | split("/") | last)}'
-```
-
-**Confirm Duo is reviewing before you wait.** Within a few minutes of the
-request, the lookup must return a session created after it (empty output
-means none exists yet), and that session's CI job must be `pending` or
-`running`:
-
-```bash
-glab api "projects/:id/jobs/<job>" | jq -r .status
-```
-
-Check the job, not only the session: the session can stay `CREATED` while the
-job runs. If no new session appears, or its job is missing, failed, or
-canceled, Duo is not reviewing. Do not wait on it: report this to the user
-with the session URL, and re-request at most once more with approval.
-
-Then wait until the session status leaves `CREATED` and `RUNNING`.
+After an explicit request, use the same checks to verify that a current-head
+session starts within a few minutes and that its CI job is active or the
+session has already finished. If no session starts, report it and retry at
+most once with explicit approval. For an active session, wait until its status
+leaves `CREATED` and `RUNNING`.
 
 **The MR can leave Draft** only when all four hold:
 
@@ -289,6 +330,10 @@ glab mr update "$iid" --ready
 
 Otherwise leave it Draft. A failed, still-running, or stale review is not
 grounds for marking ready.
+
+Before reporting the work done, re-read the `draft` field of every merge
+request from step 1 and list any still in Draft with the gate that blocks it.
+Do not report draft state from memory or from the MR title.
 
 ## 7. Escalate distiller defects
 

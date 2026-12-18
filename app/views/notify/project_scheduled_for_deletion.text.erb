@@ -1,6 +1,7 @@
 <%= _('Hi %{username}!') % { username: sanitize_name(@user.name) } %>
 
-<%= _('Your project %{project_name} has been marked for deletion and will be removed in %{days}.') % { project_name: @project.full_name, days: pluralize((@deletion_due_in_days / 1.day).to_i, _('day')) } %>
+<% days = (@deletion_due_in_days / 1.day).to_i %>
+<%= n_('Your project %{project_name} has been marked for deletion and will be removed in %{count} day.', 'Your project %{project_name} has been marked for deletion and will be removed in %{count} days.', days) % { project_name: @project.full_name, count: days } %>
 
 <%= _('View your project: %{project_url}') % { project_url: project_url(@project) } %>
 

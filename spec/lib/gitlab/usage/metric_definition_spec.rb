@@ -587,6 +587,7 @@ RSpec.describe Gitlab::Usage::MetricDefinition, feature_category: :service_ping 
     let(:metric1) { Dir.mktmpdir('metric1') }
     let(:metric2) { Dir.mktmpdir('metric2') }
     let(:definitions) { {} }
+    let(:other_yaml_content) { attributes.merge(key_path: 'other').deep_stringify_keys.to_yaml }
 
     before do
       allow(described_class).to receive(:paths).and_return(
@@ -621,6 +622,25 @@ RSpec.describe Gitlab::Usage::MetricDefinition, feature_category: :service_ping 
       expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).with(instance_of(Gitlab::Usage::MetricDefinition::InvalidError))
 
       subject
+    end
+
+    it 'retains frozen attributes that share the strings repeated between definitions' do
+      write_metric(metric1, path, yaml_content)
+      write_metric(metric2, File.join('metrics', 'other.yml'), other_yaml_content)
+
+      uuid, other = subject.values_at('uuid', 'other')
+
+      expect(uuid.to_h).to be_frozen
+      expect(uuid.to_h[:tiers]).to be_frozen
+      expect(uuid.to_h[:description]).to be_frozen
+      expect(uuid.to_h[:status]).to equal(other.to_h[:status])
+      expect(uuid.to_h[:tiers].last).to equal(other.to_h[:tiers].last)
+    end
+
+    it 'loads the same attributes as a plain parse with symbolized keys' do
+      write_metric(metric1, path, yaml_content)
+
+      expect(subject['uuid'].to_h).to eq(YAML.safe_load(yaml_content).deep_symbolize_keys)
     end
 
     context "with array time_frame definitions" do
@@ -694,6 +714,12 @@ RSpec.describe Gitlab::Usage::MetricDefinition, feature_category: :service_ping 
 
     it 'returns a YAML with both metrics in a sequence' do
       is_expected.to eq([attributes, other_attributes].map(&:deep_stringify_keys).to_yaml)
+    end
+
+    it 'does not add file_path to the definitions it dumps' do
+      described_class.dump_metrics_yaml(include_paths: true)
+
+      expect(described_class.definitions.values.map(&:to_h)).to all(exclude(:file_path))
     end
 
     context "with true include_paths" do

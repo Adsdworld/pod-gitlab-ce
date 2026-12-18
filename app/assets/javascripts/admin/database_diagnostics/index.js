@@ -15,7 +15,13 @@ export const initDatabaseDiagnosticsApp = () => {
 
   if (!el) return false;
 
-  const { runCollationCheckUrl, collationCheckResultsUrl, databaseInformation } = el.dataset;
+  const {
+    runCollationCheckUrl,
+    collationCheckResultsUrl,
+    runLfkBacklogCheckUrl,
+    lfkBacklogCheckResultsUrl,
+    databaseInformation,
+  } = el.dataset;
 
   return initVueApp({
     el,
@@ -23,6 +29,8 @@ export const initDatabaseDiagnosticsApp = () => {
     provide: {
       runCollationCheckUrl,
       collationCheckResultsUrl,
+      runLfkBacklogCheckUrl,
+      lfkBacklogCheckResultsUrl,
       databaseInformation: parseDatabases(databaseInformation),
     },
     component: CombinedDiagnostics,
@@ -34,13 +42,7 @@ export const initDatabasePreUpgradeChecksApp = () => {
 
   if (!el) return false;
 
-  const {
-    runSchemaCheckUrl,
-    schemaCheckResultsUrl,
-    runLfkBacklogCheckUrl,
-    lfkBacklogCheckResultsUrl,
-    searchPathInformation,
-  } = el.dataset;
+  const { runSchemaCheckUrl, schemaCheckResultsUrl, searchPathInformation } = el.dataset;
 
   return initVueApp({
     el,
@@ -48,8 +50,6 @@ export const initDatabasePreUpgradeChecksApp = () => {
     provide: {
       runSchemaCheckUrl,
       schemaCheckResultsUrl,
-      runLfkBacklogCheckUrl,
-      lfkBacklogCheckResultsUrl,
       searchPathInformation: parseDatabases(searchPathInformation),
     },
     component: PreUpgradeChecks,

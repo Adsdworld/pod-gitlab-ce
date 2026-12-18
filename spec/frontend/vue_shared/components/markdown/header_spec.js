@@ -117,9 +117,14 @@ describe('Markdown field header component', () => {
     });
   });
 
-  it('does not render find and replace button when feature flag is turned off', () => {
-    createWrapper({ provide: { glFeatures: { findAndReplace: false } } });
-    expect(findToolbarButtons().wrappers[16]).toBeUndefined();
+  describe('when feature flag is turned off', () => {
+    beforeEach(() => {
+      createWrapper({ provide: { glFeatures: { findAndReplace: false } } });
+    });
+
+    it('does not render find and replace button', () => {
+      expect(findToolbarButtons().wrappers[16]).toBeUndefined();
+    });
   });
 
   it('attach file button should have data-button-type attribute', () => {
@@ -130,14 +135,18 @@ describe('Markdown field header component', () => {
     expect(attachButton.attributes('data-button-type')).toBe('attach-file');
   });
 
-  it('hides markdown preview when previewMarkdown is false', () => {
+  it('renders the preview toggle with the preview label by default', () => {
     expect(findPreviewToggle().text()).toBe('Preview');
   });
 
-  it('shows markdown preview when previewMarkdown is true', () => {
-    createWrapper({ props: { previewMarkdown: true } });
+  describe('when previewMarkdown is true', () => {
+    beforeEach(() => {
+      createWrapper({ props: { previewMarkdown: true } });
+    });
 
-    expect(findPreviewToggle().text()).toBe('Continue editing');
+    it('renders the preview toggle with the continue editing label', () => {
+      expect(findPreviewToggle().text()).toBe('Continue editing');
+    });
   });
 
   it('hides toolbar in preview mode', () => {
@@ -153,36 +162,50 @@ describe('Markdown field header component', () => {
     expect(findDividers()).toHaveLength(0);
   });
 
-  it('emits toggle markdown event when clicking preview toggle', async () => {
-    findPreviewToggle().vm.$emit('click', true);
+  describe('when clicking preview toggle', () => {
+    beforeEach(async () => {
+      findPreviewToggle().vm.$emit('click', true);
 
-    await nextTick();
-    expect(wrapper.emitted('show-preview')).toHaveLength(1);
+      await nextTick();
+    });
 
-    findPreviewToggle().vm.$emit('click', false);
+    it('emits toggle markdown event', async () => {
+      expect(wrapper.emitted('show-preview')).toHaveLength(1);
 
-    await nextTick();
-    expect(wrapper.emitted('show-preview')).toHaveLength(2);
+      findPreviewToggle().vm.$emit('click', false);
+
+      await nextTick();
+      expect(wrapper.emitted('show-preview')).toHaveLength(2);
+    });
   });
 
-  it('emits `hide-preview` when clicking preview toggle in preview mode', async () => {
-    createWrapper({ props: { previewMarkdown: true } });
+  describe('when clicking preview toggle in preview mode', () => {
+    beforeEach(async () => {
+      createWrapper({ props: { previewMarkdown: true } });
 
-    findPreviewToggle().vm.$emit('click');
+      findPreviewToggle().vm.$emit('click');
 
-    await nextTick();
-    expect(wrapper.emitted('hide-preview')).toHaveLength(1);
+      await nextTick();
+    });
+
+    it('emits `hide-preview`', () => {
+      expect(wrapper.emitted('hide-preview')).toHaveLength(1);
+    });
   });
 
-  it('does not emit toggle markdown event when triggered from another form', () => {
-    const form = document.createElement('form');
-    form.innerHTML =
-      '<div class="js-vue-markdown-field"><textarea class="markdown-area"></textarea></div>';
+  describe('when triggered from another form', () => {
+    beforeEach(() => {
+      const form = document.createElement('form');
+      form.innerHTML =
+        '<div class="js-vue-markdown-field"><textarea class="markdown-area"></textarea></div>';
 
-    document.dispatchEvent(new CustomEvent(MARKDOWN_EVENT_SHOW, { detail: { form } }));
+      document.dispatchEvent(new CustomEvent(MARKDOWN_EVENT_SHOW, { detail: { form } }));
+    });
 
-    expect(wrapper.emitted('show-preview')).toBeUndefined();
-    expect(wrapper.emitted('hide-preview')).toBeUndefined();
+    it('does not emit toggle markdown event', () => {
+      expect(wrapper.emitted('show-preview')).toBeUndefined();
+      expect(wrapper.emitted('hide-preview')).toBeUndefined();
+    });
   });
 
   describe('markdown table button', () => {
@@ -279,14 +302,20 @@ describe('Markdown field header component', () => {
       expect(titleTextarea.value).toBe('My Title');
     });
 
-    it('focuses the content textarea when "Skip to input" is clicked', async () => {
-      const skipButton = wrapper.findByTestId('skip-to-input');
-      const focusSpy = jest.spyOn(contentTextarea, 'focus');
+    describe('when "Skip to input" is clicked', () => {
+      let focusSpy;
 
-      await skipButton.trigger('click');
+      beforeEach(async () => {
+        const skipButton = wrapper.findByTestId('skip-to-input');
+        focusSpy = jest.spyOn(contentTextarea, 'focus');
 
-      expect(focusSpy).toHaveBeenCalled();
-      expect(document.activeElement).toBe(contentTextarea);
+        await skipButton.trigger('click');
+      });
+
+      it('focuses the content textarea', () => {
+        expect(focusSpy).toHaveBeenCalled();
+        expect(document.activeElement).toBe(contentTextarea);
+      });
     });
   });
 
@@ -306,14 +335,18 @@ describe('Markdown field header component', () => {
     expect(wrapper.find('.js-suggestion-btn').exists()).toBe(false);
   });
 
-  it('hides markdown preview when previewMarkdown property is false', () => {
-    createWrapper({
-      props: {
-        enablePreview: false,
-      },
+  describe('when enablePreview is false', () => {
+    beforeEach(() => {
+      createWrapper({
+        props: {
+          enablePreview: false,
+        },
+      });
     });
 
-    expect(wrapper.findByTestId('preview-toggle').exists()).toBe(false);
+    it('does not render the preview toggle', () => {
+      expect(wrapper.findByTestId('preview-toggle').exists()).toBe(false);
+    });
   });
 
   describe('restricted tool bar items', () => {
@@ -337,26 +370,31 @@ describe('Markdown field header component', () => {
       expect(findToolbarButtons()).toHaveLength(defaultCount);
     });
 
-    it("doesn't render dividers when toolbar buttons past them are restricted", () => {
-      createWrapper({
-        props: {
-          enablePreview: false,
-          canSuggest: false,
-          restrictedToolBarItems: [
-            'quote',
-            'strikethrough',
-            'bullet-list',
-            'numbered-list',
-            'task-list',
-            'table',
-            'attach-file',
-            'full-screen',
-            'indent',
-            'outdent',
-          ],
-        },
+    describe('when most toolbar buttons are restricted', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: {
+            enablePreview: false,
+            canSuggest: false,
+            restrictedToolBarItems: [
+              'quote',
+              'strikethrough',
+              'bullet-list',
+              'numbered-list',
+              'task-list',
+              'table',
+              'attach-file',
+              'full-screen',
+              'indent',
+              'outdent',
+            ],
+          },
+        });
       });
-      expect(findDividers()).toHaveLength(2);
+
+      it('renders two dividers', () => {
+        expect(findDividers()).toHaveLength(2);
+      });
     });
   });
 
@@ -485,47 +523,76 @@ describe('Markdown field header component', () => {
       form.parentNode.removeChild(form);
     });
 
-    it('does not emit find and replace event when triggered from another form', () => {
-      $(document).triggerHandler('markdown-editor:find-and-replace:show', [
-        $(
-          '<form><div class="js-vue-markdown-field"><textarea class="markdown-area"></textarea></div></form>',
-        ),
-      ]);
+    describe('when triggered from another form', () => {
+      beforeEach(() => {
+        $(document).triggerHandler('markdown-editor:find-and-replace:show', [
+          $(
+            '<form><div class="js-vue-markdown-field"><textarea class="markdown-area"></textarea></div></form>',
+          ),
+        ]);
+      });
 
-      expect(findFindAndReplaceBar().exists()).toBe(false);
+      it('does not emit find and replace event', () => {
+        expect(findFindAndReplaceBar().exists()).toBe(false);
+      });
     });
 
-    it('displays find-and-replace bar when shortcut event is emitted', async () => {
-      await showFindAndReplace();
-      expect(findFindAndReplaceBar().exists()).toBe(true);
+    describe('when shortcut event is emitted', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+      });
+
+      it('displays find-and-replace bar', () => {
+        expect(findFindAndReplaceBar().exists()).toBe(true);
+      });
     });
 
-    it('prevents submitting the form when Enter key is pressed', async () => {
-      await showFindAndReplace();
-      const preventDefault = jest.fn();
-      findFindInput().vm.$emit('keydown', { preventDefault, key: 'Enter' });
-      expect(preventDefault).toHaveBeenCalled();
+    describe('when Enter key is pressed', () => {
+      let preventDefault;
+
+      beforeEach(async () => {
+        await showFindAndReplace();
+        preventDefault = jest.fn();
+        findFindInput().vm.$emit('keydown', { preventDefault, key: 'Enter' });
+      });
+
+      it('prevents submitting the form', () => {
+        expect(preventDefault).toHaveBeenCalled();
+      });
     });
 
-    it('closes the find-and-replace bar when Escape key is pressed', async () => {
-      await showFindAndReplace();
-      expect(findFindAndReplaceBar().exists()).toBe(true);
-      await closeFindAndReplace();
-      expect(findFindAndReplaceBar().exists()).toBe(false);
+    describe('when Escape key is pressed', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        await closeFindAndReplace();
+      });
+
+      it('closes the find-and-replace bar', () => {
+        expect(findFindAndReplaceBar().exists()).toBe(false);
+      });
     });
 
-    it('closes the bar when Escape is pressed from any element in the dialog', async () => {
-      await showFindAndReplace();
-      wrapper.findByTestId('find-next').element.focus();
-      await findFindAndReplaceBar().trigger('keydown', { key: 'Escape' });
-      expect(findFindAndReplaceBar().exists()).toBe(false);
+    describe('when Escape is pressed from any element in the dialog', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        wrapper.findByTestId('find-next').element.focus();
+        await findFindAndReplaceBar().trigger('keydown', { key: 'Escape' });
+      });
+
+      it('closes the bar', () => {
+        expect(findFindAndReplaceBar().exists()).toBe(false);
+      });
     });
 
-    it('returns focus to the textarea when the bar is closed', async () => {
-      await showFindAndReplace();
-      await closeFindAndReplace();
+    describe('when the bar is closed', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        await closeFindAndReplace();
+      });
 
-      expect(document.activeElement).toBe(findTextarea());
+      it('returns focus to the textarea', () => {
+        expect(document.activeElement).toBe(findTextarea());
+      });
     });
 
     describe('focus trap', () => {
@@ -558,15 +625,25 @@ describe('Markdown field header component', () => {
         expect(document.activeElement).toBe(last);
       });
 
-      it('does not interfere with Tab when focus is not at a boundary', () => {
-        const middle = wrapper.findByTestId('find-next').element;
+      describe('when focus is not at a boundary', () => {
+        let preventDefault;
 
-        middle.focus();
-        const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-        const preventDefault = jest.spyOn(event, 'preventDefault');
-        findFindAndReplaceBar().element.dispatchEvent(event);
+        beforeEach(() => {
+          const middle = wrapper.findByTestId('find-next').element;
 
-        expect(preventDefault).not.toHaveBeenCalled();
+          middle.focus();
+          const event = new KeyboardEvent('keydown', {
+            key: 'Tab',
+            bubbles: true,
+            cancelable: true,
+          });
+          preventDefault = jest.spyOn(event, 'preventDefault');
+          findFindAndReplaceBar().element.dispatchEvent(event);
+        });
+
+        it('does not interfere with Tab', () => {
+          expect(preventDefault).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -631,12 +708,14 @@ describe('Markdown field header component', () => {
       describe('when the textarea is resized', () => {
         const RESIZED_RECT = { top: 130, left: 70, width: 250, height: 700 };
 
-        it('realigns and resizes the clone', async () => {
+        beforeEach(async () => {
           await showHighlights();
 
           setTextareaRect(RESIZED_RECT);
           triggerResize(findTextarea());
+        });
 
+        it('realigns and resizes the clone', () => {
           expect(cloneStyle().top).toBe(
             `${RESIZED_RECT.top - CONTAINER_RECT.top - CONTAINER_BORDER}px`,
           );
@@ -647,9 +726,7 @@ describe('Markdown field header component', () => {
           expect(cloneStyle().height).toBe(`${RESIZED_RECT.height}px`);
         });
 
-        it('keeps the clone scrolled to the same offset as the textarea', async () => {
-          await showHighlights();
-
+        it('keeps the clone scrolled to the same offset as the textarea', () => {
           findTextarea().scrollTop = 40;
           triggerResize(findTextarea());
 
@@ -658,23 +735,32 @@ describe('Markdown field header component', () => {
       });
 
       describe('when the textarea is not rendered', () => {
-        it('leaves the geometry of the clone untouched', async () => {
+        let top;
+        let left;
+        let width;
+        let height;
+
+        beforeEach(async () => {
           await showHighlights();
-          const { top, left, width, height } = cloneStyle();
+          ({ top, left, width, height } = cloneStyle());
 
           jest.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(null);
           setTextareaRect({ top: 0, left: 0, width: 0, height: 0 });
           triggerResize(findTextarea());
+        });
 
+        it('leaves the geometry of the clone untouched', () => {
           expect(cloneStyle()).toMatchObject({ top, left, width, height });
         });
       });
 
       describe('when the find and replace bar is closed', () => {
-        it('stops responding to resizes of the textarea', async () => {
+        beforeEach(async () => {
           await showHighlights();
           await closeFindAndReplace();
+        });
 
+        it('stops responding to resizes of the textarea', () => {
           expect(() => triggerResize(findTextarea())).not.toThrow();
         });
       });
@@ -690,16 +776,26 @@ describe('Markdown field header component', () => {
       expect(findCloneDiv().exists()).toBe(false);
     });
 
-    it('highlights text when text matches', async () => {
-      await showFindAndReplace();
+    describe('when text does not match', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        await triggerSearch('my-text');
+      });
 
-      // Text that does not match
-      await triggerSearch('my-text');
-      expect(formWrapper.element.querySelector('.js-highlight')).toBe(null);
+      it('does not highlight text', () => {
+        expect(formWrapper.element.querySelector('.js-highlight')).toBe(null);
+      });
+    });
 
-      // Text that matches
-      await triggerSearch('lorem');
-      expect(formWrapper.element.querySelector('.js-highlight').innerHTML).toBe('lorem');
+    describe('when text matches', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        await triggerSearch('lorem');
+      });
+
+      it('highlights text', () => {
+        expect(formWrapper.element.querySelector('.js-highlight').innerHTML).toBe('lorem');
+      });
     });
 
     it('is not vulnerable to XSS', async () => {
@@ -723,13 +819,15 @@ describe('Markdown field header component', () => {
       expect(findAndReplaceMatchCount()).toBe('1 of 2');
     });
 
-    it('highlights first item when there is a match', async () => {
-      await showFindAndReplace();
+    describe('when there is a match', () => {
+      beforeEach(async () => {
+        await showFindAndReplace();
+        await triggerSearch('lorem');
+      });
 
-      // Text that matches
-      await triggerSearch('lorem');
-
-      expect(findCloneDiv().element.querySelectorAll('.js-highlight-active')).toHaveLength(1);
+      it('highlights first item', () => {
+        expect(findCloneDiv().element.querySelectorAll('.js-highlight-active')).toHaveLength(1);
+      });
     });
 
     it('allows navigating between matches through next and prev buttons', async () => {
@@ -811,28 +909,31 @@ describe('Markdown field header component', () => {
       expect(findReplaceButton().exists()).toBe(true);
     });
 
-    it('replaces the currently highlighted match when replace button is clicked', async () => {
-      // This doesn't exist in the jest environment so mock it
-      document.execCommand = jest.fn();
+    describe('when replace button is clicked', () => {
+      beforeEach(async () => {
+        // This doesn't exist in the jest environment so mock it
+        document.execCommand = jest.fn();
 
-      await showFindAndReplace();
+        await showFindAndReplace();
 
-      // Show the replace form section
-      findToggleReplaceSectionButton().vm.$emit('click');
+        findToggleReplaceSectionButton().vm.$emit('click');
 
-      // We need this one as well as keyup won't set the value
-      findFindInput().vm.$emit('input', 'lorem');
-      await triggerSearch('lorem');
+        // We need this one as well as keyup won't set the value
+        findFindInput().vm.$emit('input', 'lorem');
+        await triggerSearch('lorem');
 
-      findReplaceInput().vm.$emit('input', 'LOREM');
-      await nextTick();
+        findReplaceInput().vm.$emit('input', 'LOREM');
+        await nextTick();
 
-      findReplaceButton().trigger('click');
-      await nextTick();
-      await nextTick();
+        findReplaceButton().trigger('click');
+        await nextTick();
+        await nextTick();
+      });
 
-      expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet lorem <img src="prompt">');
-      expect(findAndReplaceMatchCount()).toBe('1 of 1');
+      it('replaces the currently highlighted match', () => {
+        expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet lorem <img src="prompt">');
+        expect(findAndReplaceMatchCount()).toBe('1 of 1');
+      });
     });
 
     it('keeps the match index at the replaced position after replacing a single match', async () => {
@@ -864,28 +965,31 @@ describe('Markdown field header component', () => {
       expect(findAndReplaceMatchCount()).toBe('2 of 2');
     });
 
-    it('replaces all matches when replace all button is clicked', async () => {
-      // This doesn't exist in the jest environment so mock it
-      document.execCommand = jest.fn();
+    describe('when replace all button is clicked', () => {
+      beforeEach(async () => {
+        // This doesn't exist in the jest environment so mock it
+        document.execCommand = jest.fn();
 
-      await showFindAndReplace();
+        await showFindAndReplace();
 
-      // Show the replace section
-      findToggleReplaceSectionButton().vm.$emit('click');
+        findToggleReplaceSectionButton().vm.$emit('click');
 
-      // We need this one as well as keyup won't set the value
-      findFindInput().vm.$emit('input', 'lorem');
-      await triggerSearch('lorem');
+        // We need this one as well as keyup won't set the value
+        findFindInput().vm.$emit('input', 'lorem');
+        await triggerSearch('lorem');
 
-      findReplaceInput().vm.$emit('input', 'LOREM');
-      await nextTick();
+        findReplaceInput().vm.$emit('input', 'LOREM');
+        await nextTick();
 
-      findReplaceAllButton().trigger('click');
-      await nextTick();
-      await nextTick();
+        findReplaceAllButton().trigger('click');
+        await nextTick();
+        await nextTick();
+      });
 
-      expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet LOREM <img src="prompt">');
-      expect(findAndReplaceMatchCount()).toBe('No results');
+      it('replaces all matches', () => {
+        expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet LOREM <img src="prompt">');
+        expect(findAndReplaceMatchCount()).toBe('No results');
+      });
     });
 
     describe('keyboard shortcuts', () => {
@@ -895,71 +999,99 @@ describe('Markdown field header component', () => {
         await triggerSearch('lorem');
       });
 
-      it('navigates to next match when F3 is pressed', async () => {
+      it('highlights the first match initially', () => {
         const matches = findCloneDiv().element.querySelectorAll('.js-highlight');
-        expect(Array.from(matches[0].classList)).toContain('js-highlight-active');
-
-        findFindAndReplaceBar().trigger('keydown', { key: 'F3' });
-        await nextTick();
-
-        expect(Array.from(matches[0].classList)).not.toContain('js-highlight-active');
-        expect(Array.from(matches[1].classList)).toContain('js-highlight-active');
-      });
-
-      it('navigates to previous match when Shift+F3 is pressed', async () => {
-        // Move to second match first
-        findFindAndReplaceBar().trigger('keydown', { key: 'F3' });
-        await nextTick();
-
-        const matches = findCloneDiv().element.querySelectorAll('.js-highlight');
-        expect(Array.from(matches[1].classList)).toContain('js-highlight-active');
-
-        findFindAndReplaceBar().trigger('keydown', { key: 'F3', shiftKey: true });
-        await nextTick();
 
         expect(Array.from(matches[0].classList)).toContain('js-highlight-active');
       });
 
-      it('does not replace when Alt+R is pressed and replace section is closed', () => {
-        document.execCommand = jest.fn();
-        const originalValue = findTextarea().value;
+      describe('when F3 is pressed', () => {
+        let matches;
 
-        findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyR' });
+        beforeEach(async () => {
+          matches = findCloneDiv().element.querySelectorAll('.js-highlight');
 
-        expect(findTextarea().value).toBe(originalValue);
+          findFindAndReplaceBar().trigger('keydown', { key: 'F3' });
+          await nextTick();
+        });
+
+        it('navigates to next match', () => {
+          expect(Array.from(matches[0].classList)).not.toContain('js-highlight-active');
+          expect(Array.from(matches[1].classList)).toContain('js-highlight-active');
+        });
+
+        describe('when Shift+F3 is pressed', () => {
+          beforeEach(async () => {
+            findFindAndReplaceBar().trigger('keydown', { key: 'F3', shiftKey: true });
+            await nextTick();
+          });
+
+          it('navigates to previous match', () => {
+            expect(Array.from(matches[0].classList)).toContain('js-highlight-active');
+          });
+        });
       });
 
-      it('does not replace when Alt+A is pressed and replace section is closed', () => {
-        document.execCommand = jest.fn();
-        const originalValue = findTextarea().value;
+      describe('when Alt+R is pressed and replace section is closed', () => {
+        let originalValue;
 
-        findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyA' });
+        beforeEach(() => {
+          document.execCommand = jest.fn();
+          originalValue = findTextarea().value;
 
-        expect(findTextarea().value).toBe(originalValue);
+          findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyR' });
+        });
+
+        it('does not replace', () => {
+          expect(findTextarea().value).toBe(originalValue);
+        });
       });
 
-      it('replaces next match when Alt+R is pressed and replace section is open', async () => {
-        document.execCommand = jest.fn();
+      describe('when Alt+A is pressed and replace section is closed', () => {
+        let originalValue;
 
-        findToggleReplaceSectionButton().vm.$emit('click');
-        await nextTick();
+        beforeEach(() => {
+          document.execCommand = jest.fn();
+          originalValue = findTextarea().value;
 
-        findReplaceInput().vm.$emit('input', 'LOREM');
-        findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyR' });
+          findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyA' });
+        });
 
-        expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet lorem <img src="prompt">');
+        it('does not replace', () => {
+          expect(findTextarea().value).toBe(originalValue);
+        });
       });
 
-      it('replaces all matches when Alt+A is pressed and replace section is open', async () => {
-        document.execCommand = jest.fn();
+      describe('when Alt+R is pressed and replace section is open', () => {
+        beforeEach(async () => {
+          document.execCommand = jest.fn();
 
-        findToggleReplaceSectionButton().vm.$emit('click');
-        await nextTick();
+          findToggleReplaceSectionButton().vm.$emit('click');
+          await nextTick();
 
-        findReplaceInput().vm.$emit('input', 'LOREM');
-        findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyA' });
+          findReplaceInput().vm.$emit('input', 'LOREM');
+          findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyR' });
+        });
 
-        expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet LOREM <img src="prompt">');
+        it('replaces next match', () => {
+          expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet lorem <img src="prompt">');
+        });
+      });
+
+      describe('when Alt+A is pressed and replace section is open', () => {
+        beforeEach(async () => {
+          document.execCommand = jest.fn();
+
+          findToggleReplaceSectionButton().vm.$emit('click');
+          await nextTick();
+
+          findReplaceInput().vm.$emit('input', 'LOREM');
+          findFindAndReplaceBar().trigger('keydown', { altKey: true, code: 'KeyA' });
+        });
+
+        it('replaces all matches', () => {
+          expect(findTextarea().value).toBe('LOREM ipsum dolor sit amet LOREM <img src="prompt">');
+        });
       });
     });
   });

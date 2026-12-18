@@ -11,6 +11,7 @@ module Gitlab
         include ActionShapeValidation
         include JsonBytesize
         include RoleValidation
+        include WriteDemandValidation
 
         REQUIRED_ATTRIBUTES = [:organization_id, :name, :trigger_type].freeze
 
@@ -50,11 +51,11 @@ module Gitlab
         ].freeze
 
         # Accepted by `create` and `update` and dropped, so a caller may hand a whole
-        # policy back without stripping it first. `scope_dimensions` belongs here rather
-        # than in CREATABLE/UPDATABLE_ATTRIBUTES because it is derived from `policy_scope`,
-        # never authored directly.
+        # policy back without stripping it first. `scope_dimensions` and `violation_details`
+        # belong here rather than in CREATABLE/UPDATABLE_ATTRIBUTES because they are derived
+        # from `policy_scope` and `rules`, never authored directly.
         IMMUTABLE_ATTRIBUTES = %i[
-          id version organization_id namespace_id created_at updated_at scope_dimensions
+          id version organization_id namespace_id created_at updated_at scope_dimensions violation_details
         ].freeze
 
         # The subset of IMMUTABLE_ATTRIBUTES `update` will not silently ignore, because
@@ -77,11 +78,21 @@ module Gitlab
         }.freeze
 
         DEFAULT_MODE = 'warn'
+        ENFORCE_MODE = 'enforce'
         DEFAULT_LIFECYCLE_STATE = 'active'
 
         DEFAULT_PER_PAGE = 20
         MAX_PER_PAGE = 100
         MAX_OFFSET = 100_000
+
+        # Mirrors `MAX_POLICIES_PER_TRIGGER`, the most policies the engine's lookup accepts for
+        # one trigger before failing the evaluation. Like MAX_COMPILED_RULES_BYTES, nothing
+        # catches drift automatically. It cannot exceed MAX_PER_PAGE: the check counts one page.
+        # https://gitlab.com/gitlab-org/auth/glaz/-/blob/main/crates/glaz-govern/src/lookup.rs
+        MAX_ACTIVE_POLICIES_PER_TRIGGER = 100
+
+        ACTIVE_LIFECYCLE_STATE = 'active'
+        private_constant :ACTIVE_LIFECYCLE_STATE
 
         # @param _attributes [Hash] the policy attributes, limited to CREATABLE_ATTRIBUTES;
         #   IMMUTABLE_ATTRIBUTES are accepted and dropped, so every policy starts at version 1
@@ -90,10 +101,18 @@ module Gitlab
         #   taken, an attribute is outside CREATABLE_ATTRIBUTES and IMMUTABLE_ATTRIBUTES,
         #   one of NON_NULLABLE_ATTRIBUTES is explicitly nil, its mode, lifecycle_state, or
         #   trigger_type is outside ENUMERATED_ATTRIBUTES, an action is not a { type, value }
-        #   entry, its rules merge into a module larger than MAX_COMPILED_RULES_BYTES, or a
-        #   custom rule's program, the merged module, or an authored scope_rego does not
-        #   parse (see RegoValidator)
-        def create(_attributes)
+        #   entry, its policy_scope carries an unrecognized key or a value that does not match
+        #   the scope schema (wrong type, out-of-range ID, list exceeding 100 entries), its
+        #   actions carry an unrecognized key or are missing a required type, its rules merge
+        #   into a module larger than MAX_COMPILED_RULES_BYTES, a custom rule's program, the
+        #   merged module, or an authored scope_rego does not parse, a custom or
+        #   setting_validation rule constrains a context path or value the trigger's schema
+        #   refuses (see RegoValidator), or the policy would be active while its hierarchy
+        #   already holds MAX_ACTIVE_POLICIES_PER_TRIGGER active policies on its trigger
+        # @param _hierarchy_namespace_ids [Array<Integer, nil>, nil] the namespaces whose active
+        #   policies an evaluation can combine with this one, matched as `list` matches
+        #   namespace_ids; nil counts the whole organization
+        def create(_attributes, _hierarchy_namespace_ids = nil)
           raise NotImplementedError
         end
 
@@ -101,18 +120,29 @@ module Gitlab
         # @param _attributes [Hash] the changes, limited to UPDATABLE_ATTRIBUTES;
         #   IMMUTABLE_ATTRIBUTES are accepted and dropped, except that an IDENTITY_ATTRIBUTES
         #   value must match what is stored
-        # @return [Gitlab::PolicyStore::Policy] the updated policy, with `version` bumped by one,
-        #   or the stored policy untouched when no supplied value differs from it
+        # @note Returns a Gitlab::PolicyStore::UpdateResult. `policy` is the updated policy, with
+        #   `version` bumped by one, or the stored policy untouched when no supplied value differs
+        #   from it. `changed_attribute_names` lists the supplied attributes this update saved,
+        #   leaving out the attributes the store derives from them. Supplied values that match the
+        #   stored policy are dropped before the lock is taken
         # @raise [Gitlab::PolicyStore::NotFound] if the policy does not exist
         # @raise [Gitlab::PolicyStore::ValidationError] if the result is invalid, its name is
         #   taken, an attribute is outside UPDATABLE_ATTRIBUTES and IMMUTABLE_ATTRIBUTES, one of
         #   IDENTITY_ATTRIBUTES differs from the stored policy, one of
         #   NON_NULLABLE_ATTRIBUTES is explicitly nil, its mode, lifecycle_state, or trigger_type
-        #   is outside ENUMERATED_ATTRIBUTES, an action is not a { type, value } entry,
+        #   is outside ENUMERATED_ATTRIBUTES, an action is not a { type, value } entry, a
+        #   replacement policy_scope carries an unrecognized key or a value that does not match
+        #   the scope schema (wrong type, out-of-range ID, list exceeding 100 entries), a
+        #   replacement actions array carries an unrecognized key or is missing a required type,
         #   replacement rules merge into a module larger than MAX_COMPILED_RULES_BYTES, or a
         #   replacement custom rule's program, the merged module, or a supplied scope_rego does
-        #   not parse (see RegoValidator)
-        def update(_id, _attributes)
+        #   not parse, a custom or setting_validation rule, replaced or stored under a new
+        #   trigger_type, constrains a context path or value the trigger's schema refuses
+        #   (see RegoValidator), or the update enables the policy or moves an active one to
+        #   another trigger while its hierarchy already holds MAX_ACTIVE_POLICIES_PER_TRIGGER
+        #   active policies on that trigger
+        # @param _hierarchy_namespace_ids [Array<Integer, nil>, nil] as for `create`
+        def update(_id, _attributes, _hierarchy_namespace_ids = nil)
           raise NotImplementedError
         end
 
@@ -151,6 +181,24 @@ module Gitlab
 
         def clamped_pagination(offset:, per_page:)
           [offset.to_i.clamp(0, MAX_OFFSET), per_page.to_i.clamp(1, MAX_PER_PAGE)]
+        end
+
+        # Goes through `list`, so any backend enforces the limit without a counting primitive.
+        # It is a read-then-write, so concurrent writes can still pass it together; the
+        # engine's lookup check stays the backstop.
+        def validate_active_policy_limit!(attributes, hierarchy_namespace_ids)
+          return unless attributes.fetch(:lifecycle_state, DEFAULT_LIFECYCLE_STATE) == ACTIVE_LIFECYCLE_STATE
+
+          limit = MAX_ACTIVE_POLICIES_PER_TRIGGER
+          page = list(
+            organization_id: attributes[:organization_id], trigger_type: attributes[:trigger_type],
+            namespace_ids: hierarchy_namespace_ids, lifecycle_state: ACTIVE_LIFECYCLE_STATE, per_page: limit
+          )
+          return if page.items.size < limit
+
+          raise PolicyStore::ValidationError,
+            "trigger_type #{attributes[:trigger_type]} already has the maximum of #{limit} active policies " \
+              "in this policy's hierarchy"
         end
 
         def validate_ids_size!(ids)
@@ -243,6 +291,64 @@ module Gitlab
 
           raise PolicyStore::ValidationError,
             "trigger_type #{attributes[:trigger_type]} cannot be used by a namespace's policy"
+        end
+
+        # A tool call rule reads input the tool call trigger alone builds, so under any
+        # other trigger it could never match and the policy would silently allow everything.
+        def validate_rule_triggers!(attributes)
+          rules = attributes[:rules]
+          return unless rules.is_a?(Array)
+
+          rule_types = rules.filter_map { |rule| rule['type'] || rule[:type] if rule.is_a?(Hash) }
+
+          if attributes[:trigger_type] == Triggers::AI_AGENT_TOOL_CALL_REQUESTED
+            return validate_tool_call_trigger_rules!(rule_types)
+          end
+
+          rule_type = rule_types.find { |type| Rules::TOOL_CALL_TYPES.include?(type) }
+          return unless rule_type
+
+          raise PolicyStore::ValidationError,
+            "rule type #{rule_type} requires trigger_type #{Triggers::AI_AGENT_TOOL_CALL_REQUESTED}"
+        end
+
+        def validate_tool_call_trigger_rules!(rule_types)
+          refused = (rule_types - Rules::TOOL_CALL_TRIGGER_TYPES).first
+          return unless refused
+
+          raise PolicyStore::ValidationError,
+            "rule type #{refused} cannot be used with trigger_type #{Triggers::AI_AGENT_TOOL_CALL_REQUESTED}"
+        end
+
+        def validate_action_triggers!(attributes)
+          actions = attributes[:actions]
+          return unless actions.is_a?(Array)
+
+          action_types = actions.filter_map { |action| action['type'] || action[:type] if action.is_a?(Hash) }
+
+          if attributes[:trigger_type] == Triggers::AI_AGENT_TOOL_CALL_REQUESTED
+            validate_tool_call_trigger_actions!(action_types)
+          elsif action_types.include?(Actions::ASK_USER)
+            raise PolicyStore::ValidationError,
+              "action type #{Actions::ASK_USER} requires trigger_type #{Triggers::AI_AGENT_TOOL_CALL_REQUESTED}"
+          end
+        end
+
+        # A tool call policy in another mode would neither block nor ask, so it would do nothing.
+        def validate_trigger_mode!(attributes)
+          return unless attributes[:trigger_type] == Triggers::AI_AGENT_TOOL_CALL_REQUESTED
+          return if attributes.fetch(:mode, DEFAULT_MODE) == ENFORCE_MODE
+
+          raise PolicyStore::ValidationError,
+            "trigger_type #{Triggers::AI_AGENT_TOOL_CALL_REQUESTED} requires mode #{ENFORCE_MODE}"
+        end
+
+        def validate_tool_call_trigger_actions!(action_types)
+          refused = (action_types - Actions::TOOL_CALL_TRIGGER_ACTIONS).first
+          return unless refused
+
+          raise PolicyStore::ValidationError,
+            "action type #{refused} cannot be used with trigger_type #{Triggers::AI_AGENT_TOOL_CALL_REQUESTED}"
         end
 
         def validate_authored_text_limits!(attributes)
@@ -372,8 +478,10 @@ module Gitlab
           ScopeTranspiler.new(policy_scope, policy_name: policy_name).transpile
         end
 
+        # The engine checks rules against the trigger's context schema, so a new trigger
+        # revalidates the stored rules too, and a new write action checks their demands.
         def with_updated_rules(attributes, changes)
-          return attributes unless changes.key?(:rules)
+          return attributes unless changes.key?(:rules) || changes.key?(:trigger_type) || writes?(changes[:actions])
 
           with_compiled_rules(attributes)
         end
@@ -385,26 +493,34 @@ module Gitlab
             raise PolicyStore::ValidationError, "rules must be an array of { type, value } entries"
           end
 
+          detail_issues = []
           compiled = rules.each_with_index.map do |rule, index|
             transpiler = RuleTranspiler.new(rule, rule_index: index, max_projected_bytes: MAX_COMPILED_RULES_BYTES)
             program = transpiler.transpile
-            RegoValidator.validate!("rules[#{index}]", program) if authored_rego_rule?(rule)
+            if validated_on_its_own?(rule)
+              field = "rules[#{index}]"
+              checked = RegoValidator.check!(field, program, trigger: attributes[:trigger_type])
+              detail_issues.concat(checked.detail_issues.map { |issue| issue.merge(field: field) })
+            end
 
             rule.merge(COMPILED_RULE_KEY => program)
           end
 
-          validate_merged_program!(compiled)
+          details = validate_merged_program!(compiled, attributes[:trigger_type])
+          validate_write_demands!(attributes[:actions], details, detail_issues)
 
-          attributes.merge(rules: compiled)
+          attributes.merge(rules: compiled, violation_details: details)
         end
 
-        # Only a `custom` rule holds user-written Rego, so only it is parsed on its own.
-        def authored_rego_rule?(rule)
-          rule['type'] == 'custom'
+        # A `custom` rule holds user-written Rego, and a `setting_validation` rule an authored
+        # value the trigger's schema may refuse. Checking them on their own names the rule at
+        # fault, where a refusal of the merged module would read as an engine fault.
+        def validated_on_its_own?(rule)
+          ['custom', Rules::SETTING_VALIDATION].include?(rule['type'])
         end
 
-        def validate_merged_program!(compiled_rules)
-          return if compiled_rules.empty?
+        def validate_merged_program!(compiled_rules, trigger)
+          return [] if compiled_rules.empty?
 
           merged_program = RuleProgramMerger.new(compiled_rules).merge
 
@@ -413,7 +529,7 @@ module Gitlab
               "rules compile to #{merged_program.bytesize} bytes, over the maximum of #{MAX_COMPILED_RULES_BYTES} bytes"
           end
 
-          RegoValidator.validate!(RegoValidator::MERGED_PROGRAM_FIELD, merged_program)
+          RegoValidator.validate!(RegoValidator::MERGED_PROGRAM_FIELD, merged_program, trigger: trigger)
         end
       end
     end

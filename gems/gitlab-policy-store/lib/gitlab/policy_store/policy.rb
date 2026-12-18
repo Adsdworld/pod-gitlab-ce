@@ -3,15 +3,18 @@
 module Gitlab
   module PolicyStore
     class Policy
+      ACTIVE = 'active'
+
       attr_reader :id, :organization_id, :namespace_id, :name, :description, :version,
-        :trigger_type, :rules, :actions, :policy_scope, :scope_rego, :scope_dimensions, :mode,
+        :trigger_type, :rules, :actions, :policy_scope, :scope_rego, :scope_dimensions, :violation_details, :mode,
         :lifecycle_state, :created_at, :updated_at
 
       # rubocop:disable Metrics/ParameterLists -- value object; one keyword per field
       def initialize(
         id:, organization_id:, name:, trigger_type:, namespace_id: nil, version: 1,
         description: nil, rules: [], actions: [], policy_scope: nil, scope_rego: nil,
-        scope_dimensions: nil, mode: 'warn', lifecycle_state: 'active', created_at: nil, updated_at: nil)
+        scope_dimensions: nil, violation_details: [], mode: 'warn', lifecycle_state: 'active',
+        created_at: nil, updated_at: nil)
         # rubocop:enable Metrics/ParameterLists
         @id = id
         @organization_id = organization_id
@@ -25,12 +28,17 @@ module Gitlab
         @policy_scope = policy_scope
         @scope_rego = scope_rego
         @scope_dimensions = scope_dimensions
+        @violation_details = violation_details
         @mode = mode
         @lifecycle_state = lifecycle_state
         @created_at = created_at
         @updated_at = updated_at
 
         freeze
+      end
+
+      def active?
+        lifecycle_state == ACTIVE
       end
 
       def to_h
@@ -47,6 +55,7 @@ module Gitlab
           policy_scope: policy_scope,
           scope_rego: scope_rego,
           scope_dimensions: scope_dimensions,
+          violation_details: violation_details,
           mode: mode,
           lifecycle_state: lifecycle_state,
           created_at: created_at,

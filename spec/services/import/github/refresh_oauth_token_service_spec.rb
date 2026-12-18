@@ -232,4 +232,323 @@ RSpec.describe Import::Github::RefreshOauthTokenService, :freeze_time, feature_c
       end
     end
   end
+
+  context 'with a linked user credential that never expires' do
+    let_it_be(:user) { project.creator }
+
+    let!(:credential) do
+      create(:import_user_credential, user: user, access_token: 'ghu_old', refresh_token: nil, expires_at: nil)
+    end
+
+    before do
+      project.import_data.merge_data('user_credential_id' => credential.id)
+      project.import_data.update!(credentials: { user: 'ghu_copy' })
+    end
+
+    it 'reads the token from the credential, not the import copy' do
+      expect(service.stored_token).to eq('ghu_old')
+    end
+
+    it 'does not refresh it' do
+      refresh_request = stub_refresh
+
+      expect(service.current_token).to eq('ghu_old')
+      expect(refresh_request).not_to have_been_made
+    end
+
+    it 'looks up the linked credential once per service' do
+      expect(::Import::UserCredential).to receive(:find_by_id).with(credential.id).once.and_call_original
+
+      service.stored_token
+      service.current_token
+    end
+
+    context 'when the credential token expires' do
+      let!(:credential) do
+        create(:import_user_credential, user: user, access_token: 'ghu_old', refresh_token: 'ghr_old',
+          expires_at: 2.minutes.from_now, refresh_token_expires_at: 1.month.from_now)
+      end
+
+      let!(:copy_refresh) do
+        stub_request(:post, token_url)
+          .with(body: hash_including('refresh_token' => 'ghr_copy'))
+          .to_return(status: 200, body: refresh_response.to_json, headers: { 'Content-Type' => 'application/json' })
+      end
+
+      before do
+        project.import_data.update!(credentials: { user: 'ghu_copy', refresh_token: 'ghr_copy',
+                                                   expires_at: 2.minutes.from_now.to_i })
+      end
+
+      it 'uses the import copy, refreshes it there, and leaves the row untouched' do
+        expect(service.current_token).to eq('ghu_new')
+
+        expect(copy_refresh).to have_been_made.once
+        expect(project.import_data.reload.credentials[:user]).to eq('ghu_new')
+        expect(credential.reload.access_token).to eq('ghu_old')
+      end
+
+      it 'logs the fallback with the project id' do
+        expect(Gitlab::GithubImport::Logger).to receive(:warn)
+          .with(hash_including(message: 'Linked GitHub credential expires, using the import copy',
+            Labkit::Fields::GL_PROJECT_ID => project.id))
+          .at_least(:once)
+
+        service.current_token
+      end
+    end
+
+    context 'when the credential row is missing' do
+      before do
+        credential.destroy!
+      end
+
+      it 'falls back to the import copy and logs it with the project id' do
+        expect(Gitlab::GithubImport::Logger).to receive(:warn)
+          .with(hash_including(message: 'Linked GitHub credential not found, using the import copy',
+            Labkit::Fields::GL_PROJECT_ID => project.id))
+          .at_least(:once)
+
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    context 'when the credential belongs to another user than the project creator' do
+      let!(:credential) do
+        create(:import_user_credential, user: create(:user), access_token: 'ghu_other', refresh_token: nil,
+          expires_at: nil)
+      end
+
+      it 'uses the import copy and logs once without the token or user id' do
+        expect(Gitlab::GithubImport::Logger).to receive(:warn).once.with(
+          message: 'Linked GitHub credential belongs to another user, using the import copy',
+          Labkit::Fields::GL_PROJECT_ID => project.id,
+          user_credential_id: credential.id
+        )
+
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    context 'when the credential is for another host than the import URL' do
+      before do
+        allow(project).to receive(:import_url).and_return('https://ghe.example.com/octocat/vim.git')
+      end
+
+      it 'uses the import copy, logs without the token, and leaves the row untouched' do
+        expect(Gitlab::GithubImport::Logger).to receive(:warn)
+          .with(hash_including(message: 'Linked GitHub credential is for another host, using the import copy'))
+          .at_least(:once)
+
+        expect(service.stored_token).to eq('ghu_copy')
+        expect(credential.reload.access_token).to eq('ghu_old')
+      end
+    end
+
+    context 'when the credential is for another host than the OAuth config' do
+      before do
+        credential.update!(provider_host: 'ghe.example.com')
+      end
+
+      it 'uses the import copy' do
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    context 'when the OAuth config URL cannot be parsed' do
+      let(:config) do
+        Gitlab::Configs::Options.build(
+          'app_id' => 'app-id', 'app_secret' => 'app-secret', 'url' => 'http://exa mple.com'
+        )
+      end
+
+      it 'uses the import copy' do
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    context 'when the OAuth config has no URL' do
+      let(:config) do
+        Gitlab::Configs::Options.build('app_id' => 'app-id', 'app_secret' => 'app-secret', 'url' => '')
+      end
+
+      it 'reads the credential stored for github.com' do
+        expect(service.stored_token).to eq('ghu_old')
+      end
+    end
+
+    context 'when the OAuth config URL has no host' do
+      let(:config) do
+        Gitlab::Configs::Options.build(
+          'app_id' => 'app-id', 'app_secret' => 'app-secret', 'url' => 'github.example.com'
+        )
+      end
+
+      it 'uses the import copy' do
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    context 'when the GitHub OAuth provider is not configured' do
+      let(:config) { nil }
+
+      it 'reads the credential stored for github.com' do
+        expect(service.stored_token).to eq('ghu_old')
+      end
+    end
+
+    [nil, 'http://exa mple.com'].each do |import_url|
+      context "when the import URL is #{import_url.inspect}" do
+        before do
+          allow(project).to receive(:import_url).and_return(import_url)
+        end
+
+        it 'uses the import copy' do
+          expect(service.stored_token).to eq('ghu_copy')
+        end
+      end
+    end
+
+    context 'when the flag is off' do
+      before do
+        stub_feature_flags(github_import_reuse_user_credential: false)
+      end
+
+      it 'uses the import copy' do
+        expect(service.stored_token).to eq('ghu_copy')
+      end
+    end
+
+    describe '#fetch_url' do
+      it 'puts the credential token in the import URL' do
+        expect(service.fetch_url).to eq('https://ghu_old@github.com')
+      end
+
+      it 'does not put the import copy token in the import URL' do
+        expect(service.fetch_url).not_to include('ghu_copy')
+      end
+
+      context 'when the credential token expires' do
+        let!(:credential) do
+          create(:import_user_credential, user: user, access_token: 'ghu_old', refresh_token: 'ghr_old',
+            expires_at: 2.minutes.from_now, refresh_token_expires_at: 1.month.from_now)
+        end
+
+        it 'uses the import copy URL' do
+          expect(service.fetch_url).to eq('https://ghu_copy@github.com')
+        end
+      end
+
+      context 'when the credential row is missing' do
+        before do
+          credential.destroy!
+        end
+
+        it 'uses the import copy URL' do
+          expect(service.fetch_url).to eq('https://ghu_copy@github.com')
+        end
+      end
+
+      context 'when the credential is for another host than the import URL' do
+        before do
+          allow(project).to receive(:import_url).and_return('https://ghe.example.com/octocat/vim.git')
+        end
+
+        it 'uses the import copy URL' do
+          expect(service.fetch_url).to eq('https://ghu_copy@ghe.example.com/octocat/vim.git')
+        end
+      end
+
+      context 'when the flag is off' do
+        before do
+          stub_feature_flags(github_import_reuse_user_credential: false)
+        end
+
+        it 'uses the import copy URL' do
+          expect(service.fetch_url).to eq('https://ghu_copy@github.com')
+        end
+      end
+    end
+
+    context 'with credential_only' do
+      subject(:service) { described_class.new(project, credential_only: true) }
+
+      it 'reads the token from the credential, ignoring the import copy' do
+        expect(service).to be_credential_only
+        expect(service.stored_token).to eq('ghu_old')
+      end
+
+      context 'when the credential row is missing' do
+        before do
+          credential.destroy!
+        end
+
+        it 'returns no token and does not read the import copy' do
+          expect(service).to be_credential_only
+          expect(service.current_token).to be_nil
+        end
+      end
+
+      context 'when the owner is blocked' do
+        before do
+          blocked = create(:user, :blocked)
+          project.update!(creator: blocked)
+          credential.update!(user: blocked)
+        end
+
+        it 'returns no token and does not read the import copy' do
+          expect(service.current_token).to be_nil
+        end
+      end
+
+      context 'when the credential is for another host than the import URL' do
+        before do
+          allow(project).to receive(:import_url).and_return('https://ghe.example.com/octocat/vim.git')
+        end
+
+        it 'returns no token and does not read the import copy' do
+          expect(service.current_token).to be_nil
+        end
+      end
+
+      context 'when the credential token expires' do
+        let!(:credential) do
+          create(:import_user_credential, user: user, access_token: 'ghu_old', refresh_token: 'ghr_old',
+            expires_at: 2.minutes.from_now, refresh_token_expires_at: 1.month.from_now)
+        end
+
+        before do
+          project.import_data.update!(credentials: { user: 'ghu_copy', refresh_token: 'ghr_copy',
+                                                     expires_at: 2.minutes.from_now.to_i })
+        end
+
+        it 'falls back to the import copy instead of failing closed' do
+          expect(service).not_to be_credential_only
+          expect(service.stored_token).to eq('ghu_copy')
+        end
+      end
+
+      context 'when the flag is off' do
+        before do
+          stub_feature_flags(github_import_reuse_user_credential: false)
+        end
+
+        it 'reads the import copy, as it does without credential_only' do
+          expect(service).not_to be_credential_only
+          expect(service.stored_token).to eq('ghu_copy')
+        end
+      end
+
+      context 'when the link is blank' do
+        before do
+          project.import_data.update!(data: {})
+        end
+
+        it 'reads the import copy' do
+          expect(service).not_to be_credential_only
+          expect(service.stored_token).to eq('ghu_copy')
+        end
+      end
+    end
+  end
 end

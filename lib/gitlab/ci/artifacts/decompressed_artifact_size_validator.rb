@@ -26,7 +26,9 @@ module Gitlab
 
           return if file_path.nil?
           return if validator_class.nil?
-          return if validator_class.new(archive_path: file_path, max_bytes: max_bytes).valid?
+
+          validator = validator_class.new(archive_path: file_path, max_bytes: max_bytes)
+          return validator.decompressed_size if validator.valid?
 
           raise(FileDecompressionError, 'File decompression error')
         end

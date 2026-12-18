@@ -181,7 +181,7 @@ describe('CreateWorkItemModal', () => {
       JSON.stringify({ TYPE: { name: WORK_ITEM_TYPE_NAME_ISSUE } }),
     );
 
-    createComponent();
+    createComponent({ preselectedWorkItemType: null });
 
     await waitForPromises();
 
@@ -195,6 +195,7 @@ describe('CreateWorkItemModal', () => {
     );
 
     createComponent({
+      preselectedWorkItemType: null,
       relatedItem: {
         id: 'gid://gitlab/WorkItem/22',
         type: 'Issue',
@@ -206,6 +207,19 @@ describe('CreateWorkItemModal', () => {
     await waitForPromises();
 
     expect(findForm().props('preselectedWorkItemType')).toBe(WORK_ITEM_TYPE_NAME_ISSUE);
+  });
+
+  it('renders create-work-item component with preselectedWorkItemType prop set from the prop over the localStorage draft', async () => {
+    localStorage.setItem(
+      'autosave/new-full-path-list-route-widgets-draft',
+      JSON.stringify({ TYPE: { name: WORK_ITEM_TYPE_NAME_ISSUE } }),
+    );
+
+    createComponent({ preselectedWorkItemType: WORK_ITEM_TYPE_NAME_EPIC });
+
+    await waitForPromises();
+
+    expect(findForm().props('preselectedWorkItemType')).toBe(WORK_ITEM_TYPE_NAME_EPIC);
   });
 
   it('shows toast on work-item-created', async () => {

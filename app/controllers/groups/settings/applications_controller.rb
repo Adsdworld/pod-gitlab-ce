@@ -39,7 +39,11 @@ module Groups
       end
 
       def update
-        if @application.update(application_params)
+        result = Authn::OauthApplications::UpdateService.new(
+          @application, current_user: current_user, params: application_update_params_with_granular_scopes
+        ).execute
+
+        if result.success?
           redirect_to group_settings_application_path(@group, @application),
             notice: _('Application was successfully updated.')
         else

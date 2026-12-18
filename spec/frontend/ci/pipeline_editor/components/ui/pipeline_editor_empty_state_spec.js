@@ -89,12 +89,18 @@ describe('Pipeline editor empty state', () => {
         expect(findCreateNewCiButton().exists()).toBe(true);
       });
 
-      it('emits create-empty-config-file event when clicking Start building button', async () => {
-        const expectedEvent = 'create-empty-config-file';
-        expect(wrapper.emitted(expectedEvent)).toBeUndefined();
+      it('does not emit create-empty-config-file event before a click', () => {
+        expect(wrapper.emitted('create-empty-config-file')).toBeUndefined();
+      });
 
-        await findCreateNewCiButton().vm.$emit('click');
-        expect(wrapper.emitted(expectedEvent)).toHaveLength(1);
+      describe('when clicking Start building button', () => {
+        beforeEach(async () => {
+          await findCreateNewCiButton().vm.$emit('click');
+        });
+
+        it('emits create-empty-config-file event', () => {
+          expect(wrapper.emitted('create-empty-config-file')).toHaveLength(1);
+        });
       });
     });
   });

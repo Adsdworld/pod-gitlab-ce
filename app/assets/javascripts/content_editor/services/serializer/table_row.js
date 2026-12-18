@@ -4,6 +4,7 @@ import {
   renderTagOpen,
   containsParagraphWithOnlyText,
   tableCellAsTaskTableItem,
+  writeHTMLContent,
 } from '../serialization_helpers';
 import { isInBlockTable } from './table';
 
@@ -52,12 +53,13 @@ function renderTableRowAsMarkdown(state, node, isHeaderRow = false) {
 }
 
 function renderTableRowAsHTML(state, node) {
-  renderTagOpen(state, 'tr');
+  renderTagOpen(state, 'tr', node.attrs.htmlAttributes);
 
   node.forEach((cell, _, i) => {
     const tag = cell.type.name === 'tableHeader' ? 'th' : 'td';
 
-    renderTagOpen(state, tag, cell.attrs);
+    const { htmlAttributes, ...attrs } = cell.attrs;
+    renderTagOpen(state, tag, { ...htmlAttributes, ...attrs });
 
     const buffered = buffer(state, () => {
       if (!containsParagraphWithOnlyText(cell)) {
@@ -68,11 +70,7 @@ function renderTableRowAsHTML(state, node) {
       state.render(cell, node, i);
       state.flushClose(1);
     });
-    if (buffered.includes('\\') && !buffered.includes('\n')) {
-      state.out += `\n\n${buffered}\n`;
-    } else {
-      state.out += buffered;
-    }
+    writeHTMLContent(state, node, buffered);
 
     renderTagClose(state, tag);
   });

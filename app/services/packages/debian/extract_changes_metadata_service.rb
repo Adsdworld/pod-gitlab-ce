@@ -72,7 +72,10 @@ module Packages
           sha1sum, size, filename = line.split
           entry = @entries[filename]
           raise ExtractionError, "#{filename} is listed in Checksums-Sha1 but not in Files" unless entry
-          raise ExtractionError, "Size for #{filename} in Files and Checksums-Sha1 differ" unless entry.size == size.to_i
+
+          unless entry.size == size.to_i
+            raise ExtractionError, "Size for #{filename} in Files and Checksums-Sha1 differ"
+          end
 
           entry.sha1sum = sha1sum
         end
@@ -83,7 +86,10 @@ module Packages
           sha256sum, size, filename = line.split
           entry = @entries[filename]
           raise ExtractionError, "#{filename} is listed in Checksums-Sha256 but not in Files" unless entry
-          raise ExtractionError, "Size for #{filename} in Files and Checksums-Sha256 differ" unless entry.size == size.to_i
+
+          unless entry.size == size.to_i
+            raise ExtractionError, "Size for #{filename} in Files and Checksums-Sha256 differ"
+          end
 
           entry.sha256sum = sha256sum
         end

@@ -6,12 +6,12 @@ module API
       class ModuleVersion < Grape::Entity
         expose :name
         expose :provider
-        expose :providers
-        expose :root
+        expose :providers, documentation: { type: 'String', is_array: true }
+        expose :root, documentation: { type: 'Hash' }
         expose :source
-        expose :submodules
+        expose :submodules, documentation: { type: 'String', is_array: true }
         expose :version
-        expose :versions
+        expose :versions, documentation: { type: 'String', is_array: true }
       end
     end
   end

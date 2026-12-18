@@ -9,4 +9,8 @@ mountImportProjectsTable({
   extraProvide: (dataset) => ({
     statusImportGithubGroupPath: dataset.statusImportGithubGroupPath,
   }),
+  extraProps: (dataset) => ({
+    githubLogin: dataset.githubLogin,
+    githubReauthorizePath: dataset.githubReauthorizePath,
+  }),
 });

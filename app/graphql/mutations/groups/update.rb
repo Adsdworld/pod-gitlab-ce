@@ -5,8 +5,8 @@ module Mutations
     class Update < Mutations::BaseMutation
       graphql_name 'GroupUpdate'
 
-      include ::Gitlab::Allowable
       include Mutations::ResolvesGroup
+      include Mutations::RateLimitable
 
       authorize_granular_token permissions: :update_group,
         boundary_argument: :full_path,
@@ -44,7 +44,11 @@ module Mutations
       def resolve(full_path:, **args)
         group = authorized_find!(full_path: full_path)
 
-        unless ::Groups::UpdateService.new(group, current_user, authorized_args(group, args)).execute
+        permitted_args = authorized_args(group, args)
+
+        verify_rate_limit!
+
+        unless ::Groups::UpdateService.new(group, current_user, permitted_args).execute
           return { group: nil, errors: group.errors.full_messages }
         end
 
@@ -53,19 +57,25 @@ module Mutations
 
       private
 
+      def verify_rate_limit!
+        return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+        raise_if_rate_limited!(:namespace_update, scope: { user: current_user })
+      end
+
       def find_object(full_path:)
         resolve_group(full_path: full_path)
       end
 
       # update_runners_setting alone passes this check. authorized_args then limits it to that setting.
       def authorized_resource?(group)
-        can_any?(current_user, %i[update_group update_runners_setting], group)
+        Ability.any_allowed?(current_user, %i[update_group update_runners_setting], group)
       end
 
       def authorized_args(group, args)
-        return args if can?(current_user, :update_group, group)
+        return args if Ability.allowed?(current_user, :update_group, group)
 
-        if can?(current_user, :update_runners_setting, group) && args.keys == [:shared_runners_setting]
+        if Ability.allowed?(current_user, :update_runners_setting, group) && args.keys == [:shared_runners_setting]
           return { shared_runners_setting: args[:shared_runners_setting] }
         end
 

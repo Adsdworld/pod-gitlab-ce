@@ -249,4 +249,20 @@ RSpec.describe 'gitlab:db:truncate_legacy_tables', :silence_stdout, :reestablish
 
     it_behaves_like 'truncating legacy tables'
   end
+
+  context 'when truncating legacy tables on the pm database' do
+    it 'calls TablesTruncate for pm' do
+      tables_truncate = instance_double(Gitlab::Database::TablesTruncate, execute: nil)
+
+      expect(Gitlab::Database::TablesTruncate).to receive(:new).with(
+        database_name: 'pm',
+        min_batch_size: 5,
+        logger: anything,
+        dry_run: false,
+        until_table: nil
+      ).and_return(tables_truncate)
+
+      run_rake_task('gitlab:db:truncate_legacy_tables:pm')
+    end
+  end
 end

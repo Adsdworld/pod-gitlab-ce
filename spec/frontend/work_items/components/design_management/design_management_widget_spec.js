@@ -185,7 +185,6 @@ describe('DesignWidget', () => {
       expect(oneDesignQueryHandler).toHaveBeenCalledWith({
         id: workItemId,
         atVersion: null,
-        useWorkItemFeatures: true,
       });
     });
 
@@ -303,7 +302,6 @@ describe('DesignWidget', () => {
     expect(oneDesignQueryHandler).toHaveBeenCalledWith({
       id: workItemId,
       atVersion: `gid://gitlab/DesignManagement::Version/${PREVIOUS_VERSION_ID}`,
-      useWorkItemFeatures: true,
     });
   });
 
@@ -625,6 +623,25 @@ describe('DesignWidget', () => {
         document.dispatchEvent(event);
 
         expect(wrapper.emitted('upload')[0][0][0].name).toBe('custom.png');
+      });
+
+      it.each`
+        name             | type
+        ${'custom.webp'} | ${'image/webp'}
+        ${'custom.avif'} | ${'image/avif'}
+      `('uploads a pasted $type image', async ({ name, type }) => {
+        await waitForPromises();
+
+        const event = new Event('paste');
+        event.clipboardData = {
+          files: [new File([new Blob()], name, { type })],
+          getData: () => name,
+        };
+        event.preventDefault = jest.fn();
+
+        document.dispatchEvent(event);
+
+        expect(wrapper.emitted('upload')[0][0][0].name).toBe(name);
       });
 
       it('renames a design with timestamp if it has default image.png filename', async () => {

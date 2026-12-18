@@ -141,9 +141,8 @@ module Gitlab
             field_name = a_const.val
             return unless field_name
 
-            # rubocop:disable GitlabSecurity/PublicSend -- This is the cleanest way to do this with a oneof protobuf type.
+            # rubocop:disable-next GitlabSecurity/PublicSend -- This is the cleanest way to do this with a oneof protobuf type.
             a_const.public_send(field_name)&.public_send(field_name)
-            # rubocop:enable GitlabSecurity/PublicSend
           end
 
           def get_value_from_key(node, key:)

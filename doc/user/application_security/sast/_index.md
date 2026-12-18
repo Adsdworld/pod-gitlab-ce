@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Static application security testing (SAST)
 description: Scanning, configuration, analyzers, vulnerabilities, reporting, customization, and integration.
@@ -369,7 +369,7 @@ For more information about configuration options, see [Available CI/CD variables
 
 After you are confident in the SAST results for a single project, you can extend its implementation to additional projects:
 
-- Use [enforced scan execution](../detect/security_configuration.md#create-a-shared-configuration) to apply SAST settings across groups.
+- Use a [shared configuration](../detect/security_configuration.md#create-a-shared-configuration) to apply SAST settings across groups.
 - Share and reuse a central ruleset by [specifying a remote configuration file](customize_rulesets.md#use-a-remote-ruleset-file).
 - If you have unique requirements, SAST can be run in an offline environment or under SELinux constraints.
 
@@ -503,6 +503,15 @@ Languages supported only by Semgrep-based analyzers:
 
 - PHP
 - Ruby
+
+GitLab tracks findings from other analyzers and file types by file path and line number only.
+This group includes findings from IaC scanning in YAML, Dockerfile, and Terraform files.
+When one of these findings moves to a different line, GitLab reports a new finding and no longer
+detects the original, so a dismissal or other status change on the original finding does not
+carry over.
+Advanced vulnerability tracking for IaC scanning is proposed in
+[issue 421147](https://gitlab.com/gitlab-org/gitlab/-/work_items/421147) and
+[issue 641999](https://gitlab.com/gitlab-org/gitlab/-/work_items/641999).
 
 Support for more languages and analyzers is tracked in [epic 5144](https://gitlab.com/groups/gitlab-org/-/epics/5144).
 
@@ -1101,7 +1110,7 @@ Some analyzers can be customized by using CI/CD variables.
 | `GITLAB_ADV_SAST_INCR_SCAN` | GitLab Advanced SAST | `false` | Enable incremental scanning to cache taint signatures between pipeline runs. |
 | `GITLAB_ADVANCED_SAST_EXT_INCREMENTAL_ENABLED` | GitLab Advanced SAST | `true` | Applies only to the `gitlab-advanced-sast-ext` analyzer (Dart, Kotlin, Objective-C, Rust, Scala, and Swift), which has [incremental scanning](advanced_sast_ext.md#incremental-scanning) turned on by default. Set to `false` to turn it off. Has no effect on repositories without files for those languages. For other languages, use `GITLAB_ADV_SAST_INCR_SCAN` instead. |
 | `GITLAB_ADVANCED_SAST_CPP_ENABLED`  | GitLab Advanced SAST | `false`                                  | To turn on GitLab Advanced SAST scanning for C and C++ projects, set to `true`. |
-| `ADVANCED_SAST_PARTIAL_SCAN`        | GitLab Advanced SAST | `false`                                  | To turn on diff-scanning mode, set to `differential`. |
+| `ADVANCED_SAST_PARTIAL_SCAN`        | GitLab Advanced SAST | `false`                                  | To turn on diff-scanning mode, set to `differential`. For the `gitlab-advanced-sast-ext` analyzer, `differential` turns on incremental scanning instead. For more information, see [diff-based scanning for additional languages](advanced_sast_ext.md#diff-based-scanning). |
 | `GITLAB_ADVANCED_SAST_RULE_TIMEOUT` | GitLab Advanced SAST | `30`                                     | Timeout in seconds per rule per file. When this timeout is exceeded, that analysis is skipped. |
 | `REPORT_UNVERIFIED_VULNS`           | GitLab Advanced SAST | `false`                                  | Include unverified findings in scan results. To turn on, set to `true`, `1`, or `True`. |
 | `GITLAB_ADV_SAST_INCR_SCAN_SEARCH_PERIOD` | GitLab Advanced SAST | `3 days`                           | How far back to search for a cached taint signature artifact. Must not exceed the artifact expiry period. |
@@ -1282,9 +1291,9 @@ To use SAST in an offline environment, you need:
 - A Docker container registry with locally available copies of SAST [analyzer](https://gitlab.com/gitlab-org/security-products/analyzers) images.
 - Configure certificate checking of packages (optional).
 
-GitLab Runner has a [default `pull_policy` of `always`](https://docs.gitlab.com/runner/executors/docker/#using-the-always-pull-policy),
+GitLab Runner has a [default `pull_policy` of `always`](https://docs.gitlab.com/runner/executors/docker/#set-the-always-pull-policy),
 meaning the runner tries to pull Docker images from the GitLab container registry even if a local
-copy is available. The GitLab Runner [`pull_policy` can be set to `if-not-present`](https://docs.gitlab.com/runner/executors/docker/#using-the-if-not-present-pull-policy)
+copy is available. The GitLab Runner [`pull_policy` can be set to `if-not-present`](https://docs.gitlab.com/runner/executors/docker/#set-the-if-not-present-pull-policy)
 in an offline environment if you prefer using only locally available Docker images. However,
 keep the pull policy setting to `always` if not in an offline environment. This setting
 enables the use of updated scanners in your CI/CD pipelines.

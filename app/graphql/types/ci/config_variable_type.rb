@@ -6,6 +6,8 @@ module Types
       graphql_name 'CiConfigVariable'
       description 'CI/CD config variables.'
 
+      authorize_granular_token parent_authorizes: :create_pipeline
+
       field :key, GraphQL::Types::String,
         null: true,
         description: 'Name of the variable.'

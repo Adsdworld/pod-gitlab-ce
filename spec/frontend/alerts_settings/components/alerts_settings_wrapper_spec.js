@@ -182,16 +182,18 @@ describe('AlertsSettingsWrapper', () => {
       expect(findIntegrations()).toHaveLength(mockIntegrations.length);
     });
 
-    it('renders `Add new integration` button when multiple integrations are supported', async () => {
-      createComponentWithApollo({
-        provide: {
-          multiIntegrations: true,
-        },
+    describe('when multiple integrations are supported', () => {
+      it('renders `Add new integration` button', async () => {
+        createComponentWithApollo({
+          provide: {
+            multiIntegrations: true,
+          },
+        });
+
+        await waitForPromises();
+
+        expect(findAddIntegrationBtn().exists()).toBe(true);
       });
-
-      await waitForPromises();
-
-      expect(findAddIntegrationBtn().exists()).toBe(true);
     });
 
     it('does NOT render settings form by default', () => {
@@ -235,30 +237,34 @@ describe('AlertsSettingsWrapper', () => {
       await findAddIntegrationBtn().vm.$emit('click');
     });
 
-    it('`createIntegrationHandler` is called when a new integration is created', async () => {
-      findAlertsSettingsForm().vm.$emit('create-new-integration', {
-        variables: createHttpVariables,
+    describe('when a new integration is created', () => {
+      it('`createIntegrationHandler` is called', async () => {
+        findAlertsSettingsForm().vm.$emit('create-new-integration', {
+          variables: createHttpVariables,
+        });
+
+        expect(createIntegrationHandler).toHaveBeenCalledTimes(1);
+        expect(createIntegrationHandler).toHaveBeenCalledWith({
+          ...createHttpVariables,
+        });
+
+        await waitForPromises();
+
+        expect(findAlert().exists()).toBe(true);
       });
-
-      expect(createIntegrationHandler).toHaveBeenCalledTimes(1);
-      expect(createIntegrationHandler).toHaveBeenCalledWith({
-        ...createHttpVariables,
-      });
-
-      await waitForPromises();
-
-      expect(findAlert().exists()).toBe(true);
     });
 
-    it('`updateHttpIntegrationHandler` is called when updated', () => {
-      findAlertsSettingsForm().vm.$emit('update-integration', {
-        variables: updateHttpVariables,
-      });
+    describe('when updated', () => {
+      it('`updateHttpIntegrationHandler` is called', () => {
+        findAlertsSettingsForm().vm.$emit('update-integration', {
+          variables: updateHttpVariables,
+        });
 
-      expect(updateIntegrationHandler).toHaveBeenCalledTimes(1);
-      expect(updateIntegrationHandler).toHaveBeenCalledWith({
-        ...updateHttpVariables,
-        id: currentIntegration.id,
+        expect(updateIntegrationHandler).toHaveBeenCalledTimes(1);
+        expect(updateIntegrationHandler).toHaveBeenCalledWith({
+          ...updateHttpVariables,
+          id: currentIntegration.id,
+        });
       });
     });
 
@@ -306,64 +312,70 @@ describe('AlertsSettingsWrapper', () => {
       });
     });
 
-    it('shows an error alert when integration creation fails', async () => {
-      createComponentWithApollo({
-        createIntegrationResponseHandler: jest.fn().mockRejectedValue(ADD_INTEGRATION_ERROR),
-        provide: {
-          multiIntegrations: true,
-        },
+    describe('when integration creation fails', () => {
+      it('shows an error alert', async () => {
+        createComponentWithApollo({
+          createIntegrationResponseHandler: jest.fn().mockRejectedValue(ADD_INTEGRATION_ERROR),
+          provide: {
+            multiIntegrations: true,
+          },
+        });
+
+        await waitForPromises();
+
+        await findAddIntegrationBtn().vm.$emit('click');
+
+        await nextTick();
+        findAlertsSettingsForm().vm.$emit('create-new-integration', {});
+
+        await waitForPromises();
+
+        expect(createAlert).toHaveBeenCalledWith({ message: ADD_INTEGRATION_ERROR });
       });
-
-      await waitForPromises();
-
-      await findAddIntegrationBtn().vm.$emit('click');
-
-      await nextTick();
-      findAlertsSettingsForm().vm.$emit('create-new-integration', {});
-
-      await waitForPromises();
-
-      expect(createAlert).toHaveBeenCalledWith({ message: ADD_INTEGRATION_ERROR });
     });
 
-    it('shows an error alert when integration token reset fails', async () => {
-      createComponentWithApollo({
-        resetTokenResponseHandler: jest.fn().mockRejectedValue(ADD_INTEGRATION_ERROR),
-        provide: {
-          multiIntegrations: true,
-        },
+    describe('when integration token reset fails', () => {
+      it('shows an error alert', async () => {
+        createComponentWithApollo({
+          resetTokenResponseHandler: jest.fn().mockRejectedValue(ADD_INTEGRATION_ERROR),
+          provide: {
+            multiIntegrations: true,
+          },
+        });
+
+        await waitForPromises();
+
+        await findAddIntegrationBtn().vm.$emit('click');
+
+        await nextTick();
+
+        findAlertsSettingsForm().vm.$emit('reset-token', {});
+
+        await waitForPromises();
+        expect(createAlert).toHaveBeenCalledWith({ message: RESET_INTEGRATION_TOKEN_ERROR });
       });
-
-      await waitForPromises();
-
-      await findAddIntegrationBtn().vm.$emit('click');
-
-      await nextTick();
-
-      findAlertsSettingsForm().vm.$emit('reset-token', {});
-
-      await waitForPromises();
-      expect(createAlert).toHaveBeenCalledWith({ message: RESET_INTEGRATION_TOKEN_ERROR });
     });
 
-    it('shows an error alert when integration update fails', async () => {
-      createComponentWithApollo({
-        updateIntegrationResponseHandler: jest.fn().mockRejectedValue(errorMsg),
-        provide: {
-          multiIntegrations: true,
-        },
+    describe('when integration update fails', () => {
+      it('shows an error alert', async () => {
+        createComponentWithApollo({
+          updateIntegrationResponseHandler: jest.fn().mockRejectedValue(errorMsg),
+          provide: {
+            multiIntegrations: true,
+          },
+        });
+
+        await waitForPromises();
+
+        await findAddIntegrationBtn().vm.$emit('click');
+
+        await nextTick();
+
+        findAlertsSettingsForm().vm.$emit('update-integration', {});
+
+        await waitForPromises();
+        expect(createAlert).toHaveBeenCalledWith({ message: UPDATE_INTEGRATION_ERROR });
       });
-
-      await waitForPromises();
-
-      await findAddIntegrationBtn().vm.$emit('click');
-
-      await nextTick();
-
-      findAlertsSettingsForm().vm.$emit('update-integration', {});
-
-      await waitForPromises();
-      expect(createAlert).toHaveBeenCalledWith({ message: UPDATE_INTEGRATION_ERROR });
     });
 
     describe('Test alert failure', () => {
@@ -375,20 +387,24 @@ describe('AlertsSettingsWrapper', () => {
         mock.restore();
       });
 
-      it('shows an error alert when integration test payload is invalid', async () => {
-        mock.onPost(/(.*)/).replyOnce(HTTP_STATUS_UNPROCESSABLE_ENTITY);
-        await wrapper.vm.testAlertPayload({ endpoint: '', data: '', token: '' });
-        expect(createAlert).toHaveBeenCalledWith({ message: INTEGRATION_PAYLOAD_TEST_ERROR });
-        expect(createAlert).toHaveBeenCalledTimes(1);
+      describe('when integration test payload is invalid', () => {
+        it('shows an error alert', async () => {
+          mock.onPost(/(.*)/).replyOnce(HTTP_STATUS_UNPROCESSABLE_ENTITY);
+          await wrapper.vm.testAlertPayload({ endpoint: '', data: '', token: '' });
+          expect(createAlert).toHaveBeenCalledWith({ message: INTEGRATION_PAYLOAD_TEST_ERROR });
+          expect(createAlert).toHaveBeenCalledTimes(1);
+        });
       });
 
-      it('shows an error alert when integration is not activated', async () => {
-        mock.onPost(/(.*)/).replyOnce(HTTP_STATUS_FORBIDDEN);
-        await wrapper.vm.testAlertPayload({ endpoint: '', data: '', token: '' });
-        expect(createAlert).toHaveBeenCalledWith({
-          message: INTEGRATION_INACTIVE_PAYLOAD_TEST_ERROR,
+      describe('when integration is not activated', () => {
+        it('shows an error alert', async () => {
+          mock.onPost(/(.*)/).replyOnce(HTTP_STATUS_FORBIDDEN);
+          await wrapper.vm.testAlertPayload({ endpoint: '', data: '', token: '' });
+          expect(createAlert).toHaveBeenCalledWith({
+            message: INTEGRATION_INACTIVE_PAYLOAD_TEST_ERROR,
+          });
+          expect(createAlert).toHaveBeenCalledTimes(1);
         });
-        expect(createAlert).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -444,12 +460,14 @@ describe('AlertsSettingsWrapper', () => {
         });
       });
 
-      it('shows error message when test alert fails', async () => {
-        jest.spyOn(alertsUpdateService, 'updateTestAlert').mockRejectedValueOnce({});
-        findAlertsSettingsForm().vm.$emit('test-alert-payload', '');
-        await waitForPromises();
-        expect(createAlert).toHaveBeenCalledWith({
-          message: INTEGRATION_PAYLOAD_TEST_ERROR,
+      describe('when test alert fails', () => {
+        it('shows error message', async () => {
+          jest.spyOn(alertsUpdateService, 'updateTestAlert').mockRejectedValueOnce({});
+          findAlertsSettingsForm().vm.$emit('test-alert-payload', '');
+          await waitForPromises();
+          expect(createAlert).toHaveBeenCalledWith({
+            message: INTEGRATION_PAYLOAD_TEST_ERROR,
+          });
         });
       });
     });

@@ -25,7 +25,7 @@ module Backup
       IGNORED_ERRORS_REGEXP = Regexp.union(IGNORED_ERRORS).freeze
 
       def initialize(progress, options:)
-        super(progress, options: options)
+        super
 
         @errors = []
         @force = options.force?
@@ -90,7 +90,7 @@ module Backup
       def restore(destination_dir, _)
         @errors = []
 
-        base_models_for_backup.each do |database_name, _|
+        base_models_for_backup.each_key do |database_name|
           backup_connection = Backup::DatabaseConnection.new(database_name)
 
           config = backup_connection.database_configuration.activerecord_variables

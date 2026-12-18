@@ -2,17 +2,27 @@
 
 ## Merge Request Description
 
-Base the description on a template from `.gitlab/merge_request_templates/`. List that directory and choose the most specific template that matches the change; the template names indicate their purpose. When no specific template fits, or when unsure, use `Default.md`. Read the chosen template file and keep all of its sections: fill in each section, or state briefly why it does not apply, rather than deleting it. Treat HTML comments in the template as instructions to follow, then remove them from the final description.
+Base the description on a template from `.gitlab/merge_request_templates/`. List that directory and choose the most specific template that matches the change; the template names indicate their purpose. When no specific template fits, or when unsure, use `Default.md`. Read the chosen template file and keep all of its sections: fill in each section, or state briefly why it does not apply, rather than deleting it. Keep the template's quick actions, such as `/label` lines, too. Treat HTML comments in the template as instructions to follow, and keep them in the final description: they don't render, and Danger checks the one in `Stable Branch.md`. Read the template even when you pass the description with `glab mr create --description`, because that command does not apply the template.
 
-In the "How to set up and validate locally" section, do not include steps to run specs or linters; CI runs them. List only manual steps a reviewer can follow to see the change working, such as enabling a feature flag, running commands in the Rails console, or visiting a page.
+In the "How to set up and validate locally" section, describe how you checked the change in the product, the same way a user experiences it:
 
-If there are related issues, add their URLs to the description of the merge request under the heading `References`.
+- A UI change: use the page in a browser. Put before and after screenshots or a short recording in the "Screenshots or screen recordings" section when the template has one.
+- An API change: call the API the way a client does. Show the request and the response.
+- A CLI, Git, or runner change: run the command a user runs. Show the output.
+
+Write the steps so a reviewer can repeat them, such as enabling a feature flag, running commands in the Rails console, or visiting a page. Do not list steps to run specs or linters; CI runs them. Any environment is fine: GDK, GDK-in-a-box, Caproni, a review app, or another setup. When the MR has no user-facing change, write one line that says so. When you cannot run the product, for example in a CI job without GDK or a browser, write that you did not validate it and list the steps for a reviewer. Never describe a check you did not run.
+
+If there are related issues, add their URLs under the template's heading for them, such as `References` in `Default.md` or `Related issues` in `Pipeline Configuration.md`. If the template has no such heading, add one named `References`.
 
 Add quick commands at the bottom of the description:
 
 - Add a line with `/assign me` so the MR is assigned to the author.
 - Add a line with `/milestone <milestone>` where the `<milestone>` corresponds to the milestone in the file `./VERSION`
   - For example, if `./VERSION` contains 18.11.0-pre, use the milestone `%18.11`.
+
+## Squash on merge
+
+This project squashes merge requests on merge by default. Leave the squash setting at the project default when creating or updating a merge request unless the user asks to change it. Pushing review fixes as separate commits does not mean turning off squash.
 
 ## Pre-submission readiness checklist
 
@@ -37,10 +47,10 @@ Before opening a merge request, verify each predicate that applies to your chang
 - Update documentation when behavior, API surface, configuration, or UI changes.
 - Detail: `.ai/principles/distilled/documentation.md`.
 
-### Screenshot
+### Validation evidence
 
-- Attach before/after screenshots for visible-UI changes.
-- Detail: the "Images and Screenshots" and "Screenshot Guidelines" sections of `.ai/principles/distilled/documentation.md`.
+- Attach validation evidence for every user-facing change, not only for visible UI.
+- To attach a file, upload it to the MR's target project with `POST /projects/:id/uploads` (for example `glab api --method POST projects/:id/uploads --form "file=@before.png"`) and put the returned `markdown` field in the description. In a fork, replace `:id` with the URL-encoded path of the target project, such as `gitlab-org%2Fgitlab`.
 
 ### Application Security review
 

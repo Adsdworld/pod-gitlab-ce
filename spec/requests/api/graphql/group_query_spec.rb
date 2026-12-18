@@ -390,6 +390,26 @@ RSpec.describe 'getting group information', :with_license, feature_category: :gr
       end
     end
 
+    describe 'groupMembersCount' do
+      let_it_be(:group) { create(:group, :public) }
+
+      before_all do
+        create_list(:group_member, 2, group: group)
+        create(:group_member, :invited, group: group)
+      end
+
+      it 'counts pending invitations unless excludeInvites is true, up to limit + 1' do
+        post_graphql(
+          graphql_query_for(:group, { full_path: group.full_path },
+            'all: groupMembersCount withoutInvites: groupMembersCount(excludeInvites: true) ' \
+              'capped: groupMembersCount(limit: 1)'),
+          current_user: user1
+        )
+
+        expect(graphql_data_at(:group)).to eq('all' => 3, 'withoutInvites' => 2, 'capped' => 2)
+      end
+    end
+
     describe 'project statistics' do
       it 'returns nil for each statistic because they are not supported in this query' do
         post_graphql(group_query(private_group), current_user: admin)

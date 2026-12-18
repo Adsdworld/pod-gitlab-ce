@@ -24,7 +24,7 @@ const apolloProvider = new VueApollo({
 });
 
 export default () => {
-  if (gl.mrWidget) return;
+  if (gl.mrWidget) return null;
 
   gl.mrWidgetData.gitlabLogo = gon.gitlab_logo;
   gl.mrWidgetData.defaultAvatarUrl = gon.default_avatar_url;
@@ -55,4 +55,6 @@ export default () => {
   window.gl.mrWidget = {
     checkStatus: vm.checkStatus,
   };
+
+  return vm;
 };

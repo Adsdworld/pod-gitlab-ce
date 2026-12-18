@@ -42,6 +42,31 @@ To access a project wiki:
 If {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}} is not listed in the left sidebar of your project, a project administrator
 has [disabled it](#enable-or-disable-a-project-wiki).
 
+## View all wiki pages
+
+{{< history >}}
+
+- Page details in the list of all pages [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276911) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `wiki_vue_pages`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/644097) in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of page details in the list is controlled by a feature flag.
+> For more information, see the history.
+
+View all pages in a wiki to see the pages as a tree, with pages nested under their folders.
+For each page, the list shows the user who last edited the page and the time of the last update.
+If the page has comments, the list also shows the number of comments.
+
+To view all pages in a wiki:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
+1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
+1. In the wiki sidebar, select {{< ui text="Wiki|View all pages" >}}.
+
+To reverse the order, select {{< ui text="Sort direction: Ascending" >}} ({{< icon name="sort-lowest" >}}).
+
 ## Configure a default branch for your wiki
 
 Your wiki repository inherits the [default branch name](../repository/branches/default.md)
@@ -106,7 +131,7 @@ Alternatively:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Wiki|New page" >}} on this page, or any other wiki page.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Wiki|New page" >}} on this page, or any other wiki page.
 
 After opening the new page form, complete the following steps:
 
@@ -191,7 +216,7 @@ locally:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Clone repository" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Clone repository" >}}.
 1. Follow the on-screen instructions.
 
 Files you add to your wiki locally must use one of the following
@@ -206,7 +231,7 @@ Files with unsupported extensions don't display when pushed to GitLab:
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/133521) front matter based titles in GitLab 16.7 [with feature flags](../../../administration/feature_flags/_index.md) named `wiki_front_matter` and `wiki_front_matter_title`. Disabled by default.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/133521) front matter based titles in GitLab 16.6 [with feature flags](../../../administration/feature_flags/_index.md) named `wiki_front_matter` and `wiki_front_matter_title`. Disabled by default.
 - Feature flags [`wiki_front_matter`](https://gitlab.com/gitlab-org/gitlab/-/issues/435056) and [`wiki_front_matter_title`](https://gitlab.com/gitlab-org/gitlab/-/issues/428259) enabled by default in GitLab 17.2.
 - Feature flags `wiki_front_matter` and `wiki_front_matter_title` removed in GitLab 17.3.
 
@@ -282,6 +307,7 @@ When you preview a page and scroll, a sticky bar at the top of the page keeps
 {{< ui text="Edit" >}} and other actions accessible.
 
 Unsaved changes to a wiki page are preserved in local browser storage to prevent accidental data loss.
+If you try to leave the editor with unsaved changes, you must confirm that you want to leave.
 
 ### Create a table of contents
 
@@ -330,7 +356,7 @@ Prerequisites:
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. Go to the page you want to delete.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="WikiPageConfirmDelete|Delete page" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="WikiPageConfirmDelete|Delete page" >}}.
 1. Confirm the deletion.
 
 ## Move or rename a wiki page
@@ -365,6 +391,21 @@ Prerequisites:
 1. To rename the page, change the {{< ui text="WikiPage|Path" >}}.
 1. Select {{< ui text="WikiPage|Save changes" >}}.
 
+## Copy a link to a wiki page
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277979) in GitLab 19.7.
+
+{{< /history >}}
+
+To copy the URL of a wiki page to your clipboard:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
+1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
+1. Go to the page you want to share.
+1. In the upper right, select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then select {{< ui text="Copy link" >}}.
+
 ## Export a wiki page
 
 You can export a wiki page as a PDF file:
@@ -372,7 +413,7 @@ You can export a wiki page as a PDF file:
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. Go to the page you want to export.
-1. In the upper right, select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then select {{< ui text="Print as PDF" >}}.
+1. In the upper right, select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then select {{< ui text="Print as PDF" >}}.
 
 A PDF of the wiki page is created.
 
@@ -405,7 +446,7 @@ Prerequisites:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Templates" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Templates" >}}.
 1. Select {{< ui text="Wiki|New template" >}}.
 1. Enter the template title, format, and content.
 
@@ -450,9 +491,9 @@ To restore a wiki page template to a previous version:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Templates" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Templates" >}}.
 1. Select a template.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Wiki|Template history" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Wiki|Template history" >}}.
 1. Select the version you want to restore.
 1. In the upper right, select {{< ui text="Restore this version" >}}.
 1. In the commit dialog, add a {{< ui text="Wiki|Commit message" >}} to describe why you're restoring this version.
@@ -493,21 +534,35 @@ Notifications follow your project notification settings. They are delivered thro
 
 ## View history of a wiki page
 
+{{< history >}}
+
+- History as a list in a panel next to the page [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278599) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `wiki_vue_pages`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/644097) in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the history panel and the history list is controlled by a feature flag.
+> For more information, see the history.
+
 The changes of a wiki page over time are recorded in the wiki's Git repository.
-The history page shows:
+The history shows:
 
 - The revision of the page.
 - The page author.
 - The commit message.
 - The last update.
-- Previous revisions, by selecting a revision number in the {{< ui text="Version" >}} column.
+- Previous revisions, by selecting the commit message of a version.
 
 To view the changes for a wiki page:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. Go to the page you want to view history for.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Wiki|Page history" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Wiki|Page history" >}}.
+
+The history opens in a panel next to the page.
+To open the full history page, in the panel, select {{< ui text="Open in full page" >}} ({{< icon name="maximize" >}}).
 
 ### History of moved or renamed pages
 
@@ -545,8 +600,8 @@ You can see the changes made in a version of a wiki page, similar to versioned d
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. Go to the wiki page you're interested in.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Wiki|Page history" >}} to see all page versions.
-1. Select the commit message in the {{< ui text="Diff" >}} column for the version you're interested in.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Wiki|Page history" >}} to see all page versions.
+1. Next to the version you're interested in, select {{< ui text="Wiki|View changes" >}} ({{< icon name="comparison" >}}).
 
 If a version includes a move or rename, the diff shows the change from the previous path
 to the new path.
@@ -571,7 +626,7 @@ To restore a wiki page to a previous version:
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. Go to the page you want to restore.
-1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_v" >}}), then {{< ui text="Wiki|Page history" >}}.
+1. Select {{< ui text="Wiki|Wiki actions" >}} ({{< icon name="ellipsis_h" >}}), then {{< ui text="Wiki|Page history" >}}.
 1. Select the version you want to restore.
 1. In the upper right, select {{< ui text="Restore this version" >}}.
 1. In the commit dialog, add a {{< ui text="Wiki|Commit message" >}} to describe why you're restoring this version.
@@ -590,11 +645,24 @@ You can also [restore wiki page templates](#restore-a-page-template-to-a-previou
 - Sidebar [moved](https://gitlab.com/gitlab-org/gitlab/-/issues/569910) from the upper right to the upper left of the page in GitLab 18.6.
 - Floating sidebar toggle [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/221019) in GitLab 18.9 with a flag named `wiki_floating_sidebar_toggle`. Disabled by default.
 - Floating sidebar toggle [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/227437) in GitLab 18.11. Feature flag `wiki_floating_sidebar_toggle` removed.
+- Sort direction toggle in the sidebar [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276934) in GitLab 19.7.
+- Sidebar folders [changed](https://gitlab.com/gitlab-org/gitlab/-/issues/409915) to collapsed by default in GitLab 19.7.
 
 {{< /history >}}
 
 Wiki pages display a sidebar that contains a list of pages in the wiki,
 displayed as a nested tree, with sibling pages listed in alphabetical order.
+To reverse the order, at the top of the sidebar, select
+{{< ui text="Sort direction: Ascending" >}} ({{< icon name="sort-lowest" >}}).
+GitLab saves this choice in your browser.
+If the wiki has a custom sidebar, the button appears only when the list of pages is shown.
+
+Folders in the sidebar are collapsed by default.
+GitLab saves in your browser which folders you expand or collapse.
+When you open a page, the sidebar expands the folders that contain it, even ones you collapsed.
+If the page has child pages, the sidebar shows them too.
+The sidebar then scrolls to the page.
+When you search, the sidebar expands every folder that contains a matching page.
 
 You can find a page by its title in the wiki using the search box in
 the sidebar. You can toggle the sidebar open or closed using
@@ -606,18 +674,24 @@ view a list of all pages, select {{< ui text="Wiki|View all pages" >}} in the si
 ### Customize sidebar
 
 You can manually edit the contents of the sidebar navigation.
+This process creates a wiki page named `_sidebar`.
+The sidebar then displays the content of this page.
+The list of pages, the search box, and the table of contents are collapsed by default.
 
 Prerequisites:
 
 - You must have the Developer, Maintainer, or Owner role.
 
-This process creates a wiki page named `_sidebar` that fully
-replaces the default sidebar navigation:
+To create the page:
 
 1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
 1. In the left sidebar, select {{< ui text="Navigation|Plan" >}} > {{< ui text="Wiki" >}}.
 1. In the upper-left corner of the page, select {{< ui text="Wiki|Add custom sidebar" >}} ({{< icon name="settings" >}}).
 1. When complete, select {{< ui text="WikiPage|Create sidebar" >}}.
+
+To show the list of pages, select {{< ui text="Wiki|Pages" >}} at the top of the sidebar.
+GitLab displays the list above the custom sidebar content.
+GitLab saves this choice in your browser.
 
 A `_sidebar` example, formatted with Markdown:
 

@@ -35,7 +35,6 @@ const addLinkedItemsSuccessResponse = {
       workItem: {
         __typename: 'WorkItem',
         id: 'gid://gitlab/WorkItem/1',
-        widgets: [],
       },
     },
   },
@@ -320,7 +319,6 @@ describe('WorkItemRelationshipList', () => {
           linkType: 'BLOCKED_BY',
           workItemsIds: [mockItem.dataset.workItemId],
         },
-        useWorkItemFeatures: true,
       });
     });
   });

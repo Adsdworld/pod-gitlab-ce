@@ -71,6 +71,7 @@ module Resolvers
           play_path: [{ project: { namespace: [:route] } }],
           web_path: [{ project: { namespace: [:route] } }],
           tags: [:job_definition],
+          job_description: [:job_definition],
           trace: [{ project: [:namespace] }, :job_artifacts_trace],
           source: [:job_source],
           [:trace, :html_summary] => [:trace_chunks],

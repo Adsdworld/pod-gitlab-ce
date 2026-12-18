@@ -6,7 +6,7 @@ module API
 
     BRANCH_ENDPOINT_REQUIREMENTS = ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS.merge(name: ::API::NO_SLASH_URL_PART_REGEX)
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     helpers Helpers::ProtectedBranchesHelpers
 
@@ -74,7 +74,10 @@ module API
 
       desc 'Protect repository branches' do
         detail 'Protects a specified repository branch or several project repository branches using a wildcard ' \
-          'protected branch. You can set multiple access levels for `allowed_to_push` and `allowed_to_merge`. ' \
+          'protected branch. By default, GitLab protects a project\'s default branch when the branch is created, ' \
+          'based on the initial default branch protection settings. To change an existing protection, update ' \
+          'the protected branch instead. ' \
+          'You can set multiple access levels for `allowed_to_push` and `allowed_to_merge`. ' \
           'The most permissive access level determines who can perform the action. ' \
           'Do not include `id` in the `allowed_to_push`, `allowed_to_merge`, or `allowed_to_unprotect` arrays. ' \
           'An `id` that does not match an existing record returns `404 Not Found`. ' \
@@ -112,9 +115,7 @@ module API
 
         protected_branch = user_project.protected_branches.find_by(name: params[:name])
 
-        if protected_branch
-          conflict!("Protected branch '#{params[:name]}' already exists")
-        end
+        conflict!("Protected branch '#{params[:name]}' already exists") if protected_branch
 
         declared_params = declared_params(include_missing: false)
         api_service = ::ProtectedBranches::ApiService.new(user_project, current_user, declared_params)

@@ -1,6 +1,6 @@
 <script>
 import { GlAlert, GlCard, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
+import DbPendingMigrationsSection from './db_pending_migrations_section.vue';
 import DbPlannerStatisticsSection from './db_planner_statistics_section.vue';
 import DbTimeoutsSection from './db_timeouts_section.vue';
 
@@ -10,6 +10,7 @@ export default {
     GlAlert,
     GlCard,
     GlSprintf,
+    DbPendingMigrationsSection,
     DbPlannerStatisticsSection,
     DbTimeoutsSection,
   },
@@ -23,9 +24,6 @@ export default {
       required: true,
     },
   },
-  i18n: {
-    header: s__('DatabaseDiagnostics|Database: %{name}'),
-  },
 };
 </script>
 
@@ -34,7 +32,7 @@ export default {
     <gl-card class="gl-w-full">
       <template #header>
         <h3 class="gl-heading-5 !gl-mb-0">
-          <gl-sprintf :message="$options.i18n.header">
+          <gl-sprintf :message="s__('DatabaseDiagnostics|Database: %{name}')">
             <template #name>{{ dbName }}</template>
           </gl-sprintf>
         </h3>
@@ -50,6 +48,12 @@ export default {
         <db-planner-statistics-section
           v-if="payload.planner_statistics"
           :planner-statistics="payload.planner_statistics"
+          class="gl-mt-5"
+        />
+
+        <db-pending-migrations-section
+          v-if="payload.pending_migrations"
+          :pending-migrations="payload.pending_migrations"
           class="gl-mt-5"
         />
       </template>

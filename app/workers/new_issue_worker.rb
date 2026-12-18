@@ -24,7 +24,7 @@ class NewIssueWorker # rubocop:disable Scalability/IdempotentWorker
     ::EventCreateService.new.open_issue(issuable, user)
     ::NotificationService.new.new_issue(issuable, user) unless skip_notifications
 
-    issuable.create_cross_references!(user)
+    issuable.create_cross_references!(user, note_author: cross_reference_note_author)
 
     Issues::AfterCreateService
       .new(container: issuable.project, current_user: user)
@@ -34,6 +34,10 @@ class NewIssueWorker # rubocop:disable Scalability/IdempotentWorker
   end
 
   private
+
+  def cross_reference_note_author
+    # defined in EE
+  end
 
   def log_audit_event
     # defined in EE

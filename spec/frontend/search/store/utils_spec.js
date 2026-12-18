@@ -300,14 +300,18 @@ describe('Global Search Store Utils', () => {
   });
 
   describe('scopeCrawler', () => {
-    it('returns the correct scope when active item is at root level', () => {
-      const result = scopeCrawler(rootLevelActive);
-      expect(result).toBe('merge_requests');
+    describe('when active item is at root level', () => {
+      it('returns the correct scope', () => {
+        const result = scopeCrawler(rootLevelActive);
+        expect(result).toBe('merge_requests');
+      });
     });
 
-    it('returns null when no items are active', () => {
-      const result = scopeCrawler(noActiveItems);
-      expect(result).toBeNull();
+    describe('when no items are active', () => {
+      it('returns null', () => {
+        const result = scopeCrawler(noActiveItems);
+        expect(result).toBeNull();
+      });
     });
   });
 
@@ -323,21 +327,36 @@ describe('Global Search Store Utils', () => {
       document.title = originalTitle;
     });
 
-    it('returns original title when document title does not include search title', () => {
-      document.title = 'GitLab';
-      expect(buildDocumentTitle('test')).toBe('test');
+    describe('when document title does not include search title', () => {
+      beforeEach(() => {
+        document.title = 'GitLab';
+      });
+
+      it('returns original title', () => {
+        expect(buildDocumentTitle('test')).toBe('test');
+      });
     });
 
-    it('prepends new title when document title starts with search title', () => {
-      document.title = `${SEARCH_WINDOW_TITLE} · GitLab`;
-      const result = buildDocumentTitle('test');
-      expect(result).toBe(`test · ${SEARCH_WINDOW_TITLE} · GitLab`);
+    describe('when document title starts with search title', () => {
+      beforeEach(() => {
+        document.title = `${SEARCH_WINDOW_TITLE} · GitLab`;
+      });
+
+      it('prepends new title', () => {
+        const result = buildDocumentTitle('test');
+        expect(result).toBe(`test · ${SEARCH_WINDOW_TITLE} · GitLab`);
+      });
     });
 
-    it('prepends new title when document title starts with dot and search title', () => {
-      document.title = ` · ${SEARCH_WINDOW_TITLE} · GitLab`;
-      const result = buildDocumentTitle('test');
-      expect(result).toBe(`test · ${SEARCH_WINDOW_TITLE} · GitLab`);
+    describe('when document title starts with dot and search title', () => {
+      beforeEach(() => {
+        document.title = ` · ${SEARCH_WINDOW_TITLE} · GitLab`;
+      });
+
+      it('prepends new title', () => {
+        const result = buildDocumentTitle('test');
+        expect(result).toBe(`test · ${SEARCH_WINDOW_TITLE} · GitLab`);
+      });
     });
 
     it('replaces title before search title with new title', () => {
@@ -385,27 +404,39 @@ describe('Global Search Store Utils', () => {
 
   describe('injectRegexSearch', () => {
     describe('with objectOnly parameter', () => {
-      it('returns an empty object when regex is not enabled in localStorage', () => {
-        localStorage.setItem(LS_REGEX_HANDLE, JSON.stringify(false));
+      describe('when regex is not enabled in localStorage', () => {
+        beforeEach(() => {
+          localStorage.setItem(LS_REGEX_HANDLE, JSON.stringify(false));
+        });
 
-        const result = injectRegexSearch('/search', true);
+        it('returns an empty object', () => {
+          const result = injectRegexSearch('/search', true);
 
-        expect(result).toEqual({});
+          expect(result).toEqual({});
+        });
       });
 
-      it('returns the regex search object when regex is enabled in localStorage', () => {
-        localStorage.setItem(LS_REGEX_HANDLE, JSON.stringify(true));
+      describe('when regex is enabled in localStorage', () => {
+        beforeEach(() => {
+          localStorage.setItem(LS_REGEX_HANDLE, JSON.stringify(true));
+        });
 
-        const result = injectRegexSearch('/search', true);
-        expect(result).toEqual({ regex: true });
+        it('returns the regex search object', () => {
+          const result = injectRegexSearch('/search', true);
+          expect(result).toEqual({ regex: true });
+        });
       });
 
-      it('returns an empty object when regex is not set in localStorage', () => {
-        localStorage.removeItem(LS_REGEX_HANDLE);
+      describe('when regex is not set in localStorage', () => {
+        beforeEach(() => {
+          localStorage.removeItem(LS_REGEX_HANDLE);
+        });
 
-        const result = injectRegexSearch('/search', true);
+        it('returns an empty object', () => {
+          const result = injectRegexSearch('/search', true);
 
-        expect(result).toEqual({});
+          expect(result).toEqual({});
+        });
       });
     });
 

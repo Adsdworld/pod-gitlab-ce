@@ -1,8 +1,8 @@
 <script>
-import { GlButton, GlSearchBoxByClick, GlTabs, GlTab } from '@gitlab/ui';
-// eslint-disable-next-line no-restricted-imports
-import { mapActions, mapGetters, mapState } from 'vuex';
+import { GlButton, GlLink, GlSearchBoxByClick, GlSprintf, GlTabs, GlTab } from '@gitlab/ui';
+import { mapActions, mapState } from 'pinia';
 import { s__ } from '~/locale';
+import { useImportProjects } from '../store';
 import ImportProjectsTable from './import_projects_table.vue';
 import GithubOrganizationsBox from './github_organizations_box.vue';
 
@@ -12,22 +12,36 @@ export default {
     ImportProjectsTable,
     GithubOrganizationsBox,
     GlButton,
+    GlLink,
     GlSearchBoxByClick,
+    GlSprintf,
     GlTab,
     GlTabs,
   },
   inheritAttrs: false,
+  props: {
+    githubLogin: {
+      type: String,
+      required: false,
+      default: '',
+    },
+    githubReauthorizePath: {
+      type: String,
+      required: false,
+      default: '',
+    },
+  },
   data() {
     return {
       selectedRelationTypeTabIdx: 0,
     };
   },
   computed: {
-    ...mapState({
+    ...mapState(useImportProjects, {
       selectedOrganization: (state) => state.filter.organization_login ?? '',
       nameFilter: (state) => state.filter.filter ?? '',
     }),
-    ...mapGetters(['isImportingAnyRepo', 'hasImportableRepos']),
+    ...mapState(useImportProjects, ['isImportingAnyRepo']),
     isNameFilterDisabled() {
       return (
         this.$options.relationTypes[this.selectedRelationTypeTabIdx].showOrganizationFilter &&
@@ -45,9 +59,12 @@ export default {
     },
   },
   methods: {
-    ...mapActions(['setFilter']),
+    ...mapActions(useImportProjects, ['setFilter']),
   },
 
+  repositoriesNoticeMessage: s__(
+    'ImportProjects|Select the repositories you want to import. Importing from GitHub as @%{login}. %{linkStart}Use a different GitHub account%{linkEnd}.',
+  ),
   relationTypes: [
     { title: s__('ImportProjects|Owned'), backendFilter: { relation_type: 'owned' } },
     { title: s__('ImportProjects|Collaborated'), backendFilter: { relation_type: 'collaborated' } },
@@ -61,7 +78,15 @@ export default {
 </script>
 <template>
   <import-projects-table v-bind="$attrs">
-    <template #filter="{ importAllButtonText, showImportAllModal }">
+    <template v-if="githubLogin" #repositories-notice>
+      <gl-sprintf :message="$options.repositoriesNoticeMessage">
+        <template #login>{{ githubLogin }}</template>
+        <template #link="{ content }">
+          <gl-link :href="githubReauthorizePath" variant="inline">{{ content }}</gl-link>
+        </template>
+      </gl-sprintf>
+    </template>
+    <template #filter="{ importAllButtonText, showImportAllModal, importAllDisabled }">
       <gl-tabs v-model="selectedRelationTypeTabIdx" content-class="!gl-py-0 gl-mb-3">
         <gl-tab v-for="tab in $options.relationTypes" :key="tab.title" :title="tab.title" lazy>
           <div
@@ -87,7 +112,7 @@ export default {
             <gl-button
               variant="confirm"
               :loading="isImportingAnyRepo"
-              :disabled="!hasImportableRepos"
+              :disabled="importAllDisabled"
               type="button"
               @click="showImportAllModal"
             >

@@ -12,10 +12,12 @@ RSpec.describe DesignManagement::Design, feature_category: :design_management do
   let_it_be_with_reload(:deleted_design) { create(:design, :with_versions, deleted: true) }
 
   it_behaves_like 'AtomicInternalId', validate_presence: true do
+    let_it_be(:iid_test_issue) { create(:issue) }
+
     let(:internal_id_attribute) { :iid }
-    let(:instance) { build(:design, issue: issue) }
+    let(:instance) { build(:design, issue: iid_test_issue) }
     let(:scope) { :project }
-    let(:scope_attrs) { { project: instance.project } }
+    let(:scope_attrs) { { project: iid_test_issue.project } }
     let(:usage) { :design_management_designs }
   end
 
@@ -452,7 +454,7 @@ RSpec.describe DesignManagement::Design, feature_category: :design_management do
 
       it 'builds diff refs based on the empty tree if there was only one version' do
         expect(design.diff_refs.base_sha).to eq(Gitlab::Git::SHA1_BLANK_SHA)
-        expect(design.diff_refs.head_sha).to eq(design.diff_refs.head_sha)
+        expect(design.diff_refs.head_sha).to eq(design.versions.ordered.first.sha)
       end
     end
 

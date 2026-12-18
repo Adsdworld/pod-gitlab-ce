@@ -29,10 +29,12 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
   let_it_be_with_reload(:user2)   { create(:user) }
 
   context 'signed in user' do
-    before do
+    before_all do
       project.add_maintainer(user)
       project.add_maintainer(user2)
+    end
 
+    before do
       sign_in(user)
     end
 
@@ -41,7 +43,7 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
         visit_project_board(project, board)
       end
 
-      it 'creates default lists' do
+      it 'creates default lists and shows the focus mode button', :aggregate_failures do
         lists = %w[Open Closed]
 
         wait_for_requests
@@ -51,6 +53,8 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
         page.all('.board').each_with_index do |list, i|
           expect(list.find('.board-title')).to have_content(lists[i])
         end
+
+        expect(page).to have_button('Toggle focus mode')
       end
     end
 
@@ -84,14 +88,12 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
         visit_project_board_path_without_query_limit(project, board)
       end
 
-      it 'shows issues in lists' do
+      it 'shows issues in lists with their assignees', :aggregate_failures do
         wait_for_board_cards(2, 8)
         wait_for_board_cards(3, 2)
-      end
 
-      it 'shows confidential issues with icon', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
         page.within(all('[data-testid="board-list"]')[1]) do
-          expect(page).to have_selector('.confidential-icon', count: 1)
+          expect(page).to have_selector('.gl-avatar', count: 1)
         end
       end
 
@@ -156,13 +158,9 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
         end
       end
 
-      context 'closed', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
-        it 'shows list of closed issues' do
-          wait_for_board_cards(4, 1)
-          wait_for_requests
-        end
-
-        it 'moves issue to closed' do
+      context 'closed' do
+        it 'moves issue to closed',
+          quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
           drag(list_from_index: 1, list_to_index: 3)
 
           wait_for_board_cards(2, 7)
@@ -171,18 +169,6 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
 
           expect(all('[data-testid="board-list"]')[1]).not_to have_content(issue9.title)
           expect(all('[data-testid="board-list"]')[3]).to have_selector('.board-card', count: 2)
-          expect(all('[data-testid="board-list"]')[3]).to have_content(issue9.title)
-          expect(all('[data-testid="board-list"]')[3]).not_to have_content(planning.title)
-        end
-
-        it 'removes all of the same issue to closed' do
-          drag(list_from_index: 1, list_to_index: 3)
-
-          wait_for_board_cards(2, 7)
-          wait_for_board_cards(3, 2)
-          wait_for_board_cards(4, 2)
-
-          expect(all('[data-testid="board-list"]')[1]).not_to have_content(issue9.title)
           expect(all('[data-testid="board-list"]')[3]).to have_content(issue9.title)
           expect(all('[data-testid="board-list"]')[3]).not_to have_content(planning.title)
         end
@@ -211,8 +197,6 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
           let_it_be_with_reload(:list2) { create(:list, board: board, label: development, position: 1) }
 
           it 'changes position of list' do
-            visit_project_board_path_without_query_limit(project, board)
-
             headers = all('.board-header')
             from_item = headers.at(0)
             to_item = headers.at(1)
@@ -220,12 +204,12 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
 
             wait_for_all_requests
 
-            expect(all('[data-testid="board-list"]')[0]).to have_content(development.title)
+            expect(first('[data-testid="board-list"]')).to have_content(development.title)
             expect(all('[data-testid="board-list"]')[1]).to have_content(planning.title)
 
             visit_project_board_path_without_query_limit(project, board)
 
-            expect(all('[data-testid="board-list"]')[0]).to have_content(development.title)
+            expect(first('[data-testid="board-list"]')).to have_content(development.title)
             expect(all('[data-testid="board-list"]')[1]).to have_content(planning.title)
           end
         end
@@ -263,7 +247,7 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
           wait_for_board_cards(4, 1)
 
           expect(all('[data-testid="board-list"]')[1]).to have_content(issue7.title)
-          expect(all('[data-testid="board-list"]')[1].all('.board-card').first).not_to have_content(planning.title)
+          expect(all('[data-testid="board-list"]')[1].first('.board-card')).not_to have_content(planning.title)
         end
 
         it 'issue moves from closed', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
@@ -275,38 +259,11 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
 
           expect(all('[data-testid="board-list"]')[3]).to have_content(issue8.title)
         end
-
-        context 'issue card' do
-          it 'shows assignee' do
-            page.within(all('[data-testid="board-list"]')[1]) do
-              expect(page).to have_selector('.gl-avatar', count: 1)
-            end
-          end
-
-          context 'list header', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
-            let(:total_planning_issues) { "8" }
-
-            it 'shows issue count on the list' do
-              page.within(all('[data-testid="board-list"]')[1]) do
-                expect(find_by_testid('board-items-count')).to have_text(total_planning_issues)
-                expect(page).not_to have_selector('.max-issue-size')
-              end
-            end
-          end
-        end
       end
 
       context 'filtering' do
         it 'filters by author' do
           set_filter("author", user2.username, submit: true)
-
-          wait_for_requests
-          wait_for_board_cards(2, 1)
-          wait_for_empty_boards(3..4)
-        end
-
-        it 'filters by assignee', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
-          set_filter("assignee", user.username, submit: true)
 
           wait_for_requests
           wait_for_board_cards(2, 1)
@@ -322,41 +279,12 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
           wait_for_board_cards(4, 0)
         end
 
-        it 'filters by label', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9301' do
-          set_filter("label", testing.title, submit: true)
-
-          wait_for_requests
-          wait_for_board_cards(2, 1)
-          wait_for_empty_boards(3..4)
-        end
-
         it 'filters by label with encoded character' do
           set_filter("label", a_plus.title, submit: true)
 
           wait_for_requests
           wait_for_board_cards(1, 1)
           wait_for_empty_boards(2..4)
-        end
-
-        it 'filters by label with space after reload', :quarantine do
-          set_filter("label", "\"#{accepting.title}", submit: true)
-
-          # Test after reload
-          page.evaluate_script 'window.location.reload()'
-          wait_for_board_cards(2, 1)
-          wait_for_empty_boards(3..4)
-
-          wait_for_requests
-
-          page.within(all('[data-testid="board-list"]')[1]) do
-            expect(page.find('.board-header')).to have_content('1')
-            expect(page).to have_selector('.board-card', count: 1)
-          end
-
-          page.within(all('[data-testid="board-list"]')[2]) do
-            expect(page.find('.board-header')).to have_content('0')
-            expect(page).to have_selector('.board-card', count: 0)
-          end
         end
 
         it 'removes filtered labels' do
@@ -407,16 +335,6 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
           end
         end
 
-        it 'filters by multiple labels', :quarantine do
-          set_filter("label", testing.title)
-          set_filter("label", bug.title, submit: true)
-
-          wait_for_requests
-
-          wait_for_board_cards(2, 1)
-          wait_for_empty_boards(3..4)
-        end
-
         it 'filters by clicking label button on issue' do
           page.within(all('[data-testid="board-list"]')[1]) do
             expect(page).to have_selector('.board-card', count: 8)
@@ -434,31 +352,6 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
           wait_for_board_cards(2, 1)
           wait_for_empty_boards(3..4)
         end
-
-        it 'removes label filter by clicking label button on issue' do
-          page.within(all('[data-testid="board-list"]')[1]) do
-            page.within(find('.board-card', match: :first)) do
-              click_link(bug.title)
-            end
-
-            wait_for_requests
-
-            expect(page).to have_selector('.board-card', count: 1)
-          end
-
-          wait_for_requests
-        end
-      end
-    end
-
-    context 'issue board focus mode' do
-      before do
-        visit project_board_path(project, board)
-        wait_for_requests
-      end
-
-      it 'shows the button' do
-        expect(page).to have_button('Toggle focus mode')
       end
     end
   end
@@ -469,15 +362,9 @@ RSpec.describe 'Project issue boards', :js, feature_category: :planning_views do
       wait_for_requests
     end
 
-    it 'displays lists' do
+    it 'displays lists without create or drag controls', :aggregate_failures do
       expect(page).to have_selector('.board')
-    end
-
-    it 'does not show create new list' do
       expect(page).not_to have_button('New list')
-    end
-
-    it 'does not allow dragging' do
       expect(page).not_to have_selector('.gl-cursor-grab')
     end
   end

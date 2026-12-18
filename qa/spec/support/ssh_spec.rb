@@ -65,7 +65,7 @@ RSpec.describe QA::Support::SSH do
 
     before do
       allow(File).to receive(:binwrite).with(private_key_file, key.private_key)
-      allow(File).to receive(:chmod).with(0700, private_key_file)
+      allow(File).to receive(:chmod).with(0o700, private_key_file)
     end
 
     it_behaves_like 'providing correct ports'

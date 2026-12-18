@@ -3,15 +3,15 @@ import { createAsyncTabContentWrapper } from '~/usage_quotas/components/async_ta
 import { getStorageTabMetadata } from '../utils';
 
 export const getNamespaceStorageTabMetadata = ({ customApolloProvider } = {}) => {
-  const NamespaceStorageApp = () => {
+  const StorageUsageApp = () => {
     const component = import(
-      /* webpackChunkName: 'uq_storage_namespace' */ './components/namespace_storage_app.vue'
+      /* webpackChunkName: 'uq_storage_namespace' */ './components/storage_usage_app.vue'
     );
     return createAsyncTabContentWrapper(component);
   };
 
   return getStorageTabMetadata({
-    vueComponent: NamespaceStorageApp,
+    vueComponent: StorageUsageApp,
     parseProvideData: parseNamespaceProvideData,
     customApolloProvider,
   });

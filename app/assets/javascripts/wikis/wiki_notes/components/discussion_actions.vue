@@ -1,4 +1,5 @@
 <script>
+import { createAlert } from '~/alert';
 import ResolveDiscussionButton from '~/notes/components/resolve_discussion_button.vue';
 import DiscussionReplyPlaceholder from '~/notes/components/discussion_reply_placeholder.vue';
 import { __ } from '~/locale';
@@ -39,14 +40,27 @@ export default {
   },
   methods: {
     async onToggleResolve() {
+      const resolve = !this.isResolved;
       this.loading = true;
       try {
-        await this.$apollo.mutate({
+        const { data } = await this.$apollo.mutate({
           mutation: discussionToggleResolveMutation,
           variables: {
             id: this.discussionId,
-            resolve: !this.isResolved,
+            resolve,
           },
+        });
+        const errors = data?.discussionToggleResolve?.errors;
+        if (errors?.length) {
+          throw new Error(errors.join(', '));
+        }
+      } catch (error) {
+        createAlert({
+          message: resolve
+            ? __('Something went wrong while resolving this discussion. Please try again.')
+            : __('Something went wrong while reopening this discussion. Please try again.'),
+          error,
+          captureError: true,
         });
       } finally {
         this.loading = false;
@@ -57,17 +71,18 @@ export default {
 </script>
 
 <template>
-  <div class="discussion-with-resolve-btn gl-clearfix">
-    <discussion-reply-placeholder @focus="$emit('show-reply-form')" />
+  <div class="gl-flex gl-flex-wrap gl-gap-4">
+    <discussion-reply-placeholder
+      class="!gl-mb-0 gl-min-w-0 gl-grow gl-basis-15"
+      @focus="$emit('show-reply-form')"
+    />
 
-    <div v-if="showResolveButton" class="btn-group discussion-actions" role="group">
-      <div class="btn-group">
-        <resolve-discussion-button
-          :is-resolving="loading"
-          :button-title="toggleResolveBtnLabel"
-          @on-click="onToggleResolve"
-        />
-      </div>
-    </div>
+    <resolve-discussion-button
+      v-if="showResolveButton"
+      :is-resolving="loading"
+      :button-title="toggleResolveBtnLabel"
+      class="!gl-m-0"
+      @on-click="onToggleResolve"
+    />
   </div>
 </template>

@@ -27,6 +27,10 @@ module ActiveContext
       [RetryQueue, SecondRetryQueue, ThirdRetryQueue, FourthRetryQueue]
     end
 
+    def self.all_retry_queues
+      configured_queue_classes.select { |queue_class| queue_class.ancestors.include?(RetryQueue) } + retry_chain
+    end
+
     def self.register_all_queues!
       return if @queues_registered
 

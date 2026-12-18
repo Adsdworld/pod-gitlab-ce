@@ -57,9 +57,9 @@ class GroupMembersFinder < UnionFinder
     if include_relations.include?(:shared_from_groups)
       related_groups[:shared_from_groups] =
         if group.member?(user)
-          Group.shared_into_ancestors(group)
+          group.shared_with_groups_of_ancestors_and_self
         else
-          Group.shared_into_ancestors(group).public_or_visible_to_user(user)
+          group.shared_with_groups_of_ancestors_and_self.public_or_visible_to_user(user)
         end
     end
 

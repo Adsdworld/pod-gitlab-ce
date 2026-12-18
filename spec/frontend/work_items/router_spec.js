@@ -127,6 +127,18 @@ describe('Work items router', () => {
     expect(basePath).toBe('/full-path/-/issues');
   });
 
+  it('strips /test_cases from routerPath for base path', () => {
+    const router = createRouter({
+      fullPath: '/full-path',
+      routerPath: '/full-path/-/quality/test_cases',
+    });
+
+    // options.history only exists in Vue 3 router
+    const basePath = router.options.history?.base || router.options.base;
+
+    expect(basePath).toBe('/full-path/-/quality');
+  });
+
   it('renders create work item page on /work_items/new route', async () => {
     await createComponent('/work_items/new');
 

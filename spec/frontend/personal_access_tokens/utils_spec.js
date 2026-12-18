@@ -11,12 +11,16 @@ import { mockTokens } from './mock_data';
 
 describe('personal_access_tokens/utils', () => {
   describe('timeFormattedAsDate', () => {
-    it.each([null, undefined, ''])('returns `Never` label when time is %p', (value) => {
-      expect(timeFormattedAsDate(value)).toBe('Never');
+    describe.each([null, undefined, ''])('when time is %p', (value) => {
+      it('returns `Never` label', () => {
+        expect(timeFormattedAsDate(value)).toBe('Never');
+      });
     });
 
-    it('formats date when time is provided', () => {
-      expect(timeFormattedAsDate('2025-12-01T00:00:00Z')).toBe('Dec 1, 2025');
+    describe('when time is provided', () => {
+      it('formats date', () => {
+        expect(timeFormattedAsDate('2025-12-01T00:00:00Z')).toBe('Dec 1, 2025');
+      });
     });
 
     it('handles different date formats', () => {
@@ -25,14 +29,18 @@ describe('personal_access_tokens/utils', () => {
   });
 
   describe('timeFormattedAsDateFull', () => {
-    it.each([null, undefined, ''])('returns `Never` label when time is %p', (value) => {
-      expect(timeFormattedAsDateFull(value)).toBe('Never');
+    describe.each([null, undefined, ''])('when time is %p', (value) => {
+      it('returns `Never` label', () => {
+        expect(timeFormattedAsDateFull(value)).toBe('Never');
+      });
     });
 
-    it('formats date when time is provided', () => {
-      expect(timeFormattedAsDateFull('2025-12-01T00:00:00Z')).toBe(
-        'December 1, 2025 at 12:00:00 AM GMT',
-      );
+    describe('when time is provided', () => {
+      it('formats date', () => {
+        expect(timeFormattedAsDateFull('2025-12-01T00:00:00Z')).toBe(
+          'December 1, 2025 at 12:00:00 AM GMT',
+        );
+      });
     });
 
     it('handles different date formats', () => {
@@ -45,18 +53,22 @@ describe('personal_access_tokens/utils', () => {
       delete window.location;
     });
 
-    it('returns default filter when no query params', () => {
-      window.location = { search: '' };
+    describe('when no query params', () => {
+      beforeEach(() => {
+        window.location = { search: '' };
+      });
 
-      expect(initializeFilterFromQueryParams()).toEqual([
-        {
-          type: 'state',
-          value: {
-            data: 'ACTIVE',
-            operator: '=',
+      it('returns default filter', () => {
+        expect(initializeFilterFromQueryParams()).toEqual([
+          {
+            type: 'state',
+            value: {
+              data: 'ACTIVE',
+              operator: '=',
+            },
           },
-        },
-      ]);
+        ]);
+      });
     });
 
     it('parses search parameter correctly', () => {
@@ -143,12 +155,16 @@ describe('personal_access_tokens/utils', () => {
       delete window.location;
     });
 
-    it('returns default sort when no sort param', () => {
-      window.location = { search: '' };
+    describe('when no sort param', () => {
+      beforeEach(() => {
+        window.location = { search: '' };
+      });
 
-      expect(initializeSortFromQueryParams()).toEqual({
-        value: 'expires',
-        isAsc: true,
+      it('returns default sort', () => {
+        expect(initializeSortFromQueryParams()).toEqual({
+          value: 'expires',
+          isAsc: true,
+        });
       });
     });
 

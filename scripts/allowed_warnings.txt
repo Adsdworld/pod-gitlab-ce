@@ -30,8 +30,3 @@ You can emulate the previous behavior with `class_attribute`\.
 # `devise_registration` still does so for `resource :registration`. Devise 5 fixes
 # it; remove this entry once we upgrade to it.
 DEPRECATION WARNING: resource received a hash argument (only|path|path_names|controller)\. Please use a keyword instead\. Support to hash argument will be removed in Rails 8\.2\.
-
-# Rails 8.0 emits this deprecation when the app uses load_defaults 7.2 (our current setting).
-# The correct fix is to set config.active_support.to_time_preserves_timezone = :zone, which
-# will be done as part of the Rails 8 upgrade. Suppress the warning until then.
-DEPRECATION WARNING: `to_time` will always preserve the full timezone rather than offset of the receiver in Rails 8\.1\.

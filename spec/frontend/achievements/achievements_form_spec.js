@@ -328,32 +328,36 @@ describe('in edit mode', () => {
     });
   });
 
-  it('shows the existing avatar in the preview when no new file is selected', async () => {
-    await waitForPromises();
+  describe('when no new file is selected', () => {
+    it('shows the existing avatar in the preview', async () => {
+      await waitForPromises();
 
-    expect(findAvatar().props('src')).toBe(getFixtureAchievement().avatarUrl);
+      expect(findAvatar().props('src')).toBe(getFixtureAchievement().avatarUrl);
+    });
   });
 
-  it('shows the GitLab logo when the achievement has no avatar', async () => {
-    const noAvatarHandler = jest.fn().mockResolvedValue({
-      data: {
-        group: {
-          ...getGroupAchievementsResponse.data.group,
-          achievements: {
-            ...getGroupAchievementsResponse.data.group.achievements,
-            nodes: [{ ...getFixtureAchievement(), avatarUrl: null }],
+  describe('when the achievement has no avatar', () => {
+    it('shows the GitLab logo', async () => {
+      const noAvatarHandler = jest.fn().mockResolvedValue({
+        data: {
+          group: {
+            ...getGroupAchievementsResponse.data.group,
+            achievements: {
+              ...getGroupAchievementsResponse.data.group.achievements,
+              nodes: [{ ...getFixtureAchievement(), avatarUrl: null }],
+            },
           },
         },
-      },
-    });
-    await mountComponent({
-      isEditMode: true,
-      routePath: `/${getFixtureAchievementNumericId()}/edit`,
-      getHandler: noAvatarHandler,
-    });
-    await waitForPromises();
+      });
+      await mountComponent({
+        isEditMode: true,
+        routePath: `/${getFixtureAchievementNumericId()}/edit`,
+        getHandler: noAvatarHandler,
+      });
+      await waitForPromises();
 
-    expect(findAvatar().props('src')).toBe('/assets/gitlab_logo.svg');
+      expect(findAvatar().props('src')).toBe('/assets/gitlab_logo.svg');
+    });
   });
 
   it('calls the update mutation on submit', async () => {
@@ -378,18 +382,20 @@ describe('in edit mode', () => {
     expect(mockToastShow).toHaveBeenCalledWith('Achievement has been updated.');
   });
 
-  it('displays the error message when update mutation returns errors', async () => {
-    const errorHandler = jest.fn().mockResolvedValue(updateAchievementErrorResponse());
-    await mountComponent({
-      isEditMode: true,
-      routePath: `/${getFixtureAchievementNumericId()}/edit`,
-      updateHandler: errorHandler,
+  describe('when update mutation returns errors', () => {
+    it('displays the error message', async () => {
+      const errorHandler = jest.fn().mockResolvedValue(updateAchievementErrorResponse());
+      await mountComponent({
+        isEditMode: true,
+        routePath: `/${getFixtureAchievementNumericId()}/edit`,
+        updateHandler: errorHandler,
+      });
+
+      findFormFields().vm.$emit('input', { name: getFixtureAchievement().name, description: '' });
+      findFormFields().vm.$emit('submit');
+      await waitForPromises();
+
+      expect(findError().text()).toBe('Name has already been taken');
     });
-
-    findFormFields().vm.$emit('input', { name: getFixtureAchievement().name, description: '' });
-    findFormFields().vm.$emit('submit');
-    await waitForPromises();
-
-    expect(findError().text()).toBe('Name has already been taken');
   });
 });

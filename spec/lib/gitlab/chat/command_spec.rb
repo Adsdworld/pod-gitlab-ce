@@ -4,13 +4,14 @@ require 'spec_helper'
 
 RSpec.describe Gitlab::Chat::Command, feature_category: :integrations do
   let(:chat_name) { create(:chat_name) }
+  let(:arguments) { 'foo' }
 
   let(:command) do
     described_class.new(
       project: project,
       chat_name: chat_name,
       name: 'spinach',
-      arguments: 'foo',
+      arguments: arguments,
       channel: '123',
       response_url: 'http://example.com'
     )
@@ -65,6 +66,44 @@ RSpec.describe Gitlab::Chat::Command, feature_category: :integrations do
 
     it 'stores the response URL in the chat data' do
       expect(pipeline.chat_data.response_url).to eq('http://example.com')
+    end
+
+    it 'stores the channel ID in the chat data' do
+      expect(pipeline.chat_data.channel_xid).to eq('123')
+    end
+
+    it 'stores the arguments in the chat data' do
+      expect(pipeline.chat_data.chat_input).to eq('foo')
+    end
+
+    context 'when the arguments are longer than the chat data limit' do
+      let(:arguments) { 'a' * (Ci::PipelineChatData::CHAT_INPUT_LIMIT + 1) }
+
+      it 'stores them truncated to the limit', :aggregate_failures do
+        expect(pipeline).to be_persisted
+        expect(pipeline.chat_data.chat_input.length).to eq(Ci::PipelineChatData::CHAT_INPUT_LIMIT)
+        expect(pipeline.chat_data.chat_input).to end_with('...')
+      end
+    end
+
+    context 'when the chatops_slack_threaded_replies flag is disabled' do
+      before do
+        stub_feature_flags(chatops_slack_threaded_replies: false)
+      end
+
+      it 'stores no arguments', :aggregate_failures do
+        expect(pipeline).to be_persisted
+        expect(pipeline.chat_data.chat_input).to be_nil
+      end
+    end
+
+    context 'when there are no arguments' do
+      let(:arguments) { nil }
+
+      it 'stores no arguments', :aggregate_failures do
+        expect(pipeline).to be_persisted
+        expect(pipeline.chat_data.chat_input).to be_nil
+      end
     end
 
     it 'creates the environment variables for the pipeline' do

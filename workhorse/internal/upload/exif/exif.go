@@ -25,6 +25,7 @@ const offsetReadErrorSignature = "OtherImageStart"
 
 type cleaner struct {
 	ctx            context.Context
+	name           string
 	stdin          io.ReadSeeker
 	preStrip       *exec.Cmd
 	preStripStderr bytes.Buffer
@@ -69,7 +70,7 @@ var allowlistedTags = []string{
 // feeding a strip that preserves an allowlist of tags. If the prestrip fails on a
 // malformed offset, the cleaner rewinds stdin and falls back to a plain full strip.
 func NewCleaner(ctx context.Context, stdin io.ReadSeeker) (io.ReadCloser, error) {
-	c := &cleaner{ctx: ctx, stdin: stdin}
+	c := &cleaner{ctx: ctx, name: "exiftool", stdin: stdin}
 
 	if err := c.startProcessing(); err != nil {
 		return nil, err
@@ -78,26 +79,27 @@ func NewCleaner(ctx context.Context, stdin io.ReadSeeker) (io.ReadCloser, error)
 	return c, nil
 }
 
+// Close releases the stripper processes when the output was not read to EOF.
+// They may be blocked writing to a full pipe, so they are killed before
+// waiting. Their exit status is ignored because the output was abandoned.
 func (c *cleaner) Close() error {
-	if c.cmd == nil {
-		return nil
-	}
-
-	if c.waited {
+	if c.cmd == nil || c.waited {
 		return nil
 	}
 
 	c.waited = true
-	cmdErr := c.cmd.Wait()
-	var preStripErr error
+
+	_ = c.cmd.Process.Kill()
 	if c.preStrip != nil {
-		preStripErr = c.preStrip.Wait()
+		_ = c.preStrip.Process.Kill()
 	}
 
-	if preStripErr != nil {
-		return preStripErr
+	_ = c.cmd.Wait()
+	if c.preStrip != nil {
+		_ = c.preStrip.Wait()
 	}
-	return cmdErr
+
+	return nil
 }
 
 func (c *cleaner) Read(p []byte) (int, error) {
@@ -142,7 +144,7 @@ func (c *cleaner) Read(p []byte) (int, error) {
 				"command": c.cmd.Args,
 				"stderr":  c.stderr.String(),
 				"error":   cmdErr.Error(),
-			}).Print("exiftool command failed")
+			}).Print(c.name + " command failed")
 			return n, ErrRemovingExif
 		}
 	}
@@ -235,19 +237,52 @@ func (c *cleaner) startFallback() error {
 	return nil
 }
 
-// FileTypeFromSuffix returns the FileType inferred from the filename's suffix.
-func FileTypeFromSuffix(filename string) FileType {
-	if os.Getenv("SKIP_EXIFTOOL") == "1" {
-		return TypeUnknown
+// GoStripEnabled reports whether JPEG and TIFF metadata should be stripped by
+// the gitlab-exif-strip binary instead of exiftool.
+func GoStripEnabled() bool {
+	return os.Getenv("WORKHORSE_GO_EXIF_STRIP") == "1"
+}
+
+// NewGoCleaner strips JPEG or TIFF metadata by running gitlab-exif-strip on
+// stdin. It runs in a child process so a parser bug cannot take down Workhorse.
+func NewGoCleaner(ctx context.Context, stdin io.ReadSeeker) (io.ReadCloser, error) {
+	c := &cleaner{ctx: ctx, name: "gitlab-exif-strip", stdin: stdin}
+
+	c.cmd = exec.CommandContext(ctx, "gitlab-exif-strip")
+	c.cmd.Stdin = stdin
+	c.cmd.Stderr = &c.stderr
+
+	var err error
+	c.stdout, err = c.cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("failed to create stdout pipe for gitlab-exif-strip: %v", err)
 	}
+
+	if err := c.cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %v: %v", c.cmd.Args, err)
+	}
+
+	return c, nil
+}
+
+// FileTypeFromSuffix returns the FileType inferred from the filename's suffix.
+// SKIP_EXIFTOOL=1 skips only the files that exiftool would strip.
+func FileTypeFromSuffix(filename string) FileType {
+	skipExiftool := os.Getenv("SKIP_EXIFTOOL") == "1"
 
 	jpegMatch := regexp.MustCompile(`(?i)^[^\n]*\.(jpg|jpeg)$`)
 	if jpegMatch.MatchString(filename) {
+		if skipExiftool && !GoStripEnabled() {
+			return TypeUnknown
+		}
 		return TypeJPEG
 	}
 
 	tiffMatch := regexp.MustCompile(`(?i)^[^\n]*\.tiff$`)
 	if tiffMatch.MatchString(filename) {
+		if skipExiftool && !GoStripEnabled() {
+			return TypeUnknown
+		}
 		return TypeTIFF
 	}
 

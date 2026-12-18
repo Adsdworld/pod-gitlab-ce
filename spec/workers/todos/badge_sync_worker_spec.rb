@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Todos::BadgeSyncWorker, feature_category: :notifications do
+RSpec.describe Todos::BadgeSyncWorker, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
 
   subject(:worker) { described_class.new }

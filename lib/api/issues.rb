@@ -19,6 +19,7 @@ module API
     helpers Helpers::MilestonesHelpers
     helpers Helpers::Authz::PostfilteringHelpers
     helpers SpammableActions::CaptchaCheck::RestApiActionsSupport
+    helpers Helpers::ParticipantWalkBudgetHelpers
 
     before { authenticate_non_get! }
 
@@ -29,7 +30,7 @@ module API
       # Without a project or group, scope=all scans every visible project's issues and times out.
       def reject_global_scope_all!
         return unless params[:scope] == 'all'
-        return unless Gitlab.com? && Feature.enabled?(:restrict_global_issues_scope_all, current_user) # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- temporary .com-only guard, removed with the flag
+        return unless Gitlab.com? # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- SaaS-only restriction; self-managed instances can size their own limits
 
         bad_request!(
           '`scope=all` is not supported on this endpoint. ' \
@@ -60,7 +61,7 @@ module API
       end
 
       params :issues_stats_params do
-        optional :labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated list of label names. `None` means no labels are assigned. `Any` means at least one label is assigned. `No+Label` (deprecated) means no labels are assigned. Set to an empty string to unassign all labels. If a label does not already exist, this creates a new project label and assigns it to the issue. Predefined names are case-insensitive.'
+        optional :labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated list of label names. Issues must have all labels to be returned. `None` lists all issues with no labels. `Any` lists all issues with at least one label. `No+Label` (deprecated) lists all issues with no labels. Predefined names are case-insensitive.'
         optional :milestone, type: String, desc: 'Milestone title. `None` lists all issues with no milestone. `Any` lists all issues that have an assigned milestone. Support for `None` and `Any` is [planned for removal](https://gitlab.com/gitlab-org/gitlab/-/issues/336044). Use the `milestone_id` attribute instead.'
         # 'milestone_id' only accepts wildcard values 'Any', 'None', 'Upcoming', 'Started'
         # the param has '_id' in the name to keep consistency (ex. assignee_id accepts id and wildcard values).
@@ -87,12 +88,16 @@ module API
         optional :updated_after, type: DateTime, desc: 'Return issues updated on or after the specified time.'
         optional :updated_before, type: DateTime, desc: 'Return issues updated on or before the specified time.'
 
-        optional :not, type: Hash, desc: 'Return issues that do not match the specified parameters.' do
+        optional :not, type: Hash,
+          desc: 'Return issues that do not match the specified parameters. Accepts `assignee_id`, ' \
+            '`assignee_username`, `author_id`, `author_username`, `iids`, `iteration_id`, `iteration_title`, ' \
+            '`labels`, `milestone`, `milestone_id`, and `weight`. `iteration_id`, `iteration_title`, and `weight` ' \
+            'are Premium and Ultimate only.' do
           use :negatable_issue_filter_params
         end
 
         optional :scope, type: String, values: %w[created-by-me assigned-to-me created_by_me assigned_to_me all],
-          desc: 'Return issues for the given scope.'
+          desc: 'Return issues for the given scope. Default is `all`.'
         optional :my_reaction_emoji, type: String, desc: 'Return issues reacted to by the authenticated user with the given `emoji`. `None` returns issues with no reaction and `Any` returns issues with at least one reaction.'
         optional :confidential, type: Boolean, desc: 'If `true`, returns only confidential issues. If `false`, returns only public issues.'
 
@@ -119,18 +124,21 @@ module API
         optional :description, type: String, desc: 'Description of the issue. Limited to 1,048,576 characters.'
         optional :assignee_ids, type: Array[Integer], coerce_with: ::API::Validations::Types::CommaSeparatedToIntegerArray.coerce, desc: 'IDs of the users to assign to the issue. Set to `0` or leave empty to unassign all assignees. Assigning more than one user is Premium and Ultimate only.'
         optional :assignee_id,  type: Integer, desc: 'ID of the user to assign the issue to. Available only on GitLab Free. Deprecated. Use `assignee_ids` instead.'
-        optional :milestone_id, type: Integer, desc: 'Global ID of a milestone to assign to the issue. Set to `0` or leave empty to unassign the milestone.'
+        optional :milestone_id, type: Integer,
+          desc: 'Global ID of a milestone to assign to the issue. Set to `0` or leave empty to unassign the milestone. ' \
+            'To find the ID, retrieve an issue that has the milestone assigned and use its `milestone.id` value.'
         optional :milestone, type: String, limit: 255,
-          desc: 'The title of a project or ancestor-group milestone to assign the issue to.'
+          desc: 'The title of a project or ancestor-group milestone to assign the issue to. The title is matched exactly and ' \
+            'is case-sensitive.'
         mutually_exclusive :milestone_id, :milestone
-        optional :labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated list of label names. `None` means no labels are assigned. `Any` means at least one label is assigned. `No+Label` (deprecated) means no labels are assigned. Set to an empty string to unassign all labels. If a label does not already exist, this creates a new project label and assigns it to the issue. Predefined names are case-insensitive.'
-        optional :add_labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated label names to add to the issue. If a label does not already exist, this creates a new project label and assigns it to the issue.'
+        optional :labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated list of label names. `None` means no labels are assigned. `Any` means at least one label is assigned. `No+Label` (deprecated) means no labels are assigned. Set to an empty string to unassign all labels. If a label does not already exist, this creates a new project label and assigns it to the issue. Predefined names are case-insensitive. An issue cannot have more than 100 labels.'
+        optional :add_labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated label names to add to the issue. If a label does not already exist, this creates a new project label and assigns it to the issue. An issue cannot have more than 100 labels.'
         optional :remove_labels, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Comma-separated label names to remove from the issue.'
         optional :due_date, type: String, desc: 'Due date, in the format `YYYY-MM-DD`, for example `2016-03-11`.'
         optional :start_date, type: String, desc: 'Start date, in the format `YYYY-MM-DD`, for example `2016-03-11`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/238041) in GitLab 19.1.'
-        optional :confidential, type: Boolean, desc: 'If `true`, the issue is confidential.', allow_blank: false
+        optional :confidential, type: Boolean, desc: 'If `true`, the issue is confidential. If not set, a new issue is not confidential.', allow_blank: false
         optional :discussion_locked, type: Boolean, desc: "If `true`, locks the issue's discussion so only project members can add or edit comments."
-        optional :issue_type, type: String, values: ::WorkItems::TypesFramework::Provider.unfiltered_base_types_for_issues, desc: "The type of the issue. Accepts: #{::WorkItems::TypesFramework::Provider.unfiltered_base_types_for_issues.join(', ')}"
+        optional :issue_type, type: String, values: ::WorkItems::TypesFramework::Provider.unfiltered_base_types_for_issues, desc: "The type of the issue. Accepts: #{::WorkItems::TypesFramework::Provider.unfiltered_base_types_for_issues.join(', ')}. Default is `issue` for new issues."
         optional :severity, type: String, values: IssuableSeverity.severities.keys, desc: "The severity of the issue. Only applies to incidents. Accepts: #{IssuableSeverity.severities.keys.join(', ')}"
 
         use :optional_issue_params_ee
@@ -139,14 +147,18 @@ module API
 
     desc 'Retrieve issues statistics for the currently authenticated user' do
       detail 'Retrieves statistics for issues accessible by the currently authenticated user. By default, ' \
-        'returns only issues created by the current user. To get all issues, set the `scope` attribute to `all`.'
+        'returns only issues created by the current user. To get all issues, set the `scope` attribute to `all`. ' \
+        'On GitLab.com, `scope=all` returns `400 Bad Request`. To get statistics for all issues in a group or ' \
+        'project, use the group or project issues statistics endpoint. The response always includes the number ' \
+        'of all, closed, and opened issues that match the filters. The `state` parameter has no effect on this ' \
+        'endpoint.'
       success code: 200
       tags ['issues']
     end
     params do
       use :issues_stats_params
       optional :scope, type: String, values: %w[created_by_me assigned_to_me all], default: 'created_by_me',
-        desc: 'Return issues for the given scope.'
+        desc: 'Return issues for the given scope. On GitLab.com, `all` returns `400 Bad Request`.'
     end
     route_setting :authorization, permissions: :read_issue_statistic, boundary_type: :user
     get '/issues_statistics' do
@@ -160,7 +172,9 @@ module API
     resource :issues do
       desc 'List all issues for the currently authenticated user' do
         detail 'Lists all issues accessible by the currently authenticated user. By default, returns only issues ' \
-          'created by the current user. To list all issues, use parameter `scope=all`.'
+          'created by the current user. To list all issues, use parameter `scope=all`. On GitLab.com, `scope=all` ' \
+          'returns `400 Bad Request`. To list all issues in a group or project, use the group or project issues ' \
+          'endpoint.'
         success Entities::Issue
         is_array true
         tags ['issues']
@@ -168,7 +182,7 @@ module API
       params do
         use :issues_params
         optional :scope, type: String, values: %w[created-by-me assigned-to-me created_by_me assigned_to_me all], default: 'created_by_me',
-          desc: 'Return issues for the given scope.'
+          desc: 'Return issues for the given scope. On GitLab.com, `all` returns `400 Bad Request`.'
         optional :non_archived, type: Boolean, default: true,
           desc: 'If `true`, returns only issues from non-archived projects. If `false`, returns issues from both archived and non-archived projects.'
       end
@@ -196,7 +210,8 @@ module API
       end
 
       desc 'Retrieve an issue' do
-        detail 'Retrieves a specified issue. Administrators only.'
+        detail 'Retrieves a specified issue. Administrators only. In most cases, you should authenticate with a personal ' \
+          'access token.'
         success Entities::Issue
         tags ['issues']
       end
@@ -207,6 +222,7 @@ module API
       get ":id" do
         authenticated_as_admin!
         issue = Issue.find(params['id'])
+        check_participant_walk_budget!
 
         present issue, with: Entities::Issue, current_user: current_user, project: issue.project
       end
@@ -244,7 +260,9 @@ module API
       end
 
       desc 'Retrieve issues statistics for a group' do
-        detail 'Retrieves statistics for issues in a specified group.'
+        detail 'Retrieves statistics for issues in a specified group. The response always includes the number of ' \
+          'all, closed, and opened issues that match the filters. The `state` parameter has no effect on this ' \
+          'endpoint.'
         success code: 200
         tags ['groups']
       end
@@ -267,7 +285,10 @@ module API
 
       desc 'List all project issues' do
         detail 'Lists all issues for a specified project. If the project is private, you need to provide credentials ' \
-          'to authorize. In most cases, you should authenticate with a personal access token.'
+          'to authorize. In most cases, you should authenticate with a personal access token. Supports offset-based ' \
+          'and keyset-based pagination. Keyset-based pagination is recommended for consecutive pages of results, and ' \
+          'is available only when `order_by` is `created_at`, `due_date`, `relative_position`, `title`, or ' \
+          '`updated_at`.'
         success Entities::Issue
         is_array true
         tags ['projects']
@@ -304,7 +325,9 @@ module API
       end
 
       desc 'Retrieve issues statistics for a project' do
-        detail 'Retrieves statistics for issues in a specified project.'
+        detail 'Retrieves statistics for issues in a specified project. The response always includes the number of ' \
+          'all, closed, and opened issues that match the filters. The `state` parameter has no effect on this ' \
+          'endpoint.'
         tags ['projects']
         success code: 200
       end
@@ -322,7 +345,7 @@ module API
         detail 'Retrieves a specified issue for a project. If the project is private or the issue is confidential, ' \
           'you need to provide credentials to authorize. In most cases, you should authenticate with a personal ' \
           'access token.'
-        success Entities::Issue
+        success Entities::IssueDetails
         tags ['projects']
       end
       params do
@@ -336,12 +359,16 @@ module API
       route_setting :authorization, permissions: :read_issue, boundary_type: :project, job_token_policies: :read_work_items, allow_public_access_for_enabled_project_features: :issues
       get ":id/issues/:issue_iid", as: :api_v4_project_issue do
         issue = find_project_issue(params[:issue_iid])
-        present issue, with: Entities::Issue, current_user: current_user, project: user_project
+        # `subscribed` is `false` without a user, so anonymous requests never compute participants
+        check_participant_walk_budget! if current_user
+
+        present issue, with: Entities::IssueDetails, current_user: current_user, project: user_project
       end
 
       desc 'Create an issue' do
-        detail 'Creates an issue for a specified project.'
-        success Entities::Issue
+        detail 'Creates an issue for a specified project. If the project has issues turned off, `403 Forbidden` is ' \
+          'returned.'
+        success Entities::IssueDetails
         tags ['projects']
       end
       params do
@@ -351,7 +378,8 @@ module API
         optional :merge_request_to_resolve_discussions_of, type: Integer,
           desc: 'Internal ID of a merge request for which to resolve discussions. This fills the issue with a default description and marks all discussions as resolved, unless a title or description is provided.'
         optional :discussion_to_resolve, type: String,
-          desc: 'ID of a discussion to resolve. Use in combination with `merge_request_to_resolve_discussions_of`.'
+          desc: 'ID of a discussion to resolve. This fills the issue with a default description and marks the discussion ' \
+            'as resolved. Use in combination with `merge_request_to_resolve_discussions_of`.'
         optional :iid, type: Integer,
           desc: 'Internal ID to assign to the new issue. Administrators or project owners only.'
 
@@ -380,7 +408,7 @@ module API
             params: issue_params).execute
 
           if result.success?
-            present result[:issue], with: Entities::Issue, current_user: current_user, project: user_project
+            present result[:issue], with: Entities::IssueDetails, current_user: current_user, project: user_project
           elsif result[:issue]
             issue = result[:issue]
 
@@ -403,8 +431,21 @@ module API
         detail 'Updates a specified issue for a project. This request is also used to close or reopen an issue using ' \
           'the `state_event` parameter. At least one of the following parameters is required for the request to be ' \
           'successful: `assignee_id`, `assignee_ids`, `confidential`, `created_at`, `description`, ' \
-          '`discussion_locked`, `due_date`, `issue_type`, `labels`, `milestone_id`, `state_event`, `title`.'
-        success Entities::Issue
+          '`discussion_locked`, `due_date`, `issue_type`, `labels`, `milestone_id`, `state_event`, `title`. ' \
+          'The `lock_version` check covers only the title and description, so changes to other attributes, like ' \
+          'labels or assignees, do not cause conflicts. After a `409 Conflict`, label and state changes in the same ' \
+          'request might already be applied. This endpoint has a rate limit of 1,200 requests per minute for each ' \
+          'user by default. The limit is shared with other issue, epic, and work item updates in the UI, the REST ' \
+          'API, and GraphQL. Administrators can change the limit with the `work_item_update_limit` application ' \
+          'setting. Exceeding the limit returns `429 Too Many Requests`. The rate limit is behind a feature flag ' \
+          'named `work_item_update_rate_limit`, disabled by default.'
+        success Entities::IssueDetails
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' },
+          { code: 409, message: 'Conflict' }
+        ]
         tags ['projects']
       end
       params do
@@ -414,6 +455,9 @@ module API
           allow_blank: false,
           desc: 'Date and time the issue was updated. Administrators or project owners only. Empty or null values are not accepted.'
         optional :state_event, type: String, values: %w[reopen close], desc: 'Event to change the state of the issue.'
+        optional :lock_version, type: Integer, allow_blank: false, values: 0..::Gitlab::Database::MAX_INT_VALUE,
+          desc: 'The `lock_version` of the issue when it was last read. If the title or description changed after ' \
+            'that, updates that change the title or description return `409 Conflict`. If omitted, no check is performed.'
         use :issue_params
 
         at_least_one_of(*Helpers::IssuesHelpers.update_params_at_least_one_of)
@@ -425,6 +469,7 @@ module API
 
         issue = user_project.issues.find_by!(iid: params.delete(:issue_iid))
         authorize! :update_issue, issue
+        check_participant_walk_budget!
 
         update_params = declared_params(include_missing: false)
         resolve_milestone_title!(user_project, update_params)
@@ -442,7 +487,7 @@ module API
         end
 
         if issue.valid?
-          present issue, with: Entities::Issue, current_user: current_user, project: user_project
+          present issue, with: Entities::IssueDetails, current_user: current_user, project: user_project
         else
           with_captcha_check_rest_api(spammable: issue) do
             render_validation_error!(issue)
@@ -470,6 +515,7 @@ module API
         not_found!('Issue') unless issue
 
         authorize! :update_issue, issue
+        check_participant_walk_budget!
 
         if ::Issues::ReorderService.new(container: user_project, current_user: current_user, params: params).execute(issue)
           present issue, with: Entities::Issue, current_user: current_user, project: user_project
@@ -483,7 +529,11 @@ module API
         detail 'Moves a specified issue to a different project. If the target project is the source project or the ' \
           'user has insufficient permissions, an error message with status code `400` is returned. If a label or ' \
           'milestone with the same name also exists in the target project, it is then assigned to the issue being ' \
-          'moved.'
+          'moved. This endpoint has a rate limit of 100 requests per minute for each user by default. The limit is ' \
+          'shared with cloning issues and with moving and cloning issues in the UI and GraphQL. Administrators can ' \
+          'change the limit with the `work_item_move_limit` application setting. Exceeding the limit returns ' \
+          '`429 Too Many Requests`. The rate limit is behind a feature flag named `work_item_move_rate_limit_enforce`, ' \
+          'disabled by default.'
         success Entities::Issue
         tags ['projects']
       end
@@ -500,6 +550,8 @@ module API
 
         new_project = Project.find_by(id: params[:to_project_id])
         not_found!('Project') unless new_project
+
+        check_participant_walk_budget!
 
         begin
           response = ::WorkItems::DataSync::MoveService.new(
@@ -518,7 +570,11 @@ module API
       desc 'Clone an issue' do
         detail 'Clones a specified issue to a project. Copies as much data as possible as long as the target project ' \
           'contains equivalent criteria, such as labels or milestones. If you have insufficient permissions, an error ' \
-          'message with status code `400` is returned.'
+          'message with status code `400` is returned. This endpoint has a rate limit of 100 requests per minute for ' \
+          'each user by default. The limit is shared with moving issues and with moving and cloning issues in the UI ' \
+          'and GraphQL. Administrators can change the limit with the `work_item_move_limit` application setting. ' \
+          'Exceeding the limit returns `429 Too Many Requests`. The rate limit is behind a feature flag named ' \
+          '`work_item_move_rate_limit_enforce`, disabled by default.'
         success Entities::Issue
         tags ['projects']
       end
@@ -553,7 +609,8 @@ module API
       # rubocop: enable CodeReuse/ActiveRecord
 
       desc 'Delete an issue' do
-        detail 'Deletes a specified issue.'
+        detail 'Deletes a specified issue. Users with the Planner or Owner role can delete any issue. Other project ' \
+          'members can delete the issues they authored.'
         success code: 204
         tags ['projects']
       end
@@ -566,7 +623,7 @@ module API
         issue = user_project.issues.find_by(iid: params[:issue_iid])
         not_found!('Issue') unless issue
 
-        authorize!(:destroy_issue, issue)
+        authorize!(:delete_issue, issue)
 
         destroy_conditionally!(issue) do |issue|
           ::Issues::DestroyService.new(container: user_project, current_user: current_user).execute(issue)
@@ -578,7 +635,7 @@ module API
         detail 'Lists all merge requests that are related to a specified issue. If the project is private or the ' \
           'issue is confidential, you need to provide credentials to authorize. In most cases, you should ' \
           'authenticate with a personal access token.'
-        success Entities::MergeRequestBasic
+        success Entities::MergeRequest
         is_array true
         tags ['issues']
       end
@@ -637,13 +694,16 @@ module API
       route_setting :authorization, permissions: :read_issue_participant, boundary_type: :project
       get ':id/issues/:issue_iid/participants' do
         issue = find_project_issue(params[:issue_iid])
+        check_participant_walk_budget!
+
         participants = ::Kaminari.paginate_array(issue.participants(current_user))
 
         present paginate(participants), with: Entities::UserBasic, current_user: current_user, project: user_project
       end
 
       desc 'Retrieve user agent details for an issue' do
-        detail 'Retrieves user agent details for an issue.'
+        detail 'Retrieves the user agent string and IP address of the user who created a specified issue. Used for ' \
+          'spam tracking. Administrators only.'
         success Entities::UserAgentDetail
         tags ['issues']
       end

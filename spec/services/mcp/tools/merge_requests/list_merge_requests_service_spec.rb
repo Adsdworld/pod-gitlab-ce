@@ -5,7 +5,9 @@ require 'spec_helper'
 RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_category: :mcp_server do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :public) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+  let_it_be(:merge_request) do
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+  end
 
   let(:service) { described_class.new(name: 'list_merge_requests') }
 
@@ -33,11 +35,14 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
 
     it 'locks the description' do
       expect(described_class.version_metadata('0.1.0')[:description]).to eq(
-        'List or search merge requests in a GitLab project or group by author, assignee, ' \
-          'reviewer, state, milestone, labels, or text. Identify the project or group with exactly one ' \
-          'of url, project_id, or group_id. Group results always include merge requests from ' \
-          'subgroups. Returns compact merge request metadata; use get_merge_request for the full ' \
-          'detail of a single merge request, or search for full-text search across resource types.'
+        'List or search merge requests in a GitLab project, in a GitLab group, or across ' \
+          'all projects for the authenticated user by author, assignee, reviewer, state, milestone, ' \
+          'labels, or text. Identify the project or group with one of url, project_id, or group_id, ' \
+          'or omit all three and set scope to list your own merge requests across all projects. ' \
+          'Group results always include merge requests from subgroups. Returns compact merge request ' \
+          'metadata, including reviewers, labels, draft status, and created and updated timestamps; ' \
+          'use get_merge_request for the full detail of a single merge request, or search for ' \
+          'full-text search across resource types.'
       )
     end
 
@@ -80,6 +85,13 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
             type: 'string',
             description: 'Filter by the username of a reviewer.'
           },
+          reviewer_wildcard_id: {
+            type: 'string',
+            description: 'Filter by reviewer presence: NONE returns merge requests with no reviewer ' \
+              'assigned, ANY returns merge requests with at least one reviewer. ' \
+              'Cannot be combined with reviewer_username or scope review_requested.',
+            enum: %w[NONE ANY]
+          },
           state: {
             type: 'string',
             description: 'Filter by merge request state. Omit to include merge requests in any state.',
@@ -89,9 +101,12 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
             type: 'string',
             description: 'Filter relative to the authenticated user, for requests such as ' \
               '"my merge requests" or "merge requests awaiting my review". ' \
-              'created_by_me sets author_username, assigned_to_me sets assignee_username, ' \
-              'review_requested sets reviewer_username. ' \
-              'An explicit username wins for that field.',
+              'Omit url, project_id, and group_id with scope to list your merge requests across all ' \
+              'projects; the filter for that scope\'s own role (author_username for created_by_me, ' \
+              'assignee_username for assigned_to_me, reviewer_username for review_requested) ' \
+              'is then not allowed. With a project or group, created_by_me sets author_username, ' \
+              'assigned_to_me sets assignee_username, review_requested sets reviewer_username, ' \
+              'and an explicit username wins for that field.',
             enum: %w[created_by_me assigned_to_me review_requested]
           },
           milestone: {
@@ -137,6 +152,50 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
       expect(result[:content].first[:text]).to include('Validation error')
     end
 
+    it 'filters merge requests using the NONE and ANY reviewer wildcard values', :aggregate_failures do
+      none_result = service.execute(
+        request: nil,
+        params: { arguments: { project_id: project.id.to_s, reviewer_wildcard_id: 'NONE' } }
+      )
+      any_result = service.execute(
+        request: nil,
+        params: { arguments: { project_id: project.id.to_s, reviewer_wildcard_id: 'ANY' } }
+      )
+
+      expect(none_result[:isError]).to be(false)
+      expect(none_result.dig(:structuredContent, 'nodes').pluck('iid'))
+        .to contain_exactly(merge_request.iid.to_s)
+
+      expect(any_result[:isError]).to be(false)
+      expect(any_result.dig(:structuredContent, 'nodes')).to be_empty
+    end
+
+    it 'rejects reviewer wildcard values outside NONE and ANY' do
+      result = service.execute(
+        request: nil, params: { arguments: { project_id: project.id.to_s, reviewer_wildcard_id: 'SOME' } }
+      )
+
+      expect(result[:content].first[:text]).to include('Validation error')
+    end
+
+    it 'rejects reviewer wildcard combined with reviewer_username' do
+      result = service.execute(
+        request: nil,
+        params: {
+          arguments: {
+            project_id: project.id.to_s,
+            reviewer_username: user.username,
+            reviewer_wildcard_id: 'NONE'
+          }
+        }
+      )
+
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include(
+        'reviewer_wildcard_id cannot be combined with reviewer_username or scope review_requested'
+      )
+    end
+
     it 'accepts the comma-separated labels string the replaced tool used' do
       result = service.execute(
         request: nil, params: { arguments: { project_id: project.id.to_s, labels: 'bug,urgent' } }
@@ -158,6 +217,16 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
       expect(result[:structuredContent]).to have_key('pageInfo')
     end
 
+    context 'when called with only scope' do
+      it 'returns a success response', :aggregate_failures do
+        result = service.execute(request: request, params: { arguments: { scope: 'review_requested' } })
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]).to have_key('nodes')
+        expect(result[:structuredContent]).to have_key('pageInfo')
+      end
+    end
+
     it 'instantiates the tool with the resolved version and arguments' do
       expect(Mcp::Tools::MergeRequests::ListMergeRequestsTool).to receive(:new).with(
         current_user: user,
@@ -168,6 +237,24 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
       ).and_call_original
 
       service.execute(request: request, params: params)
+    end
+
+    context 'when the query times out' do
+      before do
+        allow_next_instance_of(MergeRequestsFinder) do |finder|
+          allow(finder).to receive(:execute).and_wrap_original do |method, *args|
+            ApplicationRecord.connection.execute("SET LOCAL statement_timeout = '50ms'")
+            method.call(*args).where('(SELECT pg_sleep(0.1)::text) IS NOT NULL')
+          end
+        end
+      end
+
+      it 'returns the query timeout guidance', :aggregate_failures do
+        result = service.execute(request: request, params: params)
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to eq(Mcp::Tools::Base::BaseService::QUERY_TIMEOUT_MESSAGE)
+      end
     end
 
     context 'when current_user is not set' do
@@ -184,22 +271,80 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsService, feature_cate
     end
 
     context 'when CE edition', unless: Gitlab.ee? do
-      it_behaves_like 'an MCP tool that avoids N+1 queries' do
-        let_it_be(:group) { create(:group, :public) }
+      context 'when listing by group_id' do
+        it_behaves_like 'an MCP tool that avoids N+1 queries' do
+          let_it_be(:group) { create(:group, :public) }
 
-        let(:arguments) { { group_id: group.full_path } }
+          let(:arguments) { { group_id: group.full_path } }
 
-        before_all do
-          create(:merge_request, source_project: create(:project, :public, group: group))
-        end
+          before_all do
+            project = create(:project, :public, group: group)
+            label = create(:label, project: project)
+            create(:merge_request, :skip_diff_creation,
+              source_project: project, reviewers: [create(:user)], labels: [label])
+          end
 
-        def create_additional_records
-          2.times do
-            subgroup = create(:group, :public, parent: group)
-            create(:merge_request, source_project: create(:project, :public, group: subgroup))
+          def create_additional_records
+            2.times do
+              subgroup = create(:group, :public, parent: group)
+              project = create(:project, :public, group: subgroup)
+              label = create(:label, project: project)
+              create(:merge_request, :skip_diff_creation,
+                source_project: project, reviewers: [create(:user)], labels: [label])
+            end
           end
         end
       end
+
+      context 'when listing by scope without a parent' do
+        it_behaves_like 'an MCP tool that avoids N+1 queries' do
+          let_it_be_with_reload(:scope_user) { create(:user) }
+          let_it_be(:group) { create(:group, :public) }
+
+          let(:arguments) { { scope: 'review_requested' } }
+
+          before do
+            service.set_cred(current_user: scope_user)
+          end
+
+          before_all do
+            project = create(:project, :public, group: group)
+            label = create(:label, project: project)
+            create(:merge_request, :skip_diff_creation,
+              source_project: project, reviewers: [scope_user], labels: [label])
+          end
+
+          def create_additional_records
+            2.times do
+              subgroup = create(:group, :public, parent: group)
+              project = create(:project, :public, group: subgroup)
+              label = create(:label, project: project)
+              create(:merge_request, :skip_diff_creation,
+                source_project: project, reviewers: [scope_user], labels: [label])
+            end
+          end
+        end
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    let_it_be(:group) { create(:group, :public) }
+
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the project' do
+      expect(governed(project_id: project.id.to_s)).to contain_exactly(project)
+    end
+
+    it 'governs by the group' do
+      expect(governed(group_id: group.id.to_s)).to contain_exactly(group)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project')).to be_empty
     end
   end
 end

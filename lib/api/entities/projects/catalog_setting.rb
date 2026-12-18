@@ -12,7 +12,11 @@ module API
           # Matches the visibility of `Types::ProjectType#is_catalog_resource` in the GraphQL
           # API, which has no extra authorization beyond the caller already being able to
           # view the project.
-          expose(:cicd_catalog_enabled, documentation: { type: 'Boolean' }) do |project, _options|
+          expose(:cicd_catalog_enabled, documentation: {
+            type: 'Boolean',
+            desc: 'Whether the project is published to the CI/CD Catalog. ' \
+              '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/463043) in GitLab 19.3.'
+          }) do |project, _options|
             project.catalog_resource.present?
           end
         end

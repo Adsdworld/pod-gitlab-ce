@@ -284,22 +284,27 @@ describe('MembersTable', () => {
         expect(findRoleDetailsDrawer().props('member')).toEqual(updateableMember);
       });
 
-      it('clears member when drawer is closed', async () => {
-        findRoleDetailsDrawer().vm.$emit('close');
-        await nextTick();
+      describe('when drawer is closed', () => {
+        beforeEach(async () => {
+          findRoleDetailsDrawer().vm.$emit('close');
+          await nextTick();
+        });
 
-        expect(findRoleDetailsDrawer().props('member')).toBe(null);
+        it('clears member', () => {
+          expect(findRoleDetailsDrawer().props('member')).toBe(null);
+        });
       });
 
-      it.each([true, false])(
-        'enables/disables role button when drawer busy state is %s',
-        async (busy) => {
+      describe.each([true, false])('when drawer busy state is %s', (busy) => {
+        beforeEach(async () => {
           findRoleDetailsDrawer().vm.$emit('busy', busy);
           await nextTick();
+        });
 
+        it('enables/disables role button', () => {
           expect(findRoleButton().props('disabled')).toBe(busy);
-        },
-      );
+        });
+      });
     });
   });
 

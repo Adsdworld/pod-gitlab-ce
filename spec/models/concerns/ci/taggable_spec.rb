@@ -136,28 +136,24 @@ RSpec.describe Ci::Taggable, feature_category: :continuous_integration do
     let!(:tags) { taggable_model.create!(name: 'tags', tag_list: 'ruby, docker, postgres') }
     let!(:other_tags) { taggable_model.create!(name: 'other tags', tag_list: 'ruby, golang') }
 
-    shared_examples 'filtering by tag names' do
-      describe '.tagged_with' do
-        it { expect(taggable_model.tagged_with('ruby')).to match_array([tags, other_tags]) }
-        it { expect(taggable_model.tagged_with('ruby, docker')).to match_array([tags]) }
-        it { expect(taggable_model.tagged_with(%w[ruby docker])).to match_array([tags]) }
-        it { expect(taggable_model.tagged_with(%w[ruby docker golang])).to be_empty }
-        it { expect(taggable_model.tagged_with('ruby, ruby')).to match_array([tags, other_tags]) }
-        it { expect(taggable_model.tagged_with('ruby, unknown')).to be_empty }
-        it { expect(taggable_model.tagged_with('')).to match_array([tags, other_tags]) }
-        it { expect(taggable_model.tagged_with('uby', like_search_enabled: false)).to be_empty }
-        it { expect(taggable_model.tagged_with('uby', like_search_enabled: true)).to match_array([tags, other_tags]) }
-        it { expect(taggable_model.tagged_with('uby')).to be_empty }
-      end
-
-      describe '.with_tag' do
-        it { expect(taggable_model.with_tag('docker')).to match_array([tags]) }
-        it { expect(taggable_model.with_tag('unknown')).to be_empty }
-        it { expect(taggable_model.with_tag('ola', like_search_enabled: true)).to match_array([other_tags]) }
-      end
+    describe '.tagged_with' do
+      it { expect(taggable_model.tagged_with('ruby')).to match_array([tags, other_tags]) }
+      it { expect(taggable_model.tagged_with('ruby, docker')).to match_array([tags]) }
+      it { expect(taggable_model.tagged_with(%w[ruby docker])).to match_array([tags]) }
+      it { expect(taggable_model.tagged_with(%w[ruby docker golang])).to be_empty }
+      it { expect(taggable_model.tagged_with('ruby, ruby')).to match_array([tags, other_tags]) }
+      it { expect(taggable_model.tagged_with('ruby, unknown')).to be_empty }
+      it { expect(taggable_model.tagged_with('')).to match_array([tags, other_tags]) }
+      it { expect(taggable_model.tagged_with('uby', like_search_enabled: false)).to be_empty }
+      it { expect(taggable_model.tagged_with('uby', like_search_enabled: true)).to match_array([tags, other_tags]) }
+      it { expect(taggable_model.tagged_with('uby')).to be_empty }
     end
 
-    it_behaves_like 'filtering by tag names'
+    describe '.with_tag' do
+      it { expect(taggable_model.with_tag('docker')).to match_array([tags]) }
+      it { expect(taggable_model.with_tag('unknown')).to be_empty }
+      it { expect(taggable_model.with_tag('ola', like_search_enabled: true)).to match_array([other_tags]) }
+    end
 
     it 'filters on the looked-up tag ID' do
       sql = taggable_model.with_tag('docker').to_sql
@@ -172,14 +168,6 @@ RSpec.describe Ci::Taggable, feature_category: :continuous_integration do
       relation = taggable_model.tagged_with('ruby, unknown')
 
       expect { relation.to_a }.not_to exceed_query_limit(0)
-    end
-
-    context 'when ci_runner_tag_filter_by_tag_ids is disabled' do
-      before do
-        stub_feature_flags(ci_runner_tag_filter_by_tag_ids: false)
-      end
-
-      it_behaves_like 'filtering by tag names'
     end
   end
 

@@ -7,14 +7,6 @@ import { confidentialityQueries } from '../../queries/constants';
 
 export default {
   name: 'SidebarConfidentialityForm',
-  i18n: {
-    confidentialityOnWarning: __(
-      'You are going to turn on confidentiality. Only %{context} members with %{strongStart}%{permissions}%{strongEnd} can view or be notified about this %{issuableType}.',
-    ),
-    confidentialityOffWarning: __(
-      'You are going to turn off the confidentiality. This means %{strongStart}everyone%{strongEnd} will be able to see%{commentText} this %{issuableType}.',
-    ),
-  },
   components: {
     GlSprintf,
     GlButton,
@@ -52,8 +44,12 @@ export default {
     },
     warningMessage() {
       return this.confidential
-        ? this.$options.i18n.confidentialityOffWarning
-        : this.$options.i18n.confidentialityOnWarning;
+        ? __(
+            'You are going to turn off the confidentiality. This means %{strongStart}everyone%{strongEnd} will be able to see%{commentText} this %{issuableType}.',
+          )
+        : __(
+            'You are going to turn on confidentiality. Only %{context} members with %{strongStart}%{permissions}%{strongEnd} can view or be notified about this %{issuableType}.',
+          );
     },
     isIssue() {
       return this.issuableType === TYPE_ISSUE;

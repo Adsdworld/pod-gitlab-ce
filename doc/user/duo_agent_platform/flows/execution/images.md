@@ -42,20 +42,21 @@ The following table lists the current pinned versions:
 
 | Component                             | Version or source                                       |
 |---------------------------------------|---------------------------------------------------------|
-| Base image                            | Red Hat UBI 9 Minimal (`ubi9-minimal:9.7-1776833838`)   |
+| Base image                            | Red Hat UBI 9 Minimal (`ubi9-minimal:9.9-1796838022`)   |
 | `git`                                 | 2.47.x (UBI 9 stock)                                    |
 | `git-lfs`                             | UBI 9 stock                                             |
-| Node.js                               | 20 (UBI 9 module stream `nodejs:20`)                    |
-| `npm`                                 | Bundled with Node.js 20                                 |
-| `@gitlab/duo-cli`                     | 10.3.0                                                  |
-| `glab` (GitLab CLI)                   | 1.128.0                                                 |
-| `@anthropic-ai/sandbox-runtime` (SRT) | 0.0.77 (via npm)                                        |
+| Node.js                               | 24 (UBI 9 module stream `nodejs:24`)                    |
+| `npm`                                 | Bundled with Node.js 24                                 |
+| `@gitlab/duo-cli`                     | 10.8.0                                                  |
+| `glab` (GitLab CLI)                   | 1.135.0                                                 |
+| `oras` (OCI registry client)          | 1.4.0 (GitHub release, SHA-256 pinned)                  |
+| `@anthropic-ai/sandbox-runtime` (SRT) | 0.0.83 (via npm)                                        |
 | `bwrap` (bubblewrap)                  | AlmaLinux 9 EPEL (plain binary, root-based sandboxing)  |
 | `socat`                               | AlmaLinux 9 EPEL                                        |
 | `rg` (ripgrep)                        | AlmaLinux 9 EPEL                                        |
 | `unshare`                             | UBI 9 (`util-linux-core`)                               |
 | Python                                | 3.12 with pip (`python3.12`, `python3.12-pip`)          |
-| Go                                    | 1.22.12 (upstream tarball)                              |
+| Go                                    | 1.27.4 (upstream tarball)                               |
 | Ruby                                  | 3.3 (UBI 9 module stream `ruby:3.3`)                    |
 | Java                                  | 17 (`java-17-openjdk-headless`)                         |
 | Runtime user                          | root                                                    |
@@ -111,7 +112,7 @@ Docker image with your preferred version:
 
 ```Docker
 # Install srt sandboxing with cache clearing and verification
-ARG SANDBOX_RUNTIME_VERSION=0.0.77
+ARG SANDBOX_RUNTIME_VERSION=0.0.83
 RUN npm cache clean --force && \
     npm install -g @anthropic-ai/sandbox-runtime@${SANDBOX_RUNTIME_VERSION} && \
     test -s "$(npm root -g)/@anthropic-ai/sandbox-runtime/package.json" && \
@@ -192,14 +193,14 @@ To configure flows for an offline environment:
    [GitLab package registry](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/packages):
 
    ```shell
-   curl --location "https://gitlab.com/api/v4/projects/46519181/packages/generic/duo-cli/10.3.0/duo-linux-x64" \
+   curl --location "https://gitlab.com/api/v4/projects/46519181/packages/generic/duo-cli/10.8.0/duo-linux-x64" \
      --output duo-linux-x64
    ```
 
 1. Build a custom image that includes the binary:
 
    ```dockerfile
-   FROM registry.gitlab.com/gitlab-org/duo-workflow/default-docker-image/workflow-generic-image:v0.1.1
+   FROM registry.gitlab.com/gitlab-org/duo-workflow/default-docker-image/workflow-generic-image:v0.4.11
    COPY duo-linux-x64 /usr/local/bin/duo
    RUN chmod +x /usr/local/bin/duo
    ```
@@ -262,7 +263,7 @@ To make the account non-external:
    Set the container registry visibility to **Everyone With Access**. If you select **Only Project Members**, the pull fails. For more information, see
    [Configure project features and permissions](../../../project/settings/_index.md#configure-project-features-and-permissions).
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Find the service account GitLab created for flows, then select **Edit**.
 1. In the **Access** section, clear the **External** checkbox.
 1. Select **Save changes**.
@@ -344,20 +345,21 @@ in the `default-docker-image` README.
 
 The following table lists the current pinned versions:
 
-| Component                             | Version or source                                        |
-|---------------------------------------|----------------------------------------------------------|
-| Base image                            | Red Hat UBI 9 Minimal (`ubi9-minimal:9.7-1776833838`)    |
-| `git`                                 | 2.47.x (UBI 9 stock)                                     |
-| `git-lfs`                             | UBI 9 stock                                              |
-| Node.js                               | 20 (UBI 9 module stream `nodejs:20`)                     |
-| `npm`                                 | Bundled with Node.js 20                                  |
-| `@gitlab/duo-cli`                     | 10.3.0                                                   |
-| `glab` (GitLab CLI)                   | 1.128.0                                                  |
-| `@anthropic-ai/sandbox-runtime` (SRT) | 0.0.77 (via npm)                                         |
-| `bwrap` (bubblewrap)                  | AlmaLinux 9 EPEL (plain binary, userns-based sandboxing) |
-| `socat`                               | AlmaLinux 9 EPEL                                         |
-| `rg` (ripgrep)                        | AlmaLinux 9 EPEL                                         |
-| `unshare`                             | UBI 9 (`util-linux-core`)                                |
+| Component                             | Version or source                                          |
+|---------------------------------------|------------------------------------------------------------|
+| Base image                            | Red Hat UBI 9 Minimal (`ubi9-minimal:9.9-1796838022`)      |
+| `git`                                 | 2.47.x (UBI 9 stock)                                       |
+| `git-lfs`                             | UBI 9 stock                                                |
+| Node.js                               | 24 (UBI 9 module stream `nodejs:24`)                       |
+| `npm`                                 | Bundled with Node.js 24                                    |
+| `@gitlab/duo-cli`                     | 10.8.0                                                     |
+| `glab` (GitLab CLI)                   | 1.135.0                                                    |
+| `oras` (OCI registry client)          | 1.4.0 (GitHub release, SHA-256 pinned)                     |
+| `@anthropic-ai/sandbox-runtime` (SRT) | 0.0.83 (via npm)                                           |
+| `bwrap` (bubblewrap)                  | AlmaLinux 9 EPEL (plain binary, userns-based sandboxing)   |
+| `socat`                               | AlmaLinux 9 EPEL                                           |
+| `rg` (ripgrep)                        | AlmaLinux 9 EPEL                                           |
+| `unshare`                             | UBI 9 (`util-linux-core`)                                  |
 | Runtime user                          | Non-root, UID 1001 (`duo-runner`), `HOME=/home/duo-runner` |
 
 The image includes the GitLab Duo CLI and `glab`. Outbound access to `registry.npmjs.org` or `registry.gitlab.com`

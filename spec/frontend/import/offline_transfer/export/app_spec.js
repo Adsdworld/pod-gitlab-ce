@@ -70,18 +70,26 @@ describe('OfflineTransferExportApp', () => {
     });
 
     describe('canStart', () => {
-      it('as false when the user has no groups', async () => {
-        createComponent({ handler: emptyHandler() });
-        await waitForPromises();
+      describe('when the user has no groups', () => {
+        beforeEach(async () => {
+          createComponent({ handler: emptyHandler() });
+          await waitForPromises();
+        });
 
-        expect(findFormStepper().props('canStart')).toBe(false);
+        it('as false', () => {
+          expect(findFormStepper().props('canStart')).toBe(false);
+        });
       });
 
-      it('as false when there is a fetch error', async () => {
-        createComponent({ handler: failingHandler() });
-        await waitForPromises();
+      describe('when there is a fetch error', () => {
+        beforeEach(async () => {
+          createComponent({ handler: failingHandler() });
+          await waitForPromises();
+        });
 
-        expect(findFormStepper().props('canStart')).toBe(false);
+        it('as false', () => {
+          expect(findFormStepper().props('canStart')).toBe(false);
+        });
       });
 
       it('as true while a search is active, even with no matches', async () => {
@@ -95,22 +103,27 @@ describe('OfflineTransferExportApp', () => {
         expect(findFormStepper().props('canStart')).toBe(true);
       });
 
-      it('as true when groups are selected, even if a later fetch fails', async () => {
-        const handler = jest
-          .fn()
-          .mockResolvedValueOnce(mockGroupsResponse)
-          .mockRejectedValue(queryError);
-        createComponent({ handler });
-        await waitForPromises();
+      describe('when groups are selected', () => {
+        beforeEach(async () => {
+          const handler = jest
+            .fn()
+            .mockResolvedValueOnce(mockGroupsResponse)
+            .mockRejectedValue(queryError);
+          createComponent({ handler });
+          await waitForPromises();
 
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
 
-        findSelectGroupsTab().vm.$emit('search', 'triggers a failing refetch');
-        await waitForPromises();
-        expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
+          findSelectGroupsTab().vm.$emit('search', 'triggers a failing refetch');
+          await waitForPromises();
+        });
 
-        expect(findFormStepper().props('canStart')).toBe(true);
+        it('as true, even if a later fetch fails', () => {
+          expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
+
+          expect(findFormStepper().props('canStart')).toBe(true);
+        });
       });
     });
   });
@@ -120,12 +133,17 @@ describe('OfflineTransferExportApp', () => {
       createComponent();
     });
 
-    it('when `stepped-back` emitted clears previous step validation error', async () => {
-      await findFormStepper().vm.$emit('validation-failed', 1);
-      expect(findObjectStorageFields().props('validationAttempted')).toBe(true);
+    describe('when `stepped-back` is emitted', () => {
+      beforeEach(async () => {
+        await findFormStepper().vm.$emit('validation-failed', 1);
+      });
 
-      await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 1 });
-      expect(findObjectStorageFields().props('validationAttempted')).toBe(false);
+      it('clears previous step validation error', async () => {
+        expect(findObjectStorageFields().props('validationAttempted')).toBe(true);
+
+        await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 1 });
+        expect(findObjectStorageFields().props('validationAttempted')).toBe(false);
+      });
     });
   });
 
@@ -165,35 +183,40 @@ describe('OfflineTransferExportApp', () => {
       expect(findSelectGroupsTab().props('hasFetchError')).toBe(false);
     });
 
-    it('passes hasFetchError when the groups query fails', async () => {
-      createComponent({ handler: failingHandler() });
-      await waitForPromises();
+    describe('when the groups query fails', () => {
+      beforeEach(async () => {
+        createComponent({ handler: failingHandler() });
+        await waitForPromises();
+      });
 
-      expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
+      it('passes hasFetchError', () => {
+        expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
+      });
+
+      it('reports the error to Sentry', () => {
+        expect(captureException).toHaveBeenCalledWith(queryError);
+      });
     });
 
-    it('reports the error to Sentry when the groups query fails', async () => {
-      createComponent({ handler: failingHandler() });
-      await waitForPromises();
+    describe('when the tab emits retry-fetch', () => {
+      let handler;
 
-      expect(captureException).toHaveBeenCalledWith(queryError);
-    });
+      beforeEach(async () => {
+        handler = jest.fn().mockRejectedValueOnce(queryError).mockResolvedValue(mockGroupsResponse);
+        createComponent({ handler });
+        await waitForPromises();
+      });
 
-    it('re-runs the query when the tab emits retry-fetch', async () => {
-      const handler = jest
-        .fn()
-        .mockRejectedValueOnce(queryError)
-        .mockResolvedValue(mockGroupsResponse);
-      createComponent({ handler });
-      await waitForPromises();
-      expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
+      it('re-runs the query', async () => {
+        expect(findSelectGroupsTab().props('hasFetchError')).toBe(true);
 
-      findSelectGroupsTab().vm.$emit('retry-fetch');
-      await waitForPromises();
+        findSelectGroupsTab().vm.$emit('retry-fetch');
+        await waitForPromises();
 
-      expect(handler).toHaveBeenCalledTimes(2);
-      expect(findSelectGroupsTab().props('hasFetchError')).toBe(false);
-      expect(findSelectGroupsTab().props('currentPageGroups')).toHaveLength(3);
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(findSelectGroupsTab().props('hasFetchError')).toBe(false);
+        expect(findSelectGroupsTab().props('currentPageGroups')).toHaveLength(3);
+      });
     });
 
     describe('selection', () => {
@@ -202,40 +225,56 @@ describe('OfflineTransferExportApp', () => {
         await waitForPromises();
       });
 
-      it('when emits `toggle`, adds a group to the selected collection', async () => {
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
+      describe('when emits `toggle`', () => {
+        beforeEach(async () => {
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
+        });
 
-        expect(findSelectGroupsTab().props('selectedIds')).toEqual([mockGroups[0].id]);
+        it('adds a group to the selected collection', () => {
+          expect(findSelectGroupsTab().props('selectedIds')).toEqual([mockGroups[0].id]);
+        });
       });
 
-      it('when toggled again, removes group from the selection', async () => {
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
+      describe('when toggled again', () => {
+        beforeEach(async () => {
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
+        });
 
-        expect(findSelectGroupsTab().props('selectedIds')).toEqual([]);
+        it('removes group from the selection', () => {
+          expect(findSelectGroupsTab().props('selectedIds')).toEqual([]);
+        });
       });
 
-      it('when emits `select-current-page` adds every group', async () => {
-        findSelectGroupsTab().vm.$emit('select-current-page');
-        await nextTick();
+      describe('when emits `select-current-page`', () => {
+        beforeEach(async () => {
+          findSelectGroupsTab().vm.$emit('select-current-page');
+          await nextTick();
+        });
 
-        expect(findSelectGroupsTab().props('selectedIds')).toEqual([
-          'gid://glab/Group/1',
-          'gid://glab/Group/2',
-          'gid://glab/Group/3',
-        ]);
+        it('adds every group', () => {
+          expect(findSelectGroupsTab().props('selectedIds')).toEqual([
+            'gid://glab/Group/1',
+            'gid://glab/Group/2',
+            'gid://glab/Group/3',
+          ]);
+        });
       });
 
-      it('when emits `deselect-all` empties the collection', async () => {
-        findSelectGroupsTab().vm.$emit('select-current-page');
-        await nextTick();
-        findSelectGroupsTab().vm.$emit('deselect-all');
-        await nextTick();
+      describe('when emits `deselect-all`', () => {
+        beforeEach(async () => {
+          findSelectGroupsTab().vm.$emit('select-current-page');
+          await nextTick();
+          findSelectGroupsTab().vm.$emit('deselect-all');
+          await nextTick();
+        });
 
-        expect(findSelectGroupsTab().props('selectedIds')).toEqual([]);
+        it('empties the collection', () => {
+          expect(findSelectGroupsTab().props('selectedIds')).toEqual([]);
+        });
       });
     });
 
@@ -264,46 +303,62 @@ describe('OfflineTransferExportApp', () => {
         );
       });
 
-      it('fetches the next page with `after` when the tab emits next', async () => {
-        const handler = createPaginatedComponent();
-        await waitForPromises();
+      describe('when the tab emits next', () => {
+        let handler;
 
-        findSelectGroupsTab().vm.$emit('next', PAGE_1_END_CURSOR);
-        await waitForPromises();
+        beforeEach(async () => {
+          handler = createPaginatedComponent();
+          await waitForPromises();
 
-        expect(handler).toHaveBeenLastCalledWith(
-          expect.objectContaining({ after: PAGE_1_END_CURSOR, before: null }),
-        );
-        expect(
-          findSelectGroupsTab()
-            .props('currentPageGroups')
-            .map((group) => group.id),
-        ).toEqual(PAGE_2_IDS);
+          findSelectGroupsTab().vm.$emit('next', PAGE_1_END_CURSOR);
+          await waitForPromises();
+        });
+
+        it('fetches the next page with `after`', () => {
+          expect(handler).toHaveBeenLastCalledWith(
+            expect.objectContaining({ after: PAGE_1_END_CURSOR, before: null }),
+          );
+          expect(
+            findSelectGroupsTab()
+              .props('currentPageGroups')
+              .map((group) => group.id),
+          ).toEqual(PAGE_2_IDS);
+        });
       });
 
-      it('fetches the previous page with `before` when the tab emits prev', async () => {
-        const handler = createPaginatedComponent();
-        await waitForPromises();
+      describe('when the tab emits prev', () => {
+        let handler;
 
-        findSelectGroupsTab().vm.$emit('prev', PAGE_2_START_CURSOR);
-        await waitForPromises();
+        beforeEach(async () => {
+          handler = createPaginatedComponent();
+          await waitForPromises();
 
-        expect(handler).toHaveBeenLastCalledWith(
-          expect.objectContaining({ before: PAGE_2_START_CURSOR, after: null }),
-        );
+          findSelectGroupsTab().vm.$emit('prev', PAGE_2_START_CURSOR);
+          await waitForPromises();
+        });
+
+        it('fetches the previous page with `before`', () => {
+          expect(handler).toHaveBeenLastCalledWith(
+            expect.objectContaining({ before: PAGE_2_START_CURSOR, after: null }),
+          );
+        });
       });
 
-      it('keeps the selection when the page changes', async () => {
-        createPaginatedComponent();
-        await waitForPromises();
+      describe('when the page changes', () => {
+        beforeEach(async () => {
+          createPaginatedComponent();
+          await waitForPromises();
 
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
 
-        findSelectGroupsTab().vm.$emit('next', PAGE_1_END_CURSOR);
-        await waitForPromises();
+          findSelectGroupsTab().vm.$emit('next', PAGE_1_END_CURSOR);
+          await waitForPromises();
+        });
 
-        expect(findSelectGroupsTab().props('selectedIds')).toContain(mockGroups[0].id);
+        it('keeps the selection', () => {
+          expect(findSelectGroupsTab().props('selectedIds')).toContain(mockGroups[0].id);
+        });
       });
 
       it('accumulates selections across pages on select-current-page', async () => {
@@ -414,25 +469,35 @@ describe('OfflineTransferExportApp', () => {
         expect(findFormStepper().props('validateStep')(0)).toBe(true);
       });
 
-      it('clears existing showSelectError when the groups step is passed (stepped-forward)', async () => {
-        await findFormStepper().vm.$emit('validation-failed', 0);
-        expect(findSelectGroupsTab().props('showSelectError')).toBe(true);
+      describe('when the groups step is passed (stepped-forward)', () => {
+        beforeEach(async () => {
+          await findFormStepper().vm.$emit('validation-failed', 0);
+        });
 
-        await findFormStepper().vm.$emit('stepped-forward', { previousTabIndex: 0 });
-        expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+        it('clears existing showSelectError', async () => {
+          expect(findSelectGroupsTab().props('showSelectError')).toBe(true);
+
+          await findFormStepper().vm.$emit('stepped-forward', { previousTabIndex: 0 });
+          expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+        });
       });
 
-      it('after failed continue, when group selection changes, clears showSelectError', async () => {
-        await findFormStepper().vm.$emit('validation-failed', 0);
-        expect(findSelectGroupsTab().props('showSelectError')).toBe(true);
+      describe('when group selection changes after a failed continue', () => {
+        beforeEach(async () => {
+          await findFormStepper().vm.$emit('validation-failed', 0);
+        });
 
-        findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
-        await nextTick();
-        expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+        it('clears showSelectError', async () => {
+          expect(findSelectGroupsTab().props('showSelectError')).toBe(true);
 
-        findSelectGroupsTab().vm.$emit('deselect-all');
-        await nextTick();
-        expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+          findSelectGroupsTab().vm.$emit('toggle', mockGroups[0]);
+          await nextTick();
+          expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+
+          findSelectGroupsTab().vm.$emit('deselect-all');
+          await nextTick();
+          expect(findSelectGroupsTab().props('showSelectError')).toBe(false);
+        });
       });
     });
   });
@@ -547,11 +612,15 @@ describe('OfflineTransferExportApp', () => {
         expect(captureException).not.toHaveBeenCalled();
       });
 
-      it('clears the error and unblocks retry when the user goes back', async () => {
-        await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 2 });
+      describe('when the user goes back', () => {
+        beforeEach(async () => {
+          await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 2 });
+        });
 
-        expect(findReviewExportTab().props('submissionError')).toBe('');
-        expect(findFormStepper().props('isCompletionDisabled')).toBe(false);
+        it('clears the error and unblocks retry', () => {
+          expect(findReviewExportTab().props('submissionError')).toBe('');
+          expect(findFormStepper().props('isCompletionDisabled')).toBe(false);
+        });
       });
     });
 
@@ -574,11 +643,15 @@ describe('OfflineTransferExportApp', () => {
         expect(captureException).not.toHaveBeenCalled();
       });
 
-      it('clears the error and unblocks retry when the user goes back', async () => {
-        await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 2 });
+      describe('when the user goes back', () => {
+        beforeEach(async () => {
+          await findFormStepper().vm.$emit('stepped-back', { previousTabIndex: 2 });
+        });
 
-        expect(findReviewExportTab().props('submissionError')).toBe('');
-        expect(findFormStepper().props('isCompletionDisabled')).toBe(false);
+        it('clears the error and unblocks retry', () => {
+          expect(findReviewExportTab().props('submissionError')).toBe('');
+          expect(findFormStepper().props('isCompletionDisabled')).toBe(false);
+        });
       });
     });
 
@@ -599,15 +672,20 @@ describe('OfflineTransferExportApp', () => {
         expect(captureException).toHaveBeenCalled();
       });
 
-      it('clears the error when a retry succeeds', async () => {
-        expect(findReviewExportTab().props('submissionError')).not.toBe('');
+      describe('when a retry succeeds', () => {
+        beforeEach(() => {
+          mock.reset();
+          mock.onPost(submitUrl).reply(HTTP_STATUS_CREATED, {});
+        });
 
-        mock.reset();
-        mock.onPost(submitUrl).reply(HTTP_STATUS_CREATED, {});
-        await submitForm();
+        it('clears the error', async () => {
+          expect(findReviewExportTab().props('submissionError')).not.toBe('');
 
-        expect(findReviewExportTab().props('submissionError')).toBe('');
-        expect(findReviewExportTab().props('hasSubmitSucceeded')).toBe(true);
+          await submitForm();
+
+          expect(findReviewExportTab().props('submissionError')).toBe('');
+          expect(findReviewExportTab().props('hasSubmitSucceeded')).toBe(true);
+        });
       });
     });
 

@@ -50,7 +50,7 @@ describe('packages_list', () => {
     createStore(packages, isLoading);
 
     wrapper = mount(PackagesList, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         isGroupPage,
       },

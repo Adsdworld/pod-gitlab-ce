@@ -31,14 +31,14 @@ RSpec.describe Packages::DependencyLink, feature_category: :package_registry do
   end
 
   describe 'validations' do
-    subject { create(:packages_dependency_link) }
+    subject(:existing_link) { create(:packages_dependency_link) }
 
     it { is_expected.to validate_presence_of(:package) }
     it { is_expected.to validate_presence_of(:dependency) }
 
-    context 'package_id and package_dependency_id uniqueness for dependency_type' do
+    context 'with package_id and package_dependency_id uniqueness for dependency_type' do
       it 'is not valid' do
-        exisiting_link = subject
+        exisiting_link = existing_link
         link = build(
           :packages_dependency_link,
           package: exisiting_link.package,
@@ -53,25 +53,20 @@ RSpec.describe Packages::DependencyLink, feature_category: :package_registry do
   end
 
   context 'with multiple links' do
-    let_it_be(:link1) { create(:packages_dependency_link) }
-    let_it_be(:link2) { create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :devDependencies) }
-    let_it_be(:link3) { create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :bundleDependencies) }
-
-    subject { described_class }
-
-    describe '.with_dependency_type' do
-      it 'returns links of the given type' do
-        expect(subject.with_dependency_type(:bundleDependencies)).to eq([link3])
-      end
-    end
+    subject(:link_scope) { described_class }
 
     describe '.for_package' do
       let_it_be(:link1) { create(:packages_dependency_link) }
-      let_it_be(:link2) { create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :devDependencies) }
-      let_it_be(:link3) { create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :bundleDependencies) }
+      let_it_be(:link2) do
+        create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :devDependencies)
+      end
+
+      let_it_be(:link3) do
+        create(:packages_dependency_link, dependency: link1.dependency, dependency_type: :bundleDependencies)
+      end
 
       it 'returns the link for the given package' do
-        expect(subject.for_package(link1.package)).to eq([link1])
+        expect(link_scope.for_package(link1.package)).to eq([link1])
       end
     end
   end
@@ -79,10 +74,10 @@ RSpec.describe Packages::DependencyLink, feature_category: :package_registry do
   describe '.dependency_ids_grouped_by_type' do
     let(:packages) { Packages::Package.where(id: [package1.id, package2.id]) }
 
-    subject { described_class.dependency_ids_grouped_by_type(packages) }
+    subject(:grouped_ids) { described_class.dependency_ids_grouped_by_type(packages) }
 
     it 'aggregates dependencies by type', :aggregate_failures do
-      result = Gitlab::Json.parse(subject.to_json)
+      result = Gitlab::Json::SafeParser.parse(grouped_ids.to_json)
 
       expect(result.count).to eq(2)
 
@@ -107,18 +102,18 @@ RSpec.describe Packages::DependencyLink, feature_category: :package_registry do
   describe '.for_packages' do
     let(:packages) { Packages::Package.where(id: package1.id) }
 
-    subject { described_class.for_packages(packages) }
+    subject(:links_for_packages) { described_class.for_packages(packages) }
 
     it 'returns dependency links for selected packages' do
-      expect(subject).to contain_exactly(dependency_link1, dependency_link2)
+      expect(links_for_packages).to contain_exactly(dependency_link1, dependency_link2)
     end
   end
 
   describe '.select_dependency_id' do
-    subject { described_class.select_dependency_id }
+    subject(:selected_links) { described_class.select_dependency_id }
 
     it 'returns only dependency_id' do
-      expect(subject[0].attributes).to eq('dependency_id' => dependency1.id, 'id' => nil)
+      expect(selected_links[0].attributes).to eq('dependency_id' => dependency1.id, 'id' => nil)
     end
   end
 
@@ -127,7 +122,9 @@ RSpec.describe Packages::DependencyLink, feature_category: :package_registry do
     let_it_be(:nuget_package) { create(:nuget_package, without_package_files: true, project: project) }
     let_it_be(:regular_dependency) { create(:packages_dependency, project:) }
     let_it_be(:empty_nuget_dependency) do
-      create(:packages_dependency, name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETStandard2.0", project: project)
+      create(
+        :packages_dependency, name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETStandard2.0", project: project
+      )
     end
 
     let_it_be(:regular_link) do

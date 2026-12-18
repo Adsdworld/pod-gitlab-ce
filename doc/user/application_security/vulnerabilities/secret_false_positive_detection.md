@@ -19,11 +19,9 @@ description: Automatic detection and filtering of false positives in secret dete
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/17885) in GitLab 18.10 as a [beta](../../../policy/development_stages_support.md#beta) feature with a [feature flag](../../../administration/feature_flags/_index.md) named `duo_secret_detection_false_positive`. [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/227074).
 - [Generally available](https://gitlab.com/groups/gitlab-org/-/work_items/21233) in GitLab 19.1.
 - Support in the triage and remediation profile [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254011) in GitLab 19.4 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_profile`. Enabled by default.
+- Feature flag `duo_secret_detection_false_positive` [removed](https://gitlab.com/gitlab-org/gitlab/-/issues/593648) in GitLab 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag. For more information, see the history.
 
 Secret false positive detection is an opt-in feature. When you enable it, GitLab Duo analyzes detected secrets to determine the likelihood that they're false positives. Detection is available for all secret types detected by [GitLab Secret Detection](../secret_detection/_index.md).
 
@@ -61,12 +59,10 @@ The analysis runs in the background and results appear in the vulnerability repo
 
 - Support for tracked branches [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267156) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `secrets_fp_detection_non_default_branches`. Disabled by default.
 - Support for tracked tags [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267164) in GitLab 19.6.
+- [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/637817) in GitLab 19.7.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280185) in GitLab 19.8. Feature flag `secrets_fp_detection_non_default_branches` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 False positive detection also runs automatically for secret detection vulnerabilities that are new on another
 [tracked branch or tag](../vulnerability_report/_index.md#tracking-vulnerabilities-across-contexts).
@@ -92,6 +88,10 @@ You can manually run false positive detection for existing vulnerabilities:
 
 The GitLab Duo analysis runs and displays the results on the vulnerability details page.
 
+> [!note]
+> You can't trigger this flow by mentioning, assigning, or requesting a review from its service account.
+> The flow runs automatically after security scans complete.
+
 ## Configuration
 
 To use false positive detection, you must have the following requirements:
@@ -101,6 +101,8 @@ To use false positive detection, you must have the following requirements:
 - [A default GitLab Duo namespace set](../../profile/preferences.md#set-a-default-gitlab-duo-namespace) in your user preferences.
 - For automatic runs, [GitLab Duo experiment and beta features turned on](../../gitlab_duo/turn_on_off.md#turn-on-beta-and-experimental-features).
 - GitLab 18.10 or later.
+- The [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites) met.
+- [Your own runners configured](../../duo_agent_platform/flows/execution/_index.md#configure-runners-to-execute-flows) or [GitLab-hosted runners](../../../ci/runners/hosted_runners/_index.md) turned on for your project.
 
 ### Enable false positive detection
 
@@ -111,9 +113,14 @@ False positive detection is turned off by default and must be explicitly enabled
 You can allow all projects in a group to use the foundational flow. Individual projects must still enable the feature in their project settings.
 To allow false positive detection for all projects in a group:
 
-1. In the top bar, select **Search or go to** and find your group.
-1. Select **Settings** > **GitLab Duo**.
-1. Under **Allow foundational flows**, select the **Secret Detection False Positive Detection** checkbox.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your top-level group.
+1. Go to the group's GitLab Duo settings:
+   - On GitLab.com, select {{< ui text="Settings" >}} > {{< ui text="GitLab Duo" >}},
+     then select {{< ui text="AiPowered|Change configuration" >}}.
+   - On GitLab Self-Managed and GitLab Dedicated, select {{< ui text="Settings" >}} > {{< ui text="General" >}},
+     then expand {{< ui text="GitLab Duo features" >}}.
+1. Under {{< ui text="DuoAgentPlatform|Flow execution" >}}, in the {{< ui text="DuoAgentPlatform|Foundational flows" >}} list, select the
+   {{< ui text="FoundationalFlow|Secret Detection False Positive Detection" >}} checkbox.
 1. Select **Save changes**.
 
 #### Turn on for a project

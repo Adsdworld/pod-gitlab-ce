@@ -10,15 +10,20 @@ class Projects::CompareController < Projects::ApplicationController
   include Projects::TargetProjects
   include RapidDiffs::Resource
   include HandlesGitalyErrors
+  include CheckRepositoryReadRateLimit
 
   # Authorize
   before_action :require_non_empty_project
   before_action :authorize_read_code!
+  # rubocop:disable Rails/LexicallyScopedActionFilter -- diff_file/diff_files_metadata/diffs_stats come from the included RapidDiffs::Resource; diffs_stream from the CompareDiffsStreamController subclass
+  before_action -> { check_repository_read_rate_limit!(project) },
+    only: [:show, :diff_for_path, :diffs_stream, :diff_file, :diff_files_metadata, :diffs_stats]
+  # rubocop:enable Rails/LexicallyScopedActionFilter
   # Defining ivars
   before_action :define_environment, only: [:show]
   before_action :define_diffs, only: [:diff_for_path]
   before_action :define_diff_notes_disabled, only: [:show, :diff_for_path]
-  before_action :define_commits, only: [:show, :diff_for_path, :signatures]
+  before_action :define_commits, only: [:show, :diff_for_path]
   before_action :merge_request, only: [:index, :show]
   # Validation
   before_action :validate_refs!
@@ -73,8 +78,11 @@ class Projects::CompareController < Projects::ApplicationController
   def signatures
     respond_to do |format|
       format.json do
+        signed_commits = signature_commits.select(&:has_signature?)
+        signed_commits.each(&:signed_commit)
+
         render json: {
-          signatures: @commits.select(&:has_signature?).map do |commit|
+          signatures: signed_commits.map do |commit|
             {
               commit_sha: commit.sha,
               html: view_to_html_string('projects/commit/_signature', signature: commit.signature)
@@ -195,7 +203,7 @@ class Projects::CompareController < Projects::ApplicationController
     strong_memoize(:commits) do
       if compare.present?
         commits_limit = gitaly_commits_limit
-        commits = compare.commits(limit: commits_limit)
+        commits = compare_commits
         commits_count = commits.size
         @commits_overflow = commits_limit.present? && commits_count >= commits_limit
 
@@ -209,6 +217,23 @@ class Projects::CompareController < Projects::ApplicationController
       else
         []
       end
+    end
+  end
+
+  # @note Skips the pipeline, author and Markdown preloads of {#define_commits}; signature badges never read them.
+  # @return [Array<Commit>]
+  def signature_commits
+    return [] unless compare.present?
+
+    commits = compare_commits
+    limited, _ = limited_commits(commits, commits.size)
+    limited
+  end
+
+  # @return [CommitCollection]
+  def compare_commits
+    strong_memoize(:compare_commits) do
+      compare.commits(limit: gitaly_commits_limit)
     end
   end
 

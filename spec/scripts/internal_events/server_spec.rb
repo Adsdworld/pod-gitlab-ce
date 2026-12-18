@@ -3,24 +3,29 @@
 require 'spec_helper'
 require_relative '../../../scripts/internal_events/server'
 
-RSpec.describe Server, feature_category: :service_ping do
+RSpec.describe Server, :permit_dns, feature_category: :service_ping do
   include WaitHelpers
 
   let(:server) { described_class.new }
   let(:port) { Gitlab::Tracking::Destinations::SnowplowMicro.new.uri.port }
   let(:events) { server.events }
 
-  let!(:thread) { Thread.new { server.start } }
+  let(:thread) { Thread.new { server.start } }
 
   # rubocop:disable RSpec/ExpectOutput -- silencing output, not asserting on it
   before do
     $stderr = StringIO.new
     stub_env('VERIFY_TRACKING', true)
-    allow(Addrinfo).to receive(:getaddrinfo).and_call_original
+
+    # Build the server here rather than in the thread, so a failed bind fails the example
+    server
+    thread
   end
 
   after do
-    thread.exit
+    server.stop
+    thread.join(5) || thread.kill
+  ensure
     $stderr = STDERR
   end
   # rubocop:enable RSpec/ExpectOutput
@@ -46,8 +51,7 @@ RSpec.describe Server, feature_category: :service_ping do
         }
       end
 
-      it 'successfully parses event',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17026' do
+      it 'successfully parses event' do
         expect(response.code).to eq('200')
         expect(events).to contain_exactly(expected_event)
       end
@@ -72,8 +76,7 @@ RSpec.describe Server, feature_category: :service_ping do
         }
       end
 
-      it 'successfully parses event',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17027' do
+      it 'successfully parses event' do
         expect(response.code).to eq('200')
         expect(events).to contain_exactly(expected_event)
       end
@@ -101,8 +104,7 @@ RSpec.describe Server, feature_category: :service_ping do
         }
       end
 
-      it 'successfully parses event',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17028' do
+      it 'successfully parses event' do
         expect(response.code).to eq('200')
         expect(events).to contain_exactly(expected_event)
       end
@@ -141,8 +143,7 @@ RSpec.describe Server, feature_category: :service_ping do
         ]
       end
 
-      it 'successfully parses event',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17029' do
+      it 'successfully parses event' do
         expect(response.code).to eq('200')
         expect(events).to match_array(expected_events)
       end
@@ -166,8 +167,7 @@ RSpec.describe Server, feature_category: :service_ping do
         }
       end
 
-      it 'successfully parses event',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17030' do
+      it 'successfully parses event' do
         expect(response.code).to eq('200')
         expect(events).to contain_exactly(expected_event)
       end
@@ -176,7 +176,7 @@ RSpec.describe Server, feature_category: :service_ping do
     context 'with a non-structured event or an internal event' do
       let(:body) { internal_event_fixture('snowplow_events/non_internal_event_structured.json') }
 
-      it 'ignores the event', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17031' do
+      it 'ignores the event' do
         expect(response.code).to eq('200')
         expect(events).to be_empty
       end
@@ -188,8 +188,7 @@ RSpec.describe Server, feature_category: :service_ping do
       await { Net::HTTP.new('localhost', port).options('/com.snowplowanalytics.snowplow/tp2') }
     end
 
-    it 'applies the correct headers',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17032' do
+    it 'applies the correct headers' do
       expect(response.code).to eq('200')
       expect(response.header['Access-Control-Allow-Credentials']).to eq('true')
       expect(response.header['Access-Control-Allow-Headers']).to eq('Content-Type')
@@ -200,8 +199,7 @@ RSpec.describe Server, feature_category: :service_ping do
   describe 'GET /micro/good -> list tracked structured events' do
     subject(:response) { await { Net::HTTP.get_response url_for("/micro/good") } }
 
-    it 'successfully returns tracked events',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17033' do
+    it 'successfully returns tracked events' do
       expect(response.code).to eq('200')
       expect(response.body).to eq("[]")
     end
@@ -213,8 +211,7 @@ RSpec.describe Server, feature_category: :service_ping do
         await { Net::HTTP.get url_for("/i?#{query_params}") }
       end
 
-      it 'successfully returns tracked events',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/17034' do
+      it 'successfully returns tracked events' do
         expect(response.code).to eq('200')
         expect(response.body).to eq([{
           event: {

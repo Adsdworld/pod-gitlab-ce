@@ -109,40 +109,56 @@ describe('MembersTableCell', () => {
   );
 
   describe('isCurrentUser', () => {
-    it('returns `true` when `member.user` has the same ID as `currentUserId`', () => {
-      createComponent({
-        member: memberCurrentUser,
+    describe('when `member.user` has the same ID as `currentUserId`', () => {
+      beforeEach(() => {
+        createComponent({
+          member: memberCurrentUser,
+        });
       });
 
-      expect(findWrappedComponent().props('isCurrentUser')).toBe(true);
+      it('returns `true`', () => {
+        expect(findWrappedComponent().props('isCurrentUser')).toBe(true);
+      });
     });
 
-    it('returns `false` when `member.user` does not have the same ID as `currentUserId`', () => {
-      createComponent({
-        member: memberMock,
+    describe('when `member.user` does not have the same ID as `currentUserId`', () => {
+      beforeEach(() => {
+        createComponent({
+          member: memberMock,
+        });
       });
 
-      expect(findWrappedComponent().props('isCurrentUser')).toBe(false);
+      it('returns `false`', () => {
+        expect(findWrappedComponent().props('isCurrentUser')).toBe(false);
+      });
     });
   });
 
   describe('permissions', () => {
     describe('canRemove', () => {
       describe('for a direct member', () => {
-        it('returns `true` when `canRemove` is `true`', () => {
-          createComponentWithDirectMember({
-            canRemove: true,
+        describe('when `canRemove` is `true`', () => {
+          beforeEach(() => {
+            createComponentWithDirectMember({
+              canRemove: true,
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canRemove).toBe(true);
+          it('returns `true`', () => {
+            expect(findWrappedComponent().props('permissions').canRemove).toBe(true);
+          });
         });
 
-        it('returns `false` when `canRemove` is `false`', () => {
-          createComponentWithDirectMember({
-            canRemove: false,
+        describe('when `canRemove` is `false`', () => {
+          beforeEach(() => {
+            createComponentWithDirectMember({
+              canRemove: false,
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canRemove).toBe(false);
+          it('returns `false`', () => {
+            expect(findWrappedComponent().props('permissions').canRemove).toBe(false);
+          });
         });
       });
 
@@ -166,26 +182,34 @@ describe('MembersTableCell', () => {
 
     describe('canResend', () => {
       describe('when member type is `invite`', () => {
-        it('returns `true` when `canResend` is `true`', () => {
-          createComponent({
-            member: invite,
+        describe('when `canResend` is `true`', () => {
+          beforeEach(() => {
+            createComponent({
+              member: invite,
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canResend).toBe(true);
+          it('returns `true`', () => {
+            expect(findWrappedComponent().props('permissions').canResend).toBe(true);
+          });
         });
 
-        it('returns `false` when `canResend` is `false`', () => {
-          createComponent({
-            member: {
-              ...invite,
-              invite: {
+        describe('when `canResend` is `false`', () => {
+          beforeEach(() => {
+            createComponent({
+              member: {
                 ...invite,
-                canResend: false,
+                invite: {
+                  ...invite,
+                  canResend: false,
+                },
               },
-            },
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canResend).toBe(false);
+          it('returns `false`', () => {
+            expect(findWrappedComponent().props('permissions').canResend).toBe(false);
+          });
         });
       });
 
@@ -200,20 +224,28 @@ describe('MembersTableCell', () => {
 
     describe('canUpdate', () => {
       describe('for a direct member', () => {
-        it('returns `true` when `canUpdate` is `true`', () => {
-          createComponentWithDirectMember({
-            canUpdate: true,
+        describe('when `canUpdate` is `true`', () => {
+          beforeEach(() => {
+            createComponentWithDirectMember({
+              canUpdate: true,
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canUpdate).toBe(true);
+          it('returns `true`', () => {
+            expect(findWrappedComponent().props('permissions').canUpdate).toBe(true);
+          });
         });
 
-        it('returns `false` when `canUpdate` is `false`', () => {
-          createComponentWithDirectMember({
-            canUpdate: false,
+        describe('when `canUpdate` is `false`', () => {
+          beforeEach(() => {
+            createComponentWithDirectMember({
+              canUpdate: false,
+            });
           });
 
-          expect(findWrappedComponent().props('permissions').canUpdate).toBe(false);
+          it('returns `false`', () => {
+            expect(findWrappedComponent().props('permissions').canUpdate).toBe(false);
+          });
         });
 
         it('returns `false` for current user', () => {

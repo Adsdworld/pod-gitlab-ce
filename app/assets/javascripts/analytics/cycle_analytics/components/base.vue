@@ -136,11 +136,6 @@ export default {
     },
   },
   dayRangeOptions: [7, 30, 90],
-  i18n: {
-    dropdownText: __('Last %{days} days'),
-    pageTitle: __('Value Stream Analytics'),
-    recentActivity: __('Recent Project Activity'),
-  },
   VSA_METRICS_GROUPS,
   FLOW_METRICS_QUERY_TYPE,
   minDate: DATE_RANGE_MIN_DATE,
@@ -148,7 +143,7 @@ export default {
 </script>
 <template>
   <div>
-    <page-heading :heading="$options.i18n.pageTitle" />
+    <page-heading :heading="__('Value Stream Analytics')" />
     <value-stream-filters
       :namespace-path="filterBarNamespacePath"
       :has-project-filter="false"

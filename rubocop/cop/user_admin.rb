@@ -6,8 +6,8 @@ module RuboCop
     class UserAdmin < RuboCop::Cop::Base
       MSG = 'Direct calls to `User#admin?` to determine admin status should be ' \
         'avoided as they will not take into account the policies framework ' \
-        'and will ignore Admin Mode if enabled. Please use a policy check ' \
-        'with `User#can_admin_all_resources?` or `User#can_read_all_resources?`.'
+        'and will ignore Admin Mode if enabled. Check the permission that ' \
+        'protects the action instead, with `can?` or `Ability.allowed?`.'
 
       # @!method admin_call?(node)
       def_node_matcher :admin_call?, <<~PATTERN

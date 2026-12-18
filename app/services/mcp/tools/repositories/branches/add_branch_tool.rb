@@ -9,9 +9,12 @@ module Mcp
           include Mcp::Tools::Concerns::UrlParser
 
           register_version VERSIONS[:v0_1_0], {
-            operation_name: 'createBranch',
             graphql_operation: load_graphql('repositories/branches/create.mutation.graphql')
           }
+
+          def governed_containers
+            [project]
+          end
 
           def build_variables
             validate_numeric_project_id_consistency!(project, project_identifier) if params[:url].present?

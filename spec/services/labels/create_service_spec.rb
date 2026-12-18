@@ -190,6 +190,22 @@ RSpec.describe Labels::CreateService, feature_category: :team_planning do
       end
     end
 
+    context 'without a project, group or template' do
+      it 'logs the target_params keys and returns nil' do
+        expect(Gitlab::AppLogger).to receive(:warn).with(
+          message: "target_params should contain :project or :group or :template",
+          target_params_keys: %w[organization_id]
+        ).and_call_original
+
+        label = nil
+
+        expect { label = described_class.new(nil, params_with(hex_color)).execute(organization_id: organization.id) }
+          .not_to change { Label.count }
+
+        expect(label).to be_nil
+      end
+    end
+
     describe 'lock_on_merge' do
       let_it_be(:params) { { title: 'Locked label', lock_on_merge: true } }
 

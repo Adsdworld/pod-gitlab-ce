@@ -139,6 +139,6 @@ module ExportFileHelper
   end
 
   def file_permissions(file)
-    File.lstat(file).mode & 0777
+    File.lstat(file).mode & 0o777
   end
 end

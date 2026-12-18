@@ -37,7 +37,7 @@ module Ci
       attr_reader :pipeline, :project
 
       def cancelable_status_pipeline_pks
-        project.all_pipelines
+        ::Ci::ProjectPipelines.new(project).all_pipelines
           .for_ref(pipeline.ref)
           .id_not_in(pipeline.id)
           .with_status(Ci::Pipeline::CANCELABLE_STATUSES)

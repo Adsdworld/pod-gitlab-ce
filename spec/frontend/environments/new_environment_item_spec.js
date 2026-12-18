@@ -44,19 +44,27 @@ describe('~/environments/components/new_environment_item.vue', () => {
   const findNameLink = () => wrapper.findComponent(GlLink);
   const findEmptyState = () => wrapper.findByTestId('deployments-empty-state');
 
-  it('displays the name when not in a folder', () => {
-    wrapper = createWrapper({ apolloProvider: createApolloProvider() });
-
-    expect(findNameLink().text()).toBe(resolvedEnvironment.name);
-  });
-
-  it('displays the name minus the folder prefix when in a folder', () => {
-    wrapper = createWrapper({
-      propsData: { inFolder: true },
-      apolloProvider: createApolloProvider(),
+  describe('when not in a folder', () => {
+    beforeEach(() => {
+      wrapper = createWrapper({ apolloProvider: createApolloProvider() });
     });
 
-    expect(findNameLink().text()).toBe(resolvedEnvironment.nameWithoutType);
+    it('displays the name', () => {
+      expect(findNameLink().text()).toBe(resolvedEnvironment.name);
+    });
+  });
+
+  describe('when in a folder', () => {
+    beforeEach(() => {
+      wrapper = createWrapper({
+        propsData: { inFolder: true },
+        apolloProvider: createApolloProvider(),
+      });
+    });
+
+    it('displays the name minus the folder prefix', () => {
+      expect(findNameLink().text()).toBe(resolvedEnvironment.nameWithoutType);
+    });
   });
 
   it('truncates the name if it is very long', () => {
@@ -70,12 +78,16 @@ describe('~/environments/components/new_environment_item.vue', () => {
   });
 
   describe('tier', () => {
-    it('displays the tier of the environment when defined in yaml', () => {
-      wrapper = createWrapper({ apolloProvider: createApolloProvider() });
+    describe('when defined in yaml', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({ apolloProvider: createApolloProvider() });
+      });
 
-      const tier = wrapper.findByTitle('Deployment tier');
+      it('displays the tier of the environment', () => {
+        const tier = wrapper.findByTitle('Deployment tier');
 
-      expect(tier.text()).toBe(resolvedEnvironment.lastDeployment.tierInYaml);
+        expect(tier.text()).toBe(resolvedEnvironment.lastDeployment.tierInYaml);
+      });
     });
 
     it('does not display the tier if not defined in yaml', () => {
@@ -205,27 +217,37 @@ describe('~/environments/components/new_environment_item.vue', () => {
   });
 
   describe('rollback', () => {
-    it('renders rollback component with the correct props when lastDeployment is available', async () => {
-      wrapper = createWrapper({ apolloProvider: createApolloProvider() });
-      await waitForPromises();
+    describe('when lastDeployment is available', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({ apolloProvider: createApolloProvider() });
+        await waitForPromises();
+      });
 
-      const rollback = wrapper.findComponent(Rollback);
-      expect(rollback.props()).toEqual({
-        environment: resolvedEnvironment,
-        isLastDeployment: true,
-        retryUrl: resolvedEnvironment.lastDeployment.deployable.retryPath,
+      it('renders rollback component with the correct props', () => {
+        const rollback = wrapper.findComponent(Rollback);
+
+        expect(rollback.props()).toEqual({
+          environment: resolvedEnvironment,
+          isLastDeployment: true,
+          retryUrl: resolvedEnvironment.lastDeployment.deployable.retryPath,
+        });
       });
     });
 
-    it("doesn't render rollback component when lastDeployment is not available", async () => {
-      wrapper = createWrapper({
-        propsData: { environment: { ...resolvedEnvironment, lastDeployment: null } },
-        apolloProvider: createApolloProvider(),
+    describe('when lastDeployment is not available', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          propsData: { environment: { ...resolvedEnvironment, lastDeployment: null } },
+          apolloProvider: createApolloProvider(),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      const rollback = wrapper.findComponent(Rollback);
-      expect(rollback.exists()).toBe(false);
+      it("doesn't render rollback component", () => {
+        const rollback = wrapper.findComponent(Rollback);
+
+        expect(rollback.exists()).toBe(false);
+      });
     });
   });
 
@@ -253,7 +275,7 @@ describe('~/environments/components/new_environment_item.vue', () => {
         expect(findPin().props('autoStopUrl')).toBe(resolvedEnvironment.cancelAutoStopPath);
       });
 
-      it('shows time when the environment auto stops', () => {
+      it('shows the time until the environment auto stops', () => {
         expect(findAutoStopTime().text()).toBe('Auto stop in 1 minute');
       });
     });
@@ -269,7 +291,7 @@ describe('~/environments/components/new_environment_item.vue', () => {
         expect(findPin().exists()).toBe(false);
       });
 
-      it('does not show when the environment auto stops', () => {
+      it('does not show the time until the environment auto stops', () => {
         expect(findAutoStopTime().exists()).toBe(false);
       });
     });
@@ -296,7 +318,7 @@ describe('~/environments/components/new_environment_item.vue', () => {
         expect(findPin().exists()).toBe(false);
       });
 
-      it('does not show when the environment auto stops', () => {
+      it('does not show the time until the environment auto stops', () => {
         expect(findAutoStopTime().exists()).toBe(false);
       });
     });
@@ -349,54 +371,75 @@ describe('~/environments/components/new_environment_item.vue', () => {
   });
 
   describe('last deployment', () => {
-    it('should pass the last deployment to the deployment component when it exists', () => {
-      wrapper = createWrapper({ apolloProvider: createApolloProvider() });
-
-      const deployment = findDeployment();
-      expect(deployment.props('deployment')).toEqual(resolvedEnvironment.lastDeployment);
-    });
-    it('should not show the last deployment when it is missing', () => {
-      const environment = {
-        ...resolvedEnvironment,
-        lastDeployment: null,
-      };
-
-      wrapper = createWrapper({
-        propsData: { environment },
-        apolloProvider: createApolloProvider(),
+    describe('when it exists', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({ apolloProvider: createApolloProvider() });
       });
 
-      const deployment = findDeployment();
-      expect(deployment.exists()).toBe(false);
+      it('should pass the last deployment to the deployment component', () => {
+        const deployment = findDeployment();
+
+        expect(deployment.props('deployment')).toEqual(resolvedEnvironment.lastDeployment);
+      });
+    });
+    describe('when it is missing', () => {
+      beforeEach(() => {
+        const environment = {
+          ...resolvedEnvironment,
+          lastDeployment: null,
+        };
+
+        wrapper = createWrapper({
+          propsData: { environment },
+          apolloProvider: createApolloProvider(),
+        });
+      });
+
+      it('should not show the last deployment', () => {
+        const deployment = findDeployment();
+
+        expect(deployment.exists()).toBe(false);
+      });
     });
   });
 
   describe('upcoming deployment', () => {
-    it('should pass the upcoming deployment to the deployment component when it exists', () => {
+    describe('when it exists', () => {
       const upcomingDeployment = resolvedEnvironment.lastDeployment;
-      const environment = { ...resolvedEnvironment, lastDeployment: null, upcomingDeployment };
-      wrapper = createWrapper({
-        propsData: { environment },
-        apolloProvider: createApolloProvider(),
+
+      beforeEach(() => {
+        const environment = { ...resolvedEnvironment, lastDeployment: null, upcomingDeployment };
+        wrapper = createWrapper({
+          propsData: { environment },
+          apolloProvider: createApolloProvider(),
+        });
       });
 
-      const deployment = findDeployment();
-      expect(deployment.props('deployment')).toMatchObject(upcomingDeployment);
+      it('should pass the upcoming deployment to the deployment component', () => {
+        const deployment = findDeployment();
+
+        expect(deployment.props('deployment')).toMatchObject(upcomingDeployment);
+      });
     });
-    it('should not show the upcoming deployment when it is missing', () => {
-      const environment = {
-        ...resolvedEnvironment,
-        lastDeployment: null,
-        upcomingDeployment: null,
-      };
+    describe('when it is missing', () => {
+      beforeEach(() => {
+        const environment = {
+          ...resolvedEnvironment,
+          lastDeployment: null,
+          upcomingDeployment: null,
+        };
 
-      wrapper = createWrapper({
-        propsData: { environment },
-        apolloProvider: createApolloProvider(),
+        wrapper = createWrapper({
+          propsData: { environment },
+          apolloProvider: createApolloProvider(),
+        });
       });
 
-      const deployment = findDeployment();
-      expect(deployment.exists()).toBe(false);
+      it('should not show the upcoming deployment', () => {
+        const deployment = findDeployment();
+
+        expect(deployment.exists()).toBe(false);
+      });
     });
   });
 
@@ -419,12 +462,16 @@ describe('~/environments/components/new_environment_item.vue', () => {
       expect(findEmptyState().findComponent(GlLink).attributes('href')).toBe('/help');
     });
 
-    it('should not show empty state when there are deployments', () => {
-      wrapper = createWrapper({
-        apolloProvider: createApolloProvider(),
+    describe('when there are deployments', () => {
+      beforeEach(() => {
+        wrapper = createWrapper({
+          apolloProvider: createApolloProvider(),
+        });
       });
 
-      expect(findEmptyState().exists()).toBe(false);
+      it('should not show empty state', () => {
+        expect(findEmptyState().exists()).toBe(false);
+      });
     });
   });
 

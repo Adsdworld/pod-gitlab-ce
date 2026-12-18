@@ -72,7 +72,7 @@ The following table describes the most common models of structuring groups.
 > [!note]
 > On GitLab Self-Managed, if you want to see an overview of your entire organization, you should create one top-level group.
 > For more information about efforts to create an organization view of all groups,
-> [see epic 9266](https://gitlab.com/groups/gitlab-org/-/work_items/9266).
+> [see epic 9265](https://gitlab.com/groups/gitlab-org/-/work_items/9265).
 > A top-level group offers insights in your entire organization through a complete
 > [Security Dashboard and Center](../application_security/security_dashboard/_index.md),
 > [Vulnerability report](../application_security/vulnerability_report/_index.md),
@@ -343,6 +343,13 @@ Prerequisites:
 
 - You must have the Owner role for a group.
 - If a group contains any projects, owners must be [allowed to delete projects](../../administration/settings/visibility_and_access_controls.md#restrict-project-deletion-to-administrators).
+- For a top-level group, no projects in the group or its subgroups can contain npm packages
+  scoped to the group path.
+  For example, for a group with the path `my-org`,
+  you must first [delete](../packages/package_registry/reduce_package_registry_storage.md#delete-a-package)
+  any `@my-org/package-name` packages.
+  Scheduling a group for deletion can change the group path,
+  and you cannot change the path of a group that contains these packages.
 
 To delete a group and its contents:
 

@@ -199,9 +199,26 @@ describe('CommitChangesModal', () => {
       expect(findRadioGroup().exists()).toBe(false);
       expect(findBranchNameInput().exists()).toBe(true);
       expect(findBranchNameLabel().text()).toBe(
-        "You don't have permission to commit to main. Learn more.",
+        "You can't commit directly to main, so your changes go to a new branch. Learn more about protected branches.",
       );
       expect(findCreateMrCheckbox().text()).toBe('Create a merge request for this change');
+    });
+
+    it('asks for a new branch when the original ref is a commit SHA', () => {
+      createComponent({
+        props: {
+          canPushToBranch: false,
+          canPushCode: true,
+          originalBranch: 'b83d6e391c22777fca1ed3012fce84f633d7fed0',
+        },
+      });
+
+      expect(findRadioGroup().exists()).toBe(false);
+      expect(findBranchNameInput().exists()).toBe(true);
+      expect(findBranchNameLabel().text()).toBe(
+        "You're viewing commit b83d6e39, which isn't a branch. Commit your changes to a new branch.",
+      );
+      expect(findCreateMrCheckbox().exists()).toBe(true);
     });
 
     describe('when `canPushToCode` is `false`', () => {

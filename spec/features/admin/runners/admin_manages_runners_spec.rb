@@ -171,8 +171,8 @@ RSpec.describe "Admin manages runners in admin runner list", :freeze_time, :js, 
         runner_v15 = create(:ci_runner, :instance, description: 'runner-v15')
         runner_v14 = create(:ci_runner, :instance, description: 'runner-v14')
 
-        create(:ci_runner_machine, runner: runner_v15, version: '15.0.0')
-        create(:ci_runner_machine, runner: runner_v14, version: '14.0.0')
+        create(:ci_runner_manager, runner: runner_v15, version: '15.0.0')
+        create(:ci_runner_manager, runner: runner_v14, version: '14.0.0')
       end
 
       before do

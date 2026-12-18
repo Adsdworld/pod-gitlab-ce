@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::BaseService, feature_category: :observability do
+RSpec.describe ErrorTracking::BaseService, feature_category: :incident_management do
   describe '#compose_response' do
     let(:project) { build_stubbed(:project) }
     let(:user) { build_stubbed(:user, id: non_existing_record_id) }

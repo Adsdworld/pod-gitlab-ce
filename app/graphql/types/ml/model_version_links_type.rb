@@ -7,7 +7,7 @@ module Types
       graphql_name 'MLModelVersionLinks'
       description 'Represents links to perform actions on the model version'
 
-      authorize_granular_token skip_reason: :parent_authorizes
+      authorize_granular_token parent_authorizes: :read_model_version
 
       present_using ::Ml::ModelVersionPresenter
 

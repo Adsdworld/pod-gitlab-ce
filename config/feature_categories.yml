@@ -109,6 +109,7 @@
 - mcp_server
 - merge_trains
 - mlops
+- mobile
 - mobile_devops
 - model_evaluation_infra
 - model_selection
@@ -138,6 +139,7 @@
 - redis
 - release_evidence
 - release_orchestration
+- repository_services
 - requirements_management
 - review_apps
 - runner_core

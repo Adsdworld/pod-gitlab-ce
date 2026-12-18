@@ -41,7 +41,9 @@ module Ci
           verification_key = public_key
           return unless verification_key
 
-          actual_token_prefix = token.starts_with?(::Ci::Build::TOKEN_PREFIX) ? ::Ci::Build::TOKEN_PREFIX : token_prefix
+          # The prefix only locates the JWT; the signature check decides whether the token is accepted.
+          actual_token_prefix = ::Authn::TokenField::PrefixHelper.matched_prefix(token, ::Ci::Build::TOKEN_PREFIX)
+          return unless actual_token_prefix
 
           jwt = ::Authn::Tokens::Jwt.rsa_decode(
             token: token,
@@ -99,8 +101,14 @@ module Ci
       end
 
       def job
-        @jwt.subject
+        return @jwt.subject if Feature.disabled?(:ci_job_token_jwt_partition_pruning, Feature.current_request)
+
+        gid = @jwt.subject_gid
+        return unless gid
+
+        gid.model_class.unscoped { gid.model_class.find_by_id(gid.model_id) }
       end
+      strong_memoize_attr :job
 
       def scoped_user
         scoped_user_id = @jwt.payload['scoped_user_id']

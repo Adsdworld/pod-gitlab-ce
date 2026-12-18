@@ -8,7 +8,7 @@ title: Use the GitLab Duo CLI
 
 {{< details >}}
 
-- Tier: Premium, Ultimate
+- Tier: [Free](../../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
@@ -56,15 +56,10 @@ To use the GitLab Duo CLI in interactive mode:
 
    For example:
 
-   ```plaintext
-   What is this repository about?
-
-   Which issues need my attention?
-
-   Help me implement issue 15.
-
-   The pipelines in MR 23 are failing. Please help me fix them.
-   ```
+   - > What is this repository about?
+   - > Which issues need my attention?
+   - > Help me implement issue 15.
+   - > The pipelines in MR 23 are failing. Please help me fix them.
 
 To cancel a response while the GitLab Duo CLI is working, press <kbd>Escape</kbd>.
 The GitLab Duo CLI stops the current operation and returns to the prompt.
@@ -104,7 +99,7 @@ It does not appear again on later runs.
 #### Welcome card
 
 Every time you start a new session, a welcome card appears by default.
-You can turn off the card with the [**Show work items on session start**](#settings) setting.
+You can turn off the card with the [{{< external-ui text="Show work items on session start" >}}](#settings) setting.
 
 The card suggests prompts to kick off common tasks and displays navigation hints for browsing
 and running prompts. For example, when you work in a GitLab project, the suggested prompts are
@@ -113,7 +108,7 @@ built from your open merge requests and issues. Otherwise, the card shows generi
 When you select a prompt for one of your merge requests and its source branch exists, the
 prompt tells GitLab Duo to check out that branch first.
 
-If the [**Run suggested prompts as /goal sessions**](#settings) setting is enabled and your
+If the [{{< external-ui text="Run suggested prompts as /goal sessions" >}}](#settings) setting is enabled and your
 instance is GitLab 19.3 or later, the prompt to address review feedback runs as a `/goal` session.
 
 #### Hide the startup cards
@@ -183,6 +178,7 @@ The GitLab Duo CLI displays the current mode under the `>` prompt. To switch bet
 - `/export` slash command [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.11.0) in GitLab Duo CLI 9.11.0, during the GitLab 19.4 release.
 - `/review` slash command [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.14.0) in GitLab Duo CLI 9.14.0, during the GitLab 19.4 release.
 - `/whatsnew` slash command [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.20.0) in GitLab Duo CLI 9.20.0, during the GitLab 19.4 release.
+- `/linked-items` slash command [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.6.0) in GitLab Duo CLI 10.6.0, during the GitLab 19.7 release.
 
 {{< /history >}}
 
@@ -201,6 +197,7 @@ The following slash commands are available:
 | `/feedback` | Submit a bug report or feature request.              |
 | `/goal`     | Start a session that works toward a goal. Requires GitLab 19.3 or later. |
 | `/help`     | Display available shortcuts, modes, and slash commands. |
+| `/linked-items` | Show the issues, merge requests, and comments linked to the current session. Requires GitLab 19.2 or later. Merge requests and comments require GitLab 19.3 or later. |
 | `/mcp`      | View configured MCP servers and their status.        |
 | `/model`    | Switch the AI model for the current session.         |
 | `/new`      | Start a new chat session.                            |
@@ -232,7 +229,7 @@ The GitLab Duo CLI can send a system notification when a session needs your atte
 (for example, when it finishes a task or requires a tool approval) while the terminal window
 is not focused.
 
-Notifications are controlled by the **Notifications** setting in the [settings panel](settings.md#settings-panel):
+Notifications are controlled by the {{< external-ui text="Notifications" >}} setting in the [settings panel](settings.md#settings-panel):
 
 - `auto` (default): Send a system notification when the terminal is unfocused.
 - `disabled`: Never send system notifications.
@@ -255,13 +252,13 @@ it needs to read a file or run a command.
 
 Your options are:
 
-- **Approve**: GitLab Duo can use the tool once.
-- **Approve for session**: GitLab Duo can use the tool with these arguments for the remainder of the
+- {{< external-ui text="Approve" >}}: GitLab Duo can use the tool once.
+- {{< external-ui text="Approve for session" >}}: GitLab Duo can use the tool with these arguments for the remainder of the
   session. Different arguments require additional approval.
-- **Deny**: GitLab Duo cannot use the tool.
+- {{< external-ui text="Deny" >}}: GitLab Duo cannot use the tool.
 
 > [!note]
-> To use the **Approve for session** option,
+> To use the {{< external-ui text="Approve for session" >}} option,
 > your administrator must turn it on for your group or instance.
 > For more information, see [tool approvals](../gitlab_duo_chat/agentic_chat.md#tool-approvals).
 
@@ -278,12 +275,14 @@ Your options are:
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/618088) in GitLab 19.5 with a [feature flag](../../administration/feature_flags/_index.md) named `duo_auto_mode`. Enabled by default.
   - Introduced in [GitLab Duo CLI](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.22.0) 9.22.0.
+- **Auto mode** setting [changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/639780) to **On by default** in GitLab 19.7, except for GitLab Dedicated instances.
 
 {{< /history >}}
 
 > [!flag]
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
+> If an administrator turns the flag on after it was off, auto mode is available wherever the **Auto mode** setting allows it.
 
 In auto mode, GitLab Duo can use tools without asking for approval.
 Where your settings allow it, GitLab Duo can perform the following actions:
@@ -295,9 +294,10 @@ Where your settings allow it, GitLab Duo can perform the following actions:
 
 Auto mode does not override [agent tool governance](../ai-governance/tool-governance.md).
 If tool governance for local access is turned on for your top-level group, tools set to
-**Always deny** do not run, and tools set to **Always ask** still prompt for approval.
+{{< ui text="AiToolRuleMode|Deny" >}} do not run, and tools set to
+{{< ui text="AiToolRuleMode|Ask" >}} still prompt for approval.
 For more information, see
-[auto mode in the GitLab Duo CLI](../ai-governance/tool-governance.md#auto-mode-in-the-gitlab-duo-cli).
+[auto mode and tool governance](../ai-governance/tool-governance.md#auto-mode).
 
 > [!warning]
 > GitLab Duo can make mistakes.
@@ -312,11 +312,27 @@ For more information, see
 >
 > For more information, see [security considerations for editor extensions](../../editor_extensions/security_considerations.md).
 
-#### Turn on auto mode
+#### Turn auto mode on or off
 
-The **Auto mode** setting is off by default.
-Auto mode must be turned on for your instance, group, or project before you can use it.
+The {{< ui text="AiPowered|Auto mode" >}} setting is {{< ui text="AiPowered|On by default" >}} for GitLab.com and GitLab Self-Managed instances,
+and {{< ui text="AiPowered|Off by default" >}} for GitLab Dedicated instances.
 Groups inherit the setting from the instance, and subgroups and projects inherit the setting from their parent group.
+To stop users from using auto mode, turn it off for your instance, group, or project.
+
+When you upgrade to GitLab 19.7 or later:
+
+- If the instance setting was {{< ui text="AiPowered|Off by default" >}}, it changes to {{< ui text="AiPowered|On by default" >}}.
+  Groups and projects that inherited the old default change to on.
+- If the instance setting was {{< ui text="AiPowered|Always off" >}}, it does not change.
+- On GitLab Dedicated, the upgrade does not change the instance setting, and new instances start as {{< ui text="AiPowered|Off by default" >}}.
+- Groups and projects that were turned on, or set to {{< ui text="AiPowered|Always off" >}}, keep their setting.
+- A subgroup or project that was turned off while its parent group was on keeps its setting.
+- A group set to {{< ui text="AiPowered|Off by default" >}} with nothing above it turned on changes to inherit the instance setting.
+  To keep auto mode off, set the group to {{< ui text="AiPowered|Always off" >}} before you upgrade.
+- Groups and projects change while a background migration runs, so for a while some can still show
+  {{< ui text="AiPowered|Off by default" >}}.
+
+For more information, see the [upgrade notes](../../update/versions/gitlab_19_changes.md#gitlab-duo-cli-auto-mode-on-by-default).
 
 {{< tabs >}}
 
@@ -326,16 +342,16 @@ Prerequisites:
 
 - Administrator access.
 
-To turn on auto mode for an instance:
+To set auto mode for an instance:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **GitLab Duo**.
-1. Select **Change configuration**.
-1. From the **Auto mode** dropdown list, select one of the following options:
-   - **On by default**: Auto mode is available. Groups and subgroups can turn it off.
-   - **Off by default**: Auto mode is not available. Groups and subgroups can turn it on.
-   - **Always off**: Auto mode is not available. Groups and subgroups cannot turn it on.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
+1. From the {{< ui text="AiPowered|Auto mode" >}} dropdown list, select one of the following options:
+   - {{< ui text="AiPowered|On by default" >}}: Auto mode is available. Groups and subgroups can turn it off.
+   - {{< ui text="AiPowered|Off by default" >}}: Auto mode is not available. Groups and subgroups can turn it on.
+   - {{< ui text="AiPowered|Always off" >}}: Auto mode is not available. Groups and subgroups cannot turn it on.
+1. Select {{< ui text="Save changes" >}}.
 
 {{< /tab >}}
 
@@ -345,34 +361,34 @@ Prerequisites:
 
 - The Owner role for the group.
 
-To turn on auto mode for a group:
+To set auto mode for a group:
 
-1. In the top bar, select **Search or go to** and find your group.
-1. Select **Settings** > **GitLab Duo**.
-1. Select **Change configuration**.
-1. From the **Auto mode** dropdown list, select one of the following options:
-   - **On by default**: Auto mode is available. Subgroups and projects can turn it off.
-   - **Off by default**: Auto mode is not available. Subgroups and projects can turn it on.
-   - **Always off**: Auto mode is not available. Subgroups and projects cannot turn it on.
-1. Select **Save changes**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your group.
+1. Select {{< ui text="Settings" >}} > {{< ui text="GitLab Duo" >}}.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
+1. From the {{< ui text="AiPowered|Auto mode" >}} dropdown list, select one of the following options:
+   - {{< ui text="AiPowered|On by default" >}}: Auto mode is available. Subgroups and projects can turn it off.
+   - {{< ui text="AiPowered|Off by default" >}}: Auto mode is not available. Subgroups and projects can turn it on.
+   - {{< ui text="AiPowered|Always off" >}}: Auto mode is not available. Subgroups and projects cannot turn it on.
+1. Select {{< ui text="Save changes" >}}.
 
 {{< /tab >}}
 
 {{< tab title="Project" >}}
 
-If a parent group has set auto mode to **Always off**, the project setting is locked and cannot be turned on.
+If a parent group has set auto mode to {{< ui text="AiPowered|Always off" >}}, the project setting is locked and cannot be turned on.
 
 Prerequisites:
 
 - The Maintainer or Owner role for the project.
 
-To turn on auto mode for a project:
+To set auto mode for a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. Select **Settings** > **General**.
-1. Expand **GitLab Duo**.
-1. Turn on the **Auto mode** toggle.
-1. Select **Save changes**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. Select {{< ui text="Settings" >}} > {{< ui text="General" >}}.
+1. Expand {{< ui text="ProjectSettings|GitLab Duo" >}}.
+1. Turn the {{< ui text="AiPowered|Auto mode" >}} toggle on or off.
+1. Select {{< ui text="Save changes" >}}.
 
 {{< /tab >}}
 
@@ -401,8 +417,8 @@ Each new or resumed session starts in build mode unless you set a different [def
 
 If `auto` does not appear when you press <kbd>Tab</kbd>:
 
-1. Confirm that the **Auto mode** setting is turned on for your project.
-1. Confirm that no parent group is set to **Always off**.
+1. Confirm that the {{< ui text="AiPowered|Auto mode" >}} setting is turned on for your project.
+1. Confirm that no parent group is set to {{< ui text="AiPowered|Always off" >}}.
 1. Restart the GitLab Duo CLI.
 
 ## Headless mode
@@ -455,6 +471,149 @@ When you use headless mode, the GitLab Duo CLI:
 - Does not maintain context from previous conversations.
   A new workflow starts every time you execute the `run` command.
 
+## Use the GitLab Duo CLI in an ACP client
+
+{{< details >}}
+
+- Status: Experiment
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.7.0) as an [experiment](../../policy/development_stages_support.md#experiment) in GitLab Duo CLI 9.7.0, during the GitLab 19.3 release. Hidden behind the `GITLAB_DUO_ACP` environment variable.
+- `GITLAB_DUO_ACP` environment variable [removed](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.5.0) in GitLab Duo CLI 10.5.0, during the GitLab 19.7 release.
+
+{{< /history >}}
+
+Use `duo acp` to run the GitLab Duo CLI as an agent in an editor or other client that supports the
+[Agent Client Protocol (ACP)](https://agentclientprotocol.com/).
+The client starts the GitLab Duo CLI and shows the conversation in its own interface.
+The client offers build mode, which can read and modify files, and plan mode, which is read-only.
+Auto mode is not available.
+
+Prerequisites:
+
+- The GitLab Duo CLI 10.5.0 or later,
+  [installed as a standalone tool](set_up.md#without-the-gitlab-cli) so that the `duo` command is available.
+- A client that supports ACP, for example Zed or a JetBrains IDE.
+- Credentials for GitLab, from the GitLab CLI, a `GITLAB_TOKEN` variable, or the standalone GitLab Duo CLI.
+
+To add the GitLab Duo CLI to your client:
+
+1. Get the absolute path to the `duo` command:
+
+   - On macOS and Linux, run `command -v duo`.
+   - On Windows, run `(Get-Command duo).Source` in PowerShell.
+     In the JSON file, escape each backslash in the path with another backslash.
+
+1. In your client, add `duo acp` as a custom agent. Use the entry that matches your client:
+
+   {{< tabs >}}
+
+   {{< tab title="JetBrains" >}}
+
+   Add an entry to the `agent_servers` object in the `acp.json` file.
+   For where the file is, see the [JetBrains documentation](https://www.jetbrains.com/help/ai-assistant/acp.html).
+
+   ```json
+   {
+     "agent_servers": {
+       "GitLab Duo": {
+         "command": "/path/to/duo",
+         "args": ["acp"],
+         "env": {}
+       }
+     }
+   }
+   ```
+
+   {{< /tab >}}
+
+   {{< tab title="Zed" >}}
+
+   Add an entry to the `agent_servers` object in your Zed settings.
+   For where the file is, see the [Zed documentation](https://zed.dev/docs/ai/external-agents).
+
+   ```json
+   {
+     "agent_servers": {
+       "GitLab Duo": {
+         "type": "custom",
+         "command": "/path/to/duo",
+         "args": ["acp"],
+         "env": {}
+       }
+     }
+   }
+   ```
+
+   {{< /tab >}}
+
+   {{< /tabs >}}
+
+1. In your client, select {{< external-ui text="GitLab Duo" >}} as the agent and enter a prompt.
+   In JetBrains IDEs 2026.3, the first time you select the agent, choose {{< external-ui text="Agent sign-in" >}}.
+   The GitLab Duo CLI does not ask for credentials, so
+   [set them up](#authenticate-the-gitlab-duo-cli) first.
+
+### Authenticate the GitLab Duo CLI
+
+You cannot enter credentials in the client.
+The GitLab Duo CLI uses credentials from these sources:
+
+- The GitLab CLI. In a terminal, run `glab auth login`.
+  The GitLab Duo CLI reads the credentials through the GitLab CLI,
+  so `glab` must be on the `PATH` of the client.
+- The `GITLAB_HOST` and `GITLAB_TOKEN` variables. Add them to the `env` object of the entry.
+  For more information, see [configure with environment variables](set_up.md#configure-with-environment-variables).
+  The client stores the token in its configuration file in plain text.
+  After you change the token, restart the agent.
+- The token saved when you [authenticated the standalone GitLab Duo CLI](set_up.md#authenticate).
+
+If more than one source has credentials, the GitLab Duo CLI uses `GITLAB_TOKEN` first,
+then the saved token, then the GitLab CLI.
+
+If the GitLab Duo CLI finds no credentials, the client shows an error with instructions.
+After you run `glab auth login`, try again.
+
+### Tool approval options
+
+When GitLab Duo needs to use a tool, the client prompts you to approve it.
+The options are {{< external-ui text="Allow once" >}}, {{< external-ui text="Allow for this session" >}}, and {{< external-ui text="Reject" >}}.
+{{< external-ui text="Allow for this session" >}} appears only if your administrator turned on the setting
+for your group or instance.
+
+### Turn off telemetry
+
+The GitLab Duo CLI sends [anonymous usage data](settings.md#settings-panel) to improve GitLab Duo.
+To turn off telemetry for `duo acp`, use one of these methods:
+
+- In the [settings file](settings.md#file-location), set `telemetry.enabled` to `false`:
+
+  ```json
+  {
+    "telemetry": {
+      "enabled": false
+    }
+  }
+  ```
+
+- In the `env` object of the entry, set `DUO_WORKFLOW_TELEMETRY_ENABLED` to `false`:
+
+  ```json
+  "env": {
+    "DUO_WORKFLOW_TELEMETRY_ENABLED": "false"
+  }
+  ```
+
+The GitLab Duo CLI reads these values when it starts.
+After you change them, restart the agent or the client.
+
+A managed settings file that sets `telemetry.enabled` overrides both methods.
+`DUO_WORKFLOW_TELEMETRY_ENABLED=true` in the client environment overrides the settings file.
+For more information, see [settings precedence](settings.md#settings-precedence).
+
 ## Provide images as context
 
 {{< history >}}
@@ -462,6 +621,8 @@ When you use headless mode, the GitLab Duo CLI:
 - [Introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.27.0) in GitLab Duo CLI 9.27.0, during the GitLab 19.5 release, [with a feature flag](../../administration/feature_flags/_index.md) named `dap_tool_image_input`. Disabled by default.
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/2806) in GitLab 19.6.
 - Support for self-hosted models [added](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/3335) in GitLab 19.6.
+- Support for attachments outside the current project [added](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/3281) in GitLab 19.6.
+  - [Added](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.2.0) in GitLab Duo CLI 10.2.0.
 
 {{< /history >}}
 
@@ -480,7 +641,7 @@ GitLab Duo can read images and use them as context.
 The CLI can read:
 
 - Image files in the repository.
-- Images attached to an issue, merge request, or comment in the same project.
+- Images attached to an issue, merge request, epic, or comment.
 
 You cannot upload an image directly in your prompt.
 Instead, name an image that already exists:
@@ -488,6 +649,9 @@ Instead, name an image that already exists:
 - For a file in the repository, give the file path. For example, `docs/architecture.png`.
 - For an attachment, give the upload reference as it appears in the Markdown.
   For example, `/uploads/<secret>/screenshot.png`.
+- For an attachment outside the current project, such as on an epic, give its full URL.
+  For example, `https://gitlab.example.com/-/group/<id>/uploads/<secret>/screenshot.png`.
+  This requires GitLab Duo CLI 10.2.0 or later.
 
 ### Image requirements
 
@@ -501,21 +665,15 @@ To use an image as context, the image must meet the following requirements:
 
 You can ask GitLab Duo CLI to fix a UI bug shown in a screenshot attached to an issue:
 
-```plaintext
-Look at the screenshot attached to issue 1234 and fix the alignment bug it shows.
-```
+> Look at the screenshot attached to issue 1234 and fix the alignment bug it shows.
 
 You can ask GitLab Duo CLI to explain an architecture diagram:
 
-```plaintext
-Read docs/architecture.png, explain the data flow, and identify any single points of failure.
-```
+> Read `docs/architecture.png`, explain the data flow, and identify any single points of failure.
 
 You can ask GitLab Duo CLI to turn a whiteboard photo into a design document:
 
-```plaintext
-Read whiteboard.jpg and turn it into a design document in docs/design.md.
-```
+> Read `whiteboard.jpg` and turn it into a design document in `docs/design.md`.
 
 ## Select a model
 
@@ -629,6 +787,12 @@ To browse and switch to a session:
 1. Select a session and press <kbd>Enter</kbd>.
 
 To switch to a session in headless mode, use the `--existing-session-id` option.
+
+## Sandbox
+
+You can run agent actions and local MCP servers in a process sandbox.
+For the steps to turn on the sandbox, prerequisites, default rules, and rule customization,
+see [local sandbox](../../editor_extensions/local_sandbox.md).
 
 ## Model Context Protocol (MCP) connections
 

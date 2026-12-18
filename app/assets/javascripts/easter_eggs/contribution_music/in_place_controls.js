@@ -2,13 +2,13 @@ import { prefersReducedMotion } from './visualizer';
 import { brandColors } from './utils';
 import { BRAND_FADE_MS, BRAND_HOLD_MS, I18N } from './constants';
 
-// The play and open buttons both profile calendars put beside their legend, so the song plays
+// The play and open buttons the profile calendar puts beside its legend, so the song plays
 // on the calendar itself. Each is styled as one more square of the legend. The caller wires up
 // the play button, since what it toggles depends on the calendar.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const OPEN_PULSE_MS = 6000;
 
-export const svgElement = (name, attributes = {}) => {
+const svgElement = (name, attributes = {}) => {
   const element = document.createElementNS(SVG_NS, name);
 
   Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
@@ -16,7 +16,7 @@ export const svgElement = (name, attributes = {}) => {
   return element;
 };
 
-const createButton = ({ size, radius, marginLeft, style }) => {
+const createButton = ({ size, radius }) => {
   const button = document.createElement('button');
   const glyph = svgElement('svg', { width: 7, height: 7, viewBox: '0 0 7 7', 'aria-hidden': true });
 
@@ -28,14 +28,12 @@ const createButton = ({ size, radius, marginLeft, style }) => {
     justifyContent: 'center',
     width: `${size}px`,
     height: `${size}px`,
-    marginLeft: `${marginLeft}px`,
     padding: 0,
     border: 0,
     borderRadius: radius,
     backgroundColor: 'var(--user-contribution-graph-cell-level-0)',
     color: 'var(--gl-text-color-subtle)',
     cursor: 'pointer',
-    ...style,
   });
   glyph.style.fill = 'currentColor';
   button.append(glyph);
@@ -43,16 +41,8 @@ const createButton = ({ size, radius, marginLeft, style }) => {
   return { button, glyph };
 };
 
-export const createControls = ({
-  anchor,
-  size,
-  radius = '2px',
-  playMargin = 0,
-  openMargin = 0,
-  style = {},
-  onOpen,
-}) => {
-  const { button, glyph } = createButton({ size, radius, marginLeft: playMargin, style });
+export const createControls = ({ anchor, size, radius = '2px', onOpen }) => {
+  const { button, glyph } = createButton({ size, radius });
   let openButton = null;
 
   const setPlaying = (isPlaying) => {
@@ -72,7 +62,7 @@ export const createControls = ({
       return;
     }
 
-    const open = createButton({ size, radius, marginLeft: openMargin, style });
+    const open = createButton({ size, radius });
     const colors = brandColors().slice(1);
     const [first] = colors;
 

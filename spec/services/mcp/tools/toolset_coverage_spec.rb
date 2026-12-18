@@ -27,28 +27,29 @@ RSpec.describe 'MCP tool toolset declarations', feature_category: :ai_agents do
     end
   end
 
-  describe 'the MCP server tools page' do
-    let(:page) { Rails.root.join('doc/user/model_context_protocol/mcp_server_tools.md').read }
+  describe 'the MCP server tools pages' do
+    let(:docs_dir) { Rails.root.join('doc/user/model_context_protocol') }
     let(:sections) do
-      page.split(/^## `/).drop(1).to_h do |section|
-        [section[/\A\w+/], section[/^This tool is part of the \[`(\w+)`\]/, 1]]
+      docs_dir.glob('mcp_server_tools_*.md').flat_map do |path|
+        toolset = path.basename('.md').to_s.delete_prefix('mcp_server_tools_')
+        path.read.scan(/^## `(\w+)`$/).flatten.map { |name| [name, toolset] }
       end
     end
 
-    it 'names the declared toolset in each tool section', :aggregate_failures do
-      Mcp::Tools::Manager.new.tools.slice(*sections.keys).each do |name, tool|
-        expect(sections[name]).to eq(tool.toolset.to_s),
-          "The `#{name}` section should say it is part of the `#{tool.toolset}` toolset."
+    it 'documents each tool on the page for its declared toolset', :aggregate_failures do
+      Mcp::Tools::Manager.new.tools.slice(*sections.to_h.keys).each do |name, tool|
+        expect(sections.to_h[name]).to eq(tool.toolset.to_s),
+          "Document `#{name}` in mcp_server_tools_#{tool.toolset}.md."
       end
     end
 
     it 'lists each tool section under its toolset in the tools-by-toolset table' do
-      table = page[/^## Tools by toolset\n(.*?)^## /m, 1]
-      rows = table.scan(/^\| `(\w+)` \| (.+) \|$/).flat_map do |toolset, tools|
-        tools.scan(/\[`(\w+)`\]\(#/).flatten.map { |name| [name, toolset] }
+      table = docs_dir.join('mcp_server_tools.md').read[/^## Tools by toolset\n(.*)/m, 1]
+      rows = table.scan(/^\| \[`(\w+)`\]\(\S+\) \| .+ \| (.+) \|$/).flat_map do |toolset, tools|
+        tools.scan(/\[`(\w+)`\]\(mcp_server_tools_#{toolset}\.md#\1\)/).flatten.map { |name| [name, toolset] }
       end
 
-      expect(rows).to match_array(sections.to_a)
+      expect(rows).to match_array(sections)
     end
   end
 end

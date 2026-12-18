@@ -5,10 +5,13 @@ import { iframeProviders } from 'helpers/iframe_providers';
 import { PROVIDE_SERIALIZER_OR_RENDERER_ERROR } from '~/content_editor/constants';
 import { createContentEditor } from '~/content_editor/services/create_content_editor';
 import AssetResolver from '~/content_editor/services/asset_resolver';
+import createGlApiMarkdownDeserializer from '~/content_editor/services/gl_api_markdown_deserializer';
 import { createTestContentEditorExtension } from '../test_utils';
 
 jest.mock('~/emoji');
 jest.mock('~/content_editor/services/gl_api_markdown_deserializer');
+// The automocked ~/emoji already loads ~/lib/graphql, which can't load twice.
+jest.mock('~/sidebar/sidebar_mediator', () => ({ singleton: null }));
 jest.mock('~/graphql_shared/issuable_client_state', () => ({
   currentAssignees: jest.fn().mockReturnValue({}),
   linkedItems: jest.fn().mockReturnValue({}),
@@ -163,11 +166,10 @@ describe('content_editor/services/create_content_editor', () => {
         (extension) => extension.name === 'iframe',
       );
 
-    describe('when iframe rendering is enabled and the feature flag is on', () => {
+    describe('when iframe rendering is enabled', () => {
       beforeEach(() => {
         window.gon = {
           iframe_rendering_providers: iframeProviders(),
-          features: { allowIframesInMarkdown: true },
         };
       });
 
@@ -184,7 +186,6 @@ describe('content_editor/services/create_content_editor', () => {
       beforeEach(() => {
         window.gon = {
           iframe_rendering_providers: null,
-          features: { allowIframesInMarkdown: true },
         };
       });
 
@@ -197,7 +198,6 @@ describe('content_editor/services/create_content_editor', () => {
       beforeEach(() => {
         window.gon = {
           iframe_rendering_providers: {},
-          features: { allowIframesInMarkdown: true },
         };
       });
 
@@ -207,29 +207,6 @@ describe('content_editor/services/create_content_editor', () => {
 
       it('disables iframe insertion', () => {
         expect(buildEditor().iframeEnabled).toBe(false);
-      });
-    });
-
-    describe('when the feature flag is off', () => {
-      beforeEach(() => {
-        window.gon = {
-          iframe_rendering_providers: iframeProviders(),
-          features: { allowIframesInMarkdown: false },
-        };
-      });
-
-      it('is not loaded', () => {
-        expect(hasIframeExtension()).toBe(false);
-      });
-    });
-
-    describe('when the page pushes no feature flags', () => {
-      beforeEach(() => {
-        window.gon = { iframe_rendering_providers: iframeProviders() };
-      });
-
-      it('is not loaded', () => {
-        expect(hasIframeExtension()).toBe(false);
       });
     });
   });
@@ -259,6 +236,29 @@ describe('content_editor/services/create_content_editor', () => {
       const { marks } = DOMSerializer.fromSchema(schema);
 
       expect(Object.keys(schema.marks).filter((name) => !marks[name])).toEqual([]);
+    });
+  });
+  describe('when Rouge highlighting is enabled', () => {
+    beforeEach(() => {
+      window.gon.features = { richTextEditorRougeHighlighting: true };
+    });
+
+    it('caches the Rouge tokens of the code blocks it deserializes for the code block highlighter', async () => {
+      renderMarkdown.mockResolvedValue({
+        body: '<pre class="code highlight" data-canonical-lang="ruby"><code><span class="line"><span class="nb">puts</span> 1</span></code></pre>',
+      });
+      editor = createContentEditor({ renderMarkdown });
+      const [{ render }] = createGlApiMarkdownDeserializer.mock.calls.at(-1);
+
+      await render('```ruby\nputs 1\n```');
+
+      const { rougeHighlightCache } = editor.tiptapEditor.extensionManager.extensions.find(
+        (e) => e.name === 'codeBlock',
+      ).options;
+
+      expect([...rougeHighlightCache]).toEqual([
+        ['ruby\nputs 1', [{ from: 0, to: 4, className: 'nb' }]],
+      ]);
     });
   });
 });

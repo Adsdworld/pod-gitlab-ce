@@ -9,18 +9,17 @@ import rspack from '@rspack/core';
 import gqlTag from 'graphql-tag';
 
 import { buildOutput } from './helpers/output.js';
-import { aliases } from './helpers/aliases.js';
 import { supportedBrowsersHash } from './helpers/supported_browsers.js';
 import vendorDllHash from './helpers/vendor_dll_hash.js';
-import { VUE_VERSION, VUE_COMPILER_VERSION } from './vue3migration/version.js';
 import { cacheGroups } from './rspack/cache_groups.js';
 import { define } from './rspack/define.js';
 import { entries } from './rspack/entries.js';
 import GraphqlKnownOperationsPlugin from './plugins/graphql_known_operations_plugin.js';
 import GzipAssetsPlugin from './plugins/gzip_assets_plugin.js';
-import Vue3MigrationManifestPlugin from './vue3migration/plugins/manifest.js';
-import { buildLoaderRules, BROWSERSLIST_QUERIES } from './rspack/loader_rules.js';
+import PruneOutputPlugin from './plugins/prune_output_plugin.js';
+import { buildLoaderRules, LIGHTNINGCSS_OPTIONS } from './rspack/loader_rules.js';
 import { slimManifest } from './rspack/manifest_plugin.js';
+import { resolve } from './rspack/resolve.js';
 import { buildStylesheetEntries, buildStylesheetRules, urlResolve } from './rspack/stylesheets.mjs';
 import {
   DEVTOOL,
@@ -31,10 +30,6 @@ import {
   RSDOCTOR_LEAN,
 } from './rspack/settings.js';
 import vue from './rspack/vue.js';
-import {
-  vue3InfectionResolveRegExp,
-  createVue3InfectionResolver,
-} from './vue3migration/plugins/rspack_resolve.js';
 import {
   IS_EE,
   IS_JH,
@@ -48,6 +43,7 @@ import {
   DEV_SERVER_ALLOWED_HOSTS,
   DEV_SERVER_LIVERELOAD,
   WEBPACK_PUBLIC_PATH,
+  DEV_SERVER_WRITES_TO_DISK,
 } from './webpack.constants.js';
 
 const configPath = fileURLToPath(import.meta.url);
@@ -67,14 +63,9 @@ const replaceWithEmptyComponent = (pattern) =>
 
 const plugins = [
   new vue.VueLoaderPlugin(),
-  new rspack.NormalModuleReplacementPlugin(
-    vue3InfectionResolveRegExp,
-    createVue3InfectionResolver(),
-  ),
   slimManifest(),
   new rspack.CopyRspackPlugin({ patterns: copyFilesPatterns }),
   new GraphqlKnownOperationsPlugin({ filename: 'graphql_known_operations.yml' }),
-  new Vue3MigrationManifestPlugin({ filename: 'vue3_migration.json' }),
   new rspack.ProvidePlugin({
     $: 'jquery',
     jQuery: 'jquery',
@@ -105,6 +96,7 @@ const plugins = [
   }),
   new rspack.IgnorePlugin({ resourceRegExp: /moment/, contextRegExp: /pikaday/ }),
   IS_PRODUCTION && COMPRESSION !== false && new GzipAssetsPlugin(),
+  DEV_SERVER_WRITES_TO_DISK && new PruneOutputPlugin(),
   RSDOCTOR &&
     new RsdoctorRspackPlugin(
       RSDOCTOR_LEAN
@@ -116,13 +108,16 @@ const plugins = [
     ),
 ].filter(Boolean);
 
+const minimize = MINIFY ?? IS_PRODUCTION;
+
 // Static builds rename entry chunks to Webpack's `[name].chunk.js` (runtimeChunk:'single'
 // routes the runtime through output.filename, entry code through chunkFilename). The dev
 // server keeps the defaults — renaming entry chunks there breaks persistent-cache/HMR.
+// Output written to disk is served with far-future cache headers, so it needs content hashes too.
 const output = (() => {
-  const hashed = IS_PRODUCTION && HASHED_CHUNKS !== false;
+  const hashed = (IS_PRODUCTION && HASHED_CHUNKS !== false) || DEV_SERVER_WRITES_TO_DISK;
   const base = {
-    ...buildOutput({ hashChunks: HASHED_CHUNKS }),
+    ...buildOutput({ hashed }),
     // Take the prefix from the runtime script's own URL, which Rails renders with the
     // instance's asset host and relative URL root. The build can't know either.
     publicPath: 'auto',
@@ -137,6 +132,13 @@ const output = (() => {
   };
 })();
 
+// Pages written to disk are served by another server, so the HMR client can't reach the dev
+// server through the page's own origin.
+const devServerWebSocketURL =
+  DEV_SERVER_PUBLIC_ADDR ||
+  (DEV_SERVER_WRITES_TO_DISK &&
+    `ws://${DEV_SERVER_HOST || 'localhost'}:${DEV_SERVER_PORT || 3808}/ws`);
+
 export default {
   bail: !IS_DEV_SERVER,
   mode: IS_PRODUCTION ? 'production' : 'development',
@@ -146,27 +148,20 @@ export default {
   entry: { ...entries, ...buildStylesheetEntries() },
   output,
   resolve: {
-    extensions: ['.mjs', '.js'],
-    alias: {
-      ...aliases,
-      // Rspack honors Vue's package "exports" field, so a bare `vue` import can resolve
-      // to two different runtime builds (two Vue instances). Pin to one build.
-      ...(VUE_VERSION === '3' ? {} : { vue$: 'vue/dist/vue.runtime.esm.js' }),
-      // Same hazard for @vue/compat: pin every import to the single runtime build the
-      // infection alias targets, else getCurrentInstance() returns null in the stray copy.
-      '@vue/compat$': path.join(
-        ROOT_PATH,
-        'node_modules/@vue/compat/dist/vue.runtime.esm-bundler.js',
-      ),
-    },
+    ...resolve,
     fallback: { path: false, 'graphql-ws': false },
     byDependency: { url: urlResolve },
   },
   module: {
+    parser: {
+      // worker_loader.js creates workers through SameOriginWorker from rspack/worker_url.js,
+      // so Rspack must still recognize it as a worker constructor and build a worker chunk.
+      javascript: { worker: ['SameOriginWorker', '...'] },
+    },
     rules: [
-      ...vue.infectionRules,
       ...buildLoaderRules({
         vueLoaderOptions: { ...vue.vueRule.options, __loaderModule: vue.VUE_LOADER_MODULE },
+        minify: minimize,
       }),
       ...buildStylesheetRules({ sourceMap: DEVTOOL !== false }),
     ].filter(Boolean),
@@ -175,21 +170,10 @@ export default {
     runtimeChunk: 'single',
     // Use the real NODE_ENV (not `mode`) so the app's env-gated behavior matches Webpack.
     nodeEnv: process.env.NODE_ENV || 'development',
-    minimize: IS_PRODUCTION && MINIFY !== false,
-    // The minifier runs before real content hashes, so the runtime's chunk-hash table
-    // still holds hashes of the source maps' absolute paths. Mangling by character
-    // frequency would pick names from those: web-infra-dev/rspack#14089.
+    minimize,
     minimizer: [
-      new rspack.SwcJsMinimizerRspackPlugin({
-        minimizerOptions: { mangle: { disableCharFreq: true } },
-      }),
-      new rspack.LightningCssMinimizerRspackPlugin({
-        // Error recovery silently drops rules it can't parse, along with valid declarations
-        // next to the invalid one. Fail the build instead.
-        // Queries, not resolved versions: Rspack resolves them with its own browser data, which
-        // lags caniuse-lite and fails the build on a version it doesn't know.
-        minimizerOptions: { targets: BROWSERSLIST_QUERIES, errorRecovery: false },
-      }),
+      new rspack.SwcJsMinimizerRspackPlugin(),
+      new rspack.LightningCssMinimizerRspackPlugin({ minimizerOptions: LIGHTNINGCSS_OPTIONS }),
     ],
     splitChunks: {
       maxInitialRequests: 20,
@@ -211,6 +195,7 @@ export default {
       // With output.publicPath 'auto', the dev server would serve from / instead.
       publicPath: WEBPACK_PUBLIC_PATH,
       stats: 'errors-only',
+      writeToDisk: DEV_SERVER_WRITES_TO_DISK,
     },
     host: DEV_SERVER_HOST || 'localhost',
     port: DEV_SERVER_PORT || 3808,
@@ -222,7 +207,7 @@ export default {
     // watch it with an fd per file (chokidar 4 has no fsevents), crashing with EMFILE.
     static: false,
     client: {
-      ...(DEV_SERVER_PUBLIC_ADDR ? { webSocketURL: DEV_SERVER_PUBLIC_ADDR } : {}),
+      ...(devServerWebSocketURL ? { webSocketURL: devServerWebSocketURL } : {}),
       overlay: {
         runtimeErrors: (error) => {
           return !(
@@ -239,8 +224,6 @@ export default {
         type: 'persistent',
         version: [
           supportedBrowsersHash,
-          `vue${VUE_VERSION}`,
-          `compiler${VUE_COMPILER_VERSION}`,
           // package.json, yarn.lock and patch-package patches: a changed dependency
           // must not be served from a persisted cache of the old one.
           vendorDllHash(),

@@ -21,8 +21,8 @@ RSpec.describe 'Projects > Settings > LFS settings', feature_category: :source_c
       it 'displays the correct elements', :js do
         visit edit_project_path(project)
 
-        expect(page).to have_content('Git Large File Storage')
-        expect(page).to have_selector('input[name="project[lfs_enabled]"] + button', visible: :visible)
+        expect(page).to have_text('Git Large File Storage')
+        expect(page).to have_css('input[name="project[lfs_enabled]"] + button', visible: :visible)
       end
     end
   end

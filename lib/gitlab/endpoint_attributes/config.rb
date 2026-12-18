@@ -66,7 +66,9 @@ module Gitlab
             @action_attributes[action] = attributes.dup
           else
             conflicted = conflicted_attributes(attributes, @action_attributes[action])
-            raise ArgumentError, "Attributes re-defined for action #{action}: #{conflicted.join(', ')}" if conflicted.present?
+            if conflicted.present?
+              raise ArgumentError, "Attributes re-defined for action #{action}: #{conflicted.join(', ')}"
+            end
 
             @action_attributes[action].merge!(attributes)
           end

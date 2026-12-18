@@ -133,7 +133,7 @@ describe('GroupsAndProjectsApp', () => {
         expect(findListbox().props()).toMatchObject({
           selected: expectedDisplayListboxSelectedProp,
           items: App.displayListboxItems,
-          headerText: App.i18n.displayListboxHeaderText,
+          headerText: 'Display',
         });
       });
 

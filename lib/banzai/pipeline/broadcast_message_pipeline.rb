@@ -15,7 +15,7 @@ module Banzai
       end
 
       def self.transform_context(context)
-        super(context).merge(
+        super.merge(
           no_sourcepos: true
         )
       end

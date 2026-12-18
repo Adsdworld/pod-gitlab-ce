@@ -407,7 +407,7 @@ RSpec.shared_examples 'empty recipe for not found package' do
         project: ::Packages::Conan::Metadatum.package_username_from(full_path: project.full_path))
     end
 
-    let(:presenter) { double('::Packages::Conan::PackagePresenter') }
+    let(:presenter) { instance_double(::Packages::Conan::PackagePresenter) }
 
     before do
       allow(::Packages::Conan::PackagePresenter).to receive(:new)
@@ -1468,29 +1468,27 @@ RSpec.shared_examples 'GET package references metadata endpoint' do |with_recipe
     end
   end
 
-  if with_recipe_revision
-    context 'when recipe revision does not exist' do
-      let(:recipe_revision) { OpenSSL::Digest.hexdigest('MD5', 'nonexistent-revision') }
+  context 'when recipe revision does not exist', if: with_recipe_revision do
+    let(:recipe_revision) { OpenSSL::Digest.hexdigest('MD5', 'nonexistent-revision') }
 
-      it_behaves_like 'returning response status with message', status: :not_found,
-        message: '404 Revision Not Found'
+    it_behaves_like 'returning response status with message', status: :not_found,
+      message: '404 Revision Not Found'
+  end
+
+  context 'with different recipe revisions', if: with_recipe_revision do
+    let_it_be(:recipe_revision2, freeze: false) { create(:conan_recipe_revision, package: package) }
+    let_it_be(:reference2, freeze: false) do
+      create(:conan_package_reference, package: package, info: { 'settings' => { 'os' => 'Linux' } },
+        recipe_revision: recipe_revision2)
     end
 
-    context 'with different recipe revisions' do
-      let_it_be(:recipe_revision2, freeze: false) { create(:conan_recipe_revision, package: package) }
-      let_it_be(:reference2, freeze: false) do
-        create(:conan_package_reference, package: package, info: { 'settings' => { 'os' => 'Linux' } },
-          recipe_revision: recipe_revision2)
-      end
+    it 'returns only the package references for the requested recipe revision' do
+      request
 
-      it 'returns only the package references for the requested recipe revision' do
-        request
-
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to include(
-          reference1.reference => reference1.info
-        )
-      end
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response).to include(
+        reference1.reference => reference1.info
+      )
     end
   end
 end

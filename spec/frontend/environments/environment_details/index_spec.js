@@ -9,6 +9,7 @@ import KubernetesOverview from '~/environments/environment_details/components/ku
 import environmentClusterAgentQuery from '~/environments/graphql/queries/environment_cluster_agent.query.graphql';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
+import { stubComponent } from 'helpers/stub_component';
 import { agent, kubernetesNamespace, fluxResourcePathMock } from '../graphql/mock_data';
 
 const projectFullPath = 'gitlab-group/test-project';
@@ -50,7 +51,9 @@ describe('~/environments/environment_details/index.vue', () => {
         after,
         before,
       },
-      stubs: { GlTab },
+      stubs: {
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
+      },
     });
   };
 
@@ -75,10 +78,14 @@ describe('~/environments/environment_details/index.vue', () => {
       expect(findTabs().exists()).toBe(false);
     });
 
-    it('hides loading indicator when the data is loaded', async () => {
-      await waitForPromises();
+    describe('when the data is loaded', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+      });
 
-      expect(findLoadingIcon().exists()).toBe(false);
+      it('hides loading indicator', () => {
+        expect(findLoadingIcon().exists()).toBe(false);
+      });
     });
   });
 
@@ -99,11 +106,11 @@ describe('~/environments/environment_details/index.vue', () => {
       await waitForPromises();
     });
     it('renders correct title', () => {
-      expect(findTabByIndex(0).attributes('title')).toBe('Kubernetes overview');
+      expect(findTabByIndex(0).props('title')).toBe('Kubernetes overview');
     });
 
     it('renders correct query param value', () => {
-      expect(findTabByIndex(0).attributes('query-param-value')).toBe('kubernetes-overview');
+      expect(findTabByIndex(0).props('queryParamValue')).toBe('kubernetes-overview');
     });
 
     it('renders kubernetes_overview component with correct props', () => {
@@ -132,7 +139,7 @@ describe('~/environments/environment_details/index.vue', () => {
     });
 
     it('renders correct query param value', () => {
-      expect(findTabByIndex(1).attributes('query-param-value')).toBe('deployment-history');
+      expect(findTabByIndex(1).props('queryParamValue')).toBe('deployment-history');
     });
 
     it('renders deployment_history component with correct props', () => {

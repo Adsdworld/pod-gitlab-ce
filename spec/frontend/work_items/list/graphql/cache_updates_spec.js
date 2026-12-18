@@ -4,7 +4,6 @@ import possibleTypes from '~/graphql_shared/possible_types.json';
 import { typePolicies } from '~/lib/graphql';
 import getWorkItemsSlimQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_slim.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
-import getBoardWorkItemsQuery from 'ee_else_ce/work_items/board/graphql/get_board_work_items.query.graphql';
 import {
   evictNamespaceWorkItems,
   evictWorkItem,
@@ -173,7 +172,6 @@ describe('work item list cache updates', () => {
         ids,
         useRestApi: false,
         isBoardView: false,
-        glFeatures: {},
       });
 
       expect(result).toBeNull();
@@ -189,7 +187,6 @@ describe('work item list cache updates', () => {
         ids: [workItemId(1), workItemId(2)],
         useRestApi: false,
         isBoardView: false,
-        glFeatures: {},
       });
 
       expect(client.query).toHaveBeenCalledWith({
@@ -219,7 +216,6 @@ describe('work item list cache updates', () => {
         ids: [workItemId(1)],
         useRestApi: true,
         isBoardView: false,
-        glFeatures: {},
       });
 
       expect(client.query).toHaveBeenCalledWith(
@@ -227,24 +223,7 @@ describe('work item list cache updates', () => {
       );
     });
 
-    it('checks the board query in board view', async () => {
-      const client = createFakeClient({ namespace: { workItems: { nodes: [] } } });
-
-      await findMatchingWorkItems({
-        client,
-        queryVariables,
-        ids: [workItemId(1)],
-        useRestApi: false,
-        isBoardView: true,
-        glFeatures: {},
-      });
-
-      expect(client.query).toHaveBeenCalledWith(
-        expect.objectContaining({ query: getBoardWorkItemsQuery }),
-      );
-    });
-
-    it('checks the REST query in board view when the REST flag is on', async () => {
+    it('checks the REST query in board view', async () => {
       const client = createFakeClient({ restWorkItems: { nodes: [] } });
 
       await findMatchingWorkItems({
@@ -253,7 +232,6 @@ describe('work item list cache updates', () => {
         ids: [workItemId(1)],
         useRestApi: true,
         isBoardView: true,
-        glFeatures: { workItemRestApiFrontendUsers: true },
       });
 
       expect(client.query).toHaveBeenCalledWith(
@@ -272,7 +250,6 @@ describe('work item list cache updates', () => {
         ids: [workItemId(1), workItemId(2)],
         useRestApi: false,
         isBoardView: false,
-        glFeatures: {},
       });
 
       expect(result).toEqual([{ id: workItemId(2) }]);
@@ -287,7 +264,6 @@ describe('work item list cache updates', () => {
         ids: [workItemId(1)],
         useRestApi: false,
         isBoardView: false,
-        glFeatures: {},
       });
 
       expect(result).toEqual([]);

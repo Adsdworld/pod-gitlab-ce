@@ -175,7 +175,7 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
           sign_in(user)
         end
 
-        context 'when user has `admin_project_member` permissions' do
+        context 'when user has `read_project_member_invite` permissions' do
           before do
             project.add_maintainer(user)
           end
@@ -185,9 +185,21 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
 
             expect(assigns(:invited_members).map(&:invite_email)).to contain_exactly(invited_member.invite_email)
           end
+
+          context 'when `read_project_member_invite` is denied' do
+            before do
+              stub_ability(user, project, read_project_member_invite: false)
+            end
+
+            it 'does not list invited members' do
+              get :index, params: { namespace_id: project.namespace, project_id: project }
+
+              expect(assigns(:invited_members)).to be_nil
+            end
+          end
         end
 
-        context 'when user does not have `admin_project_member` permissions' do
+        context 'when user does not have `read_project_member_invite` permissions' do
           it 'does not list invited members' do
             get :index, params: { namespace_id: project.namespace, project_id: project }
 
@@ -204,7 +216,7 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
           sign_in(user)
         end
 
-        context 'when user has `admin_project_member` permissions' do
+        context 'when user has `read_member_access_request` permissions' do
           before do
             project.add_maintainer(user)
           end
@@ -214,9 +226,21 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
 
             expect(assigns(:requesters).map(&:user_id)).to contain_exactly(access_requester_user.id)
           end
+
+          context 'when `read_member_access_request` is denied' do
+            before do
+              stub_ability(user, project, read_member_access_request: false)
+            end
+
+            it 'does not list access requests' do
+              get :index, params: { namespace_id: project.namespace, project_id: project }
+
+              expect(assigns(:requesters)).to be_nil
+            end
+          end
         end
 
-        context 'when user does not have `admin_project_member` permissions' do
+        context 'when user does not have `read_member_access_request` permissions' do
           it 'does not list access requests' do
             get :index, params: { namespace_id: project.namespace, project_id: project }
 
@@ -327,6 +351,44 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
       before do
         project.add_owner(user)
         sign_in(user)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, use_second_scope: false do
+        let(:current_user) { user }
+
+        def request
+          put :update, params: {
+            project_member: { access_level: Gitlab::Access::DEVELOPER },
+            namespace_id: project.namespace,
+            project_id: project,
+            id: requester
+          }, xhr: true
+        end
+      end
+
+      context 'when the member_mutation_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(member_mutation_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          put :update, params: {
+            project_member: { access_level: Gitlab::Access::DEVELOPER },
+            namespace_id: project.namespace,
+            project_id: project,
+            id: requester
+          }, xhr: true
+
+          expect(rate_limit_state)
+            .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
+        end
       end
 
       context 'access level' do
@@ -481,6 +543,36 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
 
       before do
         sign_in(user)
+      end
+
+      context 'when rate limited' do
+        # The limit is checked after authorization, which needs a member to remove on each request.
+        before do
+          project.add_maintainer(user)
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :members_delete, with_redirect: true,
+          use_second_scope: false do
+          let(:current_user) { user }
+
+          def request
+            removed = create(:project_member, :developer, project: project)
+            delete :destroy, params: { namespace_id: project.namespace, project_id: project, id: removed }
+          end
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it_behaves_like 'unthrottled endpoint', rate_limit_key: :members_delete do
+            def request
+              removed = create(:project_member, :developer, project: project)
+              delete :destroy, params: { namespace_id: project.namespace, project_id: project, id: removed }
+            end
+          end
+        end
       end
 
       context 'when member is not found' do
@@ -642,6 +734,35 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
         sign_in(user)
       end
 
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :member_notification_email, with_redirect: true,
+        use_second_scope: false do
+        let(:current_user) { user }
+
+        def request
+          post :request_access, params: { namespace_id: project.namespace, project_id: project }
+        end
+      end
+
+      context 'when the member_mutation_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(member_mutation_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          post :request_access, params: { namespace_id: project.namespace, project_id: project }
+
+          expect(rate_limit_state)
+            .to include('applimiter_member_notification_email:limit_member_notification_emails_by_source_user_log:allow')
+        end
+      end
+
       it 'creates a new ProjectMember that is not a team member', :aggregate_failures do
         post :request_access, params: {
           namespace_id: project.namespace,
@@ -662,6 +783,43 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
 
       before do
         sign_in(user)
+      end
+
+      context 'when rate limited' do
+        # The limit is checked after authorization, which needs an access request to approve on each request.
+        before do
+          project.add_maintainer(user)
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, with_redirect: true,
+          use_second_scope: false do
+          let(:current_user) { user }
+
+          def request
+            requester = create(:project_member, :access_request, project: project)
+            post :approve_access_request, params: { namespace_id: project.namespace, project_id: project, id: requester }
+          end
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            post :approve_access_request, params: { namespace_id: project.namespace, project_id: project, id: member }
+
+            expect(rate_limit_state)
+              .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
+          end
+        end
       end
 
       context 'when member is not found' do
@@ -723,10 +881,94 @@ RSpec.describe Projects::ProjectMembersController, feature_category: :groups_and
         sign_in(user)
       end
 
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :member_notification_email, with_redirect: true,
+        use_second_scope: false do
+        let(:current_user) { user }
+
+        def request
+          post :resend_invite, params: { namespace_id: project.namespace, project_id: project, id: member }
+        end
+      end
+
+      context 'when the member_mutation_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(member_mutation_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          post :resend_invite, params: { namespace_id: project.namespace, project_id: project, id: member }
+
+          expect(rate_limit_state)
+            .to include('applimiter_member_notification_email:limit_member_notification_emails_by_source_user_log:allow')
+        end
+      end
+
       it 'is successful' do
         post :resend_invite, params: { namespace_id: project.namespace, project_id: project, id: member }
 
         expect(response).to have_gitlab_http_status(:found)
+      end
+    end
+
+    describe 'per-action permission checks' do
+      let_it_be(:member) { create(:project_member, project: project) }
+      let_it_be(:requester) { create(:project_member, :access_request, project: project) }
+
+      let(:path_params) { { namespace_id: project.namespace, project_id: project } }
+
+      before do
+        project.add_maintainer(user)
+        sign_in(user)
+      end
+
+      it 'does not update a member without update_project_member' do
+        stub_ability(user, project, update_project_member: false)
+
+        put :update, params: path_params.merge(id: member, project_member: { access_level: Gitlab::Access::GUEST }),
+          format: :json
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      it 'does not remove a member without delete_project_member' do
+        stub_ability(user, project, delete_project_member: false)
+
+        delete :destroy, params: path_params.merge(id: member)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(project.members).to include(member)
+      end
+
+      it 'does not approve an access request without admin_member_access_request' do
+        stub_ability(user, project, admin_member_access_request: false)
+
+        post :approve_access_request, params: path_params.merge(id: requester)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(requester.reload.requested_at).to be_present
+      end
+
+      it 'does not resend an invite without create_project_member' do
+        stub_ability(user, project, create_project_member: false)
+
+        post :resend_invite, params: path_params.merge(id: member)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      it 'does not search users to invite without create_project_member' do
+        stub_ability(user, project, create_project_member: false)
+
+        get :invite_search, params: path_params, format: :json
+
+        expect(response).to have_gitlab_http_status(:not_found)
       end
     end
   end

@@ -35,7 +35,8 @@ To configure the Language Server to use a proxy:
 
 1. In your JetBrains IDE, configure the [HTTP Proxy](https://www.jetbrains.com/help/idea/settings-http-proxy.html) settings.
 1. Restart your IDE to ensure connections to GitLab use the latest proxy settings.
-1. From the **Tools** > **GitLab Duo** menu, select **Verify Setup**. Make sure the health check passes.
+1. In your JetBrains IDE, go to {{< external-ui text="Settings" >}} > {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Select {{< external-ui text="Verify Setup" >}}. Make sure the health check passes.
 
 {{< /tab >}}
 
@@ -70,9 +71,9 @@ Other editor extension network requests continue to use the proxy configuration 
 
 {{< tab title="JetBrains IDEs" >}}
 
-1. In your JetBrains IDE, go to **Settings** > **Tools** > **GitLab Duo**.
-1. Under **Advanced** > **GitLab Language Server**, select **Connect GitLab Duo directly from the Language Server**.
-1. Select **OK** or **Apply**.
+1. In your JetBrains IDE, go to {{< external-ui text="Settings" >}} > {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Under {{< external-ui text="Advanced" >}} > {{< external-ui text="GitLab Language Server" >}}, select {{< external-ui text="Connect GitLab Duo directly from the Language Server" >}}.
+1. Select {{< external-ui text="OK" >}} or {{< external-ui text="Apply" >}}.
 
 {{< /tab >}}
 
@@ -122,9 +123,10 @@ To enable proxy authentication in the Language Server, follow the steps for your
 {{< tab title="JetBrains IDEs" >}}
 
 1. Configure [HTTP Proxy](https://www.jetbrains.com/help/idea/settings-http-proxy.html) settings in your JetBrains IDE.
-   1. If using **Manual proxy configuration**, enter your credentials under **Proxy authentication** and select **Remember**.
+   1. If using {{< external-ui text="Manual proxy configuration" >}}, enter your credentials under {{< external-ui text="Proxy authentication" >}} and select {{< external-ui text="Remember" >}}.
 1. Restart your JetBrains IDE to ensure connections to GitLab use the latest proxy settings.
-1. From the **Tools** > **GitLab Duo** menu, select **Verify Setup**. Make sure the health check passes.
+1. In your JetBrains IDE, go to {{< external-ui text="Settings" >}} > {{< external-ui text="Tools" >}} > {{< external-ui text="GitLab Duo" >}}.
+1. Select {{< external-ui text="Verify Setup" >}}. Make sure the health check passes.
 
 {{< /tab >}}
 

@@ -1,6 +1,7 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import createDefaultClient from '~/lib/graphql';
 import ProjectGeneralSettings from './components/project_general_settings.vue';
 
@@ -29,7 +30,7 @@ export default () => {
     organizationId,
     canEditRepositorySizeLimit,
     repositorySizeLimitValue,
-    repositorySizeLimitHelpText,
+    repositorySizeLimitLfsEnabled,
     showRepositorySizeLimitCta,
     servicePingSettingsPath,
     externalAuthorizationEnabled,
@@ -50,34 +51,31 @@ export default () => {
     console.error(e);
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'ProjectGeneralSettingsRoot',
     apolloProvider,
-    render(createElement) {
-      return createElement(ProjectGeneralSettings, {
-        props: {
-          projectId: parseInt(projectId, 10),
-          projectName,
-          projectDescription: projectDescription || '',
-          projectAvatarUrl: projectAvatarUrl || '',
-          projectAvatarRemovable: parseBoolean(projectAvatarRemovable),
-          projectTopics: parsedTopics,
-          maxDescriptionLength: parseInt(maxDescriptionLength, 10),
-          formAction,
-          organizationId,
-          canEditRepositorySizeLimit: parseBoolean(canEditRepositorySizeLimit),
-          repositorySizeLimitValue: repositorySizeLimitValue
-            ? parseInt(repositorySizeLimitValue, 10)
-            : null,
-          repositorySizeLimitHelpText: repositorySizeLimitHelpText || '',
-          showRepositorySizeLimitCta: parseBoolean(showRepositorySizeLimitCta),
-          servicePingSettingsPath: servicePingSettingsPath || '',
-          externalAuthorizationEnabled: parseBoolean(externalAuthorizationEnabled),
-          externalAuthorizationClassificationLabel: externalAuthorizationClassificationLabel || '',
-          externalAuthorizationHelpText: externalAuthorizationHelpText || '',
-        },
-      });
+    component: ProjectGeneralSettings,
+    props: {
+      projectId: parseInt(projectId, 10),
+      projectName,
+      projectDescription: projectDescription || '',
+      projectAvatarUrl: projectAvatarUrl || '',
+      projectAvatarRemovable: parseBoolean(projectAvatarRemovable),
+      projectTopics: parsedTopics,
+      maxDescriptionLength: parseInt(maxDescriptionLength, 10),
+      formAction,
+      organizationId,
+      canEditRepositorySizeLimit: parseBoolean(canEditRepositorySizeLimit),
+      repositorySizeLimitValue: repositorySizeLimitValue
+        ? parseInt(repositorySizeLimitValue, 10)
+        : null,
+      repositorySizeLimitLfsEnabled: parseBoolean(repositorySizeLimitLfsEnabled),
+      showRepositorySizeLimitCta: parseBoolean(showRepositorySizeLimitCta),
+      servicePingSettingsPath: servicePingSettingsPath || '',
+      externalAuthorizationEnabled: parseBoolean(externalAuthorizationEnabled),
+      externalAuthorizationClassificationLabel: externalAuthorizationClassificationLabel || '',
+      externalAuthorizationHelpText: externalAuthorizationHelpText || '',
     },
   });
 };

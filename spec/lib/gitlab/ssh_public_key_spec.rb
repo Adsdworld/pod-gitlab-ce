@@ -12,7 +12,7 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
     end
 
     where(:name) do
-      [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk]
+      [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk, :mldsa44_ed25519]
     end
 
     with_them do
@@ -22,7 +22,7 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
 
     context 'FIPS mode', :fips_mode do
       where(:name) do
-        [:rsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk]
+        [:rsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk, :mldsa44_ed25519]
       end
 
       with_them do
@@ -35,14 +35,14 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
   describe '.supported_types' do
     it 'returns array with the names of supported technologies' do
       expect(described_class.supported_types).to eq(
-        [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk]
+        [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk, :mldsa44_ed25519]
       )
     end
 
     context 'FIPS mode', :fips_mode do
       it 'returns array with the names of supported technologies' do
         expect(described_class.supported_types).to eq(
-          [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk]
+          [:rsa, :dsa, :ecdsa, :ed25519, :ecdsa_sk, :ed25519_sk, :mldsa44_ed25519]
         )
       end
     end
@@ -56,7 +56,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa, [256, 384, 521]],
         [:ed25519, [256]],
         [:ecdsa_sk, [256]],
-        [:ed25519_sk, [256]]
+        [:ed25519_sk, [256]],
+        [:mldsa44_ed25519, [512]]
       ]
     end
 
@@ -73,7 +74,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
           [:ecdsa, [256, 384, 521]],
           [:ed25519, [256]],
           [:ecdsa_sk, [256]],
-          [:ed25519_sk, [256]]
+          [:ed25519_sk, [256]],
+          [:mldsa44_ed25519, []]
         ]
       end
 
@@ -94,6 +96,7 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
           ssh-ed25519
           sk-ecdsa-sha2-nistp256@openssh.com
           sk-ssh-ed25519@openssh.com
+          ssh-mldsa44-ed25519
         ]
       )
     end
@@ -108,6 +111,7 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
             ssh-ed25519
             sk-ecdsa-sha2-nistp256@openssh.com
             sk-ssh-ed25519@openssh.com
+            ssh-mldsa44-ed25519
           ]
         )
       end
@@ -122,7 +126,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa, %w[ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521]],
         [:ed25519, %w[ssh-ed25519]],
         [:ecdsa_sk, %w[sk-ecdsa-sha2-nistp256@openssh.com]],
-        [:ed25519_sk, %w[sk-ssh-ed25519@openssh.com]]
+        [:ed25519_sk, %w[sk-ssh-ed25519@openssh.com]],
+        [:mldsa44_ed25519, %w[ssh-mldsa44-ed25519]]
       ]
     end
 
@@ -141,7 +146,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
           [:ecdsa, %w[ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521]],
           [:ed25519, %w[ssh-ed25519]],
           [:ecdsa_sk, %w[sk-ecdsa-sha2-nistp256@openssh.com]],
-          [:ed25519_sk, %w[sk-ssh-ed25519@openssh.com]]
+          [:ed25519_sk, %w[sk-ssh-ed25519@openssh.com]],
+          [:mldsa44_ed25519, %w[ssh-mldsa44-ed25519]]
         ]
       end
 
@@ -241,7 +247,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
           ecdsa_key_256
           ed25519_key_256
           ecdsa_sk_key_256
-          ed25519_sk_key_256]
+          ed25519_sk_key_256
+          mldsa44_ed25519_key_512]
       end
 
       with_them do
@@ -279,6 +286,26 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
 
     context 'when an unsupported SSH key algorithm' do
       let(:key) { "unsupported-#{attributes_for(:rsa_key_2048)[:key]}" }
+
+      it { is_expected.not_to be_valid }
+    end
+
+    context 'when a typo in the key body makes the blob encode an unknown algorithm under a valid prefix' do
+      let(:key) do
+        attributes_for(:ed25519_key_256)[:key].sub('lZDI1NTE5', 'lZDI1NTE4')
+      end
+
+      it { is_expected.not_to be_valid }
+    end
+
+    context 'when the key type only shares a prefix with a supported one' do
+      let(:key) do
+        algo = 'ssh-mldsa44-ed25519@openssh.com'
+        blob = Base64.decode64(attributes_for(:mldsa44_ed25519_key_512)[:key].split[1])
+        blob = [algo.bytesize].pack('N') + algo + blob.byteslice((4 + blob.unpack1('N'))..)
+
+        "#{algo} #{Base64.strict_encode64(blob)}"
+      end
 
       it { is_expected.not_to be_valid }
     end
@@ -321,7 +348,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa_key_256, :ecdsa],
         [:ed25519_key_256, :ed25519],
         [:ecdsa_sk_key_256, :ecdsa_sk],
-        [:ed25519_sk_key_256, :ed25519_sk]
+        [:ed25519_sk_key_256, :ed25519_sk],
+        [:mldsa44_ed25519_key_512, :mldsa44_ed25519]
       ]
     end
 
@@ -353,7 +381,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa_key_256, 256],
         [:ed25519_key_256, 256],
         [:ecdsa_sk_key_256, 256],
-        [:ed25519_sk_key_256, 256]
+        [:ed25519_sk_key_256, 256],
+        [:mldsa44_ed25519_key_512, 512]
       ]
     end
 
@@ -535,7 +564,7 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
 
     context 'for other key algorithm types' do
       where(:factory) do
-        [:ecdsa_key_256, :ed25519_key_256, :ecdsa_sk_key_256, :ed25519_sk_key_256]
+        [:ecdsa_key_256, :ed25519_key_256, :ecdsa_sk_key_256, :ed25519_sk_key_256, :mldsa44_ed25519_key_512]
       end
 
       with_them do
@@ -561,7 +590,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa_key_256, '67:a3:a9:7d:b8:e1:15:d4:80:40:21:34:bb:ed:97:38'],
         [:ed25519_key_256, 'e6:eb:45:8a:3c:59:35:5f:e9:5b:80:12:be:7e:22:73'],
         [:ecdsa_sk_key_256, '56:b9:bc:99:3d:2f:cf:63:6b:70:d8:f9:40:7e:09:4c'],
-        [:ed25519_sk_key_256, 'f9:a0:64:0b:4b:72:72:0e:62:92:d7:04:14:74:1c:c9']
+        [:ed25519_sk_key_256, 'f9:a0:64:0b:4b:72:72:0e:62:92:d7:04:14:74:1c:c9'],
+        [:mldsa44_ed25519_key_512, '91:73:28:a6:90:07:9c:ac:fe:53:52:71:fb:80:3f:99']
       ]
     end
 
@@ -603,7 +633,8 @@ RSpec.describe Gitlab::SSHPublicKey, :lib, feature_category: :system_access, fip
         [:ecdsa_key_256, 'SHA256:C+I5k3D+IGeM6k5iBR1ZsphqTKV+7uvL/XZ5hcrTr7g'],
         [:ed25519_key_256, 'SHA256:DCKAjzxWrdOTjaGKBBjtCW8qY5++GaiAJflrHPmp6W0'],
         [:ecdsa_sk_key_256, 'SHA256:N0sNKBgWKK8usPuPegtgzHQQA9vQ/dRhAEhwFDAnLA4'],
-        [:ed25519_sk_key_256, 'SHA256:U8IKRkIHed6vFMTflwweA3HhIf2DWgZ8EFTm9fgwOUk']
+        [:ed25519_sk_key_256, 'SHA256:U8IKRkIHed6vFMTflwweA3HhIf2DWgZ8EFTm9fgwOUk'],
+        [:mldsa44_ed25519_key_512, 'SHA256:ozIfGzxNOEJAFBEO12iyWJOaVxQyBmfg9mZXvbQp0EQ']
       ]
     end
 

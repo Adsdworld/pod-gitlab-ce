@@ -19,10 +19,13 @@ module Authz
       #   WriteBatchService::Result the comparison found, and :written, the one this run wrote
       def execute
         written = WriteBatchService::Result.new(0, 0)
-        project = find_project
+        project, fresh, stored_user_ids = WriteBatchService.read_together do
+          found = find_project
+          [found, fresh_levels(found), read_stored_user_ids] if found
+        end
         return response(true, written, written) unless project
 
-        changed, requested = changed_users(project)
+        changed, requested = changed_users(fresh, stored_user_ids)
         stopped = false
 
         changed.each_slice(CHUNK_SIZE).with_index do |chunk, index|
@@ -50,20 +53,29 @@ module Authz
         ::Project.find_by_id(project_id)
       end
 
-      # Users whose rows don't match the calculation, including users who lost all access. The stored rows
-      # are read again after wait_for_project_writers, so a write in progress can't make a pair look unchanged.
+      # @return [Hash{Integer => Integer}] each user's calculated access level
+      def fresh_levels(project)
+        ::ApplicationRecord.uncached { Projects::Members::EffectiveAccessLevelFinder.new(project).execute.to_h }
+      end
+
+      # From the primary: replicas can't skip dead index entries, so a read soon after a large removal can time
+      # out there.
+      #
+      # @return [Array<Integer>] the users with stored rows for the project
+      def read_stored_user_ids
+        session = ::Gitlab::Database::LoadBalancing::SessionMap.current(::ProjectAuthorization.load_balancer)
+        session.use_primary do
+          ::ApplicationRecord.uncached { ::ProjectAuthorization.stored_levels_for_project(project_id).keys }
+        end
+      end
+
+      # Users whose rows don't match the calculation, including users who lost all access. The stored rows are
+      # read again under wait_for_project_writers' locks, so a write in progress can't make a pair look unchanged.
       # @return [Array(Array<Integer>, WriteBatchService::Result)] the users, and the rows writing them would
       #   add and delete
-      def changed_users(project)
-        fresh, stored = ::ApplicationRecord.uncached do
-          fresh = Projects::Members::EffectiveAccessLevelFinder.new(project).execute.to_h
-          # Both reads from the primary: replicas can't skip dead index entries, so a read soon after a large
-          # removal can time out there, and the second must see what the writers we waited for committed.
-          session = ::Gitlab::Database::LoadBalancing::SessionMap.current(::ProjectAuthorization.load_balancer)
-          stored_user_ids = session.use_primary { ::ProjectAuthorization.stored_levels_for_project(project_id).keys }
-          WriteBatchService.wait_for_project_writers(project_id, fresh.keys | stored_user_ids)
-
-          [fresh, session.use_primary { ::ProjectAuthorization.stored_levels_for_project(project_id) }]
+      def changed_users(fresh, stored_user_ids)
+        stored = WriteBatchService.wait_for_project_writers(project_id, fresh.keys | stored_user_ids) do
+          ::ApplicationRecord.uncached { ::ProjectAuthorization.stored_levels_for_project(project_id) }
         end
 
         changed = (fresh.keys | stored.keys).reject do |user_id|
@@ -71,7 +83,9 @@ module Authz
         end
 
         # Blocked users keep their rows until they are active again.
-        skipped = BlockedUserRefreshSkip.skipped_user_ids(changed, skipped_in: :project_recalculate)
+        skipped = WriteBatchService.read_together do
+          BlockedUserRefreshSkip.skipped_user_ids(changed, skipped_in: :project_recalculate)
+        end
         changed = changed.reject { |user_id| skipped.include?(user_id) }
 
         requested = WriteBatchService::Result.new(

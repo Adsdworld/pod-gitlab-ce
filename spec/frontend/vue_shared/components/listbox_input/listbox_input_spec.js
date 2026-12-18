@@ -52,23 +52,27 @@ describe('ListboxInput', () => {
   };
 
   describe('wrapper', () => {
-    it.each`
-      description          | labelProp      | labelDescriptionProp      | descriptionProp      | rendersGlFormGroup
+    describe.each`
+      outcome              | labelProp      | labelDescriptionProp      | descriptionProp      | rendersGlFormGroup
       ${'does not render'} | ${''}          | ${''}                     | ${''}                | ${false}
       ${'renders'}         | ${'labelProp'} | ${''}                     | ${''}                | ${true}
       ${'renders'}         | ${''}          | ${'labelDescriptionProp'} | ${''}                | ${true}
       ${'renders'}         | ${''}          | ${''}                     | ${'descriptionProp'} | ${true}
       ${'renders'}         | ${'labelProp'} | ${'labelDescriptionProp'} | ${'descriptionProp'} | ${true}
     `(
-      "$description a GlFormGroup when label is '$labelProp', labelDescription is '$labelDescriptionProp' and description is '$descriptionProp'",
-      ({ labelProp, labelDescriptionProp, descriptionProp, rendersGlFormGroup }) => {
-        createComponent({
-          label: labelProp,
-          labelDescription: labelDescriptionProp,
-          description: descriptionProp,
+      "when label is '$labelProp', labelDescription is '$labelDescriptionProp' and description is '$descriptionProp'",
+      ({ outcome, labelProp, labelDescriptionProp, descriptionProp, rendersGlFormGroup }) => {
+        beforeEach(() => {
+          createComponent({
+            label: labelProp,
+            labelDescription: labelDescriptionProp,
+            description: descriptionProp,
+          });
         });
 
-        expect(findGlFormGroup().exists()).toBe(rendersGlFormGroup);
+        it(`${outcome} a GlFormGroup`, () => {
+          expect(findGlFormGroup().exists()).toBe(rendersGlFormGroup);
+        });
       },
     );
 
@@ -190,24 +194,28 @@ describe('ListboxInput', () => {
   });
 
   describe('search', () => {
-    it('is searchable when there are more than 10 items', () => {
-      createComponent({
-        items: [
-          {
-            text: 'Group 1',
-            options: [...Array(10).keys()].map((index) => ({
-              text: index + 1,
-              value: String(index + 1),
-            })),
-          },
-          {
-            text: 'Group 2',
-            options: [{ text: 'Item 11', value: '11' }],
-          },
-        ],
+    describe('when there are more than 10 items', () => {
+      beforeEach(() => {
+        createComponent({
+          items: [
+            {
+              text: 'Group 1',
+              options: [...Array(10).keys()].map((index) => ({
+                text: index + 1,
+                value: String(index + 1),
+              })),
+            },
+            {
+              text: 'Group 2',
+              options: [{ text: 'Item 11', value: '11' }],
+            },
+          ],
+        });
       });
 
-      expect(findGlListbox().props('searchable')).toBe(true);
+      it('is searchable', () => {
+        expect(findGlListbox().props('searchable')).toBe(true);
+      });
     });
 
     it('passes all items to GlCollapsibleListbox by default', () => {
@@ -249,8 +257,9 @@ describe('ListboxInput', () => {
   describe('footer slot behavior', () => {
     const selectedOption = items[0].options[0];
 
-    it('emits select event when footer slot calls onSelect', async () => {
-      const footerSlot = `
+    describe('when footer slot calls onSelect', () => {
+      beforeEach(async () => {
+        const footerSlot = `
           <div slot-scope="{ onSelect }">
             <button @click="onSelect('${selectedOption.value}')" data-testid="footer-button">
               Select Item
@@ -258,13 +267,16 @@ describe('ListboxInput', () => {
           </div>
         `;
 
-      createComponent({}, footerSlot);
+        createComponent({}, footerSlot);
 
-      const footerButton = wrapper.findByTestId('footer-button');
-      await footerButton.trigger('click');
-      await nextTick();
+        const footerButton = wrapper.findByTestId('footer-button');
+        await footerButton.trigger('click');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('select')).toEqual([[selectedOption.value]]);
+      it('emits select event', () => {
+        expect(wrapper.emitted('select')).toEqual([[selectedOption.value]]);
+      });
     });
 
     it('passes onSelect function to footer slot', () => {

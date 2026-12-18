@@ -73,9 +73,9 @@ module Banzai
 
           return unless commit_sha = params['commit_id']&.first
 
-          if commit = find_commit_by_sha(object, commit_sha)
-            Commit.from_hash(commit.to_hash, object.project)
-          end
+          return unless commit = find_commit_by_sha(object, commit_sha)
+
+          Commit.from_hash(commit.to_hash, object.project)
         end
 
         def find_commit_by_sha(object, commit_sha)

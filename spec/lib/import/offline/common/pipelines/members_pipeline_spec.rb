@@ -112,6 +112,16 @@ RSpec.describe Import::Offline::Common::Pipelines::MembersPipeline, feature_cate
     end
   end
 
+  describe '#raise_deferred_extraction_error_for_entry' do
+    it 'delegates to the file extractor' do
+      entry = [nil, 0, Gitlab::ImportExport::Error.new('JSON exceeds 1 MiB limit in members.ndjson')]
+      extractor = pipeline.send(:file_extractor)
+      expect(extractor).to receive(:raise_deferred_extraction_error_for_entry).with(entry)
+
+      pipeline.raise_deferred_extraction_error_for_entry(entry)
+    end
+  end
+
   it 'imports the member as a placeholder membership' do
     expect { pipeline.run }
       .to change { Import::SourceUser.count }.by(1)

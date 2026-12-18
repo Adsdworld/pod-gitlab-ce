@@ -717,9 +717,7 @@ UsersSelect.prototype.renderRow = function (
   const tooltipClass = tooltip ? `has-tooltip` : '';
   const selectedClass = selected === true ? 'is-active' : '';
   const linkClasses = `${selectedClass} ${tooltipClass}`;
-  const tooltipAttributes = tooltip
-    ? `data-container="body" data-placement="left" data-title="${tooltip}"`
-    : '';
+  const tooltipAttributes = tooltip ? `data-placement="left" data-title="${tooltip}"` : '';
   const dataUserSuggested = user.suggested ? `data-user-suggested=${user.suggested}` : '';
 
   const busyBadge =

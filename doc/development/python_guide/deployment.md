@@ -17,7 +17,7 @@ description = "<Description of your library/utility>"
 authors = ["gitlab"]
 readme = "README.md"
 packages = [{ include = "<your module>" }]
-homepage = ""https://gitlab.com/gitlab/<path/to/repository>"
+homepage = "https://gitlab.com/gitlab/<path/to/repository>"
 repository = "https://gitlab.com/gitlab/<path/to/repository>"
 ```
 

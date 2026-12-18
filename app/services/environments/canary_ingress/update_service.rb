@@ -19,9 +19,7 @@ module Environments
       def execute(environment)
         canary_ingress = environment.ingresses&.find(&:canary?)
 
-        unless canary_ingress.present?
-          return error(_('Canary Ingress does not exist in the environment.'))
-        end
+        return error(_('Canary Ingress does not exist in the environment.')) unless canary_ingress.present?
 
         if environment.patch_ingress(canary_ingress, patch_data)
           environment.clear_all_caches
@@ -34,7 +32,7 @@ module Environments
       private
 
       def validate(environment)
-        unless can?(current_user, :update_environment, environment)
+        unless Ability.allowed?(current_user, :update_environment, environment)
           return error(_('You do not have permission to update the environment.'))
         end
 

@@ -6,7 +6,7 @@ import {
   GlModal,
   GlKeysetPagination,
 } from '@gitlab/ui';
-import Vue, { nextTick } from 'vue';
+import Vue, { h, nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { stubComponent } from 'helpers/stub_component';
@@ -888,15 +888,11 @@ describe('Package Files', () => {
         options: {
           scopedSlots: {
             upload(props) {
-              return this.$createElement('div', {
-                attrs: {
-                  'data-testid': 'upload-slot',
-                  ...props,
-                },
-                on: {
-                  click: () => {
-                    return props.refetch();
-                  },
+              return h('div', {
+                'data-testid': 'upload-slot',
+                ...props,
+                onClick: () => {
+                  return props.refetch();
                 },
               });
             },

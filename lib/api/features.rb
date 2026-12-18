@@ -10,7 +10,7 @@ module API
 
     resource :features do
       desc 'List all feature flags' do
-        detail 'Lists all feature flags for the instance.'
+        detail 'Lists all persisted feature flags for the instance, with their gate values.'
         success Entities::Feature
         is_array true
         failure [
@@ -45,7 +45,10 @@ module API
 
       desc 'Create or update a feature flag' do
         detail "Creates or updates a feature flag value. If a feature with the given name doesn't exist yet, " \
-          "the operation creates one. The value can be a boolean or an integer to indicate percentage of time."
+          "the operation creates one. The value can be a boolean or an integer to indicate percentage of time. " \
+          "A single call can enable or disable a feature for a `feature_group`, a `user`, a `group`, a " \
+          "`namespace`, a `project`, an `organization`, a `repository`, and a `runner`. Enabling a feature that " \
+          "is still in development has security and stability risks."
         success Entities::Feature
         failure [
           { code: 400, message: 'Bad request' },
@@ -122,6 +125,10 @@ module API
       desc 'Delete a feature' do
         detail 'Deletes a feature gate. Returns the same response if the feature gate does not exist.'
         success code: 204, message: 'Resource deleted'
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' }
+        ]
         tags features_tags
       end
       params do

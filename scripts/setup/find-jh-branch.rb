@@ -48,7 +48,7 @@ class FindJhBranch
 
   def stable_branch_merge_request_ref_name
     target_stable_branch? && begin
-      jh_stable_branch_name = merge_request.target_branch.sub(/\-ee\z/, '-jh')
+      jh_stable_branch_name = merge_request.target_branch.sub(/-ee\z/, '-jh')
 
       branch_exist?(JH_PROJECT_PATH, jh_stable_branch_name) &&
         jh_stable_branch_name
@@ -74,7 +74,7 @@ class FindJhBranch
   end
 
   def target_stable_branch?
-    merge_request.target_branch.match?(/\A(?:\d+\-)+\d+\-stable\-ee\z/)
+    merge_request.target_branch.match?(/\A(?:\d+-)+\d+-stable-ee\z/)
   end
 
   def ref_name
@@ -109,6 +109,4 @@ class FindJhBranch
   end
 end
 
-if $PROGRAM_NAME == __FILE__
-  puts FindJhBranch.new.run
-end
+puts FindJhBranch.new.run if $PROGRAM_NAME == __FILE__

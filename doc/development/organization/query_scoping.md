@@ -50,31 +50,71 @@ SELECT "users"."id" FROM "users" WHERE "users"."username" = 'some_user' AND "use
 
 - Only queries processed by ActiveRecord are supported.
 - `UPDATE`, `DELETE`, and `INSERT` statements are not isolated.
+- Tables with more than one sharding key, such as `snippets` and `web_hooks`, are not isolated.
+  Code that reads these tables must filter by organization itself.
+  For example, `Banzai::ReferenceResolver#snippets` scopes snippet lookups for Markdown references.
 
 ## Enable data isolation
 
 Isolation is applied to a query only when all of the following are true:
 
-- The feature flag is enabled: `Feature.enable(:data_isolation)`.
-- `Current.organization` is assigned.
-- The current organization is marked as isolated. To mark all organizations:
-  `Organizations::Organization.find_each(&:mark_as_isolated!)`.
+- The feature flag is enabled (`Feature.enable(:data_isolation)`), or the code runs inside `Gitlab::Organizations::Isolation.allow_query_scoping`.
+- [`Current.data_context`](_index.md#currentdata_context) is set and resolves to an organization
+  (its `type` is `:organization`). Queries are scoped to that organization.
+  A data context resolves to an organization only when the organization is marked as isolated.
+  To mark all organizations: `Organizations::Organization.find_each(&:mark_as_isolated!)`.
+
+`Current.organization` does not define the isolation boundary.
+When `Current.data_context` is not set, or resolves to a user or to nothing, queries are not scoped.
+
+Only controllers that inherit from `ApplicationController` set `Current.data_context`.
+This includes GraphQL requests, but not the OAuth controllers.
+Grape API requests are not scoped until
+[work item 643518](https://gitlab.com/gitlab-org/gitlab/-/work_items/643518) is complete.
+Sidekiq jobs are not scoped until
+[work item 643544](https://gitlab.com/gitlab-org/gitlab/-/work_items/643544) is complete.
+Other code that runs outside a request, such as Rake tasks and the Rails console, is not scoped either.
 
 ## Example
 
-To see the isolation in action, run the following script in the Rails console:
+### Enabled for a specific code path
+
+Inside an `allow_query_scoping` block, isolation skips the feature flag check.
+The data context condition still applies, so the block allows scoping but doesn't guarantee it:
+
+```ruby
+Feature.disable(:data_isolation)
+my_org = Organizations::Organization.find_or_create_by!(path: 'my-org') { |org| org.name = 'My Org' }
+my_org.mark_as_isolated!
+
+Current.data_context = Gitlab::Current::DataContext.new(organization: my_org)
+
+# No scoping by default:
+Group.count # SELECT COUNT(*) FROM "namespaces" WHERE "namespaces"."type" = 'Group'
+
+# Now it will scope to the my_org Organization
+Gitlab::Organizations::Isolation.allow_query_scoping do
+  # SELECT COUNT(*) FROM "namespaces" WHERE "namespaces"."type" = 'Group' AND "namespaces"."organization_id" = 1001
+  Group.count
+end
+```
+
+### Enabled globally
+
+To enable this for all queries:
 
 ```ruby
 Feature.enable(:data_isolation)
 my_org = Organizations::Organization.find_or_create_by!(path: 'my-org') { |org| org.name = 'My Org' }
 puts my_org.isolated? # initially, the organization is not isolated
-Current.organization = my_org
+Current.data_context = Gitlab::Current::DataContext.new(organization: my_org)
 
 # my_org is not isolated, so this prints the organization ID of the first project:
 puts Project.first.organization.id
 
-# Mark my_org as isolated and repeat:
+# Mark my_org as isolated and repeat. The data context caches the isolation state, so build a new one:
 my_org.mark_as_isolated!
+Current.data_context = Gitlab::Current::DataContext.new(organization: my_org)
 puts Project.first # prints nil, because no project belongs to my-org
 
 # Bypass the isolation:

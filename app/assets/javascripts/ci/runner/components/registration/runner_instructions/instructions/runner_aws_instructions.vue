@@ -11,7 +11,6 @@ import {
 } from '@gitlab/ui';
 import Tracking from '~/tracking';
 import { getBaseURL, objectToQuery, visitUrl } from '~/lib/utils/url_utility';
-import { s__ } from '~/locale';
 import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 import {
   AWS_README_URL,
@@ -77,11 +76,6 @@ export default {
       this.$emit('close');
     },
   },
-  i18n: {
-    dontSeeWhatYouAreLookingFor: s__(
-      "Runners|Don't see what you are looking for? See the full list of options, including a fully customizable option %{linkStart}here%{linkEnd}.",
-    ),
-  },
   readmeUrl: AWS_README_URL,
   easyButtons: AWS_EASY_BUTTONS,
 };
@@ -124,7 +118,13 @@ export default {
       </gl-form-radio>
     </gl-form-radio-group>
     <p>
-      <gl-sprintf :message="$options.i18n.dontSeeWhatYouAreLookingFor">
+      <gl-sprintf
+        :message="
+          s__(
+            `Runners|Don't see what you are looking for? See the full list of options, including a fully customizable option %{linkStart}here%{linkEnd}.`,
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link :href="$options.readmeUrl" target="_blank">{{ content }}</gl-link>
         </template>

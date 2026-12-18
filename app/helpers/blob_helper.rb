@@ -183,14 +183,14 @@ module BlobHelper
     return if blob.binary? || blob.stored_externally?
 
     title = _('Open raw')
-    render Pajamas::ButtonComponent.new(href: external_storage_url_or_path(blob_raw_path), target: '_blank', icon: 'doc-code', button_options: { title: title, class: 'has-tooltip', rel: 'noopener noreferrer', data: { container: 'body' } })
+    render Pajamas::ButtonComponent.new(href: external_storage_url_or_path(blob_raw_path), target: '_blank', icon: 'doc-code', button_options: { title: title, class: 'has-tooltip', rel: 'noopener noreferrer' })
   end
 
   def download_blob_button(blob)
     return if blob.empty?
 
     title = _('Download')
-    render Pajamas::ButtonComponent.new(href: external_storage_url_or_path(blob_raw_path(inline: false)), target: '_blank', icon: 'download', button_options: { download: @path, title: title, class: 'has-tooltip', rel: 'noopener noreferrer', data: { container: 'body' } })
+    render Pajamas::ButtonComponent.new(href: external_storage_url_or_path(blob_raw_path(inline: false)), target: '_blank', icon: 'download', button_options: { download: @path, title: title, class: 'has-tooltip', rel: 'noopener noreferrer' })
   end
 
   def blob_render_error_reason(viewer)
@@ -274,7 +274,7 @@ module BlobHelper
 
     # Disabled buttons with tooltips should have the tooltip attached
     # to a wrapper element https://bootstrap-vue.org/docs/components/tooltip#disabled-elements
-    content_tag(:span, button, class: 'has-tooltip', title: _('You can only edit files when you are on a branch'), data: { container: 'body' })
+    content_tag(:span, button, class: 'has-tooltip', title: _('You can only edit files when you are on a branch'))
   end
 
   def edit_link_tag(link_text, edit_path, common_classes)
@@ -303,7 +303,7 @@ module BlobHelper
       escaped_ref: ActionDispatch::Journey::Router::Utils.escape_path(ref),
       can_download_code: can?(current_user, :download_code, project).to_s,
       full_name: project.name_with_namespace,
-      has_revs_file: (!project.repository.ignore_revs_file_blob.nil?).to_s
+      has_revs_file: project.repository.ignore_revs_file?.to_s
     }
   end
 
@@ -338,7 +338,8 @@ module BlobHelper
     is_update = action == 'update'
     is_create = action == 'create'
     can_push_to_project = can?(current_user, :push_code, project)
-    can_push_to_branch = project.present(current_user: current_user).can_current_user_push_to_branch?(ref)
+    can_push_to_branch = !on_editable_commit?(project, ref) &&
+      project.present(current_user: current_user).can_current_user_push_to_branch?(ref)
     can_push_to_project_or_branch = can_push_to_project || can_push_to_branch
     next_fork_branch_name = edit_blob_next_fork_branch_name(project, can_push_to_project_or_branch)
     fork_start_project_id = edit_blob_fork_start_project_id(project, can_push_to_project_or_branch)

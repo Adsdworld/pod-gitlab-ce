@@ -81,7 +81,7 @@ describe('Award button', () => {
 
       expect(userFormGroup.exists()).toBe(true);
       expect(userFormGroup.attributes('label')).toBe('Users');
-      expect(userFormGroup.attributes('label-for')).toBe('global_users_input');
+      expect(userFormGroup.props('labelFor')).toBe('global_users_input');
     });
 
     it('renders a labelled form group for award message', () => {
@@ -90,7 +90,7 @@ describe('Award button', () => {
 
       expect(messageFormGroup.exists()).toBe(true);
       expect(messageFormGroup.attributes('label')).toBe('Award message');
-      expect(messageFormGroup.attributes('label-for')).toBe('award_message_input');
+      expect(messageFormGroup.props('labelFor')).toBe('award_message_input');
     });
 
     it('passes input-id to GlobalUserSelect', () => {
@@ -141,26 +141,28 @@ describe('Award button', () => {
       expect(wrapper.vm.awardMessage).toBe('');
     });
 
-    it('includes award message in mutation when provided', async () => {
-      awardAchievementHandler.mockClear();
+    describe('when an award message is provided', () => {
+      it('includes award message in mutation', async () => {
+        awardAchievementHandler.mockClear();
 
-      wrapper.findComponent(GlFormInput).vm.$emit('input', 'Great work!');
-      await nextTick();
+        wrapper.findComponent(GlFormInput).vm.$emit('input', 'Great work!');
+        await nextTick();
 
-      wrapper.findComponent(GlobalUserSelect).vm.$emit('input', [{ id: 1 }]);
-      wrapper.findComponent(GlModal).vm.$emit('primary');
+        wrapper.findComponent(GlobalUserSelect).vm.$emit('input', [{ id: 1 }]);
+        wrapper.findComponent(GlModal).vm.$emit('primary');
 
-      await waitForPromises();
+        await waitForPromises();
 
-      expect(awardAchievementHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          input: {
-            achievementId: 'gid://gitlab/Achievements::Achievement/123',
-            userId: 'gid://gitlab/User/1',
-            awardMessage: 'Great work!',
-          },
-        }),
-      );
+        expect(awardAchievementHandler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            input: {
+              achievementId: 'gid://gitlab/Achievements::Achievement/123',
+              userId: 'gid://gitlab/User/1',
+              awardMessage: 'Great work!',
+            },
+          }),
+        );
+      });
     });
   });
 });

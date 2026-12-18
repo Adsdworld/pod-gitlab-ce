@@ -3,7 +3,7 @@
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { writeFile, rename, rm, mkdir } from 'node:fs/promises';
-import chalk from 'chalk';
+import { styleText } from 'node:util';
 import pkg from 'glob';
 
 const { glob } = pkg;
@@ -32,6 +32,8 @@ function findFiles() {
         '**/app/assets/javascripts/locale/*/app.js',
         // Storybook stories
         '**/*.stories.js',
+        // A Storybook-only helper that imports a page stylesheet, which Jest can't parse
+        '**/app/assets/javascripts/explore/analytics_dashboards/stories_decorators.js',
 
         // This file imports the `mermaid-v12` Node module, which is written in
         // ES module format, and Jest isn't configured to transpile it.
@@ -130,13 +132,14 @@ async function main() {
 
   if (result.status !== 0) {
     const scriptPath = relative(rootPath, import.meta.filename);
-    console.log(chalk.red('Jest cache warming failed!'));
+    console.log(styleText('red', 'Jest cache warming failed!'));
     console.log(
-      chalk.red(
+      styleText(
+        'red',
         `If the failure is due to an import error, add the problematic file(s) to the ignore list in ${scriptPath}.`,
       ),
     );
-    console.log(chalk.red('For help, contact the Manage:Foundations team.'));
+    console.log(styleText('red', 'For help, contact the Manage:Foundations team.'));
   }
 
   return result.status;

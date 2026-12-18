@@ -256,6 +256,114 @@ RSpec.describe MergeRequestDiffFile, feature_category: :code_review_workflow do
       it_behaves_like 'external diff size guard',
         method_name: :diff,
         storage_method: :opening_external_diff
+
+      context 'when the external diff file is shorter than the stored offset' do
+        before do
+          allow(file.merge_request_diff).to receive(:stored_externally?).and_return(true)
+          allow(file.merge_request_diff).to receive(:opening_external_diff).and_yield(StringIO.new('short'))
+          file.external_diff_offset = 100
+          file.external_diff_size = 10
+        end
+
+        it 'returns an empty diff and logs the truncation', :aggregate_failures do
+          expect(Gitlab::AppLogger).to receive(:warn).with({
+            Labkit::Fields::CLASS_NAME => described_class.name,
+            Labkit::Fields::LOG_MESSAGE => 'External merge request diff is shorter than its stored range',
+            Labkit::Fields::GL_PROJECT_ID => file.project_id,
+            'extra' => {
+              merge_request_diff_id: file.merge_request_diff_id,
+              relative_order: file.relative_order,
+              external_diff_offset: 100,
+              external_diff_size: 10,
+              bytes_read: 0
+            }
+          })
+
+          expect(file.diff).to eq('')
+        end
+
+        context 'when the diff is marked as binary' do
+          before do
+            file.binary = true
+          end
+
+          it 'returns an empty diff' do
+            expect(file.diff).to eq('')
+          end
+        end
+      end
+
+      context 'when the external diff file ends inside the stored range' do
+        before do
+          allow(file.merge_request_diff).to receive(:stored_externally?).and_return(true)
+          allow(file.merge_request_diff).to receive(:opening_external_diff).and_yield(StringIO.new('0123456789'))
+          file.external_diff_offset = 5
+          file.external_diff_size = 10
+        end
+
+        it 'returns an empty diff and logs the bytes read', :aggregate_failures do
+          expect(Gitlab::AppLogger).to receive(:warn).with(
+            a_hash_including(
+              Labkit::Fields::LOG_MESSAGE => 'External merge request diff is shorter than its stored range',
+              'extra' => a_hash_including(bytes_read: 5)
+            )
+          )
+
+          expect(file.diff).to eq('')
+        end
+      end
+    end
+  end
+
+  describe '#to_hash' do
+    let(:file) { build(:merge_request_diff_file) }
+
+    before do
+      allow(file.merge_request_diff).to receive(:stored_externally?).and_return(true)
+      allow(file.merge_request_diff).to receive(:opening_external_diff).and_yield(StringIO.new('0123456789'))
+      allow(Gitlab::AppLogger).to receive(:warn)
+    end
+
+    context 'when the external diff file is shorter than the stored offset' do
+      before do
+        file.external_diff_offset = 100
+        file.external_diff_size = 10
+      end
+
+      it 'marks the external diff as missing', :aggregate_failures do
+        hash = file.to_hash
+
+        expect(hash[:diff]).to eq('')
+        expect(hash[:external_diff_missing]).to be(true)
+      end
+    end
+
+    context 'when the external diff file ends inside the stored range' do
+      before do
+        file.external_diff_offset = 5
+        file.external_diff_size = 10
+      end
+
+      it 'marks the external diff as missing', :aggregate_failures do
+        hash = file.to_hash
+
+        expect(hash[:diff]).to eq('')
+        expect(hash[:external_diff_missing]).to be(true)
+      end
+    end
+
+    context 'when the external diff is read in full' do
+      before do
+        file.external_diff_offset = 0
+        file.external_diff_size = 10
+      end
+
+      it 'does not mark the external diff as missing', :aggregate_failures do
+        hash = file.to_hash
+
+        expect(hash[:diff]).to eq('0123456789')
+        expect(hash).not_to have_key(:external_diff_missing)
+      end
     end
   end
 
@@ -355,6 +463,22 @@ RSpec.describe MergeRequestDiffFile, feature_category: :code_review_workflow do
           allow(file.merge_request_diff).to receive(:cached_external_diff).and_return(nil)
 
           expect(file.utf8_diff).to eq('')
+        end
+      end
+
+      context 'when the cached external diff file is shorter than the stored offset' do
+        before do
+          allow(file.merge_request_diff).to receive(:cached_external_diff).and_yield(StringIO.new('short'))
+          file.external_diff_offset = 100
+          file.external_diff_size = 10
+        end
+
+        # The cached copy can be a partial download, so only #diff may decide the stored diff is truncated.
+        it 'falls back to #diff', :aggregate_failures do
+          allow(Gitlab::AppLogger).to receive(:warn)
+          expect(file).to receive(:diff).and_return('diff from storage')
+
+          expect(file.utf8_diff).to eq('diff from storage')
         end
       end
 

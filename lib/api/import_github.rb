@@ -21,8 +21,10 @@ module API
         'limit in the application settings. ' \
         'The namespace set in `target_namespace` must exist, and must be your user namespace or a group you have ' \
         'the Maintainer or Owner role for. The `optional_stages` hash accepts the keys `attachments_import`, to ' \
-        'import Markdown attachments, and `collaborators_import`, to import direct repository collaborators who ' \
-        'are not outside collaborators. A private GitHub repository is imported as a private project. A public ' \
+        'import Markdown attachments, `collaborators_import`, to import direct repository collaborators who ' \
+        'are not outside collaborators, and `continuous_sync`, to keep the project updated from GitHub after ' \
+        'the import. `continuous_sync` is only available for github.com. A private GitHub repository is imported ' \
+        'as a private project. A public ' \
         'GitHub repository takes the visibility of the target namespace. If that visibility level is restricted, ' \
         'the project uses the default project visibility instead.'
       success code: 201, model: ::ProjectEntity
@@ -67,9 +69,9 @@ module API
       Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/21041')
 
       import_params = declared(params, include_parent_namespaces: false)
-      # Continuous sync is only offered to OAuth imports; the API always uses a personal access token.
-      import_params[:optional_stages].delete(:continuous_sync)
+      prepare_continuous_sync!(import_params)
       import_service = Import::GithubService.new(client, current_user, import_params)
+      configure_import_service(import_service)
       import_service.request_channel = ::Gitlab::Import::RequestChannel.detect(request)
       result = import_service.execute(access_params, provider)
 
@@ -142,3 +144,5 @@ module API
     end
   end
 end
+
+API::ImportGithub.prepend_mod

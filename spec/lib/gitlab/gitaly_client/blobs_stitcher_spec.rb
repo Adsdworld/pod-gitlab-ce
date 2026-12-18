@@ -5,10 +5,10 @@ require 'spec_helper'
 RSpec.describe Gitlab::GitalyClient::BlobsStitcher do
   let(:messages) do
     [
-      OpenStruct.new(oid: 'abcdef1', path: 'path/to/file', size: 1642, revision: 'f00ba7', mode: 0100644, data: "first-line\n"),
+      OpenStruct.new(oid: 'abcdef1', path: 'path/to/file', size: 1642, revision: 'f00ba7', mode: 0o100644, data: "first-line\n"),
       OpenStruct.new(oid: '', data: 'second-line'),
       OpenStruct.new(oid: '', data: '', revision: 'f00ba7', path: 'path/to/non-existent/file'),
-      OpenStruct.new(oid: 'abcdef2', path: 'path/to/another-file', size: 2461, revision: 'f00ba8', mode: 0100644, data: "GIF87a\x90\x01".b)
+      OpenStruct.new(oid: 'abcdef2', path: 'path/to/another-file', size: 2461, revision: 'f00ba8', mode: 0o100644, data: "GIF87a\x90\x01".b)
     ]
   end
 

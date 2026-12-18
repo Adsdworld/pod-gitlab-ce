@@ -143,10 +143,13 @@ RSpec.describe Organizations::OrganizationHelper, feature_category: :organizatio
 
     before do
       allow(helper).to receive(:current_user).and_return(user)
+      allow(helper).to receive(:can?).and_call_original
       allow(helper).to receive(:can?)
         .with(user, :update_organization, organization).and_return(true)
       allow(helper).to receive(:can?)
         .with(user, :delete_organization_user, organization_user).and_return(true)
+      allow(helper).to receive(:can?)
+        .with(user, :access_organization_admin_area, organization).and_return(true)
     end
 
     it 'returns expected json without artifact registry data', unless: Gitlab.ee? do
@@ -161,10 +164,52 @@ RSpec.describe Organizations::OrganizationHelper, feature_category: :organizatio
             'path' => organization.path
           },
           'can_admin_organization' => true,
+          'can_access_organization_admin_area' => true,
           'can_leave_organization' => true,
           'organization_user_gid' => organization_user.to_global_id.to_s
         }
       )
+    end
+
+    context 'when the user cannot access the organization admin area' do
+      before do
+        allow(helper).to receive(:can?).and_call_original
+        allow(helper).to receive(:can?)
+          .with(user, :access_organization_admin_area, organization).and_return(false)
+      end
+
+      it 'returns false for can_access_organization_admin_area' do
+        result = Gitlab::Json.parse(helper.organization_show_app_data(organization))
+
+        expect(result).to include('can_access_organization_admin_area' => false)
+      end
+    end
+
+    context 'when the organization admin area is not released' do
+      before do
+        stub_organization_release(org_admin_area: false)
+      end
+
+      it 'returns false for can_access_organization_admin_area even when the user has the ability' do
+        result = Gitlab::Json.parse(helper.organization_show_app_data(organization))
+
+        expect(result).to include('can_access_organization_admin_area' => false)
+      end
+    end
+
+    context 'when there is no current user' do
+      before do
+        allow(helper).to receive_messages(current_user: nil, can?: false)
+      end
+
+      it 'returns false for can_access_organization_admin_area' do
+        result = Gitlab::Json.parse(helper.organization_show_app_data(organization))
+
+        expect(result).to include(
+          'can_access_organization_admin_area' => false,
+          'can_admin_organization' => false
+        )
+      end
     end
 
     context 'when the user cannot delete the organization user' do
@@ -321,108 +366,10 @@ RSpec.describe Organizations::OrganizationHelper, feature_category: :organizatio
     end
   end
 
-  describe '#organization_groups_new_app_data' do
-    before do
-      stub_application_setting(default_group_visibility: Gitlab::VisibilityLevel::PUBLIC)
-    end
-
-    it 'returns expected json' do
-      expect(Gitlab::Json.parse(helper.organization_groups_new_app_data(organization))).to eq(
-        {
-          'base_path' => 'http://test.host/',
-          'groups_and_projects_organization_path' =>
-            "/o/#{organization.path}/-/groups_and_projects?display=groups",
-          'groups_organization_path' => "/o/#{organization.path}/-/groups",
-          'available_visibility_levels' => [
-            Gitlab::VisibilityLevel::PRIVATE,
-            Gitlab::VisibilityLevel::INTERNAL,
-            Gitlab::VisibilityLevel::PUBLIC
-          ],
-          'restricted_visibility_levels' => [],
-          'default_visibility_level' => Gitlab::VisibilityLevel::PUBLIC,
-          'path_maxlength' => ::Namespace::URL_MAX_LENGTH,
-          'path_pattern' => Gitlab::PathRegex::NAMESPACE_FORMAT_REGEX_JS
-        }
-      )
-    end
-
-    context 'with private organization' do
-      let_it_be(:organization) { build_stubbed(:organization, :private) }
-
-      it 'returns correct available_visibility_levels' do
-        app_data = helper.organization_groups_new_app_data(organization)
-        available_visibility_levels = Gitlab::Json.parse(app_data)['available_visibility_levels']
-
-        expect(available_visibility_levels).to contain_exactly(Gitlab::VisibilityLevel::PRIVATE)
-      end
-    end
-  end
-
-  describe '#organization_groups_edit_app_data' do
-    let_it_be(:group) { build_stubbed(:group, organization: organization) }
-
-    it 'returns expected json' do
-      expect(Gitlab::Json.parse(helper.organization_groups_edit_app_data(organization, group))).to eq(
-        {
-          'group' => {
-            'id' => group.id,
-            'full_name' => group.full_name,
-            'name' => group.name,
-            'path' => group.path,
-            'full_path' => group.full_path,
-            "visibility_level" => group.visibility_level
-          },
-          'base_path' => 'http://test.host/',
-          'groups_and_projects_organization_path' =>
-            "/o/#{organization.path}/-/groups_and_projects?display=groups",
-          'available_visibility_levels' => [
-            Gitlab::VisibilityLevel::PRIVATE,
-            Gitlab::VisibilityLevel::INTERNAL,
-            Gitlab::VisibilityLevel::PUBLIC
-          ],
-          'restricted_visibility_levels' => [],
-          'path_maxlength' => ::Namespace::URL_MAX_LENGTH,
-          'path_pattern' => Gitlab::PathRegex::NAMESPACE_FORMAT_REGEX_JS
-        }
-      )
-    end
-
-    context 'with private organization' do
-      let_it_be(:organization) { build_stubbed(:organization, :private) }
-      let_it_be(:group) { build_stubbed(:group, organization: organization) }
-
-      it 'returns correct available_visibility_levels' do
-        app_data = helper.organization_groups_edit_app_data(organization, group)
-        available_visibility_levels = Gitlab::Json.parse(app_data)['available_visibility_levels']
-
-        expect(available_visibility_levels).to contain_exactly(Gitlab::VisibilityLevel::PRIVATE)
-      end
-    end
-  end
-
   describe '#admin_organizations_index_app_data' do
     subject(:data) { Gitlab::Json.parse(helper.admin_organizations_index_app_data) }
 
     it_behaves_like 'index app data'
-  end
-
-  describe '#organization_projects_edit_app_data' do
-    let_it_be(:project) { build_stubbed(:project, organization: organization) }
-
-    it 'returns expected json' do
-      expect(Gitlab::Json.parse(helper.organization_projects_edit_app_data(organization, project))).to eq(
-        {
-          'projects_organization_path' => "/o/#{organization.path}/-/groups_and_projects?display=projects",
-          'preview_markdown_path' => '/o/-/preview_markdown',
-          'project' => {
-            'id' => project.id,
-            'name' => project.name,
-            'full_name' => project.full_name,
-            'description' => project.description
-          }
-        }
-      )
-    end
   end
 
   describe '#organization_activity_app_data' do
@@ -463,30 +410,6 @@ RSpec.describe Organizations::OrganizationHelper, feature_category: :organizatio
           'organization_activity_all_event' => EventFilter::ALL
         }
       )
-    end
-  end
-
-  describe '#available_visibility_levels_for_group' do
-    context 'with public organization' do
-      let_it_be(:organization) { build(:organization, :public) }
-
-      it 'returns all the visibility levels' do
-        expect(helper.send(:available_visibility_levels_for_group, organization)).to contain_exactly(
-          Gitlab::VisibilityLevel::PRIVATE,
-          Gitlab::VisibilityLevel::INTERNAL,
-          Gitlab::VisibilityLevel::PUBLIC
-        )
-      end
-    end
-
-    context 'with private organization' do
-      let_it_be(:organization) { build(:organization, :private) }
-
-      it 'returns only private visibility level' do
-        expect(helper.send(:available_visibility_levels_for_group, organization)).to contain_exactly(
-          Gitlab::VisibilityLevel::PRIVATE
-        )
-      end
     end
   end
 

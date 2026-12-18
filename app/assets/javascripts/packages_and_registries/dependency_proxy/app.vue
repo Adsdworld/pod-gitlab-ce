@@ -44,14 +44,6 @@ export default {
   },
   inject: ['groupPath', 'groupId', 'canClearCache', 'settingsPath'],
   i18n: {
-    proxyImagePrefix: s__('DependencyProxy|Dependency Proxy image prefix'),
-    copyImagePrefixText: s__('DependencyProxy|Copy prefix'),
-    blobCountAndSize: s__('DependencyProxy|Contains %{count} blobs of images (%{size})'),
-    pageTitle: s__('DependencyProxy|Dependency Proxy'),
-    deleteCacheAlertMessageSuccess: s__(
-      'DependencyProxy|All items in the cache are scheduled for removal.',
-    ),
-    clearCache: s__('DependencyProxy|Clear cache'),
     settingsText: s__('DependencyProxy|Configure in settings'),
   },
   confirmClearCacheModal: 'confirm-clear-cache-modal',
@@ -141,7 +133,9 @@ export default {
       try {
         await deleteDependencyProxyCacheList(this.groupId);
 
-        this.deleteCacheAlertMessage = this.$options.i18n.deleteCacheAlertMessageSuccess;
+        this.deleteCacheAlertMessage = s__(
+          'DependencyProxy|All items in the cache are scheduled for removal.',
+        );
         this.showDeleteCacheAlert = true;
       } catch (err) {
         this.deleteCacheAlertMessage = err;
@@ -157,7 +151,7 @@ export default {
     <gl-alert v-if="showDeleteCacheAlert" @dismiss="showDeleteCacheAlert = false">
       {{ deleteCacheAlertMessage }}
     </gl-alert>
-    <title-area :title="$options.i18n.pageTitle">
+    <title-area :title="s__('DependencyProxy|Dependency Proxy')">
       <template #right-actions>
         <gl-disclosure-dropdown
           v-if="showDeleteDropdown"
@@ -173,7 +167,7 @@ export default {
             variant="danger"
           >
             <template #list-item>
-              {{ $options.i18n.clearCache }}
+              {{ s__('DependencyProxy|Clear cache') }}
             </template>
           </gl-disclosure-dropdown-item>
         </gl-disclosure-dropdown>
@@ -190,7 +184,7 @@ export default {
 
     <gl-form-group
       v-if="showDependencyProxyImagePrefix"
-      :label="$options.i18n.proxyImagePrefix"
+      :label="s__('DependencyProxy|Dependency Proxy image prefix')"
       label-for="proxy-url"
     >
       <gl-form-input-group
@@ -204,13 +198,13 @@ export default {
         <template #append>
           <clipboard-button
             :text="dependencyProxyImagePrefix"
-            :title="$options.i18n.copyImagePrefixText"
+            :title="s__('DependencyProxy|Copy prefix')"
           />
         </template>
       </gl-form-input-group>
       <template #description>
         <span data-testid="proxy-count">
-          <gl-sprintf :message="$options.i18n.blobCountAndSize">
+          <gl-sprintf :message="s__('DependencyProxy|Contains %{count} blobs of images (%{size})')">
             <template #count>{{ group.dependencyProxyBlobCount }}</template>
             <template #size>{{ group.dependencyProxyTotalSize }}</template>
           </gl-sprintf>

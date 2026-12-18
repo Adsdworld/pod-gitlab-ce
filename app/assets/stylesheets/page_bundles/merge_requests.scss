@@ -96,16 +96,10 @@
     min-width: 0;
   }
 
-  .diff-changed-file-name,
-  .diff-changed-blank-file-name {
+  .diff-changed-file-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .diff-changed-blank-file-name {
-    color: var(--gray-400, $gray-400);
-    font-style: italic;
   }
 
   .diff-changed-file-path {
@@ -313,8 +307,8 @@ $diff-file-header-top: 11px;
 }
 
 .tree-list-holder .file-row {
-  width: calc(100% - #{$gl-spacing-scale-1} * 2);
-  margin: 0 0 0 $gl-spacing-scale-1;
+  width: calc(100% - var(--file-row-margin) * 2);
+  margin: 0 0 0 var(--file-row-margin);
   border: 0;
   min-width: 0;
   background: transparent;
@@ -349,24 +343,6 @@ $diff-file-header-top: 11px;
     .tree-list-holder {
       padding-right: 0;
     }
-  }
-}
-
-.ci-widget-container {
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-  flex-direction: row;
-
-  @include gl-container-width-down(md, panel) {
-    align-items: initial;
-    flex-direction: column;
-  }
-
-  .coverage {
-    font-size: 12px;
-    @apply gl-text-subtle;
-    line-height: initial;
   }
 }
 
@@ -424,6 +400,14 @@ $diff-file-header-top: 11px;
 
 .diff-file-row.is-active {
   @apply gl-bg-strong;
+}
+
+.diff-file-row:not(.is-active, .is-loading, .file-row-header):hover {
+  background-color: light-dark(var(--gl-color-alpha-dark-4), var(--gl-color-alpha-light-8));
+}
+
+.diff-file-row:not(.is-loading, .file-row-header):active {
+  background-color: light-dark(var(--gl-color-alpha-dark-16), var(--gl-color-alpha-light-24));
 }
 
 .diff-file-row.is-loading {
@@ -974,4 +958,58 @@ $diff-file-header-top: 11px;
 
 .reviewers-dropdown.sidebar-reviewer-disabled {
   cursor: not-allowed;
+}
+
+.draft-note {
+  .note-header-info {
+    padding: $gl-spacing-scale-2 $gl-spacing-scale-3;
+  }
+
+  .timeline-content {
+    background-color: var(--timeline-entry-draft-note-background-color) !important;
+    padding: $gl-spacing-scale-2 $gl-spacing-scale-3;
+    margin-left: $gl-spacing-scale-8;
+    @apply gl-rounded-lg;
+  }
+}
+
+.draft-note-referenced-commands p {
+  margin: 0;
+}
+
+
+// Draft notes on diffs on both tabs; draft notes on regular replies on overview tab
+
+.diff-content,
+.card {
+  .draft-note .timeline-content {
+    margin-left: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .draft-note:last-of-type .timeline-content {
+    @apply gl-border-b;
+  }
+}
+
+
+// Draft notes on diffs on changes tab
+
+.files {
+  .draft-note {
+    margin: 0 -1px;
+
+    .timeline-entry-inner {
+      border: 1px solid $orange-400 !important;
+    }
+
+    .timeline-content {
+      border-radius: 0;
+    }
+
+    .timeline-avatar {
+      margin: $gl-spacing-scale-3 0 0 $gl-spacing-scale-5;
+    }
+  }
 }

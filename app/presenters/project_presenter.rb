@@ -564,6 +564,8 @@ class ProjectPresenter < Gitlab::View::Presenter::Delegated
       AnchorData.new(false, statistic_icon('status-health', 'subtle') + s_('Observability|Observability configuration'), observability_setup_path, 'btn-default', nil, nil,
         { event_tracking: 'click_observability_on_project_overview', event_label: 'view' })
     else
+      return unless project.group || can?(current_user, :create_observability_access_request, project)
+
       AnchorData.new(false, content_tag(:span, statistic_icon('plus', 'info') + s_('Observability|Enable Observability')), observability_setup_path, nil, nil, nil,
         { event_tracking: 'click_observability_on_project_overview', event_label: 'add' })
     end
@@ -607,7 +609,7 @@ class ProjectPresenter < Gitlab::View::Presenter::Delegated
   end
 
   def add_special_file_path(file_name:, commit_message: nil, branch_name: nil, additional_params: {})
-    commit_message ||= s_("CommitMessage|Add %{file_name}") % { file_name: file_name }
+    commit_message ||= format(s_("CommitMessage|Add %{file_name}"), file_name: file_name)
     project_new_blob_path(
       project,
       default_branch_or_main,

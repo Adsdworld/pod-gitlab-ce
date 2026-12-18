@@ -282,56 +282,48 @@ reproduction.
 
 ## Slow tests
 
-### Top slow tests
+### Slow-file issues
 
-We collect information about tests duration in ClickHouse database. The data is visualized using following [Grafana dashboard](https://dashboards.gitlab.net/d/dx-test-file-runtime-overview/dx3a-test-file-runtime-overview?orgId=1&from=now-30d&to=now&timezone=browser&var-project=gitlab-org%2Fgitlab&var-run_type=$__all&var-pipeline_type=$__all&var-group=All).
+A backend test file that averages more than 4 minutes on the default branch is slow.
 
-### Common patterns that cause slow tests
+The slow files that use the most CI time get an issue in the
+[test-failure-issues project](https://gitlab.com/gitlab-org/quality/test-failure-issues/-/work_items?label_name%5B%5D=automation%3Aslow-test-file&state=opened).
+Each issue has the label of the owning group, so it lands with the team that owns the file.
 
-The following patterns are the most common causes of test slowness identified
-during systematic improvement efforts. Each links to detailed guidance in the
-[testing best practices guide](best_practices.md).
+The issue is due two weeks after it opens.
+It closes when the file is verified fast again.
 
-- **Using positive predicates for absence checks** - `page.has_link?(...)` waits
-  the full default timeout when the element is absent. Use the negative form
-  (`has_no_link?` or `expect(page).to have_no_link(...)`) instead. See
-  [Avoid waiting for elements you expect to be absent](best_practices.md#avoid-waiting-for-elements-you-expect-to-be-absent).
+The [test file runtime dashboard](https://dashboards.gitlab.net/d/dx-test-file-runtime-overview/dx3a-test-file-runtime-overview?orgId=1&from=now-7d&to=now&timezone=browser&var-project=gitlab-org%2Fgitlab&var-run_type=$__all&var-pipeline_type=$__all&var-group=All) (internal)
+shows runtimes for every file, including slow files that do not have an issue yet.
 
-- **Using `all()` instead of `find()`** - `all()` does not raise on missing
-  elements and does not benefit from Capybara's smart waiting. Block iteration
-  over `all()` results is particularly slow. See
-  [Avoid `all()` with `.first` or block iteration](best_practices.md#avoid-all-with-first-or-block-iteration).
+### Fix a slow file
 
-- **Slow shared examples with wide inclusion** - A shared example that is slow
-  multiplies its cost across every file that includes it. See
-  [Performance impact of slow shared examples](best_practices.md#performance-impact-of-slow-shared-examples).
+Asking an AI agent to fix the file generally works well.
+In [issue 638347](https://gitlab.com/gitlab-org/gitlab/-/work_items/638347),
+an AI agent sped up many of the slowest files with little manual input.
+This saved about 4 hours of CI time per full pipeline run.
+For the techniques that worked, with an example of each, see
+[Speed up a slow test file](slow_test_fixes.md).
 
-- **Triggering real external operations** - Specs that shell out to compile
-  binaries or run Git commands inherit that wall-clock cost even when the logic
-  is already unit-tested. See [Mock expensive external operations](best_practices.md#mock-expensive-external-operations).
+If a test file still takes more than 4 minutes after trying to improve its duration, split it into smaller files.
+Knapsack gives each spec file to one `rspec` job, so a long file makes the jobs harder to balance.
+Splitting does not reduce the total CI time, because the same examples run.
+Teams should still optimize the logic of specific tests, such as slow setup, to reduce the total CI time.
 
-- **Factory cascades** - Unnecessarily deep factory associations silently multiply
-  database writes. See [Optimize factory usage](best_practices.md#optimize-factory-usage).
+Split each file in its own merge request:
 
-- **Unnecessary `:js` tag** - Running specs with a full JavaScript browser when
-  an HTML response would suffice. See
-  [Don't request capabilities you don't need](best_practices.md#dont-request-capabilities-you-dont-need).
+- Move the examples into a directory named after the file, with one topic per file.
+  For an example, see
+  [`spec/services/ci/create_pipeline_service/`](https://gitlab.com/gitlab-org/gitlab/-/tree/master/spec/services/ci/create_pipeline_service).
+- Keep the same class and metadata in each file.
+  Give each file its own setup, and share helpers in a shared context.
+- Do not change test behavior.
+  Compare the output of `rspec --dry-run` before and after to check the number of examples.
+- Search for the old path and update every reference.
+- Aim for each new file to take less than 4 minutes.
+  Check the `[RSpecRunTime]` lines in the CI job logs.
 
-### Report slow-test improvements
-
-When addressing a slow-test issue:
-
-- Splitting a spec file alone is a readability or organization change, not slow-test
-  remediation.
-  It can accompany a genuine optimization, but it cannot replace one.
-  Per-file reporting thresholds can hide redistributed runtime after a split.
-- In the remediation merge request, report the total runtime across all affected spec
-  files before and after the change.
-  Include sibling files and any files involved in splits or moves.
-  For splits and moves, compare the original files before the change with the
-  resulting files afterward, rather than reporting only the file named in the issue.
-- When splitting a file, list the resulting paths in the closing note on the original
-  issue so the history remains traceable.
+If a file cannot be split usefully, record the reason on the issue.
 
 ---
 

@@ -45,8 +45,20 @@ module Gitlab
         LUA
 
         def self.read(key)
-          cookie = with_redis { |r| MessagePack.unpack(r.get(key) || "\x80") }
-          validate!(cookie)
+          unpack(with_redis { |r| r.get(key) })
+        end
+
+        # @param key [String] the cookie key
+        # @return [Hash] the validated cookie, or an empty hash when it does not exist
+        # @note Pipelines GET and DEL rather than using GETDEL, which needs Redis 6.2.
+        def self.read_and_delete!(key)
+          value, _deleted = with_redis do |redis|
+            redis.pipelined do |pipeline|
+              pipeline.get(key)
+              pipeline.del(key)
+            end
+          end
+          unpack(value)
         end
 
         def self.delete!(key)
@@ -59,6 +71,10 @@ module Gitlab
 
         def self.with_redis(&)
           Gitlab::Redis::QueuesMetadata.with(&) # rubocop:disable CodeReuse/ActiveRecord -- not an ActiveRecord model
+        end
+
+        private_class_method def self.unpack(value)
+          validate!(MessagePack.unpack(value || "\x80"))
         end
 
         private_class_method def self.validate!(cookie)

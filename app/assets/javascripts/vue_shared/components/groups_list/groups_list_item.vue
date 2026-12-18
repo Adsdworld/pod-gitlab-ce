@@ -4,7 +4,6 @@ import { GlIcon, GlBadge, GlTooltip, GlTooltipDirective } from '@gitlab/ui';
 
 import { VISIBILITY_TYPE_ICON, GROUP_VISIBILITY_TYPE } from '~/visibility_level/constants';
 import { ACCESS_LEVEL_LABELS, ACCESS_LEVEL_NO_ACCESS_INTEGER } from '~/access_level/constants';
-import { __ } from '~/locale';
 import { numberToMetricPrefix, numberToHumanSize, isNumeric } from '~/lib/utils/number_utils';
 import {
   TIMESTAMP_TYPES,
@@ -18,11 +17,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 export default {
   name: 'GroupsListItem',
-  i18n: {
-    subgroups: __('Subgroups'),
-    projects: __('Projects'),
-    directMembers: __('Direct members'),
-  },
   components: {
     ListItem,
     ListItemStat,
@@ -193,7 +187,7 @@ export default {
       <list-item-inactive-badge :resource="group" />
       <button
         v-if="hasStorageSize"
-        v-gl-tooltip.viewport
+        v-gl-tooltip
         type="button"
         :title="
           s__(
@@ -208,7 +202,7 @@ export default {
       <groups-list-item-plan-badge :group="group" />
       <list-item-stat
         v-if="showDescendantGroupsCount"
-        :tooltip-text="$options.i18n.subgroups"
+        :tooltip-text="__('Subgroups')"
         icon-name="subgroup"
         :stat="descendantGroupsCount"
         data-testid="subgroups-count"
@@ -216,7 +210,7 @@ export default {
       />
       <list-item-stat
         v-if="showProjectsCount"
-        :tooltip-text="$options.i18n.projects"
+        :tooltip-text="__('Projects')"
         icon-name="project"
         :stat="displayProjectsCount"
         data-testid="projects-count"
@@ -224,7 +218,7 @@ export default {
       />
       <list-item-stat
         v-if="showGroupMembersCount"
-        :tooltip-text="$options.i18n.directMembers"
+        :tooltip-text="__('Direct members')"
         icon-name="users"
         :stat="groupMembersCount"
         data-testid="members-count"

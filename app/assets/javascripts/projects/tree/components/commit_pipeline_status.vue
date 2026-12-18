@@ -40,7 +40,7 @@ export default {
     this.service = new CommitPipelineService(this.endpoint);
     this.initPolling();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.poll.stop();
   },
   methods: {

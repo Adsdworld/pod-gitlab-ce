@@ -30,7 +30,7 @@ describe('Test reports summary table', () => {
         suiteEndpoint: '/suite.json',
       },
       propsData: defaultProps,
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 
@@ -129,12 +129,16 @@ describe('Test reports summary table', () => {
       expect(rowNames()).toEqual(['suite-a', 'suite-c', 'suite-b']);
     });
 
-    it('switches the active column when a different header is clicked', async () => {
-      await findSortButton('error_count').trigger('click');
+    describe('when a different header is clicked', () => {
+      beforeEach(async () => {
+        await findSortButton('error_count').trigger('click');
+      });
 
-      expect(findSortIcon('failed_count').exists()).toBe(false);
-      expect(findSortIcon('error_count').props('name')).toBe('sort-highest');
-      expect(rowNames()).toEqual(['suite-a', 'suite-c', 'suite-b']);
+      it('switches the active column', () => {
+        expect(findSortIcon('failed_count').exists()).toBe(false);
+        expect(findSortIcon('error_count').props('name')).toBe('sort-highest');
+        expect(rowNames()).toEqual(['suite-a', 'suite-c', 'suite-b']);
+      });
     });
 
     it('toggles the newly active column independently of the previous one', async () => {

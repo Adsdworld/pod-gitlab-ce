@@ -65,7 +65,7 @@ describe('addAriaLabels', () => {
     expect(checkbox.getAttribute('aria-label')).toBe('Check option: Valid checkbox');
   });
 
-  it('should remove nested ul elements when generating aria-label', () => {
+  it('should remove nested ul elements from the generated aria-label', () => {
     container.innerHTML = `
       <ul>
         <li>

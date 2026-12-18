@@ -163,7 +163,7 @@ export default {
     return {
       isCreateModalVisible: false,
       isConfirmationModalVisible: false,
-      selectedWorkItemTypeName: draftWorkItemType || this.preselectedWorkItemType,
+      selectedWorkItemTypeName: this.preselectedWorkItemType || draftWorkItemType,
       shouldDiscardDraft: false,
     };
   },

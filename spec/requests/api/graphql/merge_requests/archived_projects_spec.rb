@@ -6,7 +6,7 @@ RSpec.describe 'getting current users merge requests from an archived project', 
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project, :archived, :public) }
-  let_it_be_with_reload(:current_user) { create(:user) }
+  let_it_be_with_reload(:current_user) { create(:user, developer_of: project) }
 
   let_it_be_with_reload(:merge_request) do
     create(:merge_request, :unique_branches, source_project: project, assignees: [current_user])
@@ -22,10 +22,6 @@ RSpec.describe 'getting current users merge requests from an archived project', 
 
   def query(params = {})
     graphql_query_for('currentUser', {}, query_graphql_field('assignedMergeRequests', params, fields))
-  end
-
-  before_all do
-    project.add_developer(current_user)
   end
 
   it 'filters out merge requests from archived projects' do

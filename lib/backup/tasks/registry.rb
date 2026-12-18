@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class Registry < Task
-      def self.id = 'registry'
+      def self.id
+        'registry'
+      end
 
       def enabled
         Gitlab.config.registry.enabled

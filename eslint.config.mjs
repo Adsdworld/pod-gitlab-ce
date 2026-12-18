@@ -1,15 +1,21 @@
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { createNodeResolver } from 'eslint-plugin-import-x';
+import { createNodeResolver, importXResolverCompat } from 'eslint-plugin-import-x';
+import jestResolver from 'eslint-import-resolver-jest';
 import gitlabPlugin from '@gitlab/eslint-plugin';
 import graphqlPlugin from '@graphql-eslint/eslint-plugin';
 import noUnsanitizedPlugin from 'eslint-plugin-no-unsanitized';
 import noJQueryPlugin from 'eslint-plugin-no-jquery';
 import globals from 'globals';
 import confusingBrowserGlobals from 'confusing-browser-globals';
+import {
+  SETUP_BUDGET_GLOBALS,
+  SETUP_BUDGET_RESTRICTED_SYNTAX,
+} from '@gitlab/frontend-tests/integration/setup-budget-lint';
 import { conditionalIgnores } from './tooling/eslint-config/conditional_ignores.js';
 import * as todoLists from './.eslint_todo/index.mjs';
 import { eslintLocalRules } from './tooling/eslint-config/eslint-local-rules/index.mjs';
+import { rspackResolver } from './tooling/eslint-config/rspack_resolver.mjs';
 import vue3MigrationAliases from './config/vue3migration/aliases.js';
 
 // Follows the legacy `extends` chain, since no-jquery doesn't ship flat configs.
@@ -60,6 +66,13 @@ const relaxedUrlAndI18nRules = {
 
 const { dirname } = import.meta;
 
+// Todo lists hold thousands of literal paths. ESLint would glob-match every file against each
+// one, so look them up in a Set instead.
+const toSetMatcher = ({ files, ...config }) => {
+  const paths = new Set(files.map((file) => path.resolve(dirname, file)));
+  return { ...config, files: [(filePath) => paths.has(filePath)] };
+};
+
 // Allowing JiHu to add rules on their side since the update from
 // eslintrc.yml to eslint.config.mjs is not allowing subdirectory
 // rewrite.
@@ -72,6 +85,15 @@ if (existsSync(path.resolve(dirname, 'jh'))) {
 
 // ESLint 10 lints `.mjs` and `.cjs` by default.
 const scriptAndVueFiles = '**/*.{js,mjs,cjs,vue}';
+
+// Frontend apps whose code is checked against the MFE mount contract, see
+// `local-rules/mfe-no-host-globals`.
+const mfeReadyApps = [
+  'ee/app/assets/javascripts/policy_store',
+  'ee/app/assets/javascripts/registrations',
+  'ee/app/assets/javascripts/security_orchestration',
+  'ee/app/assets/javascripts/trials',
+];
 
 // Every tree Jest runs.
 const jestFiles = [
@@ -176,6 +198,14 @@ const legacyAnalyticsDashboardsRestrictedImportPattern = {
     'Explore analytics dashboards must not import from the legacy group and project analytics dashboards app. Move the shared code under `explore/analytics_dashboards/` instead.',
 };
 
+// Code outside Duo Chat talks to it through the host facade, which the module federation
+// remote also implements. The chat's event hub and context modules exist only natively.
+const duoChatInternalsRestrictedImportPattern = {
+  group: ['**/duo_agentic_chat/events/*', '**/duo_agentic_chat/context/*'],
+  message:
+    'Use `ee/ai/duo_chat_host` to send commands and context to Duo Chat and to listen to its events.',
+};
+
 const specRestrictedImportsPaths = [
   ...restrictedImportsPaths,
   {
@@ -215,7 +245,27 @@ const baseNoRestrictedSyntax = [
     message:
       'GlBreakpointInstance only checks viewport breakpoints. You may want the breakpoints of a panel. Use PanelBreakpointInstance at ~/panel_breakpoint_instance instead (or add eslint-ignore here).',
   },
+  {
+    selector: "MemberExpression[property.name='$children']",
+    message:
+      '`$children` is removed in Vue 3 (INSTANCE_CHILDREN). Use a template ref, or `getFirstComponentChild()` from `~/lib/utils/vue3compat/get_first_component_child`.',
+  },
+  {
+    // @vue/compat reads these without a warning, so Jest cannot report them.
+    // The one-letter render helpers (`_c`, `_s`...) are left out: they clash with Pinia's `_s`.
+    selector:
+      "MemberExpression[property.name=/^(\\$vnode|\\$createElement|_uid|_self|_data|_isMounted|_isDestroyed)$/]:not([object.name='$'])",
+    message:
+      'Vue 2 private instance APIs are removed in Vue 3 (PRIVATE_APIS). Use `h` from `vue`, `uniqueId()` from `lodash-es`, or a public API.',
+  },
 ];
+
+const instanceNextTickRestriction = {
+  selector:
+    "MemberExpression[object.type!='ThisExpression'][property.type='Identifier'][property.name='$nextTick']",
+  message:
+    'Using $nextTick from a component instance is discouraged. Import nextTick directly from the Vue package.',
+};
 
 const specNoRestrictedSyntax = [
   ...baseNoRestrictedSyntax,
@@ -244,6 +294,11 @@ const specNoRestrictedSyntax = [
     selector: 'CallExpression[callee.property.name=/(\\$delete|\\$set)/]',
     message: vueSetDeleteMessage,
   },
+  {
+    selector:
+      "AssignmentExpression[left.object.name=/^(window|global|globalThis)$/][left.property.name='matchMedia']",
+    message: "Use jest.spyOn(window, 'matchMedia') so the mock is restored after each test.",
+  },
 ];
 
 export default [
@@ -264,7 +319,6 @@ export default [
       'storybook/public',
       'spec/fixtures/**/*.graphql',
       '{,ee/}app/assets/javascripts/lib/utils/path_helpers/*.js',
-      'spec/frontend/scripts/infection_scanner/fixtures/**',
 
       // Dot-prefixed directories were implicitly ignored under legacy
       // eslintrc config (FlatCompat) but must be listed explicitly in flat config.
@@ -278,6 +332,72 @@ export default [
     ],
   },
   ...gitlabPlugin.configs.default,
+  {
+    // @gitlab/eslint-plugin extends eslint-plugin-vue's `flat/vue2-recommended` for its
+    // Vue 2 consumers. These are the rules where `flat/recommended` (Vue 3) differs.
+    name: 'gitlab/vue3-preset',
+    rules: {
+      // Vue 2-only rules that report valid Vue 3 code.
+      'vue/no-custom-modifiers-on-v-model': 'off',
+      'vue/no-multiple-template-root': 'off',
+      'vue/no-v-for-template-key': 'off',
+      'vue/no-v-model-argument': 'off',
+      'vue/valid-model-definition': 'off',
+      'vue/valid-v-bind-sync': 'off',
+
+      'vue/no-reserved-props': ['error', { vueVersion: 3 }],
+      'vue/valid-define-options': 'error',
+      'vue/valid-v-is': 'error',
+      'vue/valid-v-memo': 'error',
+
+      'vue/no-expose-after-await': 'error',
+      'vue/no-lifecycle-after-await': 'error',
+      'vue/no-watch-after-await': 'error',
+      'vue/prefer-import-from-vue': 'error',
+      // The Vue 3 preset ships this rule and v-on-event-hyphenation at `warn`.
+      'vue/require-explicit-emits': 'error',
+      'vue/require-slots-as-functions': 'error',
+      'vue/require-toggle-inside-transition': 'error',
+      'vue/v-on-event-hyphenation': ['error', 'always', { autofix: true }],
+
+      'vue/no-deprecated-data-object-declaration': 'error',
+      'vue/no-deprecated-delete-set': 'error',
+      'vue/no-deprecated-destroyed-lifecycle': 'error',
+      // For `$listeners` and `$scopedSlots`, use the glListeners() and glSlots() mixins
+      // from lib/utils/vue3compat; codemod: `scripts/frontend/codemods/vue3_gl_listeners.mjs`.
+      'vue/no-deprecated-dollar-listeners-api': 'error',
+      'vue/no-deprecated-dollar-scopedslots-api': 'error',
+      // Templates: the `no-restricted-syntax` entries for INSTANCE_CHILDREN and PRIVATE_APIS see only `<script>`.
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'VExpressionContainer Identifier[name=/^(\\$children|\\$vnode|\\$createElement|_uid|_self|_data|_isMounted|_isDestroyed)$/]',
+          message:
+            '`$children` and Vue 2 private instance APIs are removed in Vue 3 (INSTANCE_CHILDREN, PRIVATE_APIS). Use a template ref, `uniqueId()` from `lodash-es`, or a public API.',
+        },
+      ],
+      'vue/no-deprecated-events-api': 'error',
+      'vue/no-deprecated-filter': 'error',
+      'vue/no-deprecated-functional-template': 'error',
+      'vue/no-deprecated-html-element-is': 'error',
+      'vue/no-deprecated-inline-template': 'error',
+      'vue/no-deprecated-props-default-this': 'error',
+      'vue/no-deprecated-router-link-tag-prop': 'error',
+      'vue/no-deprecated-scope-attribute': 'error',
+      'vue/no-deprecated-slot-attribute': 'error',
+      'vue/no-deprecated-slot-scope-attribute': 'error',
+      'vue/no-deprecated-v-bind-sync': 'error',
+      'vue/no-deprecated-v-is': 'error',
+      'vue/no-deprecated-v-on-native-modifier': 'error',
+      'vue/no-deprecated-v-on-number-modifiers': 'error',
+      'vue/no-deprecated-vue-config-keycodes': 'error',
+
+      // Off until the code moves from Vue 2 syntax.
+      'vue/no-deprecated-model-definition': 'off',
+      'vue/no-v-for-template-key-on-child': 'off',
+    },
+  },
   ...gitlabPlugin.configs.i18n,
   // Jest rules and globals only where Jest runs.
   ...gitlabPlugin.configs.jest.map((config) => ({ ...config, files: jestFiles })),
@@ -328,11 +448,7 @@ export default [
     },
 
     settings: {
-      'import-x/resolver': {
-        webpack: {
-          config: './config/webpack.config.js',
-        },
-      },
+      'import-x/resolver-next': [rspackResolver],
       // `*_worker.js` gets its default export from the worker loader and the Jest transformer.
       // `node_modules` repeats the shared config's value, which this array replaces.
       'import-x/ignore': ['node_modules', '_worker\\.js$'],
@@ -388,9 +504,7 @@ export default [
 
       '@gitlab/vue-no-undef-apollo-properties': 'error',
       '@gitlab/vue-no-interactive-content-in-tooltip': 'error',
-      'vue/no-deprecated-delete-set': 'error',
       // Covers new Vue(), Vue.extend(), defineComponent() and createApp() too.
-      // The name is stamped on Vue 3 app roots as data-gitlab-vue3-app.
       'vue/require-name-property': 'error',
 
       // URL rules
@@ -418,7 +532,7 @@ export default [
           groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
 
           pathGroups: [
-            // With VUE_VERSION=3, the webpack resolver maps these packages to files in the repo.
+            // The webpack resolver maps these packages to files in the repo.
             {
               pattern: `{${Object.keys(vue3MigrationAliases.CONTEXT_ALIASES).join(',')}}`,
               group: 'external',
@@ -577,6 +691,8 @@ export default [
       'local-rules/no-orphaned-feature-flag-references': 'error',
       'local-rules/no-root-toast': 'error',
       'local-rules/no-async-component-with-model': 'error',
+      'local-rules/vue-require-define-async-component': 'error',
+      'local-rules/vue3-no-class-on-inherit-attrs-false': 'error',
       'local-rules/no-web-url': 'error',
       'local-rules/vue-no-web-url': 'error',
     },
@@ -620,9 +736,46 @@ export default [
           patterns: [
             ...restrictedImportsPatterns,
             legacyAnalyticsDashboardsRestrictedImportPattern,
+            duoChatInternalsRestrictedImportPattern,
           ],
         },
       ],
+    },
+  },
+  {
+    files: [`ee/app/assets/javascripts/${scriptAndVueFiles}`],
+    ignores: [
+      `ee/app/assets/javascripts/ai/duo_agentic_chat/${scriptAndVueFiles}`,
+      // Covered by its own block above, which keeps its other restriction.
+      `ee/app/assets/javascripts/explore/analytics_dashboards/${scriptAndVueFiles}`,
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: restrictedImportsPaths,
+          patterns: [...restrictedImportsPatterns, duoChatInternalsRestrictedImportPattern],
+        },
+      ],
+    },
+  },
+
+  // Apps that follow the MFE mount contract read page data only in their mount
+  // entry point. To opt in, add the app's directory to `mfeReadyApps`.
+  {
+    files: mfeReadyApps.map((dir) => `${dir}/${scriptAndVueFiles}`),
+    ignores: ['**/index.js', '**/init_*.js'],
+    rules: {
+      'local-rules/mfe-no-host-globals': 'error',
+    },
+  },
+
+  // MFE-ready apps, entry files included, import utilities from
+  // `@gitlab/frontend-utils` where it exports the same behaviour.
+  {
+    files: mfeReadyApps.map((dir) => `${dir}/${scriptAndVueFiles}`),
+    rules: {
+      'local-rules/mfe-prefer-frontend-utils': 'error',
     },
   },
 
@@ -670,35 +823,11 @@ export default [
       'local-rules/vue-no-unused-directives': 'error',
       'local-rules/vue-no-single-use-i18n-keys': 'error',
 
-      // Vue 3 essentials that the Vue 2 preset leaves off
-      'vue/no-lifecycle-after-await': 'error',
-      'vue/no-watch-after-await': 'error',
-      'vue/no-expose-after-await': 'error',
-      'vue/prefer-import-from-vue': 'error',
-      'vue/require-slots-as-functions': 'error',
-      'vue/require-toggle-inside-transition': 'error',
-
-      // Vue 3 events compatibility
-      'vue/v-on-event-hyphenation': 'error',
       // `update:` events must match their prop name exactly for `.sync`/v-model
       // to bind, so they cannot be kebab-cased. eslint-plugin-vue v9 exempted
       // them implicitly; v10 checks each colon-separated segment instead.
       'vue/custom-event-name-casing': ['error', 'kebab-case', { ignores: ['/^update:/'] }],
-      'vue/require-explicit-emits': 'error',
 
-      // Vue 3 deprecation rules the plugin leaves off. Two stay off while the
-      // code uses Vue 2 syntax: no-deprecated-destroyed-lifecycle and
-      // no-deprecated-model-definition.
-      //
-      // $listeners and $scopedSlots have no dual-runtime spelling. Use the
-      // glListeners() and glSlots() mixins from lib/utils/vue3compat;
-      // codemod: `scripts/frontend/codemods/vue3_gl_listeners.mjs`.
-      'vue/no-deprecated-dollar-listeners-api': 'error',
-      'vue/no-deprecated-dollar-scopedslots-api': 'error',
-      'vue/no-deprecated-router-link-tag-prop': 'error',
-      'vue/no-deprecated-v-bind-sync': 'error',
-      'vue/no-deprecated-v-is': 'error',
-      'vue/no-deprecated-v-on-native-modifier': 'error',
       'vue/no-restricted-v-on': [
         'error',
         {
@@ -797,7 +926,6 @@ export default [
       'app/assets/javascripts/packages_and_registries/container_registry/explorer/components/list_page/registry_header.vue',
       'app/assets/javascripts/packages_and_registries/harbor_registry/components/list/harbor_list_header.vue',
       'ee/app/assets/javascripts/groups/settings/components/comma_separated_list_token_selector.vue',
-      'ee/app/assets/javascripts/members/components/action_dropdowns/ldap_override_dropdown_item.vue',
     ],
     rules: {
       'local-rules/vue3-no-unconditional-slot-forwarding': 'off',
@@ -816,11 +944,10 @@ export default [
       // the build). It is not statically resolvable by the jest import resolver,
       // so treat it as an external module here to avoid false import-x/no-unresolved.
       'import-x/core-modules': ['events', 'fs', 'path', '@gitlab-mfe/context'],
-      'import-x/resolver': {
-        jest: {
-          jestConfigFile: 'jest.config.js',
-        },
-      },
+      'import-x/resolver-next': [
+        rspackResolver,
+        importXResolverCompat(jestResolver, { jestConfigFile: 'jest.config.js' }),
+      ],
     },
 
     rules: {
@@ -848,17 +975,10 @@ export default [
       // component finders (findComponent/findComponentByTestId) instead.
       // Batch-fix with `scripts/frontend/codemods/vue3_find_component_upgrade.mjs`.
       'local-rules/vue3-find-component-upgrade': 'error',
+      // Conditions belong in `describe('when ...')` blocks, not in `it` titles.
+      'local-rules/no-when-in-test-title': 'error',
 
-      'no-restricted-syntax': [
-        'error',
-        ...specNoRestrictedSyntax,
-        {
-          selector:
-            "MemberExpression[object.type!='ThisExpression'][property.type='Identifier'][property.name='$nextTick']",
-          message:
-            'Using $nextTick from a component instance is discouraged. Import nextTick directly from the Vue package.',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...specNoRestrictedSyntax, instanceNextTickRestriction],
 
       'no-restricted-properties': ['error', ...vueGlobalRestrictedProperties],
 
@@ -898,7 +1018,7 @@ export default [
       parserOptions: {
         parser: graphqlPlugin.parser,
         graphQLConfig: {
-          documents: '{,ee/,jh/}app/**/*.graphql',
+          documents: ['app/**/*.graphql', 'ee/app/**/*.graphql', 'jh/app/**/*.graphql'],
           schema: path.resolve(dirname, 'tmp/tests/graphql/gitlab_schema_apollo.graphql'),
         },
       },
@@ -950,6 +1070,7 @@ export default [
       '**/*.config.js',
       '**/*.config.*.js',
       '**/*.config.mjs',
+      '**/*.config.cjs',
       '{,spec/}tooling/**/*',
       'jest_resolver.js',
       'eslint.config.mjs',
@@ -957,7 +1078,7 @@ export default [
     ],
 
     settings: {
-      // Node-side files: webpack 4's resolver can't read `exports`-only packages.
+      // Node-side files run in Node, without the build's aliases.
       'import-x/resolver-next': [createNodeResolver()],
     },
 
@@ -981,6 +1102,7 @@ export default [
   // Frontend integration tests (EE-only)
   {
     files: ['ee/spec/frontend/integration/**/*_spec.js'],
+    languageOptions: { globals: SETUP_BUDGET_GLOBALS },
     rules: {
       'jest/no-standalone-expect': 'off',
       'no-restricted-imports': [
@@ -1071,6 +1193,21 @@ export default [
           message:
             'Do not access store.state directly. Simulate user behaviours and assert the resulting HTML.',
         },
+        ...SETUP_BUDGET_RESTRICTED_SYNTAX,
+      ],
+    },
+  },
+
+  // Shared integration helpers: an explicit wait timeout needs a disable with a reason here too.
+  {
+    files: ['ee/spec/frontend/integration/**/*.js'],
+    ignores: ['ee/spec/frontend/integration/**/*_spec.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...specNoRestrictedSyntax,
+        instanceNextTickRestriction,
+        ...SETUP_BUDGET_RESTRICTED_SYNTAX,
       ],
     },
   },
@@ -1144,11 +1281,15 @@ export default [
       // The rule options replace instead of merging, so the full list has to be restated.
       'no-restricted-globals': [
         'error',
-        ...restrictedGlobals.filter((entry) => !Object.hasOwn(globals.worker, entry.name ?? entry)),
+        // Lift only the confusing-browser-globals names (strings) that a worker defines. The
+        // custom bans stay, even for names a worker has, such as `structuredClone`.
+        ...restrictedGlobals.filter(
+          (entry) => typeof entry !== 'string' || !Object.hasOwn(globals.worker, entry),
+        ),
       ],
     },
   },
 
   ...jhConfigs,
-  ...Object.values(REVEAL_ESLINT_TODO ? {} : todoLists),
+  ...Object.values(REVEAL_ESLINT_TODO ? {} : todoLists).map((todoList) => toSetMatcher(todoList)),
 ];

@@ -6,182 +6,27 @@
 #
 ---
 constants:
-  app/controllers/omniauth_callbacks_controller.rb:
-  - ACTIVE_SINCE_KEY
-  app/models/concerns/integrations/base/chat_notification.rb:
-  - EVENT_ACTIONS
-  app/models/integrations/jira.rb:
-  - PROJECTS_PER_PAGE
-  app/models/namespace/aggregation_schedule.rb:
-  - REDIS_SHARED_KEY
-  app/models/packages/event.rb:
-  - EVENT_SCOPES
-  - ORIGINATOR_TYPES
-  app/models/project.rb:
-  - STATISTICS_ATTRIBUTE
-  app/models/wiki.rb:
-  - TITLE_ORDER
-  - CREATED_AT_ORDER
-  app/services/clusters/kubernetes.rb:
-  - KNATIVE_SERVING_NAMESPACE
-  - ISTIO_SYSTEM_NAMESPACE
-  app/workers/authn/data_retention/oauth_access_grant_archive_worker.rb:
-  - CUTOFF_INTERVAL
-  ee/app/helpers/ee/geo_helper.rb:
-  - STATUS_ICON_NAMES_BY_STATE
-  ee/app/helpers/ee/search_helper.rb:
-  - SWITCH_TO_BASIC_SEARCHABLE_TABS
-  ee/app/helpers/ee/users/callouts_helper.rb:
-  - PERSONAL_ACCESS_TOKEN_EXPIRY
-  - PROFILE_PERSONAL_ACCESS_TOKEN_EXPIRY
-  - DUO_CORE_RELEASE_DATE
-  ee/app/helpers/trial_registrations_helper.rb:
-  - TRUSTED_BY_LOGOS
-  ee/app/models/ee/namespace.rb:
-  - LICENSE_PLANS_TO_NAMESPACE_PLANS
-  ee/app/models/ee/user.rb:
-  - EMAIL_OPT_IN_SOURCE_ID_GITLAB_COM
-  ee/app/models/geo/errors/error_type.rb:
-  - SITES
   ee/app/models/gitlab_subscriptions/subscription_history.rb:
   - OMITTED_ATTRIBUTES
   ee/app/models/gitlab_subscriptions/trials.rb:
   - TRIAL_TYPES
-  ee/app/models/remote_development/workspaces_agent_config.rb:
-  - MIN_HOURS_BEFORE_TERMINATION
-  ee/app/models/virtual_registries/packages/npm/upstream.rb:
-  - NPMJS_REGISTRY_URL
-  ee/app/services/ai/amazon_q/amazon_q_trigger_service.rb:
-  - REVIEW_FINDING_KEYWORDS
-  ee/app/services/ai/duo_workflows/flow_execution_authorizer.rb:
-  - WAIVED_ITEM_CONSUMER_CONDITIONS
-  ee/app/services/ai/file_exclusion_service.rb:
-  - INVALID_PATH
-  ee/app/services/compliance_management/compliance_framework/compliance_requirements_controls/update_service.rb:
-  - SENSITIVE_ATTRIBUTES
-  ee/app/services/google_cloud/artifact_registry/base_project_service.rb:
-  - INTEGRATION_TYPE
-  ee/app/services/search/zoekt/indexing_task_service.rb:
-  - WATERMARK_RESCHEDULE_INTERVAL
-  ee/app/services/search/zoekt/task_serializer_service.rb:
-  - KNOWLEDGE_GRAPH_INDEXING_TIMEOUT_S
-  ee/app/services/security/analyzers_status/base_update_service.rb:
-  - SETTINGS_BASED_TYPES
-  ee/app/services/security/purge_scans_service.rb:
-  - SCAN_BATCH_SIZE
-  ee/app/services/work_items/legacy_epics/imports/create_from_imported_epic_service.rb:
-  - ADDITIONAL_IMPORT_ASSOCIATIONS
-  ee/lib/ai/catalog/built_in_tool_definitions.rb:
-  - RETIRED_TOOLS
-  ee/lib/gitlab/duo/chat/default_questions.rb:
-  - SUPPORTED_CONTEXT
-  ee/lib/gitlab/duo/developments/cef_fix_pipeline_mirror.rb:
-  - RESET_DEADLINE_S
-  ee/lib/gitlab/geo/log_helpers.rb:
-  - SIDEKIQ_JID_LENGTH
-  ee/lib/gitlab/llm/ai_gateway/completions/resolve_vulnerability.rb:
-  - DEV_PROMPT
-  ee/lib/gitlab/llm/anthropic/response_modifiers/tanuki_bot.rb:
-  - CONTENT_ID_REGEX
-  ee/lib/gitlab/llm/chain/requests/anthropic.rb:
-  - PROMPT_SIZE
-  ee/lib/gitlab/llm/chat_storage/postgresql.rb:
-  - DEFAULT_CONVERSATION_TYPE
-  ee/lib/gitlab/scim/base_provisioning_service.rb:
-  - SKIP_EMAIL_CONFIRMATION
-  ee/lib/search/cluster_health_check/elastic.rb:
-  - DEFAULT_UTILIZATION
-  ee/lib/secrets_management/acl_policy_path.rb:
-  - CAP_CREATE
-  - CAP_UPDATE
-  - CAP_PATCH
-  - CAP_DELETE
-  - CAP_LIST
-  ee/lib/security/scan_result_policies/policy_violation_comment.rb:
-  - VIOLATIONS_BLOCKING_TITLE
-  - VIOLATIONS_DETECTED_TITLE
-  - VIOLATIONS_BYPASSABLE_TITLE
   lib/api/helpers.rb:
   - GITLAB_SHARED_SECRET_HEADER
-  lib/api/projects.rb:
-  - PROJECT_ATTACHMENT_SIZE_EXEMPT
   lib/api/work_items.rb:
-  - GROUP_ONLY_FILTER_PARAMS
   - ALL_FIELDS
-  lib/authz/validation.rb:
-  - COMMON_ACTIONS
-  lib/container_registry/gitlab_api_client.rb:
-  - CANCEL_RESPONSE_STATUS_HEADER
-  lib/gitlab/alert_management/payload/prometheus.rb:
-  - METRIC_TIME_WINDOW
-  lib/gitlab/auth/dpop_token_user.rb:
-  - SUPPORTED_KEY_TYPES
-  - SUPPORTED_PROOF_KEY_ID_HASHING_ALGORITHMS
-  lib/gitlab/bitbucket_server_import/importers/pull_request_notes/base_note_diff_importer.rb:
-  - PARENT_COMMENT_CONTEXT_LENGTH
-  lib/gitlab/changelog/config.rb:
-  - AUTHORS_NONE
-  lib/gitlab/ci/build/step.rb:
-  - WHEN_ON_FAILURE
   lib/gitlab/database.rb:
-  - MIN_BIGINT_VALUE
   - MAX_INDEXES_ALLOWED_PER_TABLE
-  lib/gitlab/database/load_balancing.rb:
-  - DB_ROLES
-  lib/gitlab/database/migration_helpers.rb:
-  - TABLE_INT_IDS_YAML_FILE_COMMENT
-  - PENDING_INT_IDS_ERROR_MSG
-  - ENFORCE_INITIALIZE_ALL_INT_IDS_FROM_MILESTONE
-  lib/gitlab/database/partitioning_migration_helpers/table_management_helpers.rb:
-  - MIGRATION_CLASS_NAME
   lib/gitlab/database/postgres_hll/batch_distinct_counter.rb:
   - ERROR_RATE
   lib/gitlab/database/retention_policy.rb:
   - EXCLUDED_SCHEMAS
-  lib/gitlab/fips.rb:
-  - OPENSSL_DIGESTS
-  lib/gitlab/git/commit.rb:
-  - FULL_SHA_PATTERN
-  lib/gitlab/git/repository.rb:
-  - GITALY_INTERNAL_URL
-  - EMPTY_REPOSITORY_CHECKSUM
-  lib/gitlab/gitaly_client.rb:
-  - GITALY_METADATA_FILENAME
-  lib/gitlab/internal_events.rb:
-  - SNOWPLOW_EMITTER_BUFFER_SIZE
   lib/gitlab/kubernetes/helm.rb:
-  - KUBECTL_VERSION
   - NAMESPACE_LABELS
   - SERVICE_ACCOUNT
   - CLUSTER_ROLE_BINDING
   - CLUSTER_ROLE
   lib/gitlab/kubernetes/pod.rb:
   - PHASES
-  lib/gitlab/mail_room.rb:
-  - DELIVERY_METHOD_WEBHOOK
-  lib/gitlab/markdown_cache.rb:
-  - CACHE_COMMONMARK_VERSION_START
-  lib/gitlab/metrics/subscribers/action_view.rb:
-  - SERIES
-  lib/gitlab/metrics/transaction.rb:
-  - EVENT_SERIES
-  lib/gitlab/quick_actions/timeline_text_and_date_time_separator.rb:
-  - DATETIME_REGEX
-  - MIXED_DELIMITER
-  - TIME_REGEX
-  lib/gitlab/redis/queues.rb:
-  - MAILROOM_NAMESPACE
-  lib/gitlab/utils/usage_data.rb:
-  - DISTRIBUTED_HLL_FALLBACK
-  lib/gitlab/vue3_migration.rb:
-  - VUE3_MIGRATION_ALLOWED_STATUSES
-  - VUE3_MIGRATION_ALLOWED_KEYS
-  lib/gitlab/wiki_pages.rb:
-  - MAX_SIDEBAR_PAGES
-  lib/gitlab/work_items/instrumentation/event_actions.rb:
-  - SAVED_VIEW_VIEW
-  lib/tasks/gitlab/permissions/validate_task.rb:
-  - JSON_SCHEMA_FILE
 delegations:
   app/models/ci/build_trace.rb:
   - build_complete?
@@ -195,9 +40,6 @@ delegations:
   - lock_web_based_commit_signing_enabled?
   app/models/packages/conan/package.rb:
   - conan_recipe_path
-  app/models/packages/package_file.rb:
-  - debian_component
-  - debian_architecture
   app/models/project.rb:
   - runner_token_expiration_interval_human_readable
   - ci_outbound_ci_outbound
@@ -207,24 +49,15 @@ delegations:
   - use_new_navigation
   app/models/work_items/widgets/assignees.rb:
   - assignees_by_name_and_id
-  ee/app/models/ai/feature_setting.rb:
-  - main_feature
-  ee/app/models/concerns/ai/model_selection/features_configurable.rb:
-  - main_feature
   ee/app/models/concerns/geo/verifiable_replicator.rb:
   - reverifiable_batch
   ee/app/models/ee/merge_request.rb:
   - base_pipeline_sha
-  ee/app/models/ee/namespace.rb:
-  - ai_minimum_access_level_execute
-  - ai_minimum_access_level_execute_async
   ee/app/models/ee/user.rb:
-  - enabled_zoekt?
   - enabled_zoekt
   - policy_advanced_editor?
   ee/app/models/ee/vulnerability.rb:
   - finding_scanner_id
-  - finding_metadata
   - finding_description_html
   - vulnerability_read_dismissal_reason
   ee/app/models/security/orchestration_policy_rule_schedule.rb:
@@ -232,8 +65,6 @@ delegations:
   ee/app/models/vulnerabilities/finding.rb:
   - scanner_name
 methods:
-  app/helpers/avatars_helper.rb:
-  - source_icon
   app/helpers/diff_helper.rb:
   - diff_file_blob_raw_path
   - diff_file_old_blob_raw_path
@@ -251,8 +82,6 @@ methods:
   - self.declarative_policy_class
   app/models/authz/boundary.rb:
   - self.declarative_policy_class
-  app/models/blob_viewer/base.rb:
-  - self.auxiliary?
   app/models/cells/transaction_record.rb:
   - trigger_transactional_callbacks?
   - before_committed!
@@ -280,9 +109,6 @@ methods:
   - updateable?
   app/models/clusters/concerns/application_version.rb:
   - update_available?
-  app/models/commit_status.rb:
-  - self.locking_enabled?
-  - locking_enabled?
   app/models/concerns/analytics/cycle_analytics/stageable.rb:
   - default_stage?
   app/models/concerns/blob_active_model.rb:
@@ -305,7 +131,6 @@ methods:
   app/models/concerns/integrations/base/integration.rb:
   - event_description
   app/models/concerns/issuable.rb:
-  - locking_enabled?
   - any_label
   app/models/concerns/mentionable.rb:
   - referenced_group_users
@@ -316,12 +141,6 @@ methods:
   app/models/concerns/prometheus_adapter.rb:
   - prometheus_client_default_options
   - managed_prometheus?
-  app/models/concerns/protected_ref_access.rb:
-  - humanize_role
-  - role_access_allowed?
-  app/models/concerns/protected_ref_deploy_key_access.rb:
-  - humanize_deploy_key
-  - deploy_key_access_allowed?
   app/models/concerns/reactive_caching.rb:
   - without_reactive_cache
   app/models/concerns/relative_positioning.rb:
@@ -330,9 +149,6 @@ methods:
   - clear_changes_information
   app/models/concerns/require_email_verification.rb:
   - lock_expired?
-  app/models/concerns/runner_token_expiration_interval.rb:
-  - enforced_runner_token_expiration_interval_human_readable
-  - effective_runner_token_expiration_interval_human_readable
   app/models/concerns/sha_attribute.rb:
   - load_schema!
   app/models/concerns/timebox.rb:
@@ -343,7 +159,6 @@ methods:
   - _query_by_sql
   app/models/concerns/user_mention_behaviour.rb:
   - mentioned_groups
-  - mentioned_projects
   app/models/customer_relations/contact_state_counts.rb:
   - self.declarative_policy_class
   app/models/customer_relations/issue_contact.rb:
@@ -354,12 +169,8 @@ methods:
   - self.for_id_and_slug
   app/models/error_tracking/client_key.rb:
   - self.find_by_public_key
-  app/models/group.rb:
-  - get_ids_by_ids_or_paths
   app/models/group_custom_attribute.rb:
   - self.declarative_policy_class
-  app/models/hooks/web_hook_log.rb:
-  - self.delete_batch_for
   app/models/member.rb:
   - self.seat_assignable_highest_access_level
   - self.seat_assignable_highest_access_levels
@@ -367,7 +178,6 @@ methods:
   - self.find_by_diff_refs
   app/models/namespace.rb:
   - saved_change_to_parent?
-  - saved_change_to_path_or_parent?
   app/models/namespace_setting.rb:
   - self.declarative_policy_class
   app/models/note.rb:
@@ -376,8 +186,6 @@ methods:
   - self.package_username_from
   app/models/packages/conan/package_reference.rb:
   - self.for_package_id_and_reference
-  app/models/packages/protection/rule.rb:
-  - self.for_delete_exists?
   app/models/pages_deployment.rb:
   - self.declarative_policy_class
   app/models/pages_domain.rb:
@@ -390,7 +198,6 @@ methods:
   app/models/project.rb:
   - import_scheduled?
   - updating_remote_mirror?
-  - items_for
   - enable_ci
   - valid_runners_token?
   app/models/project_custom_attribute.rb:
@@ -399,8 +206,6 @@ methods:
   - guest?
   - reporter?
   - member_user_ids
-  app/models/protected_branch.rb:
-  - self.get_ids_by_name
   app/models/user.rb:
   - update_tracked_fields!
   - confirm_by_token
@@ -415,8 +220,6 @@ methods:
   - supports_widget?
   app/services/base_count_service.rb:
   - count_stored?
-  app/services/boards/issues/move_service.rb:
-  - execute_multiple
   app/services/clusters/kubernetes/create_or_update_service_account_service.rb:
   - self.gitlab_creator
   app/services/dependency_proxy/auth_token_service.rb:
@@ -431,30 +234,12 @@ methods:
   - extra_attributes_for_measurement
   app/services/projects/import_export/export_service.rb:
   - extra_attributes_for_measurement
-  app/services/projects/import_service.rb:
-  - extra_attributes_for_measurement
-  app/services/repositories/base_service.rb:
-  - move_error
-  app/services/web_hook_service.rb:
-  - internal_server_error?
-  ee/app/models/ai/duo_workflows/workflow.rb:
-  - execution_unclassified?
-  - stalled?
   ee/app/models/ai/model_selection/namespace_feature_setting.rb:
-  - self.with_non_default_code_completions
   - self.any_non_default_for_duo_chat?
   ee/app/models/cd/rollout_gate.rb:
   - self.for_rollout
   ee/app/models/ci/minutes/namespace_monthly_usage.rb:
   - self.total_current_minutes_used
-  ee/app/models/concerns/ee/protected_branch_access.rb:
-  - humanize_member_role
-  - member_role_access_allowed?
-  ee/app/models/concerns/ee/protected_ref_access.rb:
-  - humanize_user
-  - humanize_group
-  - user_access_allowed?
-  - group_access_allowed?
   ee/app/models/concerns/geo/replicable_registry.rb:
   - declarative_policy_class
   ee/app/models/concerns/security/pipeline_execution_schedule_policy.rb:
@@ -487,9 +272,7 @@ methods:
   ee/app/models/ee/epic.rb:
   - valid_parent?
   ee/app/models/ee/group.rb:
-  - human_ldap_access
   - seat_overage?
-  - count_within_namespaces
   ee/app/models/ee/namespace.rb:
   - old_path_with_namespace_for
   - default_plan?
@@ -498,14 +281,9 @@ methods:
   - update_wiki_size
   ee/app/models/ee/project.rb:
   - mirror_last_update_failed?
-  - group_ldap_synced?
   - upstream_projects_count
   ee/app/models/ee/user.rb:
   - send_confirmation_instructions
-  ee/app/models/ee/user_preference.rb:
-  - distinct_eligible_duo_add_on_assignments
-  ee/app/models/ee/vulnerability.rb:
-  - state_order
   ee/app/models/geo/base_registry.rb:
   - self.has_create_events?
   ee/app/models/geo/container_repository_registry.rb:
@@ -518,8 +296,6 @@ methods:
   ee/app/models/geo_node_status.rb:
   - attribute_timestamp
   - attribute_timestamp=
-  ee/app/models/gitlab_subscriptions/duo_pro.rb:
-  - self.add_on_purchase_for_namespace
   ee/app/models/govern/policy.rb:
   - self.evaluation_candidates
   ee/app/models/license.rb:
@@ -559,17 +335,12 @@ methods:
   - self.declarative_policy_class
   ee/app/models/virtual_registries/setting.rb:
   - self.declarative_policy_class
-  ee/app/services/ai/amazon_q/amazon_q_trigger_service.rb:
-  - search_comments_by_service_account
   ee/app/services/ai/catalog/concerns/yaml_definition_parser.rb:
-  - parsed_yaml_definition_or_error
   - use_object_storage_for_yaml_definition?
   ee/app/services/ai/duo_workflows/flow_execution_authorizer.rb:
   - background?
   ee/app/services/ci/minutes/track_live_consumption_service.rb:
   - live_consumption
-  ee/app/services/ee/commits/create_service.rb:
-  - extracted_paths
   ee/app/services/ee/event_create_service.rb:
   - open_epic
   - close_epic
@@ -589,25 +360,16 @@ methods:
   - fail_unimplemented_klass!
   - user_upload?
   - job_artifact?
-  ee/app/services/govern/policy_engine/impact/result.rb:
-  - compliant_count
-  ee/app/services/govern/policy_engine/impact/scope_support.rb:
-  - self.unsupported_reason
   ee/app/services/integrations/jira_integration/verify_commit_service.rb:
   - extract_issue_keys
   - verify_user_is_assignee
   - verify_issue_status
-  ee/app/services/llm/chat_service.rb:
-  - agent_not_found_message
-  - insufficient_agent_permission_message
   ee/app/services/merge_requests/approval_rules_sync_coordinator.rb:
   - sync_code_owners!
   - start_code_owner_sync!
   - start_reset_approvals!
   - finish_reset_approvals!
   - schedule_reset_approvals!
-  ee/app/services/security/analyzers_status/diff_service.rb:
-  - extract_processed_types
   ee/app/services/status_page/trigger_publish_service.rb:
   - init?
 scopes:
@@ -630,15 +392,10 @@ scopes:
   - resource_access_token_bot
   app/models/concerns/issuable.rb:
   - without_label
-  - inc_notes_with_associations
   app/models/concerns/packages/debian/architecture.rb:
-  - with_distribution
-  app/models/concerns/packages/debian/component.rb:
   - with_distribution
   app/models/concerns/semantic_versionable.rb:
   - order_by_semantic_version_asc
-  app/models/concerns/shardable.rb:
-  - excluding_repository_storage
   app/models/container_repository.rb:
   - waiting_for_cleanup
   app/models/deploy_token.rb:
@@ -652,15 +409,8 @@ scopes:
   - security_managers
   app/models/merge_request.rb:
   - reorder_by_metric
-  app/models/ml/experiment.rb:
-  - exclude_experiments_for_models
   app/models/ml/model_version.rb:
   - order_by_model_id_id_desc
-  app/models/packages/composer/metadatum.rb:
-  - locked_for_update
-  app/models/packages/dependency_link.rb:
-  - with_dependency_type
-  - includes_dependency
   app/models/packages/package.rb:
   - including_dependency_links
   app/models/packages/package_file.rb:
@@ -673,7 +423,6 @@ scopes:
   - with_builds_enabled
   - pages_metadata_not_migrated
   app/models/user.rb:
-  - for_todos
   - with_provisioning_project
   app/models/user_detail.rb:
   - project_provisioned
@@ -704,18 +453,15 @@ scopes:
   - order_access_level_desc
   ee/app/models/ee/namespace.rb:
   - not_in_active_trial
-  - namespace_settings_with_experiment_duo_features_enabled
   ee/app/models/ee/project.rb:
   - with_wiki_enabled
   - with_active_prometheus_integration
-  - with_designs
   - compliance_framework_id_in
   - compliance_framework_id_not_in
   ee/app/models/ee/project_setting.rb:
   - with_duo_vulnerability_context_analysis_enabled
   ee/app/models/ee/vulnerability.rb:
   - with_findings_scanner_identifiers_and_notes
-  - with_cluster_ids
   - last_updated_before
   ee/app/models/ee/work_item.rb:
   - grouped_by_work_item
@@ -741,8 +487,6 @@ scopes:
   - including_approval_merge_request_rules
   ee/app/models/security/ascp/scan.rb:
   - incremental_scans
-  ee/app/models/security/finding.rb:
-  - by_scan
   ee/app/models/security/finding_enrichment.rb:
   - by_cve_enrichment_id
   ee/app/models/security/inventory_filter.rb:
@@ -753,12 +497,8 @@ scopes:
   - by_primary_identifiers
 
 partials:
-  app/views/admin/users/_user_listing_note.html.haml:
-  - admin/users/user_listing_note
   app/views/ci/group_variables/_variable_header.html.haml:
   - ci/group_variables/variable_header
-  app/views/ci/variables/_environment_scope.html.haml:
-  - ci/variables/environment_scope
   app/views/ci/variables/_variable_header.html.haml:
   - ci/variables/variable_header
   app/views/dashboard/_sidebar.html.haml:
@@ -767,8 +507,6 @@ partials:
   - events/events
   app/views/groups/_projects.html.haml:
   - groups/projects
-  app/views/groups/settings/_default_branch_protection.html.haml:
-  - groups/settings/default_branch_protection
   app/views/projects/_customize_workflow.html.haml:
   - projects/customize_workflow
   app/views/projects/merge_requests/dropdowns/_branch.html.haml:
@@ -801,8 +539,6 @@ partials:
   - shared/members/tab_pane/header
   app/views/shared/members/tab_pane/_title.html.haml:
   - shared/members/tab_pane/title
-  app/views/shared/packages/_no_packages.html.haml:
-  - shared/packages/no_packages
   app/views/shared/wikis/_sidebar_wiki_page.html.haml:
   - shared/wikis/sidebar_wiki_page
   app/views/shared/wikis/_wiki_content.html.haml:
@@ -811,27 +547,19 @@ partials:
   - admin/application_settings/project_creation_level
   ee/app/views/admin/monitoring/ee/_nav.html.haml:
   - admin/monitoring/ee/nav
-  ee/app/views/dashboard/todos/_llm_summary.html.haml:
-  - dashboard/todos/llm_summary
   ee/app/views/devise/shared/_minimal_footer.html.haml:
   - devise/shared/minimal_footer
   ee/app/views/import/github/_ci_cd_only.html.haml:
   - import/github/ci_cd_only
   ee/app/views/projects/_new_ci_cd_banner_external_repo.html.haml:
   - projects/new_ci_cd_banner_external_repo
-  ee/app/views/projects/buttons/_kerberos_clone_field.html.haml:
-  - projects/buttons/kerberos_clone_field
   ee/app/views/projects/merge_requests/widget/open/_geo.html.haml:
   - projects/merge_requests/widget/open/geo
   ee/app/views/projects/pipelines/_pipeline_stats_text.html.haml:
   - projects/pipelines/pipeline_stats_text
   ee/app/views/projects/protected_environments/_environments_dropdown.html.haml:
   - projects/protected_environments/environments_dropdown
-  ee/app/views/protected_branches/ee/_dropdown.html.haml:
-  - protected_branches/ee/dropdown
   ee/app/views/shared/_flash_messages.html.haml:
   - shared/flash_messages
   ee/app/views/shared/empty_states/_geo_replication.html.haml:
   - shared/empty_states/geo_replication
-  ee/app/views/shared/promotions/_promote_epics.html.haml:
-  - shared/promotions/promote_epics

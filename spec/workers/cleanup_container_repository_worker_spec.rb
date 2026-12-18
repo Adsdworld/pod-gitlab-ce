@@ -7,7 +7,7 @@ RSpec.describe CleanupContainerRepositoryWorker, :clean_gitlab_redis_shared_stat
   let(:project) { repository.project }
   let(:user) { project.first_owner }
 
-  subject { described_class.new }
+  subject(:worker) { described_class.new }
 
   describe '#perform' do
     let(:service) { instance_double(Projects::ContainerRepository::CleanupTagsService) }
@@ -21,18 +21,18 @@ RSpec.describe CleanupContainerRepositoryWorker, :clean_gitlab_redis_shared_stat
           .and_return(service)
         expect(service).to receive(:execute)
 
-        subject.perform(user.id, repository.id, params)
+        worker.perform(user.id, repository.id, params)
       end
 
       it 'does not raise error when user could not be found' do
         expect do
-          subject.perform(-1, repository.id, params)
+          worker.perform(-1, repository.id, params)
         end.not_to raise_error
       end
 
       it 'does not raise error when repository could not be found' do
         expect do
-          subject.perform(user.id, -1, params)
+          worker.perform(user.id, -1, params)
         end.not_to raise_error
       end
     end

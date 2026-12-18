@@ -128,6 +128,24 @@ RSpec.describe Gitlab::Ci::Config::Entry::Policy, feature_category: :continuous_
       end
     end
 
+    context 'when specifying variables expressions that are not strings' do
+      let(:config) { { variables: [{ if: '$CI_PIPELINE_SOURCE == "trigger"' }] } }
+
+      it 'reports an error about invalid format' do
+        expect(entry).not_to be_valid
+        expect(entry.errors).to include(/should be an array of strings/)
+      end
+    end
+
+    context 'when specifying a variables expression that is a symbol' do
+      let(:config) { { variables: [:'$VARIABLE == "value"'] } }
+
+      it 'reports an error about invalid statement' do
+        expect(entry).not_to be_valid
+        expect(entry.errors).to include(/invalid expression syntax/)
+      end
+    end
+
     context 'when specifying invalid variables expressions statement' do
       let(:config) { { variables: ['$MY_VAR =='] } }
 
@@ -169,7 +187,7 @@ RSpec.describe Gitlab::Ci::Config::Entry::Policy, feature_category: :continuous_
       end
     end
 
-    context 'when changes policy is invalid' do
+    context 'when changes policy contains non-string items' do
       let(:config) { { changes: [1, 2] } }
 
       it 'returns errors' do

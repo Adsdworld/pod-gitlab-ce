@@ -54,7 +54,7 @@ end
 RSpec.shared_examples 'does not show New Snippet button' do
   specify do
     expect(page).to have_link(text: "$#{snippet.id}")
-    expect(page).not_to have_link('New snippet')
+    expect(page).to have_no_link('New snippet')
   end
 end
 
@@ -63,7 +63,7 @@ RSpec.shared_examples 'does show New Snippet button' do
     find_by_testid('snippets-more-actions-dropdown-toggle').click
 
     expect(page).to have_link(text: "$#{snippet.id}")
-    expect(page).to have_selector('[data-testid="snippets-more-actions-dropdown"]')
+    expect(page).to have_testid('snippets-more-actions-dropdown')
     expect(page).to have_link('New snippet')
   end
 end
@@ -75,10 +75,10 @@ RSpec.shared_examples 'show and render proper snippet blob' do
     it 'displays the blob' do
       aggregate_failures do
         # shows highlighted Ruby code
-        expect(page).to have_content("require 'fileutils'")
+        expect(page).to have_text("require 'fileutils'")
 
         # does not show viewer switcher buttons
-        expect(page).not_to have_selector('.js-blob-viewer-switcher button')
+        expect(page).to have_no_css('.js-blob-viewer-switcher button')
 
         # shows an enabled copy button
         expect(page).to have_button('Copy file contents', disabled: false)
@@ -99,13 +99,13 @@ RSpec.shared_examples 'show and render proper snippet blob' do
       it 'displays the blob using the rich viewer' do
         aggregate_failures do
           # hides the simple viewer
-          expect(page).to have_selector('.blob-viewer[data-type="rich"]')
+          expect(page).to have_css('.blob-viewer[data-type="rich"]')
 
           # shows rendered Markdown
           expect(page).to have_link("PEP-8")
 
           # shows a viewer switcher
-          expect(page).to have_selector('.js-blob-viewer-switcher')
+          expect(page).to have_css('.js-blob-viewer-switcher')
 
           # shows a disabled copy button
           expect(page).to have_button('Copy file contents', disabled: true)
@@ -128,10 +128,10 @@ RSpec.shared_examples 'show and render proper snippet blob' do
         it 'displays the blob using the simple viewer' do
           aggregate_failures do
             # hides the rich viewer
-            expect(page).to have_selector('.blob-viewer[data-type="simple"]')
+            expect(page).to have_css('.blob-viewer[data-type="simple"]')
 
             # shows highlighted Markdown code
-            expect(page).to have_content("[PEP-8](http://www.python.org/dev/peps/pep-0008/)")
+            expect(page).to have_text("[PEP-8](http://www.python.org/dev/peps/pep-0008/)")
 
             # shows an enabled copy button
             expect(page).to have_button('Copy file contents', disabled: false)
@@ -148,7 +148,7 @@ RSpec.shared_examples 'show and render proper snippet blob' do
           it 'displays the blob using the rich viewer' do
             aggregate_failures do
               # hides the simple viewer
-              expect(page).to have_selector('.blob-viewer[data-type="rich"]')
+              expect(page).to have_css('.blob-viewer[data-type="rich"]')
 
               # Used to show an enabled copy button since the code has already been fetched
               # Will be resolved in https://gitlab.com/gitlab-org/gitlab/-/issues/262389
@@ -166,13 +166,13 @@ RSpec.shared_examples 'show and render proper snippet blob' do
       it 'displays the blob using the simple viewer' do
         aggregate_failures do
           # hides the rich viewer
-          expect(page).to have_selector('.blob-viewer[data-type="simple"]')
+          expect(page).to have_css('.blob-viewer[data-type="simple"]')
 
           # highlights the line in question
-          expect(page).to have_selector('#LC1.hll')
+          expect(page).to have_css('#LC1.hll')
 
           # shows highlighted Markdown code
-          expect(page).to have_content("[PEP-8](http://www.python.org/dev/peps/pep-0008/)")
+          expect(page).to have_text("[PEP-8](http://www.python.org/dev/peps/pep-0008/)")
 
           # shows an enabled copy button
           expect(page).to have_button('Copy file contents', disabled: false)
@@ -219,10 +219,10 @@ RSpec.shared_examples 'personal snippet with references' do
         subject
 
         page.within(container) do
-          expect(page).not_to have_link(mr_reference)
-          expect(page).not_to have_link(issue_reference)
-          expect(page).not_to have_link(snippet_reference)
-          expect(page).not_to have_link(commit_reference)
+          expect(page).to have_no_link(mr_reference)
+          expect(page).to have_no_link(issue_reference)
+          expect(page).to have_no_link(snippet_reference)
+          expect(page).to have_no_link(commit_reference)
         end
       end
     end

@@ -34,6 +34,18 @@ RSpec.describe PropagateIntegrationWorker, feature_category: :integrations do
       it_behaves_like 'propagated integration'
     end
 
+    context 'with integration that is not propagatable' do
+      let(:integration) { create(:pushover_integration, :group) }
+
+      before do
+        allow_next_found_instance_of(Integrations::Pushover) do |found|
+          allow(found).to receive(:propagatable?).and_return(false)
+        end
+      end
+
+      it_behaves_like 'not-propagated integration'
+    end
+
     context 'with integration on project level' do
       let(:integration) { create(:pushover_integration) }
 

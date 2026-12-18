@@ -139,9 +139,6 @@ export default {
       return option.key ? option.key : option.id;
     },
   },
-  i18n: {
-    noMatchingResults: __('No matching results'),
-  },
 };
 </script>
 
@@ -205,7 +202,7 @@ export default {
           </gl-dropdown-item>
           <slot v-bind="{ isSelected }" name="grouped-options"></slot>
           <gl-dropdown-item v-if="noOptionsFound" class="!gl-pl-6">
-            {{ $options.i18n.noMatchingResults }}
+            {{ __('No matching results') }}
           </gl-dropdown-item>
           <gl-dropdown-item v-if="noOptions">
             {{ noOptionsText }}

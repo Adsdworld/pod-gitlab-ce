@@ -28,6 +28,21 @@ RSpec.describe Achievements::UpdateUserAchievementPrioritiesService, feature_cat
       end
     end
 
+    context 'when a group maintainer passes another user\'s achievement IDs' do
+      let_it_be(:maintainer) { create(:user) }
+      let(:current_user) { maintainer }
+      let(:user_achievements) { [user_achievement1] }
+
+      before_all do
+        group.add_maintainer(maintainer)
+      end
+
+      it 'returns an error because the maintainer is not the recipient', :aggregate_failures do
+        expect(response).to be_error
+        expect(response.message).to match_array(["You can't update at least one of the given user achievements."])
+      end
+    end
+
     context 'when user has permission' do
       let_it_be_with_reload(:current_user) { achievement_owner }
 

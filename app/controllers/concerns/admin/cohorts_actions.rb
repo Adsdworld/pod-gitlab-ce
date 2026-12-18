@@ -20,8 +20,6 @@ module Admin
       CohortsSerializer.new.represent(cohorts_results)
     end
 
-    # The instance admin area aggregates all users, so cohorts are not scoped to
-    # an organization. Overridden in the organization admin area.
     def cohorts_organization
       nil
     end

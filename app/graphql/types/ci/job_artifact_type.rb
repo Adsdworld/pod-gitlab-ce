@@ -38,5 +38,6 @@ module Types
         )
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

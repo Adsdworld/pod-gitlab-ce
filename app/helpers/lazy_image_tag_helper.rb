@@ -27,7 +27,7 @@ module LazyImageTagHelper
       source = placeholder_image
     end
 
-    super(source, options)
+    super
   end
 
   module_function :placeholder_image

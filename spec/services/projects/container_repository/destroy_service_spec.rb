@@ -7,7 +7,7 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
   let_it_be(:project) { create(:project, :private) }
   let_it_be(:params) { {} }
 
-  subject { described_class.new(project, user, params) }
+  subject(:service) { described_class.new(project, user, params) }
 
   before do
     stub_container_registry_config(enabled: true)
@@ -15,7 +15,7 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
 
   shared_examples 'returning an error status with message' do |error_message|
     it 'returns an error status' do
-      response = subject.execute(repository)
+      response = service.execute(repository)
 
       expect(response).to include(status: :error, message: error_message)
     end
@@ -30,17 +30,19 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
 
     it 'deletes the repository' do
       expect_cleanup_tags_service_with(container_repository: repository, return_status: :success)
-      expect { subject.execute(repository) }.to change { ContainerRepository.count }.by(-1)
+      expect { service.execute(repository) }.to change { ContainerRepository.count }.by(-1)
     end
 
     it 'sends disable_timeout = true as part of the params as default' do
       expect_cleanup_tags_service_with(container_repository: repository, return_status: :success, disable_timeout: true)
-      expect { subject.execute(repository) }.to change { ContainerRepository.count }.by(-1)
+      expect { service.execute(repository) }.to change { ContainerRepository.count }.by(-1)
     end
 
     it 'sends disable_timeout = false as part of the params if it is set to false' do
-      expect_cleanup_tags_service_with(container_repository: repository, return_status: :success, disable_timeout: false)
-      expect { subject.execute(repository, disable_timeout: false) }.to change { ContainerRepository.count }.by(-1)
+      expect_cleanup_tags_service_with(
+        container_repository: repository, return_status: :success, disable_timeout: false
+      )
+      expect { service.execute(repository, disable_timeout: false) }.to change { ContainerRepository.count }.by(-1)
     end
 
     context 'when deleting the tags fails' do
@@ -50,16 +52,19 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
       end
 
       it 'sets status as deleted_failed' do
-        subject.execute(repository)
+        service.execute(repository)
 
         expect(repository).to be_delete_failed
       end
 
       it 'logs the error' do
-        subject.execute(repository)
+        service.execute(repository)
 
         expect(Gitlab::AppLogger).to have_received(:error)
-        .with("Container repository with ID: #{repository.id} and path: #{repository.path} failed with message: error in deleting tags")
+        .with(
+          "Container repository with ID: #{repository.id} and path: #{repository.path} " \
+            "failed with message: error in deleting tags"
+        )
       end
 
       it_behaves_like 'returning an error status with message', 'Deletion failed for container repository'
@@ -74,16 +79,19 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
       end
 
       it 'sets status as deleted_failed' do
-        subject.execute(repository)
+        service.execute(repository)
 
         expect(repository).to be_delete_failed
       end
 
       it 'logs the error' do
-        subject.execute(repository)
+        service.execute(repository)
 
         expect(Gitlab::AppLogger).to have_received(:error)
-        .with("Container repository with ID: #{repository.id} and path: #{repository.path} failed with message: Error 1. Error 2")
+        .with(
+          "Container repository with ID: #{repository.id} and path: #{repository.path} " \
+            "failed with message: Error 1. Error 2"
+        )
       end
 
       it_behaves_like 'returning an error status with message', 'Deletion failed for container repository'
@@ -102,7 +110,7 @@ RSpec.describe Projects::ContainerRepository::DestroyService, feature_category: 
     let_it_be(:repository) { create(:container_repository, :root, project: project) }
 
     it 'does not delete a repository' do
-      expect { subject.execute(repository) }.not_to change { ContainerRepository.count }
+      expect { service.execute(repository) }.not_to change { ContainerRepository.count }
     end
 
     it_behaves_like 'returning an error status with message', 'Unauthorized access'

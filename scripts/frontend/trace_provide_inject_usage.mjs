@@ -58,7 +58,7 @@
  *     LIKELY-REMOVABLE (see `sharesDirectoryLineage`).
  *
  *   `ee_else_ce`/`jh_else_ce`/`any_else_ce` aliases resolve to exactly one target
- *   per webpack config, but GitLab ships CE and EE builds from the same source —
+ *   per build, but GitLab ships CE and EE builds from the same source —
  *   a module only reachable through the *other* edition's resolution is still
  *   live code. The reachability Breadth-First Search is therefore run once per
  *   available edition (CE always, EE when this checkout has one) and the
@@ -105,7 +105,7 @@ const VENDOR_INJECT_ROOTS = ['node_modules/@gitlab/duo-ui/src'].filter((dir) =>
 const INJECTOR_SEARCH_DIRS = [...SEARCH_DIRS, ...VENDOR_INJECT_ROOTS];
 
 /**
- * `config/webpack.config.js` uses `NormalModuleReplacementPlugin` (not `resolve.alias`) to
+ * `config/rspack.config.mjs` uses `NormalModuleReplacementPlugin` (not `resolve.alias`) to
  * collapse `ee_component/*.vue`, `jh_component/*.vue`, and `jh_else_ee/*.vue` imports to a
  * no-op stub whenever the corresponding edition isn't part of the build. dependency-cruiser
  * only sees `resolve` (via `extractWebpackResolveConfig`), not webpack plugins, so without
@@ -381,13 +381,12 @@ function findInjectorModules(key) {
  */
 let resolveOptionsPromise;
 /**
- * Lazily load (and memoise) the webpack resolve config dependency-cruiser needs,
+ * Lazily load (and memoise) the rspack resolve config dependency-cruiser needs,
  * for whichever edition this checkout is (CE if there's no `ee/`, EE otherwise).
  * @returns {Promise<object>}
  */
 function getResolveOptions() {
-  // Loading the webpack config is slow; do it once even when iterating many files.
-  resolveOptionsPromise ||= extractWebpackResolveConfig('./config/webpack.config.js');
+  resolveOptionsPromise ||= extractWebpackResolveConfig('./config/rspack/resolve.js');
   return resolveOptionsPromise;
 }
 
@@ -395,7 +394,7 @@ let ceResolveOptionsPromise;
 const CE_RESOLVE_CONFIG_MARKER = '<<<CE_RESOLVE_CONFIG>>>';
 
 /**
- * Lazily load (and memoise) the webpack resolve config with `ee_else_ce`/`any_else_ce`
+ * Lazily load (and memoise) the rspack resolve config with `ee_else_ce`/`any_else_ce`
  * forced to their CE targets, regardless of which edition this checkout is.
  *
  * `config/helpers/aliases.js` bakes `IS_EE` into `require.cache`d modules the moment
@@ -411,9 +410,8 @@ function getCeResolveOptions() {
     fs.writeFileSync(
       helperPath,
       "import extractWebpackResolveConfig from 'dependency-cruiser/config-utl/extract-webpack-resolve-config';\n" +
-        "const options = await extractWebpackResolveConfig('./config/webpack.config.js');\n" +
-        // Loading the webpack config prints its own banner lines to stdout (Vue
-        // version, incremental-compiler status); a marker lets us pull the JSON
+        "const options = await extractWebpackResolveConfig('./config/rspack/resolve.js');\n" +
+        // The config helpers can log to stdout; a marker lets us pull the JSON
         // back out regardless of whatever else lands on stdout around it.
         `process.stdout.write('${CE_RESOLVE_CONFIG_MARKER}' + JSON.stringify(options));\n`,
     );

@@ -25,7 +25,9 @@ module Gitlab
         Gitlab::Database::EachDatabase.each_connection do |connection, connection_name|
           next if database && database.to_s != connection_name.to_s
 
-          Gitlab::Database::SharedModel.logger = Logger.new($stdout) if Gitlab::Utils.to_boolean(ENV['LOG_QUERIES_TO_CONSOLE'], default: false)
+          if Gitlab::Utils.to_boolean(ENV['LOG_QUERIES_TO_CONSOLE'], default: false)
+            Gitlab::Database::SharedModel.logger = Logger.new($stdout)
+          end
 
           if Feature.disabled?(:disallow_database_ddl_feature_flags, type: :ops) && Feature.enabled?(:database_async_index_creation, type: :ops)
             # Hack: Before we do actual reindexing work, create async indexes
@@ -125,7 +127,7 @@ module Gitlab
       end
 
       def self.update_reindexing_setting!(key, value)
-        application_settings = Gitlab::CurrentSettings.current_application_settings
+        application_settings = Gitlab::CurrentSettings.reload_current_application_settings
         current_settings = application_settings.database_reindexing || {}
         updated_settings = current_settings.merge(key => value)
         application_settings.update!(database_reindexing: updated_settings)

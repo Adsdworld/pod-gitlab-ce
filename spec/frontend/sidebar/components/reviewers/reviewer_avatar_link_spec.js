@@ -10,7 +10,7 @@ const TEST_ISSUABLE_TYPE = 'merge_request';
 describe('ReviewerAvatarLink component', () => {
   const mockUserData = {
     ...userDataMock(),
-    webUrl: `${TEST_HOST}/root`,
+    webPath: '/root',
   };
   let wrapper;
 
@@ -29,10 +29,10 @@ describe('ReviewerAvatarLink component', () => {
 
   const findUserLink = () => wrapper.findComponent(GlLink);
 
-  it('has the root url present in the assigneeUrl method', () => {
+  it('links to the reviewer `webPath`', () => {
     createComponent();
 
-    expect(wrapper.attributes().href).toEqual(mockUserData.web_url);
+    expect(findUserLink().attributes('href')).toBe('/root');
   });
 
   it('renders reviewer avatar', () => {

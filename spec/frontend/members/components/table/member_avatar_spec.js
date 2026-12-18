@@ -18,18 +18,22 @@ describe('MemberAvatar', () => {
     });
   };
 
-  it.each`
+  describe.each`
     memberType                         | member           | expectedComponent | expectedComponentName
     ${MEMBERS_TAB_TYPES.user}          | ${memberMock}    | ${UserAvatar}     | ${'UserAvatar'}
     ${MEMBERS_TAB_TYPES.group}         | ${group}         | ${GroupAvatar}    | ${'GroupAvatar'}
     ${MEMBERS_TAB_TYPES.invite}        | ${invite}        | ${InviteAvatar}   | ${'InviteAvatar'}
     ${MEMBERS_TAB_TYPES.accessRequest} | ${accessRequest} | ${UserAvatar}     | ${'UserAvatar'}
   `(
-    'renders $expectedComponentName when `memberType` is $memberType',
-    ({ memberType, member, expectedComponent }) => {
-      createComponent({ memberType, member });
+    'when `memberType` is $memberType',
+    ({ memberType, member, expectedComponent, expectedComponentName }) => {
+      beforeEach(() => {
+        createComponent({ memberType, member });
+      });
 
-      expect(wrapper.findComponent(expectedComponent).exists()).toBe(true);
+      it(`renders ${expectedComponentName}`, () => {
+        expect(wrapper.findComponent(expectedComponent).exists()).toBe(true);
+      });
     },
   );
 });

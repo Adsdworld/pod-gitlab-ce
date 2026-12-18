@@ -26,6 +26,6 @@ export default {
 
 <template>
   <component :is="component" :href="href" v-bind="$attrs" v-on="glListeners()">
-    <template v-if="glSlots().default" #default><slot></slot></template>
+    <template v-if="glSlots().default" #default><slot /></template>
   </component>
 </template>

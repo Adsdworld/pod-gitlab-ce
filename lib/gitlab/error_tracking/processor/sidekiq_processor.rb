@@ -53,9 +53,7 @@ module Gitlab
 
             return event unless job_holder
 
-            if job_holder['args']
-              job_holder['args'] = filter_arguments(job_holder['args'], job_holder['class']).to_a
-            end
+            job_holder['args'] = filter_arguments(job_holder['args'], job_holder['class']).to_a if job_holder['args']
 
             event.extra[:sidekiq] = sidekiq
 

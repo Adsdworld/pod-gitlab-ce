@@ -51,7 +51,7 @@ describe('Batch comments draft preview item component', () => {
     };
 
     wrapper = mountExtended(PreviewItem, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { draft },
       stubs: { NoteForm: NoteFormStub },
       attachTo: document.body,

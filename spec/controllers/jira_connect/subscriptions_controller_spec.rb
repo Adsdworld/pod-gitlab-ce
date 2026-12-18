@@ -57,14 +57,16 @@ RSpec.describe JiraConnect::SubscriptionsController, :with_current_organization,
           expect(json_response).to include('groups_path' => api_v4_groups_path(params: { min_access_level: Gitlab::Access::MAINTAINER, skip_groups: subscription.namespace_id.to_s }))
           expect(json_response).to include(
             'subscriptions' => [
-              'group' => {
-                'name' => subscription.namespace.name,
-                'avatar_url' => subscription.namespace.avatar_url,
-                'full_name' => subscription.namespace.full_name,
-                'description' => subscription.namespace.description
-              },
-              'created_at' => subscription.created_at.iso8601(3),
-              'unlink_path' => jira_connect_subscription_path(subscription)
+              {
+                'group' => {
+                  'name' => subscription.namespace.name,
+                  'avatar_url' => subscription.namespace.avatar_url,
+                  'full_name' => subscription.namespace.full_name,
+                  'description' => subscription.namespace.description
+                },
+                'created_at' => subscription.created_at.iso8601(3),
+                'unlink_path' => jira_connect_subscription_path(subscription)
+              }
             ]
           )
           expect(json_response).to include('subscriptions_path' => jira_connect_subscriptions_path)

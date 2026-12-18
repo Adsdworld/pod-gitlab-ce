@@ -1,3 +1,3 @@
-import { mountLegacyToggleButton } from '~/wikis/mount_legacy_toggle';
+import { mountWikiHistory } from '~/wikis/mount_history';
 
-mountLegacyToggleButton();
+mountWikiHistory();

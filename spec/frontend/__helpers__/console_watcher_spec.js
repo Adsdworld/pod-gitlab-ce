@@ -119,7 +119,7 @@ describe('__helpers__/console_watcher', () => {
     describe('with useConsoleWatcherThrowsImmediately', () => {
       useConsoleWatcherThrowsImmediately();
 
-      it('throws when non ignored message', () => {
+      it('throws for a message that is not ignored', () => {
         expect(callConsoleMethods).toThrow();
       });
     });
@@ -160,7 +160,7 @@ describe('__helpers__/console_watcher', () => {
       expect(() => testConsole.error(TEST_IGNORED_MESSAGE)).not.toThrow();
     });
 
-    it('throws when call is not ignored', () => {
+    it('throws for a call that is not ignored', () => {
       expect(() => testConsole.error('BLOW UP!')).toThrowErrorMatchingInlineSnapshot(`
 "Unexpected calls to console (1) with:
 	

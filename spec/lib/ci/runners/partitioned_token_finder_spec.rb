@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Ci::Runners::PartitionedTokenFinder, feature_category: :continuous_integration do
+  using RSpec::Parameterized::TableSyntax
+
   describe '#execute' do
     let_it_be(:group) { create(:group) }
     let_it_be(:runner) { create(:ci_runner, :group, groups: [group]) }
@@ -99,6 +101,44 @@ RSpec.describe Ci::Runners::PartitionedTokenFinder, feature_category: :continuou
         end
 
         expect(recorder.count).to eq(0)
+      end
+    end
+
+    context 'when the personal access token prefix is a prefix of the runner token' do
+      let(:runner) { create(:ci_runner, :group, groups: [group], registration_type: :authenticated_user) }
+      let(:token) { runner.token }
+
+      before do
+        stub_application_setting(instance_token_prefix: 'ACME', personal_access_token_prefix: 'ACME')
+      end
+
+      it 'finds the runner' do
+        expect(token).to start_with('ACME-glrt-')
+        expect(finder.execute).to eq(runner)
+      end
+    end
+
+    context 'when the token is a personal access token with a prefix that overlaps the runner token prefix' do
+      where(:personal_access_token_prefix, :instance_token_prefix, :token) do
+        'gl'   | ''     | 'glabc123'
+        'ACME' | 'ACME' | 'ACMEabc123'
+      end
+
+      with_them do
+        before do
+          stub_application_setting(
+            personal_access_token_prefix: personal_access_token_prefix,
+            instance_token_prefix: instance_token_prefix
+          )
+        end
+
+        it 'returns nil without querying the database' do
+          recorder = ActiveRecord::QueryRecorder.new do
+            expect(finder.execute).to be_nil
+          end
+
+          expect(recorder.count).to eq(0)
+        end
       end
     end
 

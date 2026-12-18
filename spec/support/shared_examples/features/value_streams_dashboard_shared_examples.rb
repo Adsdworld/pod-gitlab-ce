@@ -76,10 +76,6 @@ RSpec.shared_examples 'renders metrics comparison tables' do
     expect(row).to have_content table_row_calculated_change
   end
 
-  before do
-    wait_for_all_requests
-  end
-
   it 'renders the Lifecycle metrics table' do
     expect(lifecycle_metrics_table).to be_visible
     expect(lifecycle_metrics_table).to have_content format(_("Lifecycle metrics for the %{title}"), title: panel_title)
@@ -143,7 +139,7 @@ RSpec.shared_examples 'VSD renders as an analytics dashboard' do
   it 'renders VSD page correctly' do
     expect(find_by_testid('analytics-dashboard')).to be_visible
     expect(page).not_to have_selector(dashboard_list_item_testid)
-    expect(page).to have_content _('Value Streams Dashboard')
+    expect(page).to have_content _('Value stream dashboard')
 
     expect(vsd_background_aggregation_disabled_alert).to be_visible
 
@@ -162,10 +158,13 @@ RSpec.shared_examples 'renders contributor count' do
 end
 
 RSpec.shared_examples 'does not render contributor count' do
-  let(:contributor_count_testid) { "[data-testid='ai-impact-metric-contributor-count']" }
-
   it 'does not render the contributor count metric' do
-    expect(page).not_to have_selector contributor_count_testid
+    # The contributor count row is skipped when ClickHouse is disabled. Wait for a
+    # Lifecycle table row that must exist, so the absence check below is meaningful;
+    # the table panel wrapper can exist before its rows mount.
+    expect(page).to have_css("[data-testid='ai-impact-metric-lead-time']")
+
+    expect(page).to have_no_testid('ai-impact-metric-contributor-count')
   end
 end
 
@@ -175,7 +174,7 @@ RSpec.shared_examples 'has value streams dashboard link' do
 
     vsd_dashboard = dashboard_items[0]
 
-    expect(vsd_dashboard).to have_content _('Value Streams Dashboard')
+    expect(vsd_dashboard).to have_content _('Value stream dashboard')
     expect(vsd_dashboard).to have_selector dashboard_by_gitlab_testid
   end
 end

@@ -8,22 +8,18 @@ function blockquote(state, node) {
   const { multiline } = node.attrs;
 
   if (multiline) {
-    const placeholderQuotes = placeholder(state);
-    const bufferedContent = buffer(
-      state,
-      () => {
-        state.write(placeholderQuotes.value);
-        state.ensureNewLine();
-        state.renderContent(node);
-        state.ensureNewLine();
-        state.write(placeholderQuotes.value);
-        state.closeBlock(node);
-      },
-      false,
-    );
+    const quotes = placeholder();
+    const bufferedContent = buffer(state, () => {
+      state.write(quotes);
+      state.ensureNewLine();
+      state.renderContent(node);
+      state.ensureNewLine();
+      state.write(quotes);
+      state.closeBlock(node);
+    });
     const numQuotes = Math.max(2, bufferedContent.match(/>>>+/g)?.[0]?.length || 0) + 1;
 
-    placeholderQuotes.replaceWith('>'.repeat(numQuotes));
+    state.append(bufferedContent.replaceAll(quotes, '>'.repeat(numQuotes)));
   } else {
     state.wrapBlock('> ', null, node, () => state.renderContent(node));
   }

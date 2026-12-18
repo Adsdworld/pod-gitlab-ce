@@ -172,7 +172,7 @@ describe('WebhookFormApp', () => {
     const findSecretTokenFormGroup = () =>
       wrapper
         .findAllComponents(GlFormGroup)
-        .filter((c) => c.attributes('label-for') === 'webhook-secret-token')
+        .filter((c) => c.props('labelFor') === 'webhook-secret-token')
         .at(0);
     const findSecretTokenAlert = () => wrapper.findByTestId('secret-token-not-recommended-alert');
 

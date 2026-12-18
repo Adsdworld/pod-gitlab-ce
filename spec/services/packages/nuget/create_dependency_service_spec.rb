@@ -3,10 +3,12 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Nuget::CreateDependencyService, feature_category: :package_registry do
-  let_it_be_with_reload(:package) { create(:nuget_package) }
+  let_it_be_with_reload(:package) { create(:nuget_package, without_package_files: true) }
 
   describe '#execute' do
-    RSpec.shared_examples 'creating dependencies, links and nuget metadata for' do |expected_dependency_names, dependency_count, dependency_link_count|
+    RSpec.shared_examples 'creating dependencies, links and nuget metadata for' do |
+      expected_dependency_names, dependency_count, dependency_link_count
+    |
       let(:dependencies_with_metadata) { dependencies.select { |dep| dep[:target_framework].present? } }
 
       it 'creates dependencies, links and nuget metadata' do
@@ -21,8 +23,8 @@ RSpec.describe Packages::Nuget::CreateDependencyService, feature_category: :pack
           name = dependency[:name]
           version_pattern = service.send(:version_or_empty_string, dependency[:version])
           metadatum = package.dependency_links.joins(:dependency)
-                                              .find_by(packages_dependencies: { name: name, version_pattern: version_pattern })
-                                              .nuget_metadatum
+                             .find_by(packages_dependencies: { name: name, version_pattern: version_pattern })
+                             .nuget_metadatum
           expect(metadatum.target_framework).to eq dependency[:target_framework]
         end
       end
@@ -40,21 +42,26 @@ RSpec.describe Packages::Nuget::CreateDependencyService, feature_category: :pack
     let(:dependency_names) { package.dependency_links.flat_map(&:dependency).map(&:name) }
     let(:service) { described_class.new(package, dependencies) }
 
-    subject { service.execute }
+    subject(:create_dependencies) { service.execute }
 
-    it_behaves_like 'creating dependencies, links and nuget metadata for', %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
+    it_behaves_like 'creating dependencies, links and nuget metadata for',
+      %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
 
     context 'with existing dependencies' do
       context 'in the same project' do
-        let_it_be(:exisiting_dependency) { create(:packages_dependency, name: 'Moqi', version_pattern: '2.5.6', project: package.project) }
+        let_it_be(:exisiting_dependency) do
+          create(:packages_dependency, name: 'Moqi', version_pattern: '2.5.6', project: package.project)
+        end
 
-        it_behaves_like 'creating dependencies, links and nuget metadata for', %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 3, 4
+        it_behaves_like 'creating dependencies, links and nuget metadata for',
+          %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 3, 4
       end
 
       context 'in the different project' do
         let_it_be(:exisiting_dependency) { create(:packages_dependency, name: 'Moqi', version_pattern: '2.5.6') }
 
-        it_behaves_like 'creating dependencies, links and nuget metadata for', %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
+        it_behaves_like 'creating dependencies, links and nuget metadata for',
+          %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
       end
     end
 
@@ -68,7 +75,8 @@ RSpec.describe Packages::Nuget::CreateDependencyService, feature_category: :pack
         ]
       end
 
-      it_behaves_like 'creating dependencies, links and nuget metadata for', %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
+      it_behaves_like 'creating dependencies, links and nuget metadata for',
+        %w[Castle.Core Moqi Newtonsoft.Json Test.Dependency], 4, 4
     end
 
     context 'with empty dependencies' do
@@ -78,7 +86,7 @@ RSpec.describe Packages::Nuget::CreateDependencyService, feature_category: :pack
         expect(service).not_to receive(:create_dependency_links)
         expect(service).not_to receive(:create_dependency_link_metadata)
 
-        subject
+        create_dependencies
       end
     end
   end

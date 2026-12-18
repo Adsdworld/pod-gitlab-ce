@@ -103,6 +103,14 @@ RSpec.describe Authn::IamService::JwtValidationService, feature_category: :syste
       include_examples 'token validation error', message: 'Invalid token audience'
     end
 
+    context 'when the token names no audience, as the access token of a federated sign-in does' do
+      let(:token_string) do
+        create_iam_jwt(user: user, issuer: iam_issuer, private_key: private_key, kid: kid, aud: [])
+      end
+
+      include_examples 'token validation error', message: 'Invalid token audience'
+    end
+
     context 'when signature verification fails' do
       let(:wrong_key) { OpenSSL::PKey::RSA.new(2048) }
       let(:token_string) do

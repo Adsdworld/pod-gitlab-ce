@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Usage::Metrics::Instrumentations::CountProjectsWithMonitorEnabledMetric,
-  feature_category: :observability do
+  feature_category: :incident_management do
   # `freeze: false` is required here: this `let_it_be` subject is mutated
   # in-memory across examples in a way that survives both
   # `let_it_be_with_reload` and `let_it_be_with_refind` (e.g. a memoized

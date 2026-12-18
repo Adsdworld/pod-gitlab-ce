@@ -36,14 +36,18 @@ describe('Pin Component', () => {
     expect(findDropdownItem().props('item').text).toBe('Prevent auto-stopping');
   });
 
-  it('should emit onPinClick when clicked', () => {
-    jest.spyOn(mockApollo.defaultClient, 'mutate');
+  describe('when clicked', () => {
+    beforeEach(() => {
+      jest.spyOn(mockApollo.defaultClient, 'mutate');
 
-    findDropdownItem().vm.$emit('action');
+      findDropdownItem().vm.$emit('action');
+    });
 
-    expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
-      mutation: cancelAutoStopMutation,
-      variables: { autoStopUrl },
+    it('should emit onPinClick', () => {
+      expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
+        mutation: cancelAutoStopMutation,
+        variables: { autoStopUrl },
+      });
     });
   });
 });

@@ -56,17 +56,13 @@ module Banzai
 
         replace_html_attr_value(html_attr, path)
 
-        if html_attr.name == 'href'
-          html_attr.parent.set_attribute('data-link', 'true')
-        end
+        html_attr.parent.set_attribute('data-link', 'true') if html_attr.name == 'href'
 
         html_attr.parent.add_class('gfm')
       end
 
       def replace_html_attr_value(html_attr, path)
-        if path != html_attr.value
-          preserve_original_link(html_attr, html_attr.parent)
-        end
+        preserve_original_link(html_attr, html_attr.parent) if path != html_attr.value
 
         html_attr.value = path
       end

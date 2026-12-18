@@ -28,9 +28,8 @@ module Gitlab
 
         response = gitaly_client_call(@repository.storage, :operation_service, :user_delete_tag, request, timeout: GitalyClient.long_timeout)
 
-        if pre_receive_error = response.pre_receive_error.presence
-          raise Gitlab::Git::PreReceiveError, pre_receive_error
-        end
+        pre_receive_error = response.pre_receive_error.presence
+        raise Gitlab::Git::PreReceiveError, pre_receive_error if pre_receive_error
       end
 
       def add_tag(tag_name, user, target, message)
@@ -60,9 +59,7 @@ module Gitlab
         when :reference_exists
           raise Gitlab::Git::Repository::TagExistsError
         else
-          if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
-            raise Gitlab::Git::Repository::InvalidRef, e
-          end
+          raise Gitlab::Git::Repository::InvalidRef, e if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
 
           raise
         end
@@ -78,9 +75,7 @@ module Gitlab
 
         params = { timeout: GitalyClient.long_timeout }
 
-        if skip_ci
-          params[:gitaly_context] = { 'skip-ci' => true }
-        end
+        params[:gitaly_context] = { 'skip-ci' => true } if skip_ci
 
         response = gitaly_client_call(@repository.storage, :operation_service,
           :user_create_branch, request, **params)
@@ -98,9 +93,7 @@ module Gitlab
           raise Gitlab::Git::PreReceiveError.new(custom_hook_error_message(detailed_error.custom_hook),
             fallback_message: CUSTOM_HOOK_FALLBACK_MESSAGE)
         else
-          if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
-            raise Gitlab::Git::Repository::InvalidRef, e
-          end
+          raise Gitlab::Git::Repository::InvalidRef, e if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
 
           raise
         end
@@ -118,9 +111,8 @@ module Gitlab
         response = gitaly_client_call(@repository.storage, :operation_service,
           :user_update_branch, request, timeout: GitalyClient.long_timeout)
 
-        if pre_receive_error = response.pre_receive_error.presence
-          raise Gitlab::Git::PreReceiveError, pre_receive_error
-        end
+        pre_receive_error = response.pre_receive_error.presence
+        raise Gitlab::Git::PreReceiveError, pre_receive_error if pre_receive_error
       end
 
       def user_delete_branch(branch_name, user, target_sha: nil)
@@ -272,9 +264,7 @@ module Gitlab
           # reference update fails. Match the previous behavior until call sites have been adapted.
           nil
         else
-          if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
-            raise Gitlab::Git::CommitError, e
-          end
+          raise Gitlab::Git::CommitError, e if e.code == GRPC::Core::StatusCodes::FAILED_PRECONDITION
 
           raise
         end

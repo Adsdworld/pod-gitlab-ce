@@ -5,8 +5,7 @@ require 'spec_helper'
 RSpec.describe '1_settings', feature_category: :settings do
   include_context 'when loading 1_settings initializer'
 
-  it 'settings do not change after reload',
-    quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/16813' do
+  it 'settings do not change after reload' do
     original_settings = Settings.to_h
 
     load_settings
@@ -53,6 +52,58 @@ RSpec.describe '1_settings', feature_category: :settings do
       end
 
       it { expect(Settings.gitlab.log_decompressed_response_bytesize).to eq(10) }
+    end
+  end
+
+  describe 'webpack dev server' do
+    subject(:dev_server) { Settings.webpack.dev_server.to_h }
+
+    before do
+      Settings.webpack['dev_server'] = nil
+    end
+
+    it 'is disabled on localhost:3808 by default' do
+      load_settings
+
+      expect(dev_server).to include('enabled' => false, 'host' => 'localhost', 'port' => 3808)
+    end
+
+    context 'when the FE_DEV_SERVER_* environment variables are set' do
+      before do
+        stub_env('FE_DEV_SERVER_ENABLED', 'true')
+        stub_env('FE_DEV_SERVER_HOST', '127.0.0.1')
+        stub_env('FE_DEV_SERVER_PORT', '3809')
+      end
+
+      it 'uses them' do
+        load_settings
+
+        expect(dev_server).to include('enabled' => true, 'host' => '127.0.0.1', 'port' => 3809)
+      end
+
+      it 'does not override values from gitlab.yml' do
+        Settings.webpack['dev_server'] = { 'enabled' => true, 'host' => 'gdk.test', 'port' => 3808 }
+
+        load_settings
+
+        expect(dev_server).to include('enabled' => true, 'host' => 'gdk.test', 'port' => 3808)
+      end
+
+      it 'keeps the dev server disabled when gitlab.yml disables it' do
+        Settings.webpack['dev_server'] = { 'enabled' => false }
+
+        load_settings
+
+        expect(dev_server).to include('enabled' => false)
+      end
+
+      it 'ignores them outside development and test' do
+        allow(Gitlab).to receive(:dev_or_test_env?).and_return(false)
+
+        load_settings
+
+        expect(dev_server).to include('enabled' => false, 'host' => 'localhost', 'port' => 3808)
+      end
     end
   end
 
@@ -244,7 +295,6 @@ RSpec.describe '1_settings', feature_category: :settings do
       :enabled          | true | false
       :certificate_file | '/test/observability-bff-client-cert.pem'    | nil
       :private_key_file | '/test/observability-bff-client-key.pem'     | nil
-      :listener_host    | 'bff.o11y.example.com'                       | nil
       :listener_port    | 8443                                         | nil
     end
 
@@ -390,6 +440,27 @@ RSpec.describe '1_settings', feature_category: :settings do
     end
   end
 
+  describe 'gitlab_shell.ssh_host_keys_dir' do
+    after do
+      Settings.gitlab_shell['ssh_host_keys_dir'] = nil
+      load_settings
+    end
+
+    it 'defaults to /etc/ssh/' do
+      Settings.gitlab_shell['ssh_host_keys_dir'] = nil
+      load_settings
+
+      expect(Settings.gitlab_shell.ssh_host_keys_dir).to eq('/etc/ssh/')
+    end
+
+    it 'uses the configured value' do
+      Settings.gitlab_shell['ssh_host_keys_dir'] = '/custom/host/keys'
+      load_settings
+
+      expect(Settings.gitlab_shell.ssh_host_keys_dir).to eq('/custom/host/keys')
+    end
+  end
+
   describe 'IAM Auth Service configuration' do
     context 'with default configuration' do
       before do
@@ -431,6 +502,51 @@ RSpec.describe '1_settings', feature_category: :settings do
     end
   end
 
+  describe 'policy_platform' do
+    context 'with default configuration' do
+      before do
+        stub_config(policy_platform: {})
+        load_settings
+      end
+
+      it { expect(Settings.policy_platform.enabled).to be(false) }
+      it { expect(Settings.policy_platform.address).to eq('localhost:8080') }
+      # Encrypted everywhere but development and test, where the service runs locally.
+      it { expect(Settings.policy_platform.secure).to be(false) }
+    end
+
+    context 'with custom configuration' do
+      before do
+        stub_config(policy_platform: { enabled: true, address: 'policy.example.com:443', secure: true })
+        load_settings
+      end
+
+      it { expect(Settings.policy_platform.enabled).to be(true) }
+      it { expect(Settings.policy_platform.address).to eq('policy.example.com:443') }
+      it { expect(Settings.policy_platform.secure).to be(true) }
+    end
+
+    context 'when outside development and test' do
+      before do
+        allow(Gitlab).to receive(:dev_or_test_env?).and_return(false)
+      end
+
+      it 'encrypts the connection by default' do
+        stub_config(policy_platform: {})
+        load_settings
+
+        expect(Settings.policy_platform.secure).to be(true)
+      end
+
+      it 'keeps an explicit opt-out' do
+        stub_config(policy_platform: { secure: false })
+        load_settings
+
+        expect(Settings.policy_platform.secure).to be(false)
+      end
+    end
+  end
+
   describe 'IAM Data Access Service configuration' do
     context 'with default configuration' do
       before do
@@ -462,26 +578,26 @@ RSpec.describe '1_settings', feature_category: :settings do
     end
   end
 
-  describe 'Artifact Registry configuration' do
+  describe 'Artifact Central configuration' do
     context 'with default configuration' do
       before do
-        stub_config(artifact_registry: {})
+        stub_config(artifact_central: {})
         load_settings
       end
 
-      it { expect(Settings.artifact_registry.service_token.secret_file).to be_nil }
+      it { expect(Settings.artifact_central.service_token.secret_file).to be_nil }
     end
 
     context 'with custom configuration' do
       before do
-        stub_config(artifact_registry: {
+        stub_config(artifact_central: {
           service_token: { secret_file: '/etc/gitlab/artifact-registry/.gitlab_artifact_registry_secret' }
         })
         load_settings
       end
 
       it 'reads secret_file from config' do
-        expect(Settings.artifact_registry.service_token.secret_file)
+        expect(Settings.artifact_central.service_token.secret_file)
           .to eq('/etc/gitlab/artifact-registry/.gitlab_artifact_registry_secret')
       end
     end
@@ -511,23 +627,29 @@ RSpec.describe '1_settings', feature_category: :settings do
         background_operations_worker_main_database
         background_operations_worker_ci_database
         background_operations_worker_sec_database
+        background_operations_worker_pm_database
         background_operations_worker_cell_local_main_database
         background_operations_worker_cell_local_ci_database
         background_operations_worker_cell_local_sec_database
+        background_operations_worker_cell_local_pm_database
         batched_background_migrations_worker
         batched_background_migration_worker_ci_database
         batched_background_migration_worker_sec_database
+        batched_background_migration_worker_pm_database
         batched_git_ref_updates_cleanup_scheduler_worker
+        background_operation_delete_expired_ml_runs
         background_operation_environments_auto_delete
         background_operation_merge_request_cleanup_schedules_delete_completed
         background_operation_merge_requests_clear_old_merged_cached_html
         background_operation_merge_requests_clear_stale_cached_html
         background_operation_notes_clear_old_cached_html
         background_operation_notes_clear_stale_cached_html
+        background_operation_todos_delete_old_done
         bbo_users_delete_unconfirmed_secondary
         bulk_imports_stale_import_worker
         cells_schedule_claims_verification_worker
         ci_archive_traces_cron_worker
+        ci_catalog_bundled_resources_sync_worker
         ci_catalog_resources_aggregate_last30_day_usage_worker
         ci_catalog_resources_cleanup_last_usages_worker
         ci_catalog_resources_process_sync_events_worker
@@ -549,6 +671,7 @@ RSpec.describe '1_settings', feature_category: :settings do
         cleanup_package_registry_worker
         concurrency_limit_resume_worker
         container_expiration_policy_worker
+        database_db_key_base_reencryption_cron_worker
         database_monitor_locked_tables_cron_worker
         deactivated_pages_deployments_delete_cron_worker
         deactivate_expired_deployments_cron_worker
@@ -561,6 +684,7 @@ RSpec.describe '1_settings', feature_category: :settings do
         gitlab_service_ping_worker
         image_ttl_group_policy_worker
         import_export_project_cleanup_worker
+        import_offline_stale_export_worker
         import_placeholder_user_cleanup_worker
         import_stuck_project_import_jobs
         inactive_projects_deletion_cron_worker

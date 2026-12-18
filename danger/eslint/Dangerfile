@@ -3,7 +3,7 @@
 def get_eslint_files(files)
   files.select do |file|
     file.end_with?('.js', '.vue') &&
-      File.read(file).include?('/* eslint-disable')
+      helper.file_content(file).include?('/* eslint-disable')
   end
 end
 

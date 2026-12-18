@@ -1,5 +1,9 @@
 <script>
 import { GlLink, GlCollapse } from '@gitlab/ui';
+import CommitAttribution from 'ee_component/commit/components/commit_attribution.vue';
+import CommitSessionRow from 'ee_component/commit/components/commit_session_row.vue';
+import { commitAuthor, commitCommitter } from '~/commit/utils/attribution';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { InternalEvents } from '~/tracking';
 import { __, sprintf } from '~/locale';
 import SafeHtml from '~/vue_shared/directives/safe_html';
@@ -17,6 +21,8 @@ import CommitListItemBadges from './commit_list_item_badges.vue';
 export default {
   name: 'CommitItem',
   components: {
+    CommitAttribution,
+    CommitSessionRow,
     ExpandCollapseButton,
     TimeagoTooltip,
     UserAvatarImage,
@@ -31,7 +37,7 @@ export default {
   directives: {
     SafeHtml,
   },
-  mixins: [InternalEvents.mixin()],
+  mixins: [InternalEvents.mixin(), glFeatureFlagsMixin()],
   props: {
     commit: {
       type: Object,
@@ -70,8 +76,14 @@ export default {
     isLoadingDescription() {
       return !this.isCollapsed && !this.descriptionReady;
     },
+    author() {
+      return commitAuthor(this.commit);
+    },
+    committer() {
+      return commitCommitter(this.commit);
+    },
   },
-  destroyed() {
+  unmounted() {
     this.isCollapsed = true;
   },
   defaultAvatarUrl,
@@ -109,14 +121,10 @@ export default {
     class="commit-list-item commit-card gl-border gl-overflow-hidden gl-rounded-lg gl-border-section gl-bg-section @md/panel:gl-ml-7"
   >
     <div
-      class="gl-flex gl-w-full gl-items-center gl-px-4 gl-py-3 focus-visible:-gl-outline-offset-2"
+      class="gl-flex gl-w-full gl-items-center gl-px-4 gl-py-3"
       :class="{ 'gl-cursor-pointer': commit.description }"
-      :tabindex="commit.description ? 0 : -1"
-      :aria-expanded="commit.description ? String(!isCollapsed) : undefined"
       data-testid="commit-row"
       @click="onRowClick"
-      @keydown.enter="onRowClick"
-      @keydown.space.prevent="onRowClick"
     >
       <!-- Prevent the description toggle -->
       <user-avatar-link
@@ -150,6 +158,19 @@ export default {
             />
           </div>
           <div
+            v-if="glFeatures.commitAgentSessions"
+            class="gl-text-wrap gl-pb-2 gl-text-sm gl-font-normal !gl-text-subtle @md/panel:gl-pb-0"
+          >
+            <commit-attribution :author="author" :committer="committer" />
+            <commit-session-row
+              :sessions="commit.agentSessions"
+              :commit-sha="commit.sha"
+              separated
+              tracking-label="repository_commits"
+            />
+          </div>
+          <div
+            v-else
             class="gl-text-wrap gl-pb-2 gl-text-sm gl-font-normal !gl-text-subtle @md/panel:gl-pb-0"
           >
             <span

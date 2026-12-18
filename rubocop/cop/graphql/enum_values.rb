@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop enforces the enum value conventions from the enum style guide:
+      # Enforces the enum value conventions from the enum style guide:
       # https://docs.gitlab.com/development/api_graphql_styleguide/#enums
       #
       # @example
@@ -65,7 +65,7 @@ module RuboCop
           value_node, params = enum_value(node)
 
           return unless value_node
-          return if params.any? { deprecated?(_1) }
+          return if params.any? { |param| deprecated?(param) }
           return if upcase_literal?(value_node) || upcase_method?(value_node)
 
           add_offense(value_node)

@@ -13,7 +13,13 @@ module Sidebars
 
         override :title
         def title
-          _('Profile')
+          # Under either flag this menu only renders in the profile sidebar's Settings
+          # section, next to the user's profile, so it needs to name the action.
+          if ::Sidebars::UserProfile::Menus::SettingsMenu.enabled_for?(current_user)
+            s_('UserProfile|Edit profile')
+          else
+            _('Profile')
+          end
         end
 
         override :sprite_icon

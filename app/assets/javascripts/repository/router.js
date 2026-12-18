@@ -5,6 +5,7 @@ import { joinPaths, webIDEUrl } from '~/lib/utils/url_utility';
 import { projectPath } from '~/lib/utils/path_helpers/project';
 import { encodeRepositoryPath } from './utils/url_utility';
 import { setTitle } from './utils/title';
+import { createProjectNavigationHook } from './utils/project_navigation';
 import BlobPage from './pages/blob.vue';
 import IndexPage from './pages/index.vue';
 import TreePage from './pages/tree.vue';
@@ -20,6 +21,29 @@ const normalizePathParam = (pathParam) => {
 
   // Vue Router 3, or when there's zero or one `:path` segments.
   return pathParam?.replace(/^\//, '') || '/';
+};
+
+// Rails accepts any percent-encoding of the ref (`%40` for `@`), while the routes
+// below match only a few fixed ones. Rewrites the ref to `baseRef`'s encoding.
+const canonicalRefPath = (path, baseRef) => {
+  const [, prefix, rest] = path.match(/^(\/(?:-\/)?(?:tree|blob)\/)(.+)$/) || [];
+  if (!prefix || !baseRef) return null;
+
+  try {
+    const ref = decodeURIComponent(baseRef);
+    const segments = rest.split('/');
+
+    for (let i = 1; i <= segments.length; i += 1) {
+      if (decodeURIComponent(segments.slice(0, i).join('/')) === ref) {
+        const canonicalPath = [`${prefix}${baseRef}`, ...segments.slice(i)].join('/');
+        return canonicalPath === path ? null : canonicalPath;
+      }
+    }
+  } catch {
+    // Malformed percent-encoding can't be the ref.
+  }
+
+  return null;
 };
 
 export default function createRouter(projectFullPath, baseRef, fullName) {
@@ -109,6 +133,11 @@ export default function createRouter(projectFullPath, baseRef, fullName) {
         path: '*',
         name: 'notFound',
         component: { render: () => null },
+        beforeEnter(to, from, next) {
+          const path = canonicalRefPath(to.path, baseRef);
+          if (path) next({ path, query: to.query, hash: to.hash, replace: true });
+          else next();
+        },
       },
     ],
   });
@@ -122,7 +151,21 @@ export default function createRouter(projectFullPath, baseRef, fullName) {
   // .js-static-panel-inner, so class selectors alone would match the wrong element.
   const containerEl = document.getElementById('content-body')?.parentElement;
 
+  // Server-rendered Rails notices (e.g. the missing-path redirect) describe the page they were
+  // rendered with, so they're removed on the first client-side navigation. Notices created
+  // later by JS are left alone.
+  let serverNoticeEls = Array.from(document.querySelectorAll('.flash-container .flash-notice'));
+  // The first `afterEach` is the initial route (fired by the compat router's constructor), which
+  // must keep the notice.
+  let hasResolvedInitialRoute = false;
+
   router.afterEach(({ params: { path }, name = '' }) => {
+    if (hasResolvedInitialRoute) {
+      serverNoticeEls.forEach((el) => el.remove());
+      serverNoticeEls = [];
+    }
+    hasResolvedInitialRoute = true;
+
     const needsClosingSlash = !name.includes('blobPath');
     const normalizedPath = normalizePathParam(path);
     window.gl.webIDEPath = webIDEUrl(
@@ -148,6 +191,8 @@ export default function createRouter(projectFullPath, baseRef, fullName) {
       containerEl.classList.toggle('repository-max-width', wideRoute);
     }
   });
+
+  router.afterEach(createProjectNavigationHook(router));
 
   return router;
 }

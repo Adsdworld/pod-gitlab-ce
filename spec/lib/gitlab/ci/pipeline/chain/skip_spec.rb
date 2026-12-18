@@ -122,20 +122,6 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Skip, feature_category: :pipeline_co
       end
     end
 
-    context 'when the feature flag is disabled' do
-      let(:title) { 'Merge request title [ci skip]' }
-
-      before do
-        stub_feature_flags(ci_skip_pipeline_from_mr_title: false)
-      end
-
-      it 'does not break the chain' do
-        step.perform!
-
-        expect(step.break?).to be false
-      end
-    end
-
     context 'when the commit message has a skip directive the title no longer has' do
       let(:title) { 'Merge request title' }
       let(:ref) { merge_request.merge_ref_path }
@@ -152,18 +138,6 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::Skip, feature_category: :pipeline_co
           step.perform!
 
           expect(step.break?).to be false
-        end
-
-        context 'when the ci_skip_pipeline_from_mr_title feature flag is disabled' do
-          before do
-            stub_feature_flags(ci_skip_pipeline_from_mr_title: false)
-          end
-
-          it 'breaks the chain' do
-            step.perform!
-
-            expect(step.break?).to be true
-          end
         end
       end
 

@@ -145,17 +145,13 @@ module Gitlab
     def key_line(id, key)
       key = key.chomp
 
-      if key.include?("\n") || key.include?("\t")
-        raise KeyError, "Invalid public_key: #{key.inspect}"
-      end
+      raise KeyError, "Invalid public_key: #{key.inspect}" if key.include?("\n") || key.include?("\t")
 
       %(command="#{command(id)}",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty #{strip(key)})
     end
 
     def command(id)
-      unless /\A[a-z0-9-]+\z/.match?(id)
-        raise KeyError, "Invalid ID: #{id.inspect}"
-      end
+      raise KeyError, "Invalid ID: #{id.inspect}" unless /\A[a-z0-9-]+\z/.match?(id)
 
       "#{File.join(Gitlab.config.gitlab_shell.path, 'bin', 'gitlab-shell')} #{id}"
     end

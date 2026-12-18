@@ -68,7 +68,7 @@ RSpec.describe 'Batched DatabaseCleaner deletion and auto_explain', :delete, fea
       # The cleanup issues many unrelated execute calls, so let them through:
       # a bare negative expectation would reject them as unexpected arguments.
       allow(connection).to receive(:execute).and_call_original
-      expect(connection).not_to receive(:execute).with(a_string_matching(/SET #{Regexp.escape(setting)}/))
+      expect(connection).not_to receive(:execute).with(a_string_matching(/SET (LOCAL )?#{Regexp.escape(setting)}/))
 
       expect { delete_from_all_tables!(except: deletion_except_tables) }.not_to raise_error
     end

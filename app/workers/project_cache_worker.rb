@@ -48,10 +48,6 @@ class ProjectCacheWorker
   def update_statistics(project, statistics = [])
     return if Gitlab::Database.read_only?
 
-    unless Feature.enabled?(:project_statistics_trailing_refresh, project)
-      return update_statistics_without_trailing_refresh(project, statistics)
-    end
-
     if try_obtain_lease_for(project.id, statistics)
       Projects::UpdateStatisticsService.new(project, nil, statistics: statistics).execute
     end
@@ -60,16 +56,6 @@ class ProjectCacheWorker
   end
 
   private
-
-  # Remove with project_statistics_trailing_refresh, https://gitlab.com/gitlab-org/gitlab/-/work_items/633864
-  def update_statistics_without_trailing_refresh(project, statistics)
-    return unless try_obtain_lease_for(project.id, statistics)
-
-    Projects::UpdateStatisticsService.new(project, nil, statistics: statistics).execute
-
-    lease_key = project_cache_worker_key(project.id, statistics)
-    UpdateProjectStatisticsWorker.perform_in(LEASE_TIMEOUT, lease_key, project.id, statistics)
-  end
 
   def schedule_trailing_update(project_id, statistics)
     lease_key = project_cache_worker_key(project_id, statistics)

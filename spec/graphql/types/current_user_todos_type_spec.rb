@@ -25,7 +25,7 @@ RSpec.describe GitlabSchema.types['CurrentUserTodos'] do
     let_it_be(:todo_e) { create(:todo, :pending, user: user, project: project, target: merge_request) }
 
     let(:object_type) do
-      fresh_object_type('HasTodos').tap { _1.implements(Types::CurrentUserTodos) }
+      fresh_object_type('HasTodos').tap { |type| type.implements(Types::CurrentUserTodos) }
     end
 
     let(:id_enum) do

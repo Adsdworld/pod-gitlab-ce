@@ -16,29 +16,17 @@ RSpec.describe Packages::Cleanup::DeleteOrphanedDependenciesWorker, feature_cate
       end
     end
 
-    subject { worker.perform }
+    subject(:perform_worker) { worker.perform }
 
     it 'deletes only orphaned dependencies' do
-      expect { subject }.to change { Packages::Dependency.count }.by(-2)
+      expect { perform_worker }.to change { Packages::Dependency.count }.by(-2)
       expect(Packages::Dependency.all).to contain_exactly(linked_dependency)
     end
 
     it 'executes 3 queries' do
-      queries = ActiveRecord::QueryRecorder.new { subject }
+      queries = ActiveRecord::QueryRecorder.new { perform_worker }
 
-      # 1. (each_batch lower bound) SELECT packages_dependencies.id FROM packages_dependencies
-      #                               WHERE packages_dependencies.id >= 0
-      #                               ORDER BY packages_dependencies.id ASC LIMIT 1;
-      # 2. (each_batch upper bound) SELECT packages_dependencies.id FROM packages_dependencies
-      #                               WHERE packages_dependencies.id >= 0
-      #                               AND packages_dependencies.id >= 1 ORDER BY packages_dependencies.id ASC
-      #                               LIMIT 1 OFFSET 100;
-      # 3. (delete query) DELETE FROM packages_dependencies WHERE packages_dependencies.id >= 0
-      #                     AND packages_dependencies.id >= 1
-      #                     AND (NOT EXISTS (
-      #                       SELECT 1 FROM packages_dependency_links
-      #                         WHERE packages_dependency_links.dependency_id = packages_dependencies.id
-      #                     ));
+      # each_batch lower and upper bound selects, then the delete of dependencies without links.
       expect(queries.count).to eq(3)
     end
 
@@ -48,7 +36,7 @@ RSpec.describe Packages::Cleanup::DeleteOrphanedDependenciesWorker, feature_cate
       end
 
       it 'sets the last processed dependency id in redis cache' do
-        subject
+        perform_worker
 
         Gitlab::Redis::SharedState.with do |redis|
           expect(redis.get('last_processed_packages_dependency_id').to_i).to eq(Packages::Dependency.last.id)
@@ -62,11 +50,11 @@ RSpec.describe Packages::Cleanup::DeleteOrphanedDependenciesWorker, feature_cate
       end
 
       it 'iterates over only 1 batch' do
-        expect { subject }.to change { Packages::Dependency.count }.by(-2)
+        expect { perform_worker }.to change { Packages::Dependency.count }.by(-2)
       end
 
       it 'sets the last processed dependency id in redis cache' do
-        subject
+        perform_worker
 
         Gitlab::Redis::SharedState.with do |redis|
           expect(redis.get('last_processed_packages_dependency_id').to_i).to eq(Packages::Dependency.last.id)
@@ -83,7 +71,7 @@ RSpec.describe Packages::Cleanup::DeleteOrphanedDependenciesWorker, feature_cate
 
       it 'clears the last processed last_processed_packages_dependency_id from redis cache' do
         Gitlab::Redis::SharedState.with do |redis|
-          expect { subject }
+          expect { perform_worker }
             .to change { redis.get('last_processed_packages_dependency_id') }.to(nil)
         end
       end
@@ -101,7 +89,7 @@ RSpec.describe Packages::Cleanup::DeleteOrphanedDependenciesWorker, feature_cate
         )
         expect(worker).to receive(:log_extra_metadata_on_done).with(:deleted_rows_count, 2)
 
-        subject
+        perform_worker
       end
     end
   end

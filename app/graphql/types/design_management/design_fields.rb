@@ -7,18 +7,6 @@ module Types
 
       field_class Types::BaseField
 
-      field :id, GraphQL::Types::ID, description: 'ID of the design.', null: false
-      field :project, Types::ProjectType, null: false, description: 'Project the design belongs to.'
-      field :issue, Types::IssueType, null: false, description: 'Issue the design belongs to.'
-      field :filename, GraphQL::Types::String, null: false, description: 'Filename of the design.'
-      field :full_path, GraphQL::Types::ID, null: false, description: 'Full path to the design file.'
-      field :image, GraphQL::Types::String, null: false, extras: [:parent], description: 'URL of the full-sized image.'
-      field :image_v432x230,
-        GraphQL::Types::String,
-        null: true,
-        extras: [:parent],
-        description: 'The URL of the design resized to fit within the bounds of 432x230. ' \
-          'This will be `null` if the image has not been generated'
       field :diff_refs, Types::DiffRefsType,
         null: false,
         calls_gitaly: true,
@@ -28,11 +16,23 @@ module Types
         null: false,
         extras: [:parent],
         description: 'How the design was changed in the current version.'
+      field :filename, GraphQL::Types::String, null: false, description: 'Filename of the design.'
+      field :full_path, GraphQL::Types::ID, null: false, description: 'Full path to the design file.'
+      field :id, GraphQL::Types::ID, description: 'ID of the design.', null: false
+      field :image, GraphQL::Types::String, null: false, extras: [:parent], description: 'URL of the full-sized image.'
+      field :image_v432x230,
+        GraphQL::Types::String,
+        null: true,
+        extras: [:parent],
+        description: 'The URL of the design resized to fit within the bounds of 432x230. ' \
+          'This will be `null` if the image has not been generated'
+      field :issue, Types::IssueType, null: false, description: 'Issue the design belongs to.'
       field :notes_count,
         GraphQL::Types::Int,
         null: false,
         method: :user_notes_count,
         description: 'Total count of user-created notes for the design.'
+      field :project, Types::ProjectType, null: false, description: 'Project the design belongs to.'
 
       def diff_refs(parent:)
         version = cached_stateful_version(parent)
@@ -82,7 +82,7 @@ module Types
         version = cached_stateful_version(parent)
 
         BatchLoader::GraphQL.for([version, design]).batch do |ids, loader|
-          by_version = ids.group_by(&:first).transform_values { _1.map(&:second) }
+          by_version = ids.group_by(&:first).transform_values { |pairs| pairs.map(&:second) }
           designs_by_id = ids.map(&:second).index_by(&:id)
 
           by_version.each do |v, designs|

@@ -301,7 +301,7 @@ Thanks to [Phawin](https://gitlab.com/lifez) for [this community contribution](h
 
 - Tier: Free, Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed
-- Links: [Documentation](../../user/project/integrations/gitlab_slack_application.md#from-the-project-or-group-settings) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/issues/391526)
+- Links: [Documentation](../../user/project/integrations/gitlab_slack_application.md#install-from-the-group-or-project-settings) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/issues/391526)
 
 {{< /details >}}
 
@@ -344,7 +344,7 @@ of self-managed GitLab instances can now configure the number of import jobs acc
 
 {{< /details >}}
 
-[Product Analytics is now generally available](https://docs.gitlab.com/#understand-your-users-better-with-product-analytics), and this release includes a [custom visualization designer](../../user/analytics/analytics_dashboards.md). You can use it to explore your application event data, and build dashboards to help you understand your customers’ usage and adoption patterns.
+[Product Analytics is now generally available](#understand-your-users-better-with-product-analytics), and this release includes a [custom visualization designer](../../user/analytics/analytics_dashboards.md). You can use it to explore your application event data, and build dashboards to help you understand your customers’ usage and adoption patterns.
 
 In the visualization designer, you can now ask GitLab Duo to build visualizations for you by entering plain text requests, for example "Show me the count of monthly active users in 2024" or "List the top urls this week."
 

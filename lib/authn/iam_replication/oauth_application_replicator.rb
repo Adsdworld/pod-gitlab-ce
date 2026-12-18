@@ -104,6 +104,7 @@ module Authn
       # Mirrors auth_helper#auth_app_owner_text
       def owner_label(application)
         return if application.dynamic?
+        return 'An anonymous service' if application.cimd?
         return 'An administrator' unless application.owner
 
         application.owner.name

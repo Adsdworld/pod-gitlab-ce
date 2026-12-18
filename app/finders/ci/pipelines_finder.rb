@@ -9,6 +9,10 @@ module Ci
     attr_reader :project, :pipelines, :params, :current_user
 
     ALLOWED_INDEXED_COLUMNS = %w[id status ref updated_at user_id].freeze
+    # Companion filters the lookup measured worse with (source) or was never measured
+    # with (sha, iids, ids, pipeline_schedules). ref measured in favor of the lookup
+    # (494 -> 223 ms count) but stays excluded until the first rollout has data.
+    METADATA_LOOKUP_EXCLUDED_FILTERS = %i[source ref sha iids ids pipeline_schedules].freeze
     ALLOWED_SCOPES = {
       RUNNING: 'running',
       PENDING: 'pending',
@@ -16,11 +20,17 @@ module Ci
       BRANCHES: 'branches',
       TAGS: 'tags'
     }.freeze
+    # Scopes never measured with the metadata lookup: keep them on the original
+    # query so the flag's first pass only touches measured shapes.
+    METADATA_LOOKUP_EXCLUDED_SCOPES = (%w[running pending] +
+      ALLOWED_SCOPES.values_at(:BRANCHES, :TAGS)).freeze
+    # Only success was measured in the lookup's favor; other status values fall back.
+    METADATA_LOOKUP_ELIGIBLE_STATUSES = %w[success].freeze
 
     def initialize(project, current_user, params = {})
       @project = project
       @current_user = current_user
-      @pipelines = project.all_pipelines
+      @pipelines = ::Ci::ProjectPipelines.new(project).all_pipelines
       @params = params
     end
 
@@ -40,6 +50,8 @@ module Ci
       items = by_updated_at(items)
       items = by_created_at(items)
       items = by_source(items)
+      # The metadata lookup rebuilds the relation. Keep it after all filters and before
+      # ordering, limits, or eager loading.
       items = by_name(items)
 
       sort_items(items)
@@ -193,7 +205,20 @@ module Ci
     def by_name(items)
       return items unless params[:name].present?
 
+      if metadata_lookup_eligible? && Feature.enabled?(:pipeline_name_filter, project)
+        return items.for_name_with_metadata_lookup(params[:name], project.id)
+      end
+
       items.for_name(params[:name])
+    end
+
+    # The lookup wins when the name is the selective filter, but loses to the
+    # project-history scan for name+source, the dominant REST shape. Username
+    # stays on the lookup: for a high-history user it avoids the worst cold counts.
+    def metadata_lookup_eligible?
+      METADATA_LOOKUP_EXCLUDED_SCOPES.exclude?(params[:scope]) &&
+        METADATA_LOOKUP_EXCLUDED_FILTERS.none? { |key| params[key].present? } &&
+        (params[:status].blank? || METADATA_LOOKUP_ELIGIBLE_STATUSES.include?(params[:status]))
     end
 
     # rubocop: disable CodeReuse/ActiveRecord

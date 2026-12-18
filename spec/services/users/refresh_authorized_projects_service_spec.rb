@@ -349,7 +349,6 @@ RSpec.describe Users::RefreshAuthorizedProjectsService, feature_category: :user_
       it 'logs the requested changes next to the rows written' do
         expect(Gitlab::AppJsonLogger).to receive(:info).with(
           hash_including(
-            'authorized_projects_refresh.shared_write_path': true,
             'authorized_projects_refresh.requested_remove_count': 0,
             'authorized_projects_refresh.requested_add_count': 1,
             'authorized_projects_refresh.rows_added_count': 1
@@ -359,21 +358,12 @@ RSpec.describe Users::RefreshAuthorizedProjectsService, feature_category: :user_
         service.execute
       end
 
-      context 'when the flag is disabled for the user' do
-        before do
-          stub_feature_flags(authz_refresh_write_path: create(:user))
-        end
+      it 'raises inside a transaction without writing' do
+        expect do
+          ProjectAuthorization.transaction { service.execute }
+        end.to raise_error(RuntimeError, 'call this outside a transaction')
 
-        it 'writes through ProjectAuthorizations::Changes as before' do
-          expect(Authz::ProjectAuthorizations::RecalculateUserService).not_to receive(:new)
-          expect(Authz::ProjectAuthorizations::WriteBatchService).not_to receive(:wait_for_user_writers)
-          expect(Gitlab::AppJsonLogger).to receive(:info)
-            .with(hash_including('authorized_projects_refresh.shared_write_path': false))
-
-          service.execute
-
-          expect(user.project_authorizations.pluck(:project_id)).to contain_exactly(project.id)
-        end
+        expect(user.project_authorizations).to be_empty
       end
     end
 
@@ -416,18 +406,6 @@ RSpec.describe Users::RefreshAuthorizedProjectsService, feature_category: :user_
 
       it 'returns the user' do
         expect(service.execute).to eq(user)
-      end
-
-      context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-        before do
-          stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-        end
-
-        it 'refreshes the authorizations' do
-          service.execute
-
-          expect(user.project_authorizations.pluck(:project_id)).to contain_exactly(member_project.id)
-        end
       end
     end
   end

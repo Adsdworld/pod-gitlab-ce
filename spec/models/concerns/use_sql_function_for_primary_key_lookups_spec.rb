@@ -49,7 +49,8 @@ RSpec.describe UseSqlFunctionForPrimaryKeyLookups, feature_category: :groups_and
     let(:organization) { user.organization }
 
     before do
-      stub_current_organization(organization)
+      allow(organization).to receive(:isolated?).and_return(true)
+      stub_current_data_context(organization: organization)
       allow(Gitlab::Organizations::Isolation).to receive(:enabled?).and_return(true)
     end
 
@@ -59,6 +60,29 @@ RSpec.describe UseSqlFunctionForPrimaryKeyLookups, feature_category: :groups_and
         AS users WHERE ("users"."id" IS NOT NULL) LIMIT 1
       SQL
       query_log = ActiveRecord::QueryRecorder.new { model.find(user.id) }.log
+
+      expect(query_log).to match_array(include(query.tr("\n", '')))
+    end
+  end
+
+  context 'when data isolation is disabled for the block', :use_sql_query_cache do
+    let_it_be(:user) { create(:user) }
+    let(:organization) { user.organization }
+
+    before do
+      stub_feature_flags(data_isolation: true)
+      stub_current_data_context(organization: organization)
+      allow(organization).to receive(:isolated?).and_return(true)
+    end
+
+    it 'does not bake the organization into the statement' do
+      query = <<~SQL
+        SELECT "users".* FROM find_users_by_id(#{user.id})#{' '}
+        AS users WHERE ("users"."id" IS NOT NULL) LIMIT 1
+      SQL
+      query_log = ActiveRecord::QueryRecorder.new do
+        Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation { model.find(user.id) }
+      end.log
 
       expect(query_log).to match_array(include(query.tr("\n", '')))
     end

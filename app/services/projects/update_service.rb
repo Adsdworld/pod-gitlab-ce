@@ -132,14 +132,14 @@ module Projects
 
     def validate_restrict_user_defined_variables_change
       return unless changing_restrict_user_defined_variables? || changing_pipeline_variables_minimum_override_role?
-      return if can?(current_user, :update_pipeline_variable_override_setting, project)
+      return if Ability.allowed?(current_user, :update_pipeline_variable_override_setting, project)
 
       raise_api_error(s_("UpdateProject|Changing the restrict_user_defined_variables or ci_pipeline_variables_minimum_override_role is not allowed"))
     end
 
     def validate_feature_flags_minimum_role_change
       return unless changing_feature_flags_minimum_role?
-      return if can?(current_user, :update_feature_flags_minimum_role_setting, project)
+      return if Ability.allowed?(current_user, :update_feature_flags_minimum_role_setting, project)
 
       raise_api_error(s_("UpdateProject|Changing the feature_flags_minimum_role is not allowed"))
     end
@@ -267,11 +267,11 @@ module Projects
 
     # overridden by EE module
     def remove_unallowed_params
-      params.delete(:emails_enabled) unless can?(current_user, :set_emails_disabled, project)
+      params.delete(:emails_enabled) unless Ability.allowed?(current_user, :set_emails_disabled, project)
 
       params.delete(:runner_registration_enabled) if Gitlab::CurrentSettings.valid_runner_registrars.exclude?('project')
 
-      params.delete(:max_artifacts_size) unless can?(current_user, :update_max_artifacts_size, project)
+      params.delete(:max_artifacts_size) unless Ability.allowed?(current_user, :update_max_artifacts_size, project)
     end
 
     def after_update
@@ -409,7 +409,7 @@ module Projects
 
       new_repository_storage && project.repository.exists? &&
         project.repository_storage != new_repository_storage &&
-        can?(current_user, :change_repository_storage, project)
+        Ability.allowed?(current_user, :change_repository_storage, project)
     end
 
     def build_topics

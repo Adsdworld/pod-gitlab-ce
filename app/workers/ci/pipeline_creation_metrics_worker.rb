@@ -83,8 +83,10 @@ module Ci
     def track_build_creation(pipeline)
       preloaded_builds = pipeline.builds.includes(:user, :job_definition, namespace: :route, project: :namespace) # rubocop:disable CodeReuse/ActiveRecord -- Preload to prevent N+1 queries when tracking events
 
-      preloaded_builds.each do |build|
-        track_build_created_event(build)
+      Gitlab::InternalEvents.with_batched_redis_writes do
+        preloaded_builds.each do |build|
+          track_build_created_event(build)
+        end
       end
 
       track_id_tokens_usage_batch(preloaded_builds.select(&:id_tokens?))

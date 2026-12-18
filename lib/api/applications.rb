@@ -5,15 +5,6 @@ module API
   class Applications < ::API::Base
     helpers ::API::Helpers::Authz::GranularScopesHelpers
 
-    # DeclareService reasons that are not plain input errors. Every other reason
-    # (:access_not_allowed, :duplicate, :invalid, :no_resources, :dynamic_application)
-    # is a 400, matching how this endpoint already reports model validation errors.
-    DECLARE_GRANULAR_SCOPES_ERROR_STATUS = {
-      feature_disabled: :not_found,
-      resource_not_allowed: :not_found,
-      forbidden: :forbidden
-    }.freeze
-
     before do
       authenticated_as_admin!
     end
@@ -22,8 +13,12 @@ module API
 
     resource :applications do
       desc 'Create a new application' do
-        detail 'This feature was introduced in GitLab 10.5. The granular_scopes parameter requires the ' \
-          'granular_oauth_tokens feature flag.'
+        detail 'Creates an application. Declaring granular scopes records the fine-grained permissions of the ' \
+          'application, as a set of access levels and permissions. GitLab creates the application and stores this ' \
+          'set in one step. If GitLab rejects the set, it does not create the application. While an application ' \
+          'has granular scopes, GitLab adds the `granular` scope to its `scopes`. The `granular_scopes` parameter ' \
+          'is behind a feature flag named `granular_oauth_tokens`, disabled by default. The `granular_scopes` ' \
+          'parameter was [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/631825) in GitLab 19.6.'
         success code: 200, model: Entities::ApplicationWithSecret
         failure [
           { code: 400, message: 'Bad request' },
@@ -58,10 +53,7 @@ module API
         application = service.execute
         declaration = service.declaration
 
-        if declaration&.error?
-          render_api_error!(declaration.message,
-            DECLARE_GRANULAR_SCOPES_ERROR_STATUS.fetch(declaration.reason, :bad_request))
-        end
+        render_granular_scopes_declaration_error!(declaration) if declaration&.error?
 
         render_validation_error!(application) unless application.persisted?
 
@@ -76,7 +68,7 @@ module API
       end
 
       desc 'Get applications' do
-        detail 'List all registered applications'
+        detail 'List all registered applications. The `secret` value is not returned.'
         success Entities::Application
         is_array true
         failure [

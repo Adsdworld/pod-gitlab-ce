@@ -9,7 +9,8 @@ RSpec.describe ServiceDeskSetting, feature_category: :service_desk do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::PROJECT,
     subject_key: :project_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_SERVICE_DESK_SETTINGS,
-    claiming_attributes: [:custom_email, :project_key_address_slug]
+    claiming_attributes: [:custom_email, :project_key_address_slug],
+    organization_key: Proc
 
   describe '#handle_grpc_error' do
     context 'when error is ALREADY_EXISTS' do
@@ -34,6 +35,24 @@ RSpec.describe ServiceDeskSetting, feature_category: :service_desk do
 
       expect(scope).to include(with_email, with_project_key)
       expect(scope).not_to include(without_claimable_attributes)
+    end
+  end
+
+  describe '#cells_claims_organization_id' do
+    it "returns the project's organization_id" do
+      persisted_setting = create(:service_desk_setting)
+
+      expect(persisted_setting.send(:cells_claims_organization_id)).to eq(persisted_setting.project.organization_id)
+    end
+
+    it 'reports an error and returns nil when the project is missing' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
     end
   end
 

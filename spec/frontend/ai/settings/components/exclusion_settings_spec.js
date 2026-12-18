@@ -46,7 +46,7 @@ describe('ExclusionSettings', () => {
 
       expect(crudComponent.exists()).toBe(true);
       expect(crudComponent.props()).toMatchObject({
-        title: wrapper.vm.$options.i18n.title,
+        title: 'GitLab Duo context exclusions',
       });
     });
 
@@ -75,8 +75,9 @@ describe('ExclusionSettings', () => {
     it('shows empty state message when no rules exist', () => {
       const table = findTable();
 
-      // Check that the empty-text prop is set to the component's i18n message
-      expect(table.text()).toContain(wrapper.vm.$options.i18n.emptyStateMessage);
+      expect(table.text()).toContain(
+        'No exclusion rules defined. Add a rule to exclude files from GitLab Duo context.',
+      );
     });
   });
 
@@ -129,7 +130,7 @@ describe('ExclusionSettings', () => {
       await wrapper.vm.deleteRule();
 
       expect(createAlert).toHaveBeenCalledWith({
-        message: wrapper.vm.$options.i18n.ruleDeletedMessage,
+        message: 'The exclusion rule was deleted.',
         variant: 'info',
       });
     });
@@ -164,7 +165,7 @@ describe('ExclusionSettings', () => {
       const button = findManageExclusionsButton();
 
       expect(button.exists()).toBe(true);
-      expect(button.text()).toBe(wrapper.vm.$options.i18n.manageExclusions);
+      expect(button.text()).toBe('Manage exclusions');
     });
 
     it('renders the manage exclusions drawer', () => {

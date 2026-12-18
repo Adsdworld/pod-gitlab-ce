@@ -8,6 +8,7 @@ import { getLocationHash } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
 import { pinia } from '~/pinia/instance';
 import { useNotes } from '~/notes/store/legacy_notes';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import NotesApp from './components/notes_app.vue';
 import { getNotesFilterData } from './utils/get_notes_filter_data';
 
@@ -57,39 +58,25 @@ export default ({ editorAiActions = [] } = {}) => {
     }),
   );
 
-  // eslint-disable-next-line no-new
-  new Vue({
+  initVueApp({
     el,
     name: 'NotesRoot',
-    components: {
-      NotesApp,
-    },
     pinia,
     apolloProvider,
     provide: {
       showTimelineViewToggle,
+      inDetailLayout: parseBoolean(notesDataset.detailLayout),
       reportAbusePath: notesDataset.reportAbusePath,
       newCommentTemplatePaths: JSON.parse(notesDataset.newCommentTemplatePaths),
       resourceGlobalId: convertToGraphQLId(noteableData.noteableType, noteableData.id),
       legacyEditorAiActions: editorAiActions.map((factory) => factory(noteableData)),
       newCustomEmojiPath: notesDataset.newCustomEmojiPath,
     },
-    data() {
-      return {
-        noteableData,
-        currentUserData,
-        notesData: JSON.parse(notesDataset.notesData),
-      };
-    },
-    render(createElement) {
-      return createElement('notes-app', {
-        props: {
-          noteableData: this.noteableData,
-          notesData: this.notesData,
-          userData: this.currentUserData,
-          ...notesFilterProps,
-        },
-      });
+    component: NotesApp,
+    props: {
+      noteableData,
+      notesData,
+      ...notesFilterProps,
     },
   });
 };

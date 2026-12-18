@@ -10,7 +10,7 @@ RSpec.describe StateNote, feature_category: :team_planning do
 
     let(:event) { create(:resource_state_event, **event_args) }
 
-    ResourceStateEvent.states.each do |state, _value|
+    ResourceStateEvent.states.each_key do |state|
       context "with event state #{state}" do
         let(:event_args) { { issue: noteable, state: state, created_at: '2020-02-05' } }
 
@@ -43,7 +43,7 @@ RSpec.describe StateNote, feature_category: :team_planning do
       end
 
       context 'with a merge request' do
-        let(:merge_request) { create(:merge_request, source_project: project) }
+        let(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
         let(:event_args) { { issue: noteable, state: :closed, created_at: '2020-02-05', source_merge_request: merge_request } }
 
         it 'contains the expected values' do
@@ -55,7 +55,7 @@ RSpec.describe StateNote, feature_category: :team_planning do
       end
 
       context 'when noteable is a merge request', feature_category: :code_review_workflow do
-        let(:noteable) { create(:merge_request, source_project: project, author: author) }
+        let(:noteable) { create(:merge_request, :skip_diff_creation, source_project: project, author: author) }
 
         context 'when merged by a commit' do
           let(:source_commit) { create(:commit, project: project) }
@@ -70,7 +70,7 @@ RSpec.describe StateNote, feature_category: :team_planning do
         end
 
         context 'when merged by another merge_request' do
-          let(:merge_request) { create(:merge_request, :simple, source_project: project) }
+          let(:merge_request) { create(:merge_request, :skip_diff_creation, :simple, source_project: project) }
           let(:event_args) { { merge_request: noteable, state: :merged, created_at: '2020-02-05', source_merge_request: merge_request, user: author } }
 
           it 'contains the expected values' do

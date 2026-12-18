@@ -418,6 +418,43 @@ RSpec.describe API::Internal::Base, feature_category: :system_access do
         expect(json_response['key'].split[1]).to eq(key.key.split[1])
       end
 
+      context 'when authorized_keys_eager_load_user is disabled' do
+        before do
+          stub_feature_flags(authorized_keys_eager_load_user: false)
+        end
+
+        it 'finds the key' do
+          get(api('/internal/authorized_keys'), params: { key: key.key.split[1] }, headers: gitlab_shell_internal_api_request_header)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['id']).to eq(key.id)
+        end
+
+        it 'returns 401 when the user is blocked' do
+          user.block!
+
+          get(api('/internal/authorized_keys'), params: { key: key.key.split[1] }, headers: gitlab_shell_internal_api_request_header)
+
+          expect(response).to have_gitlab_http_status(:unauthorized)
+        end
+      end
+
+      it 'loads the user with the key in one query when authorized_keys_eager_load_user is enabled' do
+        request = -> do
+          get(api('/internal/authorized_keys'), params: { key: key.key.split[1] }, headers: gitlab_shell_internal_api_request_header)
+        end
+
+        request.call # warm up caches that would add noise to the comparison
+
+        stub_feature_flags(authorized_keys_eager_load_user: false)
+        without_eager_load = ActiveRecord::QueryRecorder.new(&request)
+
+        stub_feature_flags(authorized_keys_eager_load_user: true)
+        with_eager_load = ActiveRecord::QueryRecorder.new(&request)
+
+        expect(with_eager_load.count).to eq(without_eager_load.count - 1)
+      end
+
       context 'when signing key is passed' do
         it 'does not return the key' do
           key.signing!
@@ -844,6 +881,16 @@ RSpec.describe API::Internal::Base, feature_category: :system_access do
             expect(user.reload.last_activity_on).to eql(Date.today)
           end
 
+          it "resolves the gitaly address for the project, so gitlab-shell follows the project's gitway routing" do
+            allow(Gitlab::GitalyClient).to receive(:address).and_call_original
+            expect(Gitlab::GitalyClient).to receive(:address)
+              .with(project.repository_storage, container: project).and_call_original
+
+            pull(key, project)
+
+            expect(response).to have_gitlab_http_status(:ok)
+          end
+
           it_behaves_like 'rate limited request' do
             def request
               pull(key, project)
@@ -1056,7 +1103,6 @@ RSpec.describe API::Internal::Base, feature_category: :system_access do
         {
           'action' => 'geo_proxy_to_primary',
           'data' => {
-            'api_endpoints' => %w[geo/proxy_git_ssh/info_refs_receive_pack geo/proxy_git_ssh/receive_pack],
             'gl_username' => 'testuser',
             'primary_repo' => 'http://localhost:3000/testuser/repo.git'
           }
@@ -1361,8 +1407,7 @@ RSpec.describe API::Internal::Base, feature_category: :system_access do
       it 'gives each actor its own bucket', :aggregate_failures do
         stub_application_setting(gitlab_shell_operation_per_actor_limit: 1)
         deploy_key = create(:deploy_key, user: user, readonly_access_to: project)
-        other_user = create(:user, organizations: [project.organization])
-        project.add_developer(other_user)
+        other_user = create(:user, organizations: [project.organization], developer_of: project)
         other_user_key = create(:key, user: other_user)
 
         pull(key, project)
@@ -2193,48 +2238,6 @@ RSpec.describe API::Internal::Base, feature_category: :system_access do
 
       expect(json_response['success']).to be_falsey
       expect(json_response['message']).to eq 'Feature is not available'
-    end
-  end
-
-  describe 'POST /internal/two_factor_manual_otp_check' do
-    let(:key_id) { key.id }
-    let(:otp) { '123456' }
-
-    subject do
-      post api('/internal/two_factor_manual_otp_check'),
-        params: {
-          secret_token: secret_token,
-          key_id: key_id,
-          otp_attempt: otp
-        },
-        headers: gitlab_shell_internal_api_request_header
-    end
-
-    it 'is not available' do
-      subject
-
-      expect(json_response['success']).to be_falsey
-    end
-  end
-
-  describe 'POST /internal/two_factor_push_otp_check' do
-    let(:key_id) { key.id }
-    let(:otp) { '123456' }
-
-    subject do
-      post api('/internal/two_factor_push_otp_check'),
-        params: {
-          secret_token: secret_token,
-          key_id: key_id,
-          otp_attempt: otp
-        },
-        headers: gitlab_shell_internal_api_request_header
-    end
-
-    it 'is not available' do
-      subject
-
-      expect(json_response['success']).to be_falsey
     end
   end
 

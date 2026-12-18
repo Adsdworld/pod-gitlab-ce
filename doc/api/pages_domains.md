@@ -130,7 +130,7 @@ Example response:
     "verified": true,
     "verification_code": "1234567890abcdef",
     "enabled_until": "2020-04-12T14:32:00.000Z",
-    "auto_ssl_enabled": false,
+    "auto_ssl_enabled": false
   },
   {
     "domain": "ssl.domain.example",
@@ -214,6 +214,7 @@ Example response:
 
 Creates a Pages domain in the specified project. The user must have permissions to create new
 Pages domains.
+This endpoint has a [rate limit](../administration/settings/pages_domain_rate_limits.md) for each user.
 
 ```plaintext
 POST /projects/:id/pages/domains
@@ -425,6 +426,7 @@ Example response:
 
 Verifies the specified Pages domain in a project.
 The user must have permissions to update Pages domains.
+This endpoint has a rate limit for each user.
 
 ```plaintext
 PUT /projects/:id/pages/domains/:domain/verify

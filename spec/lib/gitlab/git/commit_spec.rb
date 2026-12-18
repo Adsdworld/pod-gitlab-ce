@@ -626,6 +626,21 @@ RSpec.describe Gitlab::Git::Commit, feature_category: :source_code_management do
     end
   end
 
+  describe '#committed_date and #authored_date' do
+    let(:commit) { described_class.new(repository, build(:gitaly_commit)) }
+
+    context 'when raw_commit is nil' do
+      before do
+        commit.raw_commit = nil
+      end
+
+      it 'returns nil', :aggregate_failures do
+        expect(commit.committed_date).to be_nil
+        expect(commit.authored_date).to be_nil
+      end
+    end
+  end
+
   describe '#stats' do
     subject { commit.stats }
 
@@ -645,6 +660,24 @@ RSpec.describe Gitlab::Git::Commit, feature_category: :source_code_management do
       subject { super().total }
 
       it { is_expected.to eq(17) }
+    end
+  end
+
+  describe '#short_stats' do
+    let(:short_stats) { Gitaly::CommitStatInfo.new(additions: 5, deletions: 3, changed_files: 2) }
+    let(:gitaly_commit) { build(:gitaly_commit, short_stats: short_stats) }
+    let(:commit) { described_class.new(repository, gitaly_commit) }
+
+    it 'returns short stats from the Gitaly commit' do
+      expect(commit.short_stats).to eq(short_stats)
+    end
+
+    context 'when the commit data comes from a Hash' do
+      let(:commit) { described_class.new(repository, sample_commit_hash) }
+
+      it 'returns nil' do
+        expect(commit.short_stats).to be_nil
+      end
     end
   end
 

@@ -26,7 +26,6 @@ module Onboarding
       last_invited_member&.source
     end
 
-    # overridden in EE
     def registration_omniauth_params
       {}
     end

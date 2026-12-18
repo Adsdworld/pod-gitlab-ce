@@ -33,17 +33,6 @@ export default {
   mixins: [Tracking.mixin({ property: 'nav_help_menu' })],
   i18n: {
     help: __('Help'),
-    support: __('Support'),
-    docs: __('GitLab documentation'),
-    plans: __('Compare GitLab plans'),
-    forum: __('GitLab community forum'),
-    university: __('GitLab University'),
-    contribute: __('Contribute to GitLab'),
-    feedback: __('Provide feedback'),
-    shortcuts: __('Keyboard shortcuts'),
-    version: __('Your GitLab version'),
-    terms: __('Terms and privacy'),
-    privacy: __('Privacy statement'),
   },
   inject: ['isSaas', 'isIconOnly'],
   props: {
@@ -71,56 +60,56 @@ export default {
               },
             },
             {
-              text: this.$options.i18n.support,
+              text: __('Support'),
               href: this.sidebarData.support_path,
               extraAttrs: {
                 ...this.trackingAttrs('support'),
               },
             },
             {
-              text: this.$options.i18n.docs,
+              text: __('GitLab documentation'),
               href: helpDocsPath({ organizationPath: null }),
               extraAttrs: {
                 ...this.trackingAttrs('gitlab_documentation'),
               },
             },
             {
-              text: this.$options.i18n.university,
+              text: __('GitLab University'),
               href: UNIVERSITY_URL,
               extraAttrs: {
                 ...this.trackingAttrs('gitlab_university'),
               },
             },
             {
-              text: this.$options.i18n.plans,
+              text: __('Compare GitLab plans'),
               href: this.sidebarData.compare_plans_url,
               extraAttrs: {
                 ...this.trackingAttrs('compare_gitlab_plans'),
               },
             },
             {
-              text: this.$options.i18n.forum,
+              text: __('GitLab community forum'),
               href: FORUM_URL,
               extraAttrs: {
                 ...this.trackingAttrs('community_forum'),
               },
             },
             {
-              text: this.$options.i18n.contribute,
+              text: __('Contribute to GitLab'),
               href: CONTRIBUTE_URL,
               extraAttrs: {
                 ...this.trackingAttrs('contribute_to_gitlab'),
               },
             },
             {
-              text: this.$options.i18n.feedback,
+              text: __('Provide feedback'),
               href: `${PROMO_URL}/submit-feedback`,
               extraAttrs: {
                 ...this.trackingAttrs('submit_feedback'),
               },
             },
             this.isSaas && {
-              text: this.$options.i18n.privacy,
+              text: __('Privacy statement'),
               href: `${PROMO_URL}/privacy`,
               extraAttrs: {
                 ...this.trackingAttrs('privacy'),
@@ -128,7 +117,7 @@ export default {
             },
             this.sidebarData.has_terms &&
               !this.isSaas && {
-                text: this.$options.i18n.terms,
+                text: __('Terms and privacy'),
                 href: termsPath({ organizationPath: null }),
                 extraAttrs: {
                   ...this.trackingAttrs('terms'),
@@ -139,7 +128,7 @@ export default {
         helpActions: {
           items: [
             {
-              text: this.$options.i18n.shortcuts,
+              text: __('Keyboard shortcuts'),
               action: () => {},
               extraAttrs: {
                 class: 'js-shortcuts-modal-trigger',
@@ -157,7 +146,7 @@ export default {
         groups.versionCheck = {
           items: [
             {
-              text: this.$options.i18n.version,
+              text: __('Your GitLab version'),
               href: helpPagePath('update/_index.md'),
               version: `${this.sidebarData.gitlab_version.major}.${this.sidebarData.gitlab_version.minor}`,
               extraAttrs: {

@@ -96,12 +96,16 @@ describe('GroupToken', () => {
   });
 
   describe('fetching groups', () => {
-    it('fetches groups when base token emits fetch-suggestions', async () => {
-      createComponent();
+    describe('when base token emits fetch-suggestions', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      await triggerFetchSuggestions('gitlab');
+        await triggerFetchSuggestions('gitlab');
+      });
 
-      expect(queryHandler).toHaveBeenCalledWith({ search: 'gitlab' });
+      it('fetches groups', () => {
+        expect(queryHandler).toHaveBeenCalledWith({ search: 'gitlab' });
+      });
     });
 
     it('uses numeric ID as value and fullName as text', async () => {
@@ -178,10 +182,14 @@ describe('GroupToken', () => {
       });
     });
 
-    it('does not fetch when value data is empty', () => {
-      createComponent();
+    describe('when value data is empty', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(groupsByIdsHandler).not.toHaveBeenCalled();
+      it('does not fetch', () => {
+        expect(groupsByIdsHandler).not.toHaveBeenCalled();
+      });
     });
 
     it('shows an alert on error', async () => {

@@ -50,38 +50,54 @@ describe('AgentsConfigsTable', () => {
     expect(findRowLink(1).text()).toBe('path/to/agent-2');
   });
 
-  it('renders register buttons when canAddCluster is true', () => {
-    createComponent();
+  describe('when canAddCluster is true', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findAllButtons()).toHaveLength(2);
-    expect(findAllButtons().at(0).text()).toBe('Register an agent');
+    it('renders register buttons', () => {
+      expect(findAllButtons()).toHaveLength(2);
+      expect(findAllButtons().at(0).text()).toBe('Register an agent');
+    });
   });
 
-  it('does not render register buttons when canAddCluster is false', () => {
-    createComponent({ canAddCluster: false });
+  describe('when canAddCluster is false', () => {
+    beforeEach(() => {
+      createComponent({ canAddCluster: false });
+    });
 
-    expect(findAllButtons()).toHaveLength(0);
+    it('does not render register buttons', () => {
+      expect(findAllButtons()).toHaveLength(0);
+    });
   });
 
   describe('pagination', () => {
-    it('shows pagination when configs length exceeds limit', () => {
-      const manyConfigs = Array(MAX_LIST_COUNT + 1)
-        .fill()
-        .map((_, i) => ({
-          name: `agent-${i}`,
-          path: `path/to/agent-${i}`,
-          webPath: `/agent-${i}`,
-        }));
+    describe('when configs length exceeds limit', () => {
+      beforeEach(() => {
+        const manyConfigs = Array(MAX_LIST_COUNT + 1)
+          .fill()
+          .map((_, i) => ({
+            name: `agent-${i}`,
+            path: `path/to/agent-${i}`,
+            webPath: `/agent-${i}`,
+          }));
 
-      createComponent({ props: { configs: manyConfigs } });
+        createComponent({ props: { configs: manyConfigs } });
+      });
 
-      expect(findPagination().exists()).toBe(true);
+      it('shows pagination', () => {
+        expect(findPagination().exists()).toBe(true);
+      });
     });
 
-    it('does not show pagination when maxConfigs is set', () => {
-      createComponent({ props: { maxConfigs: 5 } });
+    describe('when maxConfigs is set', () => {
+      beforeEach(() => {
+        createComponent({ props: { maxConfigs: 5 } });
+      });
 
-      expect(wrapper.findComponent(GlPagination).exists()).toBe(false);
+      it('does not show pagination', () => {
+        expect(wrapper.findComponent(GlPagination).exists()).toBe(false);
+      });
     });
   });
 
@@ -97,32 +113,40 @@ describe('AgentsConfigsTable', () => {
   });
 
   describe('terraform banner', () => {
-    it('displays a banner when number of configs exceeds MAX_LIST_COUNT', () => {
-      const manyConfigs = Array(MAX_LIST_COUNT)
-        .fill()
-        .map((_, i) => ({
-          name: `agent-${i}`,
-          path: `path/to/agent-${i}`,
-          webPath: `/agent-${i}`,
-        }));
-      createComponent({ props: { configs: manyConfigs } });
+    describe('when number of configs exceeds MAX_LIST_COUNT', () => {
+      beforeEach(() => {
+        const manyConfigs = Array(MAX_LIST_COUNT)
+          .fill()
+          .map((_, i) => ({
+            name: `agent-${i}`,
+            path: `path/to/agent-${i}`,
+            webPath: `/agent-${i}`,
+          }));
+        createComponent({ props: { configs: manyConfigs } });
+      });
 
-      expect(findAlert().text()).toBe('To manage more agents, use Terraform.');
+      it('displays a banner', () => {
+        expect(findAlert().text()).toBe('To manage more agents, use Terraform.');
+      });
     });
 
-    it('displays additional warning when number of configs exceeds MAX_CONFIGS_SHOWN', () => {
-      const manyConfigs = Array(MAX_CONFIGS_SHOWN)
-        .fill()
-        .map((_, i) => ({
-          name: `agent-${i}`,
-          path: `path/to/agent-${i}`,
-          webPath: `/agent-${i}`,
-        }));
-      createComponent({ props: { configs: manyConfigs } });
+    describe('when number of configs exceeds MAX_CONFIGS_SHOWN', () => {
+      beforeEach(() => {
+        const manyConfigs = Array(MAX_CONFIGS_SHOWN)
+          .fill()
+          .map((_, i) => ({
+            name: `agent-${i}`,
+            path: `path/to/agent-${i}`,
+            webPath: `/agent-${i}`,
+          }));
+        createComponent({ props: { configs: manyConfigs } });
+      });
 
-      expect(findAlert().text()).toBe(
-        'We only support 100 agents on the UI. To manage more agents, use Terraform.',
-      );
+      it('displays additional warning', () => {
+        expect(findAlert().text()).toBe(
+          'We only support 100 agents on the UI. To manage more agents, use Terraform.',
+        );
+      });
     });
   });
 });

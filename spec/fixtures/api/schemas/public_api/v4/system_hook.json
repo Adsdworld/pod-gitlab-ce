@@ -55,6 +55,12 @@
     "enable_ssl_verification": {
       "type": "boolean"
     },
+    "log_successful_deliveries": {
+      "type": "boolean"
+    },
+    "log_failed_deliveries": {
+      "type": "boolean"
+    },
     "alert_status": {
       "type": "string",
       "enum": [

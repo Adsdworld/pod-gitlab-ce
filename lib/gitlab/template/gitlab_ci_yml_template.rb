@@ -29,7 +29,7 @@ module Gitlab
 
         def include_categories_for_file
           {
-            "SAST#{self.extension}" => { 'Security' => 'Security' }
+            "SAST#{extension}" => { 'Security' => 'Security' }
           }
         end
 
@@ -49,11 +49,11 @@ module Gitlab
 
         def finder(project = nil)
           Gitlab::Template::Finders::GlobalTemplateFinder.new(
-            self.base_dir,
-            self.extension,
-            self.categories,
-            self.include_categories_for_file,
-            excluded_patterns: self.excluded_patterns
+            base_dir,
+            extension,
+            categories,
+            include_categories_for_file,
+            excluded_patterns: excluded_patterns
           )
         end
       end

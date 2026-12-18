@@ -84,7 +84,7 @@ describe('~/ci/pipeline_editor/components/ui/editor_tab.vue', () => {
         createWrapper({ props: { isUnavailable: true } });
       });
 
-      it('shows the invalid alert when the status is invalid', () => {
+      it('shows the unavailable alert', () => {
         const alert = findAlert();
 
         expect(alert.exists()).toBe(true);
@@ -99,7 +99,7 @@ describe('~/ci/pipeline_editor/components/ui/editor_tab.vue', () => {
         createWrapper({ props: { isInvalid: true } });
       });
 
-      it('shows the invalid alert when the status is invalid', () => {
+      it('shows the invalid alert', () => {
         const alert = findAlert();
 
         expect(alert.exists()).toBe(true);
@@ -141,7 +141,7 @@ describe('~/ci/pipeline_editor/components/ui/editor_tab.vue', () => {
   });
 
   describe('showing the tab content depending on `isEmpty`, `isUnavailable` and `isInvalid`', () => {
-    it.each`
+    describe.each`
       isEmpty      | isUnavailable | isInvalid    | showSlotComponent | text
       ${undefined} | ${undefined}  | ${undefined} | ${true}           | ${'renders'}
       ${false}     | ${false}      | ${false}     | ${true}           | ${'renders'}
@@ -150,13 +150,18 @@ describe('~/ci/pipeline_editor/components/ui/editor_tab.vue', () => {
       ${false}     | ${true}       | ${false}     | ${false}          | ${'hides'}
       ${false}     | ${false}      | ${true}      | ${false}          | ${'hides'}
     `(
-      '$text the slot component when isEmpty:$isEmpty, isUnavailable:$isUnavailable and isInvalid:$isInvalid',
-      ({ isEmpty, isUnavailable, isInvalid, showSlotComponent }) => {
-        createWrapper({
-          props: { isEmpty, isUnavailable, isInvalid },
+      'when isEmpty:$isEmpty, isUnavailable:$isUnavailable and isInvalid:$isInvalid',
+      ({ isEmpty, isUnavailable, isInvalid, showSlotComponent, text }) => {
+        beforeEach(() => {
+          createWrapper({
+            props: { isEmpty, isUnavailable, isInvalid },
+          });
         });
-        expect(findSlotComponent().exists()).toBe(showSlotComponent);
-        expect(findAlert().exists()).toBe(!showSlotComponent);
+
+        it(`${text} the slot component`, () => {
+          expect(findSlotComponent().exists()).toBe(showSlotComponent);
+          expect(findAlert().exists()).toBe(!showSlotComponent);
+        });
       },
     );
   });

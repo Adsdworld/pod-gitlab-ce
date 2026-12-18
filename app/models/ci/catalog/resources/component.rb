@@ -18,10 +18,14 @@ module Ci
         # BulkInsertSafe must be included after the `has_many` declaration, otherwise it raises
         # an error about the save callback that is auto generated for this association.
         include BulkInsertSafe
+        include ::Ci::Catalog::OrderedInputs
+
+        MAX_SPEC_SIZE = 256.kilobytes
 
         enum :component_type, { template: 1 }
 
-        validates :spec, json_schema: { filename: 'catalog_resource_component_spec' }
+        # A lambda, so that stub_const takes effect in specs
+        validates :spec, json_schema: { filename: 'catalog_resource_component_spec', size_limit: -> { MAX_SPEC_SIZE } }
         validates :version, :catalog_resource, :project, :name, presence: true
         validate :validate_inputs_count
 
@@ -41,21 +45,6 @@ module Ci
 
         def include_path
           "$CI_SERVER_FQDN/#{project.full_path}/#{name}@#{version.name}"
-        end
-
-        # `spec['inputs']` is stored in a jsonb column, which reorders object keys by length, so the
-        # author's order is read from `inputs_order`. That key is absent for versions published before
-        # it was introduced, which keep the length order until re-published or backfilled; see
-        # https://gitlab.com/gitlab-org/gitlab/-/work_items/619182. It can also drift from `inputs`, so
-        # it is a hint: names that no longer exist are dropped, and unlisted inputs are appended.
-        def ordered_inputs
-          inputs = spec['inputs']
-          return {} unless inputs.is_a?(Hash)
-
-          order = spec['inputs_order']
-          return inputs unless order.is_a?(Array)
-
-          inputs.slice(*order, *inputs.keys)
         end
 
         private

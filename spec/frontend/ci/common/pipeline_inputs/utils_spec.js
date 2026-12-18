@@ -388,91 +388,121 @@ describe('Pipeline Inputs Rule Evaluator', () => {
       },
     ];
 
-    it('returns the first matching rule when conditions are met', () => {
-      const result = findMatchingRule(rules, mockInputs);
+    describe('when conditions are met', () => {
+      let result;
 
-      expect(result).toEqual({
-        conditionTree: {
-          operator: 'AND',
-          field: null,
-          value: null,
-          children: [
-            { field: 'cloud_provider', operator: 'equals', value: 'aws' },
-            { field: 'environment', operator: 'equals', value: 'dev' },
-          ],
-        },
-        options: ['t3.micro', 't3.small'],
-        default: 't3.micro',
+      beforeEach(() => {
+        result = findMatchingRule(rules, mockInputs);
+      });
+
+      it('returns the first matching rule', () => {
+        expect(result).toEqual({
+          conditionTree: {
+            operator: 'AND',
+            field: null,
+            value: null,
+            children: [
+              { field: 'cloud_provider', operator: 'equals', value: 'aws' },
+              { field: 'environment', operator: 'equals', value: 'dev' },
+            ],
+          },
+          options: ['t3.micro', 't3.small'],
+          default: 't3.micro',
+        });
       });
     });
 
-    it('returns the second rule when first does not match', () => {
-      const prodInputs = [
-        { name: 'cloud_provider', value: 'aws', isSelected: true },
-        { name: 'environment', value: 'prod', isSelected: true },
-      ];
+    describe('when the first rule does not match', () => {
+      let result;
 
-      const result = findMatchingRule(rules, prodInputs);
+      beforeEach(() => {
+        const prodInputs = [
+          { name: 'cloud_provider', value: 'aws', isSelected: true },
+          { name: 'environment', value: 'prod', isSelected: true },
+        ];
 
-      expect(result).toEqual({
-        conditionTree: {
-          operator: 'AND',
-          field: null,
-          value: null,
-          children: [
-            { field: 'cloud_provider', operator: 'equals', value: 'aws' },
-            { field: 'environment', operator: 'equals', value: 'prod' },
-          ],
-        },
-        options: ['m5.large', 'm5.xlarge'],
-        default: 'm5.large',
+        result = findMatchingRule(rules, prodInputs);
+      });
+
+      it('returns the second rule', () => {
+        expect(result).toEqual({
+          conditionTree: {
+            operator: 'AND',
+            field: null,
+            value: null,
+            children: [
+              { field: 'cloud_provider', operator: 'equals', value: 'aws' },
+              { field: 'environment', operator: 'equals', value: 'prod' },
+            ],
+          },
+          options: ['m5.large', 'm5.xlarge'],
+          default: 'm5.large',
+        });
       });
     });
 
-    it('returns fallback rule with empty conditionTree when no specific rules match', () => {
-      const azureInputs = [
-        { name: 'cloud_provider', value: 'azure', isSelected: true },
-        { name: 'environment', value: 'dev', isSelected: true },
-      ];
+    describe('when no specific rules match', () => {
+      let result;
 
-      const result = findMatchingRule(rules, azureInputs);
+      beforeEach(() => {
+        const azureInputs = [
+          { name: 'cloud_provider', value: 'azure', isSelected: true },
+          { name: 'environment', value: 'dev', isSelected: true },
+        ];
 
-      expect(result).toEqual({
-        conditionTree: {},
-        options: ['standard'],
-        default: 'standard',
+        result = findMatchingRule(rules, azureInputs);
+      });
+
+      it('returns fallback rule with empty conditionTree', () => {
+        expect(result).toEqual({
+          conditionTree: {},
+          options: ['standard'],
+          default: 'standard',
+        });
       });
     });
 
-    it('returns undefined when rules is not an array', () => {
+    it('returns undefined for rules that are not an array', () => {
       expect(findMatchingRule(null, mockInputs)).toBeUndefined();
       expect(findMatchingRule(undefined, mockInputs)).toBeUndefined();
       expect(findMatchingRule('not-an-array', mockInputs)).toBeUndefined();
       expect(findMatchingRule({}, mockInputs)).toBeUndefined();
     });
 
-    it('returns undefined when rules array is empty', () => {
-      const result = findMatchingRule([], mockInputs);
+    describe('when rules array is empty', () => {
+      let result;
 
-      expect(result).toBeUndefined();
+      beforeEach(() => {
+        result = findMatchingRule([], mockInputs);
+      });
+
+      it('returns undefined', () => {
+        expect(result).toBeUndefined();
+      });
     });
 
-    it('returns undefined when no rules match and no fallback exists', () => {
-      const rulesWithoutFallback = [
-        {
-          conditionTree: {
-            field: 'cloud_provider',
-            operator: 'equals',
-            value: 'gcp',
+    describe('when no rules match and no fallback exists', () => {
+      let result;
+
+      beforeEach(() => {
+        const rulesWithoutFallback = [
+          {
+            conditionTree: {
+              field: 'cloud_provider',
+              operator: 'equals',
+              value: 'gcp',
+            },
+            options: ['e2-small'],
+            default: 'e2-small',
           },
-          options: ['e2-small'],
-          default: 'e2-small',
-        },
-      ];
+        ];
 
-      const result = findMatchingRule(rulesWithoutFallback, mockInputs);
+        result = findMatchingRule(rulesWithoutFallback, mockInputs);
+      });
 
-      expect(result).toBeUndefined();
+      it('returns undefined', () => {
+        expect(result).toBeUndefined();
+      });
     });
 
     it('handles rules with null conditionTree as fallback', () => {
@@ -502,9 +532,36 @@ describe('Pipeline Inputs Rule Evaluator', () => {
       });
     });
 
-    it('returns first matching rule in order when multiple rules match', () => {
-      const multiMatchRules = [
-        {
+    describe('when multiple rules match', () => {
+      let result;
+
+      beforeEach(() => {
+        const multiMatchRules = [
+          {
+            conditionTree: {
+              field: 'cloud_provider',
+              operator: 'equals',
+              value: 'aws',
+            },
+            options: ['first-match'],
+            default: 'first',
+          },
+          {
+            conditionTree: {
+              field: 'environment',
+              operator: 'equals',
+              value: 'dev',
+            },
+            options: ['second-match'],
+            default: 'second',
+          },
+        ];
+
+        result = findMatchingRule(multiMatchRules, mockInputs);
+      });
+
+      it('returns first matching rule in order', () => {
+        expect(result).toEqual({
           conditionTree: {
             field: 'cloud_provider',
             operator: 'equals',
@@ -512,28 +569,7 @@ describe('Pipeline Inputs Rule Evaluator', () => {
           },
           options: ['first-match'],
           default: 'first',
-        },
-        {
-          conditionTree: {
-            field: 'environment',
-            operator: 'equals',
-            value: 'dev',
-          },
-          options: ['second-match'],
-          default: 'second',
-        },
-      ];
-
-      const result = findMatchingRule(multiMatchRules, mockInputs);
-
-      expect(result).toEqual({
-        conditionTree: {
-          field: 'cloud_provider',
-          operator: 'equals',
-          value: 'aws',
-        },
-        options: ['first-match'],
-        default: 'first',
+        });
       });
     });
 
@@ -759,22 +795,34 @@ describe('Pipeline Inputs Rule Evaluator', () => {
       });
     });
 
-    it('returns hasDynamicRules as false when no inputs have rules', () => {
-      const staticInputs = [
-        { name: 'input1', default: 'default1', type: 'STRING', rules: null },
-        { name: 'input2', default: 'default2', type: 'STRING', rules: null },
-      ];
+    describe('when no inputs have rules', () => {
+      let result;
 
-      const result = processQueryInputs(staticInputs, {}, false);
+      beforeEach(() => {
+        const staticInputs = [
+          { name: 'input1', default: 'default1', type: 'STRING', rules: null },
+          { name: 'input2', default: 'default2', type: 'STRING', rules: null },
+        ];
 
-      expect(result.hasDynamicRules).toBe(false);
-      expect(result.processedInputs).toHaveLength(2);
+        result = processQueryInputs(staticInputs, {}, false);
+      });
+
+      it('returns hasDynamicRules as false', () => {
+        expect(result.hasDynamicRules).toBe(false);
+        expect(result.processedInputs).toHaveLength(2);
+      });
     });
 
-    it('preselects all inputs when preselectAllInputs is true', () => {
-      const result = processQueryInputs(queryInputs, {}, true);
+    describe('when preselectAllInputs is true', () => {
+      let result;
 
-      expect(result.processedInputs.every((input) => input.isSelected)).toBe(true);
+      beforeEach(() => {
+        result = processQueryInputs(queryInputs, {}, true);
+      });
+
+      it('preselects all inputs', () => {
+        expect(result.processedInputs.every((input) => input.isSelected)).toBe(true);
+      });
     });
 
     describe('when a saved input is no longer defined in the configuration', () => {

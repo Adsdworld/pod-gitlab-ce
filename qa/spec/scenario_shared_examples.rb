@@ -2,10 +2,11 @@
 
 module QA
   RSpec.shared_examples 'a QA scenario class' do
-    let(:scenario) { class_spy('Runtime::Scenario') }
-    let(:runner) { class_spy('Specs::Runner') }
-    let(:release) { class_spy('Runtime::Release') }
-    let(:feature) { class_spy('Runtime::Feature') }
+    let(:scenario) { class_spy(Runtime::Scenario) }
+    let(:runner) { class_spy(Specs::Runner) }
+    let(:runner_instance) { instance_spy(Specs::Runner) }
+    let(:release) { class_spy(Runtime::Release) }
+    let(:feature) { class_spy(Runtime::Feature) }
 
     let(:args) { { gitlab_address: 'http://gitlab_address' } }
     let(:named_options) { %w[--address http://gitlab_address] }
@@ -21,7 +22,7 @@ module QA
       allow(QA::Runtime::Browser).to receive(:configure!)
 
       allow(scenario).to receive(:attributes).and_return(args)
-      allow(runner).to receive(:perform).and_yield(runner)
+      allow(runner).to receive(:perform).and_yield(runner_instance)
     end
 
     it 'responds to perform' do
@@ -31,14 +32,14 @@ module QA
     it 'sets tags on runner' do
       subject.perform(args)
 
-      expect(runner).to have_received(:tags=).with(tags)
+      expect(runner_instance).to have_received(:tags=).with(tags)
     end
 
     context 'with RSpec options' do
       it 'sets options on runner' do
         subject.perform(args, *options)
 
-        expect(runner).to have_received(:options=).with(options)
+        expect(runner_instance).to have_received(:options=).with(options)
       end
     end
 

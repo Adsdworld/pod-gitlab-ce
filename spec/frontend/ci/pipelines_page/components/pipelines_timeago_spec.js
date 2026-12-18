@@ -18,7 +18,7 @@ describe('PipelinesTimeago component', () => {
 
   describe('with duration', () => {
     beforeEach(() => {
-      createComponent({ details: { duration: 10, finished_at: '' } });
+      createComponent({ duration: 10, finishedAt: '' });
     });
 
     it('should render duration and timer icon', () => {
@@ -33,7 +33,7 @@ describe('PipelinesTimeago component', () => {
 
   describe('with duration equal to 0', () => {
     beforeEach(() => {
-      createComponent({ details: { duration: 0, finished_at: '' } });
+      createComponent({ duration: 0, finishedAt: '' });
     });
 
     it('should render duration and timer icon', () => {
@@ -44,7 +44,7 @@ describe('PipelinesTimeago component', () => {
 
   describe('without duration', () => {
     beforeEach(() => {
-      createComponent({ details: { duration: null, finished_at: '' } });
+      createComponent({ duration: null, finishedAt: '' });
     });
 
     it('should not render duration and timer svg', () => {
@@ -54,16 +54,7 @@ describe('PipelinesTimeago component', () => {
 
   describe('with finishedTime', () => {
     it('should render time', () => {
-      createComponent({ details: { duration: 0, finished_at: '2020-07-05T23:00:00Z' } });
-
-      expect(findFinishedAt().findComponent(GlIcon).props('name')).toBe('calendar');
-      expect(findFinishedAt().find('time').text()).toBe('1 hour ago');
-    });
-  });
-
-  describe('with finishedTime directly in the pipeline', () => {
-    it('should render time', () => {
-      createComponent({ finishedAt: '2020-07-05T23:00:00Z' });
+      createComponent({ duration: 0, finishedAt: '2020-07-05T23:00:00Z' });
 
       expect(findFinishedAt().findComponent(GlIcon).props('name')).toBe('calendar');
       expect(findFinishedAt().find('time').text()).toBe('1 hour ago');
@@ -72,7 +63,7 @@ describe('PipelinesTimeago component', () => {
 
   describe('without finishedTime', () => {
     beforeEach(() => {
-      createComponent({ details: { duration: 0, finished_at: '' } });
+      createComponent({ duration: 0, finishedAt: '' });
     });
 
     it('should not render time and calendar icon', () => {

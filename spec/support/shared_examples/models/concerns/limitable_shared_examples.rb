@@ -8,7 +8,7 @@ RSpec.shared_examples 'includes Limitable concern' do
       it { expect(subject.exceeds_limits?).to be false }
     end
 
-    context 'without plan limits configured' do
+    context 'with plan limits configured' do
       before do
         plan_limits.update!(subject.class.limit_name => 1)
       end

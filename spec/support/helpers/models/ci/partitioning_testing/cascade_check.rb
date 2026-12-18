@@ -9,6 +9,8 @@ module PartitioningTesting
     end
 
     def check_partition_cascade_value
+      return unless respond_to?(:partition_scope_value)
+
       raise 'Partition value not found' unless partition_scope_value
 
       return if partition_id == partition_scope_value

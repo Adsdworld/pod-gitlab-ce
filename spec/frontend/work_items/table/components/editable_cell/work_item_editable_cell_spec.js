@@ -1,5 +1,5 @@
 import { GlLoadingIcon } from '@gitlab/ui';
-import Vue, { nextTick } from 'vue';
+import Vue, { h, nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -44,7 +44,7 @@ describe('WorkItemEditableCell', () => {
         display: '<span data-testid="display">Value</span>',
         editor(slotProps) {
           editorProps = slotProps;
-          return this.$createElement('span', { attrs: { 'data-testid': 'editor' } });
+          return h('span', { 'data-testid': 'editor' });
         },
       },
       mocks: {
@@ -140,7 +140,6 @@ describe('WorkItemEditableCell', () => {
 
       expect(successHandler).toHaveBeenCalledWith({
         input: { id: item.id, title: 'New title' },
-        useWorkItemFeatures: true,
       });
       expect(findEditor().exists()).toBe(false);
     });

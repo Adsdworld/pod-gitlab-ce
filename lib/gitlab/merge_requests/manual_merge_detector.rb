@@ -35,7 +35,6 @@ module Gitlab
       def candidates
         project.merge_requests.opened.by_target_branch(branch_name)
           .preload_project_and_latest_diff
-          .preload_merge_data(project)
           .to_a
           .select(&:source_project)
           .reject { |merge_request| merge_request.merge_request_diff.state == 'empty' }

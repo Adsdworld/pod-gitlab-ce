@@ -59,31 +59,39 @@ describe('UserLinkWithTooltip', () => {
       expect(findTooltipName().text()).toBe('John Doe');
     });
 
-    it('renders username in tooltip when provided', () => {
+    it('renders username in tooltip', () => {
       createComponent();
 
       expect(findTooltipUsername().text()).toBe('@johndoe');
     });
 
-    it('does not render username when not provided', () => {
-      createComponent({
-        avatar: {
-          name: 'Jane Doe',
-          webUrl: 'https://gitlab.com/janedoe',
-          avatarUrl: 'https://gitlab.com/uploads/user/avatar/456/avatar.png',
-        },
+    describe('when the avatar has no username', () => {
+      beforeEach(() => {
+        createComponent({
+          avatar: {
+            name: 'Jane Doe',
+            webUrl: 'https://gitlab.com/janedoe',
+            avatarUrl: 'https://gitlab.com/uploads/user/avatar/456/avatar.png',
+          },
+        });
       });
 
-      expect(findTooltipUsername().exists()).toBe(false);
+      it('does not render username', () => {
+        expect(findTooltipUsername().exists()).toBe(false);
+      });
     });
 
-    it('renders label when provided', () => {
-      createComponent({ label: 'Assignee' });
+    describe('when a label is provided', () => {
+      beforeEach(() => {
+        createComponent({ label: 'Assignee' });
+      });
 
-      expect(findTooltipLabel().text()).toBe('Assignee');
+      it('renders label', () => {
+        expect(findTooltipLabel().text()).toBe('Assignee');
+      });
     });
 
-    it('does not render label when not provided', () => {
+    it('does not render label without a label prop', () => {
       createComponent();
 
       expect(findTooltipLabel().exists()).toBe(false);

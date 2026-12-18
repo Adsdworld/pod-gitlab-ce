@@ -175,15 +175,7 @@ export default {
   STATUS_MAX_LENGTH,
   safeHtmlConfig: { ADD_TAGS: ['gl-emoji'] },
   i18n: {
-    statusMessagePlaceholder: s__(`SetStatusModal|What's your status?`),
-    statusMessageLabel: s__(`SetStatusModal|Status message`),
     clearStatusButtonLabel: s__('SetStatusModal|Clear status'),
-    availabilityCheckboxLabel: s__('SetStatusModal|Set yourself as busy'),
-    availabilityCheckboxHelpText: s__(
-      'SetStatusModal|Displays that you are busy or not able to respond',
-    ),
-    clearStatusAfterDropdownLabel: s__('SetStatusModal|Clear status after'),
-    clearStatusAfterMessage: s__('SetStatusModal|Your status resets on %{date}.'),
   },
 };
 </script>
@@ -196,9 +188,9 @@ export default {
           id="status-message-field"
           ref="statusMessageField"
           :value="message"
-          :placeholder="$options.i18n.statusMessagePlaceholder"
+          :placeholder="s__(`SetStatusModal|What's your status?`)"
           :maxlength="$options.STATUS_MAX_LENGTH"
-          :aria-label="$options.i18n.statusMessageLabel"
+          :aria-label="s__(`SetStatusModal|Status message`)"
           aria-describedby="character-count-text"
           @keyup="setDefaultEmoji"
           @input="$emit('message-input', $event)"
@@ -258,14 +250,14 @@ export default {
       data-testid="user-availability-checkbox"
       @input="$emit('availability-input', $event)"
     >
-      {{ $options.i18n.availabilityCheckboxLabel }}
+      {{ s__('SetStatusModal|Set yourself as busy') }}
       <template #help>
-        {{ $options.i18n.availabilityCheckboxHelpText }}
+        {{ s__('SetStatusModal|Displays that you are busy or not able to respond') }}
       </template>
     </gl-form-checkbox>
 
     <gl-form-group
-      :label="$options.i18n.clearStatusAfterDropdownLabel"
+      :label="s__('SetStatusModal|Clear status after')"
       label-for="clear-status-after-value-listbox"
       class="gl-mb-0"
     >

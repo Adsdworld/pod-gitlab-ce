@@ -4,6 +4,7 @@
     FOSS_REPOSITORY: "https://dummy:${AS_IF_FOSS_TOKEN}@gitlab.com/${CI_PROJECT_NAMESPACE}/gitlab-foss.git"
 
 prepare-as-if-foss-branch:
+  description: "Builds the FOSS branch without EE-only paths for the downstream FOSS pipeline to test"
   extends:
     - .as-if-foss:rules:start-as-if-foss
     - .as-if-foss-variables
@@ -15,8 +16,14 @@ prepare-as-if-foss-branch:
     auto_stop_in: 2 weeks
     on_stop: delete-as-if-foss-branch
   before_script:
-    - git clone --single-branch --branch master --depth 1 "${FOSS_REPOSITORY}" gitlab-foss
-    - git -C gitlab-foss checkout -b "${AS_IF_FOSS_BRANCH}" master
+    # A merge request targeting X-Y-stable-ee is based on X-Y-stable in FOSS.
+    - |
+      case "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}" in
+        *-stable-ee) FOSS_BASE_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME%-ee}" ;;
+        *) FOSS_BASE_BRANCH="master" ;;
+      esac
+    - git clone --single-branch --branch "${FOSS_BASE_BRANCH}" --depth 1 "${FOSS_REPOSITORY}" gitlab-foss
+    - git -C gitlab-foss checkout -b "${AS_IF_FOSS_BRANCH}" "${FOSS_BASE_BRANCH}"
     - git -C gitlab-foss rev-parse HEAD
     - rm -r .git/
     - mv gitlab-foss/.git .
@@ -32,6 +39,7 @@ prepare-as-if-foss-branch:
     - git push -f "${FOSS_REPOSITORY}" "${AS_IF_FOSS_BRANCH}"
 
 prepare-as-if-foss-env:
+  description: "Generates the variables that make the downstream FOSS pipeline mirror this pipeline"
   extends:
     - .as-if-foss:rules:start-as-if-foss
     - .fast-no-clone-job
@@ -58,6 +66,7 @@ prepare-as-if-foss-env:
       - $BUILD_ENV
 
 start-as-if-foss:
+  description: "Triggers the downstream FOSS pipeline that catches CE code or specs depending on EE-only code"
   extends:
     - .as-if-foss:rules:start-as-if-foss
   stage: prepare
@@ -71,7 +80,7 @@ start-as-if-foss:
       - GITLAB_LARGE_RUNNER_OPTIONAL
       - GLCI_MEDIUM_RUNNER_REQUIRED
       - GLCI_PRODUCTION_ASSETS_RUNNER_OPTIONAL
-      - GLCI_BUILDX_RUNNER_OPTIONAL
+      - GLCI_MEMORY_RUNNER_OPTIONAL
       - GLCI_PUSH_RAILS_TEST_FAILURE_ISSUES_TO_GCS
       - GLCI_EXPORT_TEST_METRICS
       # Forward the parent's Ruby version selection, like as-if-jh does.
@@ -86,7 +95,7 @@ start-as-if-foss:
     GITLAB_LARGE_RUNNER_OPTIONAL: $GITLAB_LARGE_RUNNER_OPTIONAL
     GLCI_MEDIUM_RUNNER_REQUIRED: $GLCI_MEDIUM_RUNNER_REQUIRED
     GLCI_PRODUCTION_ASSETS_RUNNER_OPTIONAL: $GLCI_PRODUCTION_ASSETS_RUNNER_OPTIONAL
-    GLCI_BUILDX_RUNNER_OPTIONAL: $GLCI_BUILDX_RUNNER_OPTIONAL
+    GLCI_MEMORY_RUNNER_OPTIONAL: $GLCI_MEMORY_RUNNER_OPTIONAL
     # Variables for `detect-tests` to work in FOSS
     FIND_CHANGES_MERGE_REQUEST_PROJECT_PATH: $FIND_CHANGES_MERGE_REQUEST_PROJECT_PATH
     FIND_CHANGES_MERGE_REQUEST_IID: $FIND_CHANGES_MERGE_REQUEST_IID

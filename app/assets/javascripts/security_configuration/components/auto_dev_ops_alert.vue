@@ -1,6 +1,5 @@
 <script>
 import { GlAlert, GlLink, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 export default {
   name: 'AutoDevOpsAlert',
@@ -11,12 +10,6 @@ export default {
   },
   inject: ['autoDevopsHelpPagePath', 'autoDevopsPath'],
   emits: ['dismiss'],
-  i18n: {
-    primaryButtonText: s__('SecurityConfiguration|Enable Auto DevOps'),
-    body: s__(
-      'SecurityConfiguration|Quickly enable all continuous testing and compliance tools by enabling %{linkStart}Auto DevOps%{linkEnd}',
-    ),
-  },
   methods: {
     dismissMethod() {
       this.$emit('dismiss');
@@ -29,11 +22,17 @@ export default {
   <gl-alert
     variant="info"
     :primary-button-link="autoDevopsPath"
-    :primary-button-text="$options.i18n.primaryButtonText"
+    :primary-button-text="s__('SecurityConfiguration|Enable Auto DevOps')"
     data-testid="autodevops-container"
     @dismiss="dismissMethod"
   >
-    <gl-sprintf :message="$options.i18n.body">
+    <gl-sprintf
+      :message="
+        s__(
+          'SecurityConfiguration|Quickly enable all continuous testing and compliance tools by enabling %{linkStart}Auto DevOps%{linkEnd}',
+        )
+      "
+    >
       <template #link="{ content }">
         <gl-link :href="autoDevopsHelpPagePath">
           {{ content }}

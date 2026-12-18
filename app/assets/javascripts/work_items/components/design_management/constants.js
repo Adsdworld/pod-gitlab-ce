@@ -14,7 +14,8 @@ export const ALERT_VARIANTS = {
 };
 
 export const VALID_DESIGN_FILE_MIMETYPE = {
-  mimetype: 'image/png, image/jpg, image/jpeg, image/gif, image/bmp, image/tiff, image/ico',
+  mimetype:
+    'image/png, image/jpg, image/jpeg, image/gif, image/bmp, image/tiff, image/ico, image/webp, image/avif',
   regex: /image\/.+/,
 };
 

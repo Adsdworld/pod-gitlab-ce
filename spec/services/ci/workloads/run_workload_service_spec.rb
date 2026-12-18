@@ -20,6 +20,7 @@ RSpec.describe Ci::Workloads::RunWorkloadService, feature_category: :continuous_
   end
 
   let(:ref) { 'workloads/123' }
+  let(:ci_variables_included) { %w[A_PROJECT_VARIABLE A_GROUP_VARIABLE A_INSTANCE_VARIABLE] }
 
   describe '#execute' do
     subject(:execute) do
@@ -30,7 +31,7 @@ RSpec.describe Ci::Workloads::RunWorkloadService, feature_category: :continuous_
           source: source,
           workload_definition: workload_definition,
           ref: ref,
-          ci_variables_included: %w[A_PROJECT_VARIABLE A_GROUP_VARIABLE A_INSTANCE_VARIABLE]
+          ci_variables_included: ci_variables_included
         ).execute
     end
 
@@ -59,6 +60,8 @@ RSpec.describe Ci::Workloads::RunWorkloadService, feature_category: :continuous_
 
         workload = result.payload
         expect(workload).to be_a(Ci::Workloads::Workload)
+        expect(workload).to be_persisted
+        expect(workload).to have_attributes(branch_name: ref, project: project)
         expect(workload.pipeline).to be_present
       end
 
@@ -79,6 +82,42 @@ RSpec.describe Ci::Workloads::RunWorkloadService, feature_category: :continuous_
         expect(build.variables.map(&:key)).not_to include('A_PROJECT_VARIABLE_NOT_INCLUDED')
         expect(build.variables.map(&:key)).not_to include('A_GROUP_VARIABLE_NOT_INCLUDED')
         expect(build.variables.map(&:key)).not_to include('A_INSTANCE_VARIABLE_NOT_INCLUDED')
+      end
+
+      it 'records the included variables before the pipeline starts processing' do
+        included_when_processing_starts = nil
+        allow(Ci::InitialPipelineProcessWorker).to receive(:perform_async).and_wrap_original do |method, pipeline_id|
+          included_when_processing_starts = Ci::Pipeline.find(pipeline_id).workload&.included_ci_variable_names
+          method.call(pipeline_id)
+        end
+
+        execute
+
+        expect(included_when_processing_starts)
+          .to match_array(%w[A_PROJECT_VARIABLE A_GROUP_VARIABLE A_INSTANCE_VARIABLE])
+      end
+
+      context 'when the workload is invalid' do
+        let(:ci_variables_included) { ['A' * 256] }
+
+        it 'creates no pipeline and returns an error', :aggregate_failures do
+          result = nil
+
+          expect { result = execute }.not_to change { Ci::Pipeline.count }
+          expect(result).to be_error
+          expect(result.message).to include('Invalid workload')
+        end
+      end
+
+      context 'when a name is blank' do
+        let(:ci_variables_included) { ['A_PROJECT_VARIABLE', '', '  ', nil] }
+
+        it 'runs the workload with the named variables', :aggregate_failures do
+          result = execute
+
+          expect(result).to be_success
+          expect(result.payload.included_ci_variable_names).to eq(['A_PROJECT_VARIABLE'])
+        end
       end
 
       it 'adds the CI_WORKLOAD_REF variable' do

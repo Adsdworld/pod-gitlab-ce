@@ -43,7 +43,7 @@ RSpec.describe Resolvers::SnippetsResolver, feature_category: :source_code_manag
 
       context 'when organization isolation is enabled' do
         before do
-          allow(::Gitlab::Organizations::Isolation).to receive(:enabled?).and_return(true)
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(current_organization)
         end
 
         it 'only returns snippets from the current organization' do
@@ -56,7 +56,7 @@ RSpec.describe Resolvers::SnippetsResolver, feature_category: :source_code_manag
 
       context 'when organization isolation is disabled' do
         before do
-          allow(::Gitlab::Organizations::Isolation).to receive(:enabled?).and_return(false)
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
         end
 
         it 'does not filter snippets by organization' do

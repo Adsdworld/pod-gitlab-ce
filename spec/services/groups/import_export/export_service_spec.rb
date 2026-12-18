@@ -177,8 +177,8 @@ RSpec.describe Groups::ImportExport::ExportService, feature_category: :importers
       end
 
       let(:expected_message) do
-        "User with ID: %s does not have required permissions for Group: %s with ID: %s" %
-          [another_user.id, group.name, group.id]
+        format("User with ID: %s does not have required permissions for Group: %s with ID: %s", another_user.id,
+          group.name, group.id)
       end
 
       it 'fails' do

@@ -50,8 +50,8 @@ RSpec.describe Authz::ProjectAuthorizations::RecalculateProjectService, feature_
     expect(written).to contain_exactly(maintainer.id, outsider.id)
   end
 
-  it 'reads the stored rows from the primary, before and after waiting for writers' do
-    # The spec's session already sticks to the primary, so this records whether each read asked for it.
+  it 'reads the stored rows from the primary before waiting, and again once the locks are taken' do
+    # The spec's session already sticks to the primary, so this records whether the first read asked for it.
     session = ::Gitlab::Database::LoadBalancing::SessionMap.current(ProjectAuthorization.load_balancer)
     in_use_primary = false
     allow(session).to receive(:use_primary).and_wrap_original do |original, *args, &block|
@@ -62,16 +62,45 @@ RSpec.describe Authz::ProjectAuthorizations::RecalculateProjectService, feature_
         in_use_primary = false
       end
     end
-    on_primary = []
+    under_locks = false
+    allow(Authz::ProjectAuthorizations::WriteBatchService).to receive(:wait_for_project_writers)
+      .and_wrap_original do |original, *args, &block|
+        original.call(*args) do
+          under_locks = true
+          block.call
+        ensure
+          under_locks = false
+        end
+      end
+    reads = []
     allow(ProjectAuthorization).to receive(:stored_levels_for_project).and_wrap_original do |original, *args|
-      on_primary << in_use_primary
+      reads << { primary: in_use_primary, under_locks: under_locks }
       original.call(*args)
     end
 
     described_class.new(project.id).execute
 
     # Later reads are WriteBatchService's, inside its write transaction.
-    expect(on_primary.first(2)).to eq([true, true])
+    expect(reads.first(2)).to match([{ primary: true, under_locks: false }, include(under_locks: true)])
+  end
+
+  it 'compares in one transaction, separate from the read under the locks' do
+    transactions = []
+    allow(Project).to receive(:find_by_id).and_wrap_original do |original, *args|
+      transactions << [:project, ProjectAuthorization.connection.current_transaction]
+      original.call(*args)
+    end
+    allow(ProjectAuthorization).to receive(:stored_levels_for_project).and_wrap_original do |original, *args|
+      transactions << [:stored, ProjectAuthorization.connection.current_transaction]
+      original.call(*args)
+    end
+
+    described_class.new(project.id).execute
+
+    project_read, first_stored, second_stored = transactions.first(3)
+    expect(transactions.first(3).map(&:first)).to eq([:project, :stored, :stored])
+    expect(first_stored.last).to equal(project_read.last)
+    expect(second_stored.last).not_to equal(project_read.last)
   end
 
   it 'waits for writers of the project and of every calculated and stored user before comparing' do
@@ -169,21 +198,6 @@ RSpec.describe Authz::ProjectAuthorizations::RecalculateProjectService, feature_
       ).and_call_original
 
       described_class.new(project.id).execute
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-      end
-
-      it 'writes the blocked users too' do
-        described_class.new(project.id).execute
-
-        expect(levels).to contain_exactly(
-          [developer.id, Gitlab::Access::DEVELOPER], [maintainer.id, Gitlab::Access::MAINTAINER],
-          [blocked_member.id, Gitlab::Access::DEVELOPER]
-        )
-      end
     end
   end
 

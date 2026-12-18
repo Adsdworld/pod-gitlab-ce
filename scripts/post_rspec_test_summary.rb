@@ -98,6 +98,16 @@ end
 
 SPEC_FILE_RE = /_spec\.rb$/
 
+# The spec files the RSpec jobs run (the knapsack pattern in scripts/rspec_helpers.sh).
+# Specs under gems/, vendor/gems/ or qa/ run in other jobs and never reach these reports.
+RSPEC_JOB_SPEC_FILE_RE = %r{\A(?:ee/|jh/|domains/[^/]+/(?:ee/)?)?spec/.*_spec\.rb\z}
+
+# Shared examples run through every spec that includes them, so a change to one
+# is measured on those specs.
+SHARED_EXAMPLES_FILE_RE = %r{\A(?:ee/|jh/)?spec/.*\.rb\z}
+SHARED_EXAMPLES_DEF_RE = /\A(\s*)(?:RSpec\.)?shared_(?:examples(?:_for)?|context)\s*\(?\s*(['"])(.+?)\2/
+SPEC_TREE_GLOB = '{spec,ee/spec,jh/spec}/**/*.rb'
+
 # Paths that belong to the frontend integration (MSW) suite. Mirrors the skip
 # rule in scripts/frontend/post_integration_test_summary.mjs: that script posts
 # no comment when the MR changes none of these, so the placeholder this script
@@ -365,6 +375,7 @@ def file_diff_entry(cf, current, master)
     path: cf[:path],
     is_new: cf[:is_new],
     is_deleted: cf[:is_deleted],
+    via_shared_examples: cf[:via_shared_examples],
     current_runtime_s: current[:runtime_s],
     master_runtime_s: master ? master_runtime_s : nil,
     delta_runtime_s: unknown_runtime ? nil : current[:runtime_s] - master_runtime_s,
@@ -372,6 +383,16 @@ def file_diff_entry(cf, current, master)
     master_examples: master ? master_examples : nil,
     delta_examples: unknown_examples ? nil : current[:example_count] - master_examples
   }
+end
+
+# The runtime delta an entry adds to the total. An unknown delta adds nothing,
+# and a spec the MR did not edit adds only a delta that beats run-to-run noise.
+def counted_runtime_delta(entry)
+  delta = entry[:delta_runtime_s]
+  return 0.0 if delta.nil?
+  return 0.0 if entry[:via_shared_examples] && within_noise?(delta, entry[:master_runtime_s])
+
+  delta
 end
 
 # Diff each changed spec file that ran in this job against the master baseline
@@ -386,6 +407,7 @@ def compute_actionable(changed_files:, report:, baseline:)
   master_per_file = baseline&.dig(:per_file) || {}
 
   files = []
+  unmeasured = []
   added_runtime_s = 0.0
   added_examples = 0
   examples_known = false
@@ -401,14 +423,17 @@ def compute_actionable(changed_files:, report:, baseline:)
     current ||= { runtime_s: 0.0, example_count: 0 } if cf[:is_deleted] && master
 
     # Only attribute cost to files that actually ran in this job's report.
-    next unless current
+    unless current
+      unmeasured << cf[:path] if unmeasured?(cf)
+      next
+    end
 
     entry = file_diff_entry(cf, current, master)
     files << entry
 
     # An unknown delta cannot be attributed to this MR, so it stays out of the
     # totals -- each one independently, since a row can know only one of them.
-    added_runtime_s += entry[:delta_runtime_s] if entry[:delta_runtime_s]
+    added_runtime_s += counted_runtime_delta(entry)
 
     next unless entry[:delta_examples]
 
@@ -420,8 +445,21 @@ def compute_actionable(changed_files:, report:, baseline:)
     files: files,
     added_runtime_s: added_runtime_s,
     added_examples: added_examples,
-    examples_known: examples_known
+    examples_known: examples_known,
+    unmeasured: unmeasured,
+    skipped_shared_specs: skipped_shared_specs(changed_files, report_per_file)
   }
+end
+
+def unmeasured?(changed_file)
+  !changed_file[:via_shared_examples] && !changed_file[:is_deleted] &&
+    RSPEC_JOB_SPEC_FILE_RE.match?(changed_file[:path])
+end
+
+# How many specs run a changed shared example but did not run in this pipeline.
+# Test selection can skip them, and then their time cannot be measured.
+def skipped_shared_specs(changed_files, report_per_file)
+  changed_files.count { |cf| cf[:via_shared_examples] && !report_per_file.key?(cf[:path]) }
 end
 
 # ---------------------------------------------------------------------------
@@ -433,6 +471,8 @@ def build_file_row(file)
           ' (new)'
         elsif file[:is_deleted]
           ' (deleted)'
+        elsif file[:via_shared_examples]
+          ' (via shared examples)'
         else
           ''
         end
@@ -442,7 +482,9 @@ def build_file_row(file)
   master_rt_str = file[:master_runtime_s].nil? ? '—' : format_duration(file[:master_runtime_s])
 
   runtime_cell = "#{master_rt_str} -> #{format_duration(file[:current_runtime_s])}"
-  delta_cell = if delta_runtime_s.nil?
+  delta_cell = if file[:master_runtime_s].nil? && !file[:is_new]
+                 'no master baseline'
+               elsif delta_runtime_s.nil?
                  '—'
                elsif within_noise?(delta_runtime_s, file[:master_runtime_s])
                  'within noise'
@@ -480,9 +522,20 @@ def append_headline(lines, actionable, has_baseline)
              else
                "Changed #{file_count} spec #{file_word} | **#{delta} vs master**"
              end
+  elsif actionable.fetch(:unmeasured, []).any?
+    lines << 'No changed RSpec spec file is in the reports of this pipeline.'
   else
     lines << 'No changed RSpec spec files detected in this MR.'
   end
+end
+
+def append_unmeasured_note(lines, unmeasured)
+  return if unmeasured.empty?
+
+  file_word, pronoun = unmeasured.size == 1 ? ['spec file is', 'its'] : ['spec files are', 'their']
+  lines << "> ℹ️ #{unmeasured.size} changed #{file_word} not in this pipeline's RSpec reports, " \
+    "so #{pronoun} time is not counted."
+  lines << ''
 end
 
 # Build the full MR comment body.
@@ -518,7 +571,18 @@ def build_comment(job_name:, job_url:, stats:, baseline:, actionable:, truncated
   append_headline(lines, actionable, has_baseline)
   lines << ''
 
-  if actionable[:files].any?
+  skipped = actionable.fetch(:skipped_shared_specs, 0)
+  if skipped > 0
+    spec_word = skipped == 1 ? 'spec runs' : 'specs run'
+    lines << "> ℹ️ #{skipped} #{spec_word} the changed shared examples but did not run in this pipeline, " \
+      'so their time is not counted.'
+    lines << ''
+  end
+
+  unmeasured = actionable.fetch(:unmeasured, [])
+  append_unmeasured_note(lines, unmeasured)
+
+  if actionable[:files].any? || unmeasured.any?
     lines << '<details><summary>Per-file breakdown</summary>'
     lines << ''
     # No example column: the knapsack baseline carries runtime only, so a master
@@ -526,6 +590,7 @@ def build_comment(job_name:, job_url:, stats:, baseline:, actionable:, truncated
     lines << '| File | Runtime (master -> now) | Delta Runtime |'
     lines << '| --- | --- | --- |'
     actionable[:files].each { |f| lines << build_file_row(f) }
+    unmeasured.each { |path| lines << "| `#{path}` | not found in reports | — |" }
     lines << ''
     lines << '</details>'
     lines << ''
@@ -629,12 +694,151 @@ def changed_spec_entry(diff)
   { path: path, is_new: diff['new_file'] == true, is_deleted: deleted, old_path: old_path }
 end
 
+# New-file line numbers a unified diff adds, and the line after each removal.
+#
+# @return [Hash] { added: Array<Integer>, removed: Array<Integer> }
+def changed_lines(diff_text)
+  added = []
+  removed = []
+  new_line = 0
+
+  diff_text.to_s.each_line do |line|
+    hunk = line.match(/\A@@ -\d+(?:,\d+)? \+(\d+)/)
+
+    if hunk
+      new_line = hunk[1].to_i
+    elsif line.start_with?('+')
+      added << new_line
+      new_line += 1
+    elsif line.start_with?('-')
+      removed << new_line
+    elsif !line.start_with?('\\')
+      new_line += 1
+    end
+  end
+
+  { added: added, removed: removed }
+end
+
+# @return [Array<Hash>] { name: String, range: Range } for each shared examples block
+def shared_example_blocks(source)
+  lines = source.lines
+
+  lines.each_with_index.filter_map do |line, index|
+    match = line.match(SHARED_EXAMPLES_DEF_RE)
+    next unless match
+
+    end_offset = lines[(index + 1)..].index { |l| l.match?(/\A#{match[1]}end\b/) }
+    last_line = end_offset ? index + 2 + end_offset : lines.size
+    { name: match[3], range: (index + 1)..last_line }
+  end
+end
+
+# A removal marks the line after it, which can be the next block's definition,
+# so it only counts when it falls in the body after the definition line.
+def block_changed?(block, lines)
+  body = (block[:range].begin + 1)..block[:range].end
+
+  lines[:added].any? { |line| block[:range].cover?(line) } || lines[:removed].any? { |line| body.cover?(line) }
+end
+
+# Names of the shared examples a diff changes or removes.
+#
+# @return [Array<String>]
+def changed_shared_example_names(diff, root: Dir.pwd)
+  removed = diff['diff'].to_s.each_line.filter_map do |line|
+    line.start_with?('-') && line[1..].match(SHARED_EXAMPLES_DEF_RE)&.[](3)
+  end
+  path = File.join(root, diff['new_path'].to_s)
+  return removed if diff['deleted_file'] || !File.exist?(path)
+  # A rename without edits also has no diff text, and changes no block.
+  return removed if diff['renamed_file'] && diff['diff'].to_s.empty?
+
+  blocks = shared_example_blocks(mr_head_source(diff['new_path'].to_s, root: root))
+  lines = changed_lines(diff['diff'])
+  # A diff too large for the API has no text, so every block may have changed.
+  changed = lines.values.all?(&:empty?) ? blocks : blocks.select { |block| block_changed?(block, lines) }
+
+  (removed + changed.map { |block| block.fetch(:name) }).uniq
+end
+
+# The diff line numbers count lines in the MR head, but merged results pipelines
+# check out the merge commit, which can have master changes above the edited block.
+def mr_head_source(path, root:)
+  sha = ENV.fetch('CI_MERGE_REQUEST_SOURCE_BRANCH_SHA', '')
+  return File.read(File.join(root, path)) if sha.empty?
+
+  IO.popen(['git', '-C', root, 'show', "#{sha}:#{path}"], err: File::NULL, &:read)
+end
+
+def shared_example_usage(names)
+  quoted = names.map { |name| Regexp.escape(name) }.join('|')
+  /\b(?:it_behaves_like|it_should_behave_like|include_examples|include_context)\s*\(?\s*(['"])(?:#{quoted})\1/
+end
+
+# Names of the shared examples in source whose block matches usage.
+#
+# @return [Array<String>]
+def blocks_matching(source, usage)
+  lines = source.lines.each_with_index.filter_map { |line, index| index + 1 if line.match?(usage) }
+
+  shared_example_blocks(source).filter_map do |block|
+    block.fetch(:name) if lines.any? { |line| block[:range].cover?(line) }
+  end
+end
+
+# Spec files that run any of the shared examples, directly or through another
+# shared example that includes them.
+#
+# @return [Array<String>] repo-relative paths
+def specs_including(names, root: Dir.pwd)
+  seen = Set.new
+  specs = []
+
+  until names.empty?
+    seen.merge(names)
+    usage = shared_example_usage(names)
+    names = []
+
+    Dir.glob(SPEC_TREE_GLOB, base: root).each do |path|
+      source = File.read(File.join(root, path))
+      next unless source.match?(usage)
+
+      SPEC_FILE_RE.match?(path) ? specs << path : names.concat(blocks_matching(source, usage))
+    end
+
+    names = names.uniq.reject { |name| seen.include?(name) }
+  end
+
+  specs.uniq.sort
+end
+
+def shared_examples_change?(diff)
+  path = diff['old_path'] || diff['new_path'].to_s
+  SHARED_EXAMPLES_FILE_RE.match?(path) && !SPEC_FILE_RE.match?(path)
+end
+
+# Changed-file entries for the specs that run the shared examples this MR changes.
+#
+# @return [Array<Hash>]
+def shared_example_spec_entries(shared_diffs, changed_paths, root: Dir.pwd)
+  names = shared_diffs.flat_map { |diff| changed_shared_example_names(diff, root: root) }.uniq
+
+  (specs_including(names, root: root) - changed_paths).map do |path|
+    { path: path, is_new: false, is_deleted: false, old_path: path, via_shared_examples: true }
+  end
+rescue StandardError => e
+  warn "[RSpec] Could not resolve changed shared examples: #{e.message}"
+  []
+end
+
 # Fetch the list of added/modified/deleted spec files in this MR from the diffs
 # API.
 #
 # @return [Hash] { files: Array<Hash>, truncated: Boolean }
 def fetch_changed_spec_files(project_id, mr_iid)
   files = []
+  shared_diffs = []
   truncated = false
   msw_changes = false
 
@@ -650,6 +854,7 @@ def fetch_changed_spec_files(project_id, mr_iid)
       entry = changed_spec_entry(diff)
       files << entry if entry
     end
+    shared_diffs.concat(diffs.select { |diff| shared_examples_change?(diff) })
 
     if diffs.length < DIFFS_PER_PAGE
       break
@@ -657,6 +862,8 @@ def fetch_changed_spec_files(project_id, mr_iid)
       truncated = true
     end
   end
+
+  files.concat(shared_example_spec_entries(shared_diffs, files.map { |file| file.fetch(:path) }))
 
   # A truncated listing cannot prove the MR has no integration spec changes,
   # and the integration script still posts in that case.

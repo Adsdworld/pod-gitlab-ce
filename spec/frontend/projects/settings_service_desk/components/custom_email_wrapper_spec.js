@@ -173,6 +173,60 @@ describe('CustomEmailWrapper', () => {
       });
     });
 
+    describe('when a toggle request fails', () => {
+      beforeEach(async () => {
+        axiosMock.onPut(defaultProps.customEmailEndpoint).replyOnce(HTTP_STATUS_NOT_FOUND);
+
+        findCustomEmail().vm.$emit('toggle', true);
+        await waitForPromises();
+      });
+
+      it('displays error alert', () => {
+        expect(findAlert().text()).toBe(I18N_GENERIC_ERROR);
+      });
+
+      describe('when the custom email is reset', () => {
+        beforeEach(async () => {
+          axiosMock
+            .onDelete(defaultProps.customEmailEndpoint)
+            .reply(HTTP_STATUS_OK, MOCK_CUSTOM_EMAIL_EMPTY);
+
+          findCustomEmailConfirmModal().vm.$emit('remove');
+          await waitForPromises();
+        });
+
+        it('removes the alert', () => {
+          expect(findAlert().exists()).toBe(false);
+        });
+      });
+
+      describe('when the custom email is toggled again', () => {
+        beforeEach(async () => {
+          axiosMock
+            .onPut(defaultProps.customEmailEndpoint)
+            .reply(HTTP_STATUS_OK, MOCK_CUSTOM_EMAIL_STARTED);
+
+          findCustomEmail().vm.$emit('toggle', false);
+          await waitForPromises();
+        });
+
+        it('removes the alert', () => {
+          expect(findAlert().exists()).toBe(false);
+        });
+      });
+
+      describe('when polling fetches the details successfully', () => {
+        beforeEach(async () => {
+          jest.runOnlyPendingTimers();
+          await waitForPromises();
+        });
+
+        it('removes the alert', () => {
+          expect(findAlert().exists()).toBe(false);
+        });
+      });
+    });
+
     it('deletes custom email on remove event', async () => {
       axiosMock
         .onDelete(defaultProps.customEmailEndpoint)

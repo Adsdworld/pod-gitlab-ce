@@ -69,11 +69,7 @@ module Authz
       end
 
       def same_scopes?(grant)
-        scope_keys(grant.granular_scopes) == scope_keys(declared_scopes)
-      end
-
-      def scope_keys(granular_scopes)
-        granular_scopes.map { |scope| [scope.access, scope.namespace_id, Array(scope.permissions).sort] }.tally
+        GranularScopes::SetSignature.for(grant.granular_scopes) == GranularScopes::SetSignature.for(declared_scopes)
       end
 
       # Granular tokens resolve the new grant on their next request, legacy ones must not outlive the consent.

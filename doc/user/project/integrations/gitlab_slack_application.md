@@ -20,18 +20,25 @@ The GitLab for Slack app is a native Slack app that provides [slash commands](#s
 and the [GitLab Duo integration](#gitlab-duo) in your Slack workspace. GitLab links your Slack user
 with your GitLab user so that any command you run in Slack is run by your linked GitLab user.
 
+On GitLab.com, you can install the app from the
+[Slack Marketplace](https://slack.com/marketplace/A676ADMV5-gitlab).
+
 ## Install the GitLab for Slack app
+
+You can install the GitLab for Slack app on a top-level group, a subgroup, or a project:
+
+- To use slash commands and notifications, install the app on any group or project.
+- To also use GitLab Duo in Slack, install the app on a top-level group.
+  A subgroup or project install does not turn on GitLab Duo in Slack.
+
+You can start from the settings of the group or project, or from the GitLab for Slack page.
 
 Prerequisites:
 
 - You must have the [appropriate permissions to add apps to your Slack workspace](https://slack.com/help/articles/202035138-Add-apps-to-your-Slack-workspace).
 - On GitLab Self-Managed, an administrator must [turn on the integration](../../../administration/settings/slack_app.md).
 
-The GitLab for Slack app uses
-[granular permissions](https://medium.com/slack-developer-blog/more-precision-less-restrictions-a3550006f9c3).
-Although functionality has not changed, you should [reinstall the app](#reinstall-the-gitlab-for-slack-app).
-
-### From the project or group settings
+### Install from the group or project settings
 
 {{< history >}}
 
@@ -39,18 +46,23 @@ Although functionality has not changed, you should [reinstall the app](#reinstal
 
 {{< /history >}}
 
+Prerequisites:
+
+- To use GitLab Duo in Slack, you must have the Owner role for the top-level group.
+
 To install the GitLab for Slack app from the project or group settings:
 
-1. In the top bar, select **Search or go to** and find your project or group.
-1. In the left sidebar, select **Settings** > **Integrations**.
-1. Select **GitLab for Slack app**.
-1. Select **Install GitLab for Slack app**. You're redirected to the Slack confirmation page.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
+   To use GitLab Duo in Slack, find a top-level group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+1. Select {{< ui text="Integrations|GitLab for Slack app" >}}.
+1. Select {{< ui text="SlackIntegration|Install GitLab for Slack app" >}}. You're redirected to the Slack confirmation page.
 1. On the Slack confirmation page:
    1. Optional. If you're signed in to more than one Slack workspace, in the upper right,
       from the dropdown list, select the workspace you want to install the app in.
       On GitLab Self-Managed and GitLab Dedicated, an administrator must first
       [enable support for multiple workspaces](../../../administration/settings/slack_app.md#enable-support-for-multiple-workspaces) for the dropdown list to appear.
-   1. Select **Allow**.
+   1. Select {{< external-ui text="Allow" >}}.
 
 When you install the app for a group, the integration is also turned on for all subgroups and
 projects in the group that don't already have the integration configured.
@@ -60,7 +72,38 @@ For more information, see [manage group default settings for a project integrati
 Each project gets a project-specific alias based on its project path, which you can use in
 [slash commands](#slash-commands).
 
-### From the Slack App Directory
+The first top-level group that installs the app
+for a Slack workspace becomes the GitLab Duo group of that workspace.
+All GitLab Duo sessions from the Slack workspace run in this group
+and use its GitLab Duo settings and credits.
+For more information, see [choose where GitLab Duo runs](#choose-where-gitlab-duo-runs).
+
+### Install from the GitLab for Slack page
+
+To install the GitLab for Slack app from the GitLab for Slack page:
+
+1. Go to the GitLab for Slack page at `https://gitlab.example.com/-/profile/slack/edit`.
+1. From the dropdown list, select the top-level group or project to install the app in.
+   To use GitLab Duo in Slack, select a top-level group.
+1. Select {{< ui text="Continue" >}}. You're redirected to the Slack confirmation page.
+1. On the Slack confirmation page:
+   1. Optional. If you're signed in to more than one Slack workspace, in the upper right,
+      from the dropdown list, select the workspace you want to install the app in.
+      On GitLab Self-Managed and GitLab Dedicated, an administrator must first
+      [enable support for multiple workspaces](../../../administration/settings/slack_app.md#enable-support-for-multiple-workspaces) for the dropdown list to appear.
+   1. Select {{< external-ui text="Allow" >}}.
+
+A top-level group is available in the dropdown list when:
+
+- You have the Owner role for the group.
+- The group is not archived or scheduled for deletion.
+- The group does not have the GitLab for Slack app yet, of its own or inherited.
+  To change an existing installation, [install the app from the group settings](#install-from-the-group-or-project-settings).
+
+The dropdown list shows up to 100 groups.
+If your group is not listed, install the app from the group settings instead.
+
+### Install from the Slack Marketplace
 
 {{< details >}}
 
@@ -69,24 +112,11 @@ Each project gets a project-specific alias based on its project path, which you 
 
 {{< /details >}}
 
-On GitLab.com, you can also install the GitLab for Slack app from the
-[Slack App Directory](https://slack-platform.slack.com/apps/A676ADMV5-gitlab).
-
-To install the GitLab for Slack app from the Slack App Directory:
+To install the GitLab for Slack app from the Slack Marketplace:
 
 1. Go to the [GitLab for Slack page](https://gitlab.com/-/profile/slack/edit).
-1. Select a GitLab project to link with your Slack workspace.
-   To use GitLab Duo in Slack, select a top-level group instead.
-   You can select a top-level group when:
-   - You have the Owner role for the group.
-   - The `slack_duo_group` feature flag is enabled for the group.
-   - The group is not archived or scheduled for deletion.
-   - The group does not have the GitLab for Slack app yet, of its own or inherited.
-     To change an existing installation, [install the app from the group settings](#from-the-project-or-group-settings).
-   - Beta and experimental features are turned on for the group.
-
-   The page lists up to 100 groups.
-   If your group is not listed, [install the app from the group settings](#from-the-project-or-group-settings).
+1. Select where to install the app, and approve it in Slack, as described in
+   [install from the GitLab for Slack page](#install-from-the-gitlab-for-slack-page).
 
 ### Effect on the Slack notifications integration
 
@@ -104,19 +134,22 @@ see it in the list and keep receiving notifications.
 ## Reinstall the GitLab for Slack app
 
 When GitLab releases new features for the GitLab for Slack app, you might have to reinstall the app to use these features.
+The app uses
+[granular permissions](https://medium.com/slack-developer-blog/more-precision-less-restrictions-a3550006f9c3).
+Although functionality has not changed, you should reinstall the app.
 
 To reinstall the GitLab for Slack app:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
-1. Select **GitLab for Slack app**.
-1. Select **Install GitLab for Slack app**. You're redirected to the Slack confirmation page.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project or group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+1. Select {{< ui text="Integrations|GitLab for Slack app" >}}.
+1. Select {{< ui text="SlackIntegration|Reinstall GitLab for Slack app" >}}. You're redirected to the Slack confirmation page.
 1. On the Slack confirmation page:
    1. Optional. If you're signed in to more than one Slack workspace, in the upper right,
       from the dropdown list, select the workspace you want to reinstall the app in.
       On GitLab Self-Managed and GitLab Dedicated, an administrator must first
       [enable support for multiple workspaces](../../../administration/settings/slack_app.md#enable-support-for-multiple-workspaces) for the dropdown list to appear.
-   1. Select **Allow**.
+   1. Select {{< external-ui text="Allow" >}}.
 
 The GitLab for Slack app is updated for all projects that use the integration.
 
@@ -128,7 +161,6 @@ Alternatively, you can [configure the integration](https://about.gitlab.com/solu
 
 - Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-- Status: Experiment
 
 {{< /details >}}
 
@@ -138,15 +170,13 @@ Alternatively, you can [configure the integration](https://about.gitlab.com/solu
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254087) in GitLab 19.4.
 - Feature flag `slack_duo_agent` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/592185) in GitLab 19.6.
 - Direct messages and the Slack top bar agent [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606312) in GitLab 19.5 [with a feature flag](../../../administration/feature_flags/_index.md) named `slack_duo_agent_app`. Disabled by default.
+- Feature flag `slack_duo_agent_app` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/632074) in GitLab 19.7.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/638482) from experiment to limited availability on GitLab.com in GitLab 19.6.
+  On GitLab Self-Managed and GitLab Dedicated, this feature is still an experiment.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/638482) in GitLab 19.7.
+  On GitLab Self-Managed and GitLab Dedicated, experiment and beta features are no longer required.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-> This feature is available for testing, but not ready for production use.
-
-<!-- Two distinct notes, so the blank line between them is intentional. -->
 
 > [!note]
 > If you use multiple Slack installations without Slack Enterprise Grid, Slack rate limits GitLab Duo to 15 conversation objects in each minute.
@@ -164,18 +194,14 @@ For example, you can ask GitLab Duo to do the following:
 - Search for existing issues or merge requests.
 - Summarize a discussion thread.
 - Answer questions about your projects.
+- Search the web for public information, such as release notes or security advisories.
+  For more information, see [search the web](#search-the-web).
 
 Each interaction runs a GitLab Duo Agent session and consumes GitLab Credits.
-Where the session runs depends on the `slack_duo_group` feature flag:
-
-- When the flag is enabled, all sessions from a Slack workspace run in one top-level group,
-  the [GitLab Duo group of the workspace](#choose-where-gitlab-duo-runs).
-  The sessions use the GitLab Duo settings of that group and, on GitLab.com, its GitLab Credits.
-- When the flag is disabled, sessions run on a CI/CD runner, in a [workspace project](#workspace-project).
-  The project is in the default GitLab Duo namespace of the person who mentions GitLab Duo.
-  If you ask about a project in a different top-level group, GitLab Duo in Slack fails.
-
-In both cases, GitLab Duo acts with the permissions of the person who mentions it.
+All sessions from a Slack workspace run in one top-level group,
+the [GitLab Duo group of the workspace](#choose-where-gitlab-duo-runs).
+The sessions use the GitLab Duo settings of that group and, on GitLab.com, its GitLab Credits.
+GitLab Duo acts with the permissions of the person who mentions it.
 
 When mentioned in a channel, the agent reads recent messages from that channel as context for its response.
 Messages posted after the one it is responding to are not included.
@@ -187,48 +213,59 @@ After users interact with GitLab Duo, it creates an agent session that is visibl
 > to generate a response. Do not share sensitive information in threads where you
 > mention GitLab Duo.
 
-### Prerequisites
+### Set up GitLab Duo in Slack
 
-- Link a Slack account to your GitLab account.
-  If your accounts are not linked, GitLab sends you a message
-  with a link to authorize the connection on first mention.
-- Add the GitLab bot to the Slack channel where you want to use it.
-- For existing installations, [reinstall the GitLab for Slack app](#reinstall-the-gitlab-for-slack-app)
-  to grant the additional permissions required for GitLab Duo.
+An Owner of a top-level group sets up GitLab Duo in Slack once for each Slack workspace.
+After that, members of the group who meet the [prerequisites](#use-gitlab-duo-in-slack) can mention GitLab Duo in Slack.
+Each user [connects their own GitLab account](#use-gitlab-duo-in-slack)
+the first time they mention GitLab Duo.
+For existing installations, [reinstall the GitLab for Slack app](#reinstall-the-gitlab-for-slack-app)
+to grant the additional permissions required for GitLab Duo.
 
-When the `slack_duo_group` feature flag is enabled, you also need the following:
+> [!note]
+> GitLab Duo in Slack does not work in groups that
+> [restrict access by IP address](../../group/access_and_permissions.md#restrict-group-access-by-ip-address),
+> or in their subgroups and projects.
+> Requests start from Slack servers, so GitLab cannot check the IP address of the user
+> against the allowlist, and refuses the session.
+> For more information, see [issue 639778](https://gitlab.com/gitlab-org/gitlab/-/work_items/639778).
 
-- An Owner of a top-level group, or an administrator on GitLab Self-Managed, must
-  choose the GitLab Duo group of the Slack workspace.
-- In the GitLab Duo group, [turn on GitLab Duo](../../gitlab_duo/turn_on_off.md) and the
-  [GitLab Duo Agent Platform](../../duo_agent_platform/turn_on_off.md#turn-gitlab-duo-agent-platform-on-or-off).
-- [Turn on beta and experimental features](../../gitlab_duo/turn_on_off.md#turn-on-beta-and-experimental-features)
-  in the GitLab Duo group on GitLab.com, or for the instance on GitLab Self-Managed.
-- You must have at least the Developer role for the GitLab Duo group.
-- If the subscription has a GitLab Duo add-on with seats, you must have an
-  [assigned seat](../../../subscriptions/subscription-add-ons.md#assign-gitlab-duo-seats).
-  On GitLab.com, the subscription of the GitLab Duo group applies.
-  On GitLab Self-Managed, the subscription of the instance applies.
+Prerequisites:
 
-When the `slack_duo_group` feature flag is disabled, you also need the following:
+- You must have the Owner role for a top-level group.
+- [Turn on GitLab Duo](../../gitlab_duo/turn_on_off.md) and the
+  [GitLab Duo Agent Platform](../../duo_agent_platform/turn_on_off.md#turn-gitlab-duo-agent-platform-on-or-off)
+  in the top-level group.
 
-- Turn on the GitLab Duo Agent Platform, and turn on beta and experimental features.
-- [Set a default GitLab Duo namespace](../../profile/preferences.md#set-a-default-gitlab-duo-namespace).
-- Turn on the [Developer Flow](../merge_requests/developer.md) for the top-level group.
+To set up GitLab Duo in Slack:
+
+1. [Install the GitLab for Slack app](#install-the-gitlab-for-slack-app) on the top-level group.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your top-level group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+1. Select {{< ui text="Integrations|GitLab for Slack app" >}}.
+1. In the {{< ui text="GitLab Duo" >}} section, if GitLab Duo is off for the Slack workspace, turn the toggle on.
+   If GitLab Duo cannot answer in Slack, the section lists the settings to fix.
+
+On GitLab Self-Managed, when an administrator installs the app for the instance,
+only an administrator can
+[choose the GitLab Duo group of that Slack workspace](#choose-the-gitlab-duo-group-of-the-instance-workspace).
 
 ### Choose where GitLab Duo runs
 
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/633566) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `slack_duo_group`. Disabled by default.
+  Also requires the `slack_duo_api_flow` feature flag. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/638482) in GitLab 19.6.
+- [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/638482) in GitLab 19.7.
 
 {{< /history >}}
 
 > [!flag]
-> The availability of this feature is controlled by a feature flag.
+> The availability of this feature is controlled by feature flags.
 > For more information, see the history.
 
-Each Slack workspace runs GitLab Duo in one top-level group, the GitLab Duo group of the workspace.
+Each Slack workspace has one GitLab Duo group: the top-level group where its GitLab Duo sessions run.
 Until a group is chosen, GitLab Duo is off for the workspace.
 When someone mentions GitLab Duo, the reply says who can turn it on.
 
@@ -269,6 +306,8 @@ GitLab Duo turns off for the Slack workspace when the GitLab Duo group:
 - Is transferred and is no longer a top-level group.
 - No longer has an installation of the GitLab for Slack app for the workspace, in the group or
   in any of its subgroups or projects.
+  On GitLab Self-Managed and GitLab Dedicated, if an administrator installed the app for the instance,
+  the group the administrator chose does not need an installation of its own.
 
 The GitLab for Slack app settings of subgroups and projects show where GitLab Duo runs for their
 Slack workspace, and who can change it.
@@ -303,17 +342,59 @@ To turn GitLab Duo off, select **Turn off GitLab Duo**, then select **Turn off G
 
 ### Use GitLab Duo in Slack
 
+{{< history >}}
+
+- Access to other conversations in public channels [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/627432) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `slack_duo_mcp_server`. Disabled by default.
+- Access to other conversations in public channels [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/638482) in GitLab 19.7.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/641673) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `duo_interactive_flow_authorization` to require at least the Guest role, instead of the Developer role. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the Guest role requirement and of access to other conversations
+> in public channels is controlled by feature flags.
+> For more information, see the history.
+
+Each user must connect their own GitLab account the first time they mention GitLab Duo.
+Without a linked account, GitLab Duo does not run your request.
+
+Prerequisites:
+
+- GitLab Duo in Slack must be [set up](#set-up-gitlab-duo-in-slack).
+- You must have at least the Guest role for the GitLab Duo group, or for a subgroup or project in it,
+  and be able to use [GitLab Duo Agentic Chat](../../gitlab_duo_chat/agentic_chat.md) there.
+  The Minimal Access role on its own is not enough.
+  If the `duo_interactive_flow_authorization` feature flag is disabled,
+  you must have at least the Developer role for the GitLab Duo group instead.
+- If the subscription has a GitLab Duo add-on with seats,
+  you must have an [assigned seat](../../../subscriptions/subscription-add-ons.md#assign-gitlab-duo-seats).
+  On GitLab.com, the subscription of the GitLab Duo group applies.
+  On GitLab Self-Managed, the subscription of the instance applies.
+
 To use GitLab Duo in Slack:
 
 1. Invite the app to a channel with `/invite @GitLab`.
-1. In the Slack channel or in a thread in the channel, type `@GitLab` followed by your request
-   (for example, `@GitLab create an issue to track this bug`).
-1. The first time you type `@GitLab`, GitLab sends you a message with a link to connect your Slack and GitLab accounts.
+1. In the Slack channel or in a thread in the channel, type `@GitLab` followed by your request.
+   For example:
+
+   > `@GitLab` create an issue to track this bug
+
+1. The first time you type `@GitLab`, GitLab sends you a private reply with a link to connect your GitLab account.
+   Select the link, and follow the prompts to connect your Slack and GitLab accounts.
+1. In Slack, type `@GitLab` followed by your request again.
 1. GitLab Duo acknowledges your request and starts working on the task.
 1. When the task is complete, GitLab Duo posts a threaded reply with the result.
 
-If an error occurs, GitLab Duo reacts to your message with a locked padlock emoji and sends you a message with details about the issue.
-This message is visible only to you.
+When you connect your GitLab account:
+
+- GitLab links your Slack identity to your own GitLab account.
+- GitLab might ask you to let GitLab Duo read public Slack channels.
+  If GitLab asks, your request runs only after you allow access.
+- GitLab Duo acts on your behalf, using only your own GitLab and Slack permissions.
+- GitLab does not share your data with other users in the channel.
+
+If an error occurs, GitLab Duo reacts to your message with a locked padlock (🔒) or cross mark (❌) emoji and tells you about the issue.
+If GitLab Duo had not started working on your request yet, the message is visible only to you.
 
 To leave feedback on this feature's performance, use the thumbs up or thumbs down on any response.
 
@@ -326,25 +407,44 @@ GitLab Duo in Slack works in the following places:
 GitLab Duo does not run in channels or direct messages shared with external organizations through Slack Connect.
 An answer in these conversations could show people outside your organization content that only you can access.
 
-In direct messages, GitLab Duo uses the earlier messages in the conversation as context.
+As context, GitLab Duo uses the thread you make your request in and recent messages
+from the same channel or direct message, including private channels.
+GitLab Duo can also read other conversations, but only in public channels.
+To ask about a conversation GitLab Duo cannot read, paste the messages into your request.
 
 Direct messages require the `assistant:write`, `im:history`, and
 `mpim:history` [permissions](#gitlab-for-slack-app-permissions). If the GitLab for Slack app
 was installed before these permissions were added, you must
 [reinstall the app](#reinstall-the-gitlab-for-slack-app) before GitLab Duo responds in these places.
 
-### Workspace project
+On GitLab Self-Managed and GitLab Dedicated, direct messages and access to other conversations
+also require an administrator to
+[update the GitLab for Slack app](../../../administration/settings/slack_app.md#update-the-gitlab-for-slack-app).
 
-When the `slack_duo_group` feature flag is enabled, sessions run in the GitLab Duo group
-and no workspace project is created.
+### Search the web
 
-When the flag is disabled, GitLab creates a workspace project called `duo-workspace` the first time
-you use GitLab Duo from Slack.
-The project is in your default GitLab Duo namespace and is the execution environment for flows
-triggered from Slack.
+{{< history >}}
 
-You can customize the agent behavior in the workspace project.
-For more information, see [Developer Flow](../merge_requests/developer.md).
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/644256) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `slack_duo_web_search`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+GitLab Duo searches the web only when web search is allowed for the
+[GitLab Duo group of the workspace](#choose-where-gitlab-duo-runs) or for the instance.
+For more information, see [allow web search for a group](../../gitlab_duo_chat/agentic_chat.md#allow-web-search-for-a-group)
+and [allow web search for an instance](../../gitlab_duo_chat/agentic_chat.md#allow-web-search-for-an-instance).
+
+> [!warning]
+> GitLab Duo sends search queries to a third-party search service.
+> A query might include content from the Slack conversation.
+> Do not mention GitLab Duo in conversations with sensitive information when web search is allowed.
+>
+> Web search might not respect your data residency choices.
+> For more information, see [search services](../../gitlab_duo_chat/agentic_chat.md#search-services).
 
 ### GitLab for Slack app permissions
 
@@ -358,11 +458,11 @@ GitLab Duo requires the following additional GitLab for Slack app permissions:
 | `groups:history`    | Reads conversation history in private channels to provide thread and channel context to the agent. |
 | `im:history`        | Reads conversation history in direct messages with the agent. |
 | `mpim:history`      | Reads conversation history in group direct messages that include the agent. |
-| `reactions:write`   | Adds emoji reactions to messages to indicate agent lifecycle status. |
+| `reactions:write`   | Adds emoji reactions to messages when GitLab Duo cannot run a request. |
 
 New installations receive the permissions that are available for your GitLab instance automatically.
-The `assistant:write`, `im:history`, and `mpim:history` permissions are available only when the
-`slack_duo_agent_app` feature flag is enabled. For more information, see the history.
+On GitLab Self-Managed and GitLab Dedicated, an administrator must first
+update the GitLab for Slack app from the latest manifest file.
 Existing installations receive new permissions only after you
 [reinstall the GitLab for Slack app](#reinstall-the-gitlab-for-slack-app).
 
@@ -450,7 +550,7 @@ To configure Slack notifications:
 1. Optional. In the **Notification settings** section:
    - Select the **Notify only broken pipelines** checkbox
      to receive notifications for failed pipelines only.
-   - Select the **Notify only when status changes** checkbox
+   - Select the **Notify only when pipeline status changes** checkbox
      to receive notifications only when the pipeline status for the ref changes.
    - From the **Branches for which notifications are to be sent** dropdown list,
      select the branches you want to receive notifications for.
@@ -482,7 +582,7 @@ The following GitLab events can trigger notifications in Slack:
 | Push                                                                  | A push is made to the repository. |
 | Issue                                                                 | A work item is created, closed, or reopened. |
 | Confidential issue                                                    | A confidential work item is created, closed, or reopened. |
-| Merge request                                                         | A merge request is created, merged, approved, closed, or reopened. |
+| Merge request                                                         | A merge request is created, merged, approved, closed, or reopened, or its [reviewers change](#trigger-notifications-for-reviewer-changes). |
 | Note                                                                  | A comment is added. |
 | Confidential note                                                     | An internal note or comment on a confidential work item is added. |
 | Tag push                                                              | A tag is pushed to the repository or removed. |
@@ -508,3 +608,23 @@ To trigger a [notification event](#notification-events) for a group mention, use
 
 - Issue and merge request descriptions
 - Comments on issues, merge requests, and commits
+
+### Trigger notifications for reviewer changes
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/517047) in GitLab 19.5 [with a feature flag](../../../administration/feature_flags/_index.md) named `chat_notify_reviewer_change`. Disabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/605434) in GitLab 19.7. Feature flag `chat_notify_reviewer_change` removed.
+
+{{< /history >}}
+
+To receive these notifications, turn on the **Merge request** [notification event](#notification-events).
+GitLab sends a notification when someone:
+
+- Requests a review from a user, or requests a review again.
+- Removes a reviewer.
+- Removes all reviewers.
+
+Except when someone removes all reviewers, the notification names the affected reviewers.
+Adding yourself as a reviewer, including when you approve or submit a review, does not send a notification.
+Other changes to a merge request, like a new title or description, do not send a notification.

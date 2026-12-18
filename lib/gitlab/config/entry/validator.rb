@@ -18,6 +18,18 @@ module Gitlab
         def self.name
           'Validator'
         end
+
+        # @note Remembers if any validation uses `on: :composed`. `validates` also calls this method.
+        def self.validate(*args, &block)
+          options = args.last.is_a?(Hash) ? args.last : {}
+          @composed_validations = true if Array(options[:on]).include?(:composed)
+
+          super
+        end
+
+        def self.composed_validations?
+          @composed_validations || false
+        end
       end
     end
   end

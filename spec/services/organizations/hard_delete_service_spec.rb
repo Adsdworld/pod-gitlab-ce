@@ -101,6 +101,44 @@ RSpec.describe Organizations::HardDeleteService, feature_category: :organization
           expect(response.payload[:organization]).to eq(organization)
         end
 
+        context 'when a user is owned by the organization' do
+          let_it_be(:owned_user) { create(:user, organization: organization) }
+
+          it 'returns an error' do
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has users that must be transferred or deleted first')
+          end
+
+          it 'does not transition the organization out of soft_deleted' do
+            expect { response }.not_to change { organization.reload.state }.from('soft_deleted')
+          end
+
+          it 'does not enqueue Organizations::HardDeleteWorker' do
+            expect(Organizations::HardDeleteWorker).not_to receive(:perform_async)
+
+            response
+          end
+        end
+
+        context 'when only an internal account is owned by the organization' do
+          let_it_be(:ghost_user) { create(:user, :ghost, organization: organization) }
+
+          it 'returns an error naming internal users' do
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has internal users that prevent its deletion')
+          end
+
+          it 'does not transition the organization out of soft_deleted' do
+            expect { response }.not_to change { organization.reload.state }.from('soft_deleted')
+          end
+
+          it 'does not enqueue Organizations::HardDeleteWorker' do
+            expect(Organizations::HardDeleteWorker).not_to receive(:perform_async)
+
+            response
+          end
+        end
+
         context 'when enqueuing the worker fails' do
           let(:enqueue_error) { Redis::CannotConnectError.new('redis down') }
 
@@ -188,20 +226,34 @@ RSpec.describe Organizations::HardDeleteService, feature_category: :organization
       context 'when organization is soft-deleted' do
         before do
           organization.soft_delete!(transition_user: user)
-          # The organization still has organization_users referencing it, which would block
-          # destroy! via a foreign-key constraint. Cleaning up those rows is out of scope
-          # for this MR (the issue covers service+worker plumbing only), so stub destroy!
-          # to verify the call without exercising the DB cascade.
-          allow(organization).to receive(:destroy!).and_return(true)
         end
 
-        it 'transitions to deletion_in_progress and calls destroy!' do
-          expect(organization).to receive(:hard_delete!).with(transition_user: user).and_call_original
-          expect(organization).to receive(:destroy!)
+        it 'deletes the organization linked group' do
+          link = create(:organization_linked_group, organization: organization)
 
           response
 
-          expect(organization.reload.state).to eq('deletion_in_progress')
+          expect(Organizations::LinkedGroup.exists?(link.id)).to be(false)
+        end
+
+        it 'deletes the organization_users before destroying the organization' do
+          expect(organization.organization_users).to be_any
+
+          expect(Organizations::OrganizationUser)
+            .to receive(:delete_for_organization).with(organization).ordered.and_call_original
+          expect(organization).to receive(:destroy!).ordered.and_call_original
+
+          response
+
+          expect(Organizations::OrganizationUser.where(organization_id: organization.id)).to be_none
+        end
+
+        it 'transitions to deletion_in_progress and destroys the organization' do
+          expect(organization).to receive(:hard_delete!).with(transition_user: user).and_call_original
+
+          response
+
+          expect(Organizations::Organization.exists?(organization.id)).to be(false)
         end
 
         it 'returns a success response with the organization' do
@@ -218,22 +270,70 @@ RSpec.describe Organizations::HardDeleteService, feature_category: :organization
 
           response
         end
+
+        context 'when a user is owned by the organization' do
+          let_it_be(:owned_user) { create(:user, organization: organization) }
+
+          it 'returns an error and does not destroy the organization' do
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has users that must be transferred or deleted first')
+            expect(Organizations::Organization.exists?(organization.id)).to be(true)
+          end
+
+          it 'does not delete the organization_users rows' do
+            expect { response }.not_to change { organization.organization_users.count }
+          end
+        end
+
+        context 'when only an internal account is owned by the organization' do
+          let_it_be(:ghost_user) { create(:user, :ghost, organization: organization) }
+
+          it 'returns an error and does not destroy the organization' do
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has internal users that prevent its deletion')
+            expect(Organizations::Organization.exists?(organization.id)).to be(true)
+          end
+
+          it 'does not delete the organization_users rows' do
+            expect { response }.not_to change { organization.organization_users.count }
+          end
+        end
       end
 
       context 'when organization is already in deletion_in_progress (worker path)' do
         before do
           organization.soft_delete!(transition_user: user)
           organization.hard_delete!(transition_user: user)
-          allow(organization).to receive(:destroy!).and_return(true)
         end
 
-        it 'calls destroy! without re-transitioning' do
+        context 'when a user is owned by the organization' do
+          let_it_be(:owned_user) { create(:user, organization: organization) }
+
+          it 'rolls the organization back to soft_deleted instead of leaving it stuck' do
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has users that must be transferred or deleted first')
+            expect(organization.reload.state).to eq('soft_deleted')
+          end
+        end
+
+        context 'when only an internal account is owned by the organization' do
+          let_it_be(:ghost_user) { create(:user, :ghost, organization: organization) }
+
+          it 'rolls the organization back to soft_deleted and keeps its memberships' do
+            expect { response }.not_to change { organization.organization_users.count }
+
+            expect(response).to be_error
+            expect(response.message).to eq('Organization has internal users that prevent its deletion')
+            expect(organization.reload.state).to eq('soft_deleted')
+          end
+        end
+
+        it 'destroys the organization without re-transitioning' do
           expect(organization).not_to receive(:hard_delete!)
-          expect(organization).to receive(:destroy!)
 
           response
 
-          expect(organization.reload.state).to eq('deletion_in_progress')
+          expect(Organizations::Organization.exists?(organization.id)).to be(false)
         end
 
         it 'still logs the destruction event' do
@@ -274,6 +374,16 @@ RSpec.describe Organizations::HardDeleteService, feature_category: :organization
 
             expect(organization.reload.state).to eq('soft_deleted')
             expect(Organizations::Organization.exists?(organization.id)).to be(true)
+          end
+
+          it 'keeps the memberships and linked groups, so the organization is not left without owners' do
+            link = create(:organization_linked_group, organization: organization)
+
+            expect { response }.to raise_error(ActiveRecord::RecordNotDestroyed, 'boom')
+              .and not_change { organization.organization_users.count }
+
+            expect(organization.organization_users.owners).to be_any
+            expect(Organizations::LinkedGroup.exists?(link.id)).to be(true)
           end
         end
 

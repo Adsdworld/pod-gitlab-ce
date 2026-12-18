@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { defineConfig } from 'vite';
-import vue2 from '@vitejs/plugin-vue2';
-import vue3 from '@vitejs/plugin-vue';
+import vue from '@vitejs/plugin-vue';
 import graphql from '@rollup/plugin-graphql';
 import webpackConfig from './config/webpack.config';
 import {
@@ -25,14 +24,7 @@ import { StylePlugin } from './config/helpers/vite_plugin_style.mjs';
 import { IconsPlugin } from './config/helpers/vite_plugin_icons.mjs';
 import { ImagesPlugin } from './config/helpers/vite_plugin_images.mjs';
 import { CrossOriginWorkerPlugin } from './config/helpers/vite_plugin_cross_origin_worker';
-import { Vue3InfectionPlugin } from './config/vue3migration/plugins/vite.mjs';
 import * as vue3SfcCompiler from './config/vue3migration/compilers/vue3_sfc.mjs';
-import vue2Compiler from './config/vue3migration/compilers/vue2_template';
-import vueVersion from './config/vue3migration/version';
-
-const { VUE_VERSION, VUE_COMPILER_VERSION, USE_VUE3, USE_VUE3_COMPILER } = vueVersion;
-
-const vue = USE_VUE3_COMPILER ? vue3 : vue2;
 
 let viteGDKConfig;
 try {
@@ -83,10 +75,7 @@ const JH_ELSE_EE_ALIAS_FALLBACK = [
 ];
 
 export default defineConfig({
-  cacheDir: path.resolve(
-    __dirname,
-    `tmp/cache/vite/vue${VUE_VERSION}-compiler${VUE_COMPILER_VERSION}`,
-  ),
+  cacheDir: path.resolve(__dirname, 'tmp/cache/vite'),
   resolve: {
     alias: [
       ...aliasArr,
@@ -117,7 +106,6 @@ export default defineConfig({
     ],
   },
   plugins: [
-    ...(!USE_VUE3 ? [Vue3InfectionPlugin()] : []),
     PageEntrypointsPlugin(),
     IconsPlugin(),
     ImagesPlugin(),
@@ -129,9 +117,8 @@ export default defineConfig({
     viteGDKConfig.enabled ? AutoStopPlugin() : null,
     FixedRubyPlugin(),
     vue({
-      ...(USE_VUE3_COMPILER ? { compiler: vue3SfcCompiler } : {}),
+      compiler: vue3SfcCompiler,
       template: {
-        ...(!USE_VUE3_COMPILER ? { compiler: vue2Compiler } : {}),
         compilerOptions: vueRule.options.compilerOptions,
       },
     }),
@@ -203,24 +190,10 @@ export default defineConfig({
         __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
       },
     },
-    exclude: [
-      '@gitlab/ui',
-      ...(!USE_VUE3
-        ? [
-            '@vue/compat',
-            '@gitlab/vuex-vue3',
-            '@gitlab/vue-router-vue3',
-            '@vue/apollo-option',
-            'pinia',
-            'vue-demi',
-            '@tiptap/vue-2',
-            '@gitlab/vuedraggable-vue3',
-          ]
-        : []),
-    ],
-    // CJS sub-dependency of the excluded @tiptap/vue-2: excluded deps are served as
-    // source, so their CJS imports must still be pre-bundled to get ESM interop.
-    include: !USE_VUE3 ? ['vue-ts-types'] : [],
+    exclude: ['@gitlab/ui'],
+    // CJS sub-dependency of the excluded @gitlab/ui: excluded deps are served as source,
+    // so their CJS imports must still be pre-bundled to get ESM interop.
+    include: ['pikaday'],
   },
   css: {
     lightningcss: {

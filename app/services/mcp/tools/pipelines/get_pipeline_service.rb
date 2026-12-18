@@ -6,16 +6,17 @@ module Mcp
       class GetPipelineService < Base::GraphqlService
         container_arguments project: :id
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
+          human_description: 'Get a CI/CD pipeline.',
           description: <<~DESC.strip,
             Get a CI/CD pipeline in a GitLab project, and optionally its jobs, downstream pipelines,
             bridge (trigger) jobs, or the artifacts its jobs produced. The pipeline can be a child
             pipeline: pass the id of a downstream pipeline to inspect its jobs, and its
-            project_full_path as id when it belongs to another project. A bridge job's downstream
-            pipeline is omitted if you do not have access to it. The artifacts facet pages over the
-            pipeline's jobs; read one artifact file with the get_artifact_file tool. To list
-            pipelines, use the list_pipelines tool instead.
+            project_full_path as id when it belongs to another project. Active pipelines include a
+            poll_after_seconds hint. A bridge job's downstream pipeline is omitted if you do not have
+            access to it. The artifacts facet pages over the pipeline's jobs; read one artifact file
+            with the get_artifact_file tool. To list pipelines, use the list_pipelines tool instead.
           DESC
           annotations: {
             title: 'Get pipeline',
@@ -67,11 +68,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

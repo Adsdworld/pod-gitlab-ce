@@ -547,6 +547,35 @@ on the subscriber Sidekiq worker, instead of `perform_async`.
 
 This technique is useful when publishing many events and leverage the Sidekiq deduplication.
 
+### Run a subscriber with the IP address of the publisher
+
+By default, a subscriber worker runs without an IP address, so
+[IP address restrictions](../../user/group/access_and_permissions.md#restrict-group-access-by-ip-address)
+do not check the work of the subscriber.
+To run a subscriber with the IP address of the request that published the event,
+override `forward_ip_address_state?` in the subscriber worker:
+
+```ruby
+class MergeRequests::CreatedSubscriberWorker
+  include Gitlab::EventStore::Subscriber
+
+  def self.forward_ip_address_state?(event)
+    true
+  end
+end
+```
+
+The event store then enqueues the subscriber with the IP address in `Gitlab::IpAddressState` at publish time.
+IP address restrictions check the work of the subscriber against that IP address.
+
+Forward the IP address only when the publisher sets it on purpose, for example when:
+
+- A request from the user of the event publishes the event.
+- The publisher sets `Gitlab::IpAddressState` explicitly, as `MergeRequests::AfterCreateEventPublisher` does.
+
+Do not forward the IP address for events that a request from another user or from an integration can publish.
+The event store does not forward the IP address for events published with `Gitlab::EventStore.publish_group`.
+
 ### Publishing group of events
 
 In some scenarios we publish multiple events of the same type in a single business transaction.
@@ -559,8 +588,8 @@ configured `group_size`. If the number of groups exceeds 100, we schedule each g
 of 10 seconds, to reduce the load on Sidekiq.
 
 ```ruby
-store.subscribe ::Security::RefreshProjectPoliciesWorker,
-  to: ::ProjectAuthorizations::AuthorizationsChangedEvent,
+store.subscribe ::Security::ScanResultPolicies::AddApproversToRulesWorker,
+  to: ::ProjectAuthorizations::AuthorizationsAddedEvent,
   delay: 1.minute,
   group_size: 25
 ```

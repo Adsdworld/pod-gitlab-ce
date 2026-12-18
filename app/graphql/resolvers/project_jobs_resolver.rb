@@ -49,6 +49,7 @@ module Resolvers
     def resolve_with_lookahead(**args)
       @kind = args[:kind]
       @with_artifacts = args[:with_artifacts]
+      @extra_preloads = Feature.enabled?(:ci_project_jobs_resolver_extra_preloads, project)
 
       filter_by_name = args[:name].to_s.present?
       filter_by_sources = args[:sources].present?
@@ -86,17 +87,37 @@ module Resolvers
       @with_artifacts || @kind == ::Ci::Build
     end
 
+    def builds?
+      @kind.nil? || @kind == ::Ci::Build
+    end
+
     def preloads
-      base_preloads = {
-        previous_stage_jobs_or_needs: [:needs, :pipeline],
-        pipeline: [:user],
-        job_source: [:source],
-        [:user_permissions, :read_job_artifacts] => [:pipeline]
-      }
+      base_preloads = @extra_preloads ? extra_preloads : legacy_preloads
 
       base_preloads[:artifacts] = [:job_artifacts] if should_preload_artifacts?
 
       base_preloads
+    end
+
+    def legacy_preloads
+      {
+        previous_stage_jobs_or_needs: [:needs, :pipeline],
+        pipeline: [:user],
+        job_source: [:source],
+        job_description: [:job_definition],
+        [:user_permissions, :read_job_artifacts] => [:pipeline]
+      }
+    end
+
+    def extra_preloads
+      {
+        previous_stage_jobs_or_needs: [:needs, :pipeline],
+        pipeline: [:user],
+        source: [:job_source],
+        tags: [:job_definition],
+        job_description: [:job_definition],
+        [:user_permissions, :read_job_artifacts] => builds? ? [:pipeline, :job_artifacts_archive] : [:pipeline]
+      }
     end
   end
 end

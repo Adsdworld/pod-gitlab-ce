@@ -14,12 +14,25 @@ module API
 
         topic
       end
+
+      def check_topic_read_rate_limit!(key)
+        return unless Feature.enabled?(:namespace_topic_read_rate_limit, current_user)
+
+        check_rate_limit_by_user_or_ip!(key)
+      end
     end
 
     desc 'List all topics' do
       detail 'Lists all project topics sorted by the number of associated projects.'
       success Entities::Projects::Topic
       is_array true
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' },
+        { code: 429, message: 'Too many requests' }
+      ]
       tags ['project_topics']
     end
     params do
@@ -28,11 +41,14 @@ module API
         documentation: { example: 'search' }
       optional :without_projects, type: Boolean, desc: 'If `true`, returns only topics that have no assigned projects.'
       optional :organization_id, type: Integer, default: -> { ::Current.organization.id },
+        documentation: { example: 1 },
         desc: 'Filter topics by organization ID.'
       use :pagination
     end
     route_setting :authorization, skip_granular_token_authorization: :public_endpoint
     get 'topics' do
+      check_topic_read_rate_limit!(:topics_api)
+
       organization = find_organization!(params[:organization_id])
 
       topics = ::Projects::TopicsFinder.new(
@@ -46,6 +62,13 @@ module API
     desc 'Retrieve a topic' do
       detail 'Retrieves a specified project topic.'
       success Entities::Projects::Topic
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' },
+        { code: 429, message: 'Too many requests' }
+      ]
       tags ['project_topics']
     end
     params do
@@ -53,6 +76,8 @@ module API
     end
     route_setting :authorization, skip_granular_token_authorization: :public_endpoint
     get 'topics/:id' do
+      check_topic_read_rate_limit!(:topic_api)
+
       topic = find_topic!(params[:id])
 
       present topic, with: Entities::Projects::Topic
@@ -61,6 +86,12 @@ module API
     desc 'Create a project topic' do
       detail 'Creates a project topic. Administrators only.'
       success Entities::Projects::Topic
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' }
+      ]
       tags ['project_topics']
     end
     params do
@@ -70,6 +101,7 @@ module API
       optional :avatar, type: ::API::Validations::Types::WorkhorseFile, desc: 'Avatar image for topic',
         documentation: { type: 'file' }
       optional :organization_id, type: Integer, default: -> { ::Current.organization.id },
+        documentation: { example: 1 },
         desc: 'The organization id for the topic. ' \
           'This parameter is experimental and might be changed or removed without notice.'
     end
@@ -90,6 +122,12 @@ module API
     desc 'Update a project topic' do
       detail 'Updates a specified project topic. Administrators only.'
       success Entities::Projects::Topic
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' }
+      ]
       tags ['project_topics']
     end
     params do
@@ -119,6 +157,13 @@ module API
       detail 'Deletes a specified project topic. Administrators only. Deleting a topic also deletes its ' \
         'assignment to projects.'
       success code: 204, message: 'Resource deleted'
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' },
+        { code: 412, message: 'Precondition failed' }
+      ]
       tags ['project_topics']
     end
     params do
@@ -138,6 +183,12 @@ module API
         'assigned projects to the target topic. Administrators only. The source and target topics must belong ' \
         'to the same organization.'
       success Entities::Projects::Topic
+      failure [
+        { code: 400, message: 'Bad request' },
+        { code: 401, message: 'Unauthorized' },
+        { code: 403, message: 'Forbidden' },
+        { code: 404, message: 'Not found' }
+      ]
       tags ['project_topics']
     end
     params do

@@ -7,7 +7,7 @@ RSpec.describe Packages::Composer::ComposerJsonService, feature_category: :packa
     let(:branch) { project.repository.find_branch('master') }
     let(:target) { branch.target }
 
-    subject { described_class.new(project, target).execute }
+    subject(:execute) { described_class.new(project, target).execute }
 
     context 'with an existing file' do
       let(:project) { create(:project, :custom_repo, files: { 'composer.json' => json }) }
@@ -16,7 +16,7 @@ RSpec.describe Packages::Composer::ComposerJsonService, feature_category: :packa
         let(:json) { '{ "name": "package-name"}' }
 
         it 'returns the parsed json' do
-          expect(subject).to eq({ 'name' => 'package-name' })
+          expect(execute).to eq({ 'name' => 'package-name' })
         end
       end
 
@@ -24,7 +24,7 @@ RSpec.describe Packages::Composer::ComposerJsonService, feature_category: :packa
         let(:json) { '{ name": "package-name"}' }
 
         it 'raises an error' do
-          expect { subject }.to raise_error(described_class::InvalidJson, /Invalid/)
+          expect { execute }.to raise_error(described_class::InvalidJson, /Invalid/)
         end
       end
     end
@@ -33,7 +33,7 @@ RSpec.describe Packages::Composer::ComposerJsonService, feature_category: :packa
       let(:project) { create(:project, :small_repo) }
 
       it 'raises an error' do
-        expect { subject }.to raise_error(described_class::InvalidJson, /not found/)
+        expect { execute }.to raise_error(described_class::InvalidJson, /not found/)
       end
     end
   end

@@ -6,29 +6,39 @@ import { STATUS_SUCCESS } from '~/ci/reports/constants';
 
 describe('ReportItem', () => {
   describe('showReportSectionStatusIcon', () => {
-    it('does not render CI Status Icon when showReportSectionStatusIcon is false', () => {
-      const wrapper = shallowMount(ReportItem, {
-        propsData: {
-          issue: { foo: 'bar' },
-          component: componentNames.CodequalityIssueBody,
-          status: STATUS_SUCCESS,
-          showReportSectionStatusIcon: false,
-        },
+    let wrapper;
+
+    describe('when the prop is false', () => {
+      beforeEach(() => {
+        wrapper = shallowMount(ReportItem, {
+          propsData: {
+            issue: { foo: 'bar' },
+            component: componentNames.CodequalityIssueBody,
+            status: STATUS_SUCCESS,
+            showReportSectionStatusIcon: false,
+          },
+        });
       });
 
-      expect(wrapper.findComponent(IssueStatusIcon).exists()).toBe(false);
+      it('does not render CI Status Icon', () => {
+        expect(wrapper.findComponent(IssueStatusIcon).exists()).toBe(false);
+      });
     });
 
-    it('shows status icon when unspecified', () => {
-      const wrapper = shallowMount(ReportItem, {
-        propsData: {
-          issue: { foo: 'bar' },
-          component: componentNames.CodequalityIssueBody,
-          status: STATUS_SUCCESS,
-        },
+    describe('when the prop is not specified', () => {
+      beforeEach(() => {
+        wrapper = shallowMount(ReportItem, {
+          propsData: {
+            issue: { foo: 'bar' },
+            component: componentNames.CodequalityIssueBody,
+            status: STATUS_SUCCESS,
+          },
+        });
       });
 
-      expect(wrapper.findComponent(IssueStatusIcon).exists()).toBe(true);
+      it('shows status icon', () => {
+        expect(wrapper.findComponent(IssueStatusIcon).exists()).toBe(true);
+      });
     });
   });
 });

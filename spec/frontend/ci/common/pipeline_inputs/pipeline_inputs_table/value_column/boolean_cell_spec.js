@@ -60,23 +60,30 @@ describe('BooleanCell', () => {
       createComponent();
     });
 
-    it('emits update event when value is updated', async () => {
-      // First set to true (since current value is false)
-      findTrueButton().vm.$emit('click');
-      await waitForPromises();
-      expect(wrapper.emitted('update')).toHaveLength(1);
-      expect(wrapper.emitted('update')[0][0]).toEqual({
-        input: defaultProps.input,
-        value: true,
+    describe('when value is updated', () => {
+      beforeEach(async () => {
+        findTrueButton().vm.$emit('click');
+        await waitForPromises();
+      });
+
+      it('emits update event', () => {
+        expect(wrapper.emitted('update')).toHaveLength(1);
+        expect(wrapper.emitted('update')[0][0]).toEqual({
+          input: defaultProps.input,
+          value: true,
+        });
       });
     });
 
-    it('does not emit event when clicking already selected button', async () => {
-      // Current value is false, so clicking false button should not emit
-      findFalseButton().vm.$emit('click');
-      await waitForPromises();
+    describe('when clicking already selected button', () => {
+      beforeEach(async () => {
+        findFalseButton().vm.$emit('click');
+        await waitForPromises();
+      });
 
-      expect(wrapper.emitted('update')).toBeUndefined();
+      it('does not emit event', () => {
+        expect(wrapper.emitted('update')).toBeUndefined();
+      });
     });
   });
 
@@ -110,14 +117,18 @@ describe('BooleanCell', () => {
       expect(findFalseButton().props('selected')).toBe(false);
     });
 
-    it('converts string values back to boolean values when emitting', async () => {
-      createComponent();
+    describe('when the true button is clicked', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      findTrueButton().vm.$emit('click');
-      await waitForPromises();
+        findTrueButton().vm.$emit('click');
+        await waitForPromises();
+      });
 
-      expect(wrapper.emitted('update')[0][0].value).toBe(true);
-      expect(typeof wrapper.emitted('update')[0][0].value).toBe('boolean');
+      it('converts string values back to boolean values', () => {
+        expect(wrapper.emitted('update')[0][0].value).toBe(true);
+        expect(typeof wrapper.emitted('update')[0][0].value).toBe('boolean');
+      });
     });
   });
 });

@@ -6,6 +6,10 @@ RSpec.describe API::WorkItems::LinkedItems, feature_category: :portfolio_managem
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :private, reporters: user) }
   let_it_be(:parent_work_item) { create(:work_item, :issue, project: project) }
+  # The referenced groups share this root. To check a referenced issue's work item type, Banzai loads the issue's
+  # top-level group once per request, and notes pay the same cost. Batching doesn't change that, so a new root for each
+  # added item would fail the N+1 specs on a cost this endpoint doesn't add.
+  let_it_be(:referenced_root_group) { create(:group, :private) }
 
   let_it_be(:linked_task_a) { create(:work_item, :task, project: project, title: 'Task A') }
   let_it_be(:linked_task_b) { create(:work_item, :task, project: project, title: 'Task B') }
@@ -38,7 +42,7 @@ RSpec.describe API::WorkItems::LinkedItems, feature_category: :portfolio_managem
     end
 
     it 'returns 404 when the parent work item does not exist' do
-      get api(api_request_path.sub("/#{parent_work_item.iid}/", "/#{non_existing_record_iid}/"), user)
+      get api(work_item_path_with_iid(api_request_path, from: parent_work_item.iid), user)
 
       expect(response).to have_gitlab_http_status(:not_found)
     end
@@ -195,7 +199,8 @@ RSpec.describe API::WorkItems::LinkedItems, feature_category: :portfolio_managem
 
     it 'does not issue N+1 queries when more linked items are added' do
       # A baseline link in a sibling project ensures the policy preloader is used once before measurement so
-      # per-project policy load doesn't appear as an extra query.
+      # its fixed queries are in the baseline. The extra target is in a new project, so if the read checks on
+      # the linked items aren't batched, the extra target adds queries.
       sibling_project = create(:project, :private, reporters: user)
       baseline_sibling = create(:work_item, :task, project: sibling_project)
       create(:work_item_link, source: parent_work_item, target: baseline_sibling)
@@ -206,7 +211,7 @@ RSpec.describe API::WorkItems::LinkedItems, feature_category: :portfolio_managem
         get api(api_request_path, user)
       end
 
-      extra_target = create(:work_item, :task, project: sibling_project)
+      extra_target = create(:work_item, :task, project: create(:project, :private, reporters: user))
       create(:work_item_link, source: parent_work_item, target: extra_target)
 
       get api(api_request_path, user)
@@ -241,6 +246,56 @@ RSpec.describe API::WorkItems::LinkedItems, feature_category: :portfolio_managem
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response.filter_map { |linked_item| linked_item['moved_to_id'] }.size).to eq(2)
       expect(json_response.filter_map { |linked_item| linked_item['duplicated_to_work_item_url'] }.size).to eq(2)
+    end
+
+    # A link can target a work item in any project, so each added linked item is in a new project, and its description
+    # references records in another new project and group. The baseline has two, because one referenced project is
+    # queried differently from several.
+    it 'does not issue N+1 queries for descriptions that reference records in other projects' do
+      description_params = { features: 'description' }
+      2.times { add_linked_item_referencing_another_project }
+
+      get api(api_request_path, user), params: description_params
+
+      baseline = ActiveRecord::QueryRecorder.new do
+        get api(api_request_path, user), params: description_params
+      end
+      baseline_with_cached = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        get api(api_request_path, user), params: description_params
+      end
+
+      3.times { add_linked_item_referencing_another_project }
+
+      # A batched preload (IN list or unnest array) is a query cache hit only when its IDs come back in the
+      # same order, so count those with cached queries included: that count does not depend on the order.
+      preloads = /IN \(|unnest\(/
+
+      expect { get api(api_request_path, user), params: description_params }
+        .not_to exceed_query_limit(baseline).ignoring(preloads)
+      expect { get api(api_request_path, user), params: description_params }
+        .not_to exceed_all_query_limit(baseline_with_cached).for_query(preloads)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      descriptions_linking_a_merge_request = json_response.count do |linked_item|
+        linked_item.dig('features', 'description', 'description_html')&.include?('gfm-merge_request')
+      end
+      # The two baseline linked items and the three added ones, each linking its referenced merge request.
+      expect(descriptions_linking_a_merge_request).to eq(5)
+    end
+
+    def add_linked_item_referencing_another_project
+      referenced_group = create(:group, :private, parent: referenced_root_group)
+      referenced_project = create(:project, :private, group: referenced_group, reporters: user)
+      referenced_issue = create(:issue, project: referenced_project)
+      referenced_merge_request = create(:merge_request, source_project: referenced_project)
+
+      linked_item = create(:work_item, :task, project: create(:project, :private, reporters: user),
+        description: <<~MARKDOWN)
+          Blocked by #{referenced_issue.to_reference(full: true)}, fixed in #{referenced_merge_request.to_reference(full: true)}.
+          cc #{create(:user).to_reference}
+        MARKDOWN
+
+      create(:work_item_link, source: parent_work_item, target: linked_item)
     end
 
     def add_moved_and_duplicate_linked_items

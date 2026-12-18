@@ -11,5 +11,5 @@ weight: 10
 ---
 
 The minimum supported version of PostgreSQL is now version 17. If you use the packaged PostgreSQL 16,
-[upgrade the packaged PostgreSQL server](https://docs.gitlab.com/omnibus/settings/database.html#upgrade-packaged-postgresql-server)
+[upgrade the packaged PostgreSQL server](https://docs.gitlab.com/omnibus/settings/database/#upgrade-packaged-postgresql-server)
 before installing GitLab 19.0.

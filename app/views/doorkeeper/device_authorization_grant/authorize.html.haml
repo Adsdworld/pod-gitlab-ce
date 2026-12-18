@@ -1,6 +1,6 @@
 = render 'doorkeeper/pointer_events_guard'
 
-- gitlab_provided = Gitlab.com? && !@application.owner && !@application.dynamic?
+- gitlab_provided = gitlab_provided_oauth_application?(@application)
 #container.gl-mx-auto.gl-pointer-events-none{ class: '@sm/panel:gl-w-1/2' }
   .gl-text-size-h1
     = s_('DeviceAuth|Authorize a device to access your GitLab account.')

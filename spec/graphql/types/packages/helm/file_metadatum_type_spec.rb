@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['HelmFileMetadata'] do
+RSpec.describe GitlabSchema.types['HelmFileMetadata'], feature_category: :package_registry do
   it { expect(described_class.graphql_name).to eq('HelmFileMetadata') }
 
   it 'includes helm file metadatum fields' do

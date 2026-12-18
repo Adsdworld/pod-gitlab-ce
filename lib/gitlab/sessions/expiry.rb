@@ -4,35 +4,31 @@ module Gitlab
   module Sessions
     # When the current session expires, for both session expiry settings: a fixed
     # deadline measured from sign-in, or a sliding one measured from last activity.
-    #
-    # The sliding deadline is reported only where SAML is configured. There an expired
-    # session sends the user out to the identity provider, so the page they left open
-    # cannot recover on its own and gives no sign of what happened.
     class Expiry
       class << self
         # last_write_at: the session's activity timestamp as of the end of this request; see
         # CacheStore::COMMITTED_LAST_WRITE_AT_KEY for why the caller passes it in.
-        def expires_at(session, last_write_at:)
+        def expires_at(session, last_write_at:, user:)
           return expires_from_init_at(session) if Gitlab::Auth::SessionExpireFromInitEnforcer.enabled?
-          return unless activity_expiry_reported?
+          return unless activity_expiry_reported?(user)
 
           expires_from_activity_at(last_write_at)
         end
 
-        # Whether this instance reports a deadline at all, so callers can skip the work that
-        # feeds expires_at when it never will.
-        def reported?
-          Gitlab::Auth::SessionExpireFromInitEnforcer.enabled? || activity_expiry_reported?
+        # Whether a deadline is reported for this user or this instance, so callers can skip
+        # the work that feeds expires_at when it never will.
+        def reported?(user)
+          Gitlab::Auth::SessionExpireFromInitEnforcer.enabled? || activity_expiry_reported?(user)
         end
 
         private
 
-        # Gated per instance rather than per user: the middleware reporting this has no
-        # actor to hand, and a per-user gate there would disagree with the one deciding
-        # whether the modal renders.
-        def activity_expiry_reported?
-          Gitlab::Auth::Saml::Config.enabled? &&
+        def activity_expiry_reported?(user)
+          if Gitlab::Auth::Saml::Config.enabled?
             Feature.enabled?(:session_expire_modal_on_saml_instances, :instance)
+          else
+            Feature.enabled?(:session_expire_modal_on_inactivity, user)
+          end
         end
 
         def expires_from_activity_at(last_write_at)

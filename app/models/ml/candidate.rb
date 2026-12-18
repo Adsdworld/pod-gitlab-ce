@@ -23,7 +23,8 @@ module Ml
     has_many :metrics, class_name: 'Ml::CandidateMetric'
     has_many :params, class_name: 'Ml::CandidateParam'
     has_many :metadata, class_name: 'Ml::CandidateMetadata'
-    has_many :latest_metrics, -> { latest }, class_name: 'Ml::CandidateMetric', inverse_of: :candidate
+    has_many :history_latest_metrics, -> { latest }, class_name: 'Ml::CandidateMetric', inverse_of: :candidate
+    has_many :stored_latest_metrics, class_name: 'Ml::CandidateLatestMetric', inverse_of: :candidate
 
     attribute :eid, default: -> { SecureRandom.uuid }
 
@@ -33,12 +34,19 @@ module Ml
 
     before_destroy :check_model_version
 
-    scope :including_relationships, -> { includes(:latest_metrics, :params, :user, :package, :project, :ci_build) }
+    scope :including_relationships, ->(stored_latest_metrics: false) do
+      latest_metrics = stored_latest_metrics ? :stored_latest_metrics : :history_latest_metrics
+
+      includes(latest_metrics, :params, :user, :package, :project, :ci_build)
+    end
     scope :including_metadata, -> { preload(:metadata) }
     scope :including_ci_build_user_and_project, -> { preload(ci_build: [:user, :project]) }
     scope :by_name, ->(name) { where("ml_candidates.name LIKE ?", "%#{sanitize_sql_like(name)}%") } # rubocop:disable GitlabSecurity/SqlInjection
     scope :without_model_version, -> { where(model_version: nil) }
     scope :for_model_version_ids, ->(ids) { where(model_version_id: ids) }
+    scope :not_updated_since, ->(time) do
+      where('GREATEST(ml_candidates.created_at, ml_candidates.updated_at) < ?', time)
+    end
 
     scope :order_by_metric, ->(metric, direction, lateral: false) do
       latest_metric_join =
@@ -53,26 +61,22 @@ module Ml
           "INNER JOIN (#{subquery.to_sql}) latest ON latest.candidate_id = ml_candidates.id"
         end
 
-      column_expression = Arel::Table.new('latest')[:value]
-      metric_order_expression = direction.to_sym == :desc ? column_expression.desc : column_expression.asc
+      joins(latest_metric_join)
+        .select("ml_candidates.*", "latest.value as metric_value")
+        .order(latest_metric_keyset_order(direction))
+    end
+
+    # Runs without a value for the metric have no row to join, so they sort last in both directions, like MLflow.
+    scope :order_by_stored_metric, ->(metric, direction) do
+      latest_metric_join = sanitize_sql_array([
+        "LEFT JOIN ml_candidate_latest_metrics latest ON latest.candidate_id = ml_candidates.id " \
+          "AND latest.experiment_id = ml_candidates.experiment_id AND latest.name = ?",
+        metric
+      ])
 
       joins(latest_metric_join)
         .select("ml_candidates.*", "latest.value as metric_value")
-        .order(
-          Gitlab::Pagination::Keyset::Order.build(
-            [
-              Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
-                attribute_name: 'metric_value',
-                column_expression: column_expression,
-                order_expression: metric_order_expression.nulls_last,
-                nullable: :nulls_last
-              ),
-              Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
-                attribute_name: 'id',
-                order_expression: arel_table[:id].desc
-              )
-            ])
-        )
+        .order(latest_metric_keyset_order(direction))
     end
 
     scope :without_preloads, -> { unscope(:includes, :preload) }
@@ -93,6 +97,14 @@ module Ml
       package&.generic? ? iid : "#{PACKAGE_PREFIX}#{iid}"
     end
 
+    def latest_metrics
+      if ::Ml::CandidateLatestMetric.read_for_project?(project_id)
+        stored_latest_metrics.sort_by(&:name)
+      else
+        history_latest_metrics
+      end
+    end
+
     def from_ci?
       ci_build_id.present?
     end
@@ -102,6 +114,36 @@ module Ml
     end
 
     class << self
+      # @note Call it in a transaction. An update of a locked run waits, and the lock skips a run that a concurrent
+      #   update took out of the relation.
+      def lock_ids_and_package_ids(batch_size)
+        reorder(:id).lock.limit(batch_size).pluck(:id, :package_id)
+      end
+
+      # @note Reads one entry of index_ml_candidates_on_created_at_id_without_model_version.
+      def last_id_without_model_version_created_before(time)
+        without_model_version.where(created_at: ...time).order(created_at: :desc, id: :desc).pick(:id)
+      end
+
+      def latest_metric_keyset_order(direction)
+        column_expression = Arel::Table.new('latest')[:value]
+        metric_order_expression = direction.to_sym == :desc ? column_expression.desc : column_expression.asc
+
+        Gitlab::Pagination::Keyset::Order.build(
+          [
+            Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
+              attribute_name: 'metric_value',
+              column_expression: column_expression,
+              order_expression: metric_order_expression.nulls_last,
+              nullable: :nulls_last
+            ),
+            Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
+              attribute_name: 'id',
+              order_expression: arel_table[:id].desc
+            )
+          ])
+      end
+
       def with_project_id_and_eid(project_id, eid)
         return unless project_id.present? && eid.present?
 

@@ -3,8 +3,7 @@
 module Authz
   module ProjectAuthorizations
     # Turns a namespace or share event into the project and membership events it implies, so one large target
-    # becomes many small ones that any worker can take. It only queues events, so it runs whether or not
-    # those are computed yet.
+    # becomes many small ones that any worker can take.
     #
     # A namespace change moves a reach, so it expands into all-user project events: a membership event only
     # recalculates the reach as it is now and would miss users who lost access through the old one.

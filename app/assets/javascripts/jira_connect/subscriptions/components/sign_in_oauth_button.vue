@@ -61,7 +61,7 @@ export default {
   created() {
     window.addEventListener('message', this.handleWindowMessage);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('message', this.handleWindowMessage);
   },
   methods: {

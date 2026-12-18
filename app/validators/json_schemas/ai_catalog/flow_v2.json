@@ -159,7 +159,7 @@
         "full",
         "none"
       ],
-      "description": "Declares what kind of coding environment the flow needs at workload start. \"full\" (default when absent) provides a full blobless clone, setup scripts, git hooks, and dependency cache. \"none\" skips all of these and is suitable for API-only flows that need no repository checkout."
+      "description": "Declares what kind of coding environment the flow needs at workload start. \"full\" (default when absent) provides a full clone, setup scripts, git hooks, and dependency cache. \"none\" skips all of these and is suitable for API-only flows that need no repository checkout."
     }
   },
   "definitions": {
@@ -329,6 +329,39 @@
                 }
               }
             ]
+          }
+        },
+        "tools": {
+          "type": "array",
+          "description": "Tool selectors, in place of toolset. Each selector names tools of one server, for example {server: gitlab, name: [get_merge_request]}.",
+          "items": {
+            "type": "object",
+            "required": [
+              "server",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "server": {
+                "type": "string",
+                "enum": [
+                  "gitlab",
+                  "orbit",
+                  "slack"
+                ]
+              },
+              "name": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "origin": {
+                "type": "string",
+                "const": "instance"
+              }
+            }
           }
         },
         "description": {

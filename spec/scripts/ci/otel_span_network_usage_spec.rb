@@ -76,8 +76,8 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         stub_const('RUBY_PLATFORM', 'arm64-darwin')
       end
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records unsupported_platform status' do
+        expect(snapshot).to eq('status' => 'unsupported_platform')
       end
     end
 
@@ -85,16 +85,16 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       let(:interfaces) { [loopback] }
       let(:counter_names) { %w[local] }
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records no_active_interface status' do
+        expect(snapshot).to eq('status' => 'no_active_interface')
       end
     end
 
     context 'when the only non-loopback interface is inactive' do
       let(:interfaces) { [loopback, instance_double(Socket::Ifaddr, name: 'eth0', ifindex: 2, flags: 0x1002)] }
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records no_active_interface status' do
+        expect(snapshot).to eq('status' => 'no_active_interface')
       end
     end
 
@@ -102,8 +102,8 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       let(:interfaces) { [loopback, ethernet, instance_double(Socket::Ifaddr, name: 'eth1', ifindex: 4, flags: 0x11043)] }
       let(:counter_names) { %w[local eth0 eth1] }
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records multiple_active_interfaces status' do
+        expect(snapshot).to eq('status' => 'multiple_active_interfaces')
       end
     end
 
@@ -116,8 +116,8 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       end
 
       with_them do
-        it 'omits measurements' do
-          expect(snapshot).to be_empty
+        it 'records inventory_mismatch status' do
+          expect(snapshot).to eq('status' => 'inventory_mismatch')
         end
       end
     end
@@ -126,8 +126,23 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       where(:text) { ['', 'invalid', "header\nheader\neth0: invalid\n", "header\nheader\n"] }
 
       with_them do
-        it 'omits measurements' do
-          expect(snapshot).to be_empty
+        it 'records invalid_counters status' do
+          expect(snapshot).to eq('status' => 'invalid_counters')
+        end
+      end
+    end
+
+    context 'with a counter outside the signed 64-bit range' do
+      where(:receive_bytes, :transmit_bytes) do
+        [
+          [1 << 63, 200],
+          [100, 1 << 63]
+        ]
+      end
+
+      with_them do
+        it 'records invalid_counters status' do
+          expect(snapshot).to eq('status' => 'invalid_counters')
         end
       end
     end
@@ -140,8 +155,9 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
           stub_const('OtelSpanNetworkUsage::MAX_BYTES', text.bytesize + size_delta)
         end
 
-        it 'reads only files within the bound' do
+        it 'reads only files within the bound', :aggregate_failures do
           expect(snapshot.key?('receive_bytes')).to be(measured)
+          expect(snapshot['status']).to eq(measured ? nil : 'invalid_counters')
         end
       end
     end
@@ -151,8 +167,8 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         allow(Socket).to receive(:getifaddrs).and_return(interfaces, [loopback])
       end
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records inventory_mismatch status' do
+        expect(snapshot).to eq('status' => 'inventory_mismatch')
       end
     end
 
@@ -161,8 +177,8 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         File.unlink(counters_file)
       end
 
-      it 'omits measurements' do
-        expect(snapshot).to be_empty
+      it 'records invalid_counters status' do
+        expect(snapshot).to eq('status' => 'invalid_counters')
       end
     end
   end
@@ -175,7 +191,7 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
     let(:receive_end) { 150 }
     let(:transmit_end) { 275 }
 
-    it 'reports received and transmitted interval deltas' do
+    it 'reports received and transmitted interval deltas without a status attribute' do
       expect(attributes).to eq('gitlab.cicd.network.scope' => 'current_network_namespace',
         'gitlab.cicd.network.interface.name' => 'eth0',
         'gitlab.cicd.network.receive_bytes' => 50, 'gitlab.cicd.network.transmit_bytes' => 75)
@@ -185,9 +201,46 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       let(:receive_end) { 100 }
       let(:transmit_end) { 200 }
 
-      it 'reports zero deltas' do
+      it 'reports zero deltas without a status attribute', :aggregate_failures do
         expect(attributes).to include('gitlab.cicd.network.receive_bytes' => 0,
           'gitlab.cicd.network.transmit_bytes' => 0)
+        expect(attributes).not_to have_key('gitlab.cicd.network.status')
+      end
+    end
+
+    context 'when a snapshot records an omission status' do
+      let(:valid_snapshot) { collector.snapshot }
+
+      where(:previous, :current, :expected_status) do
+        [
+          [{ 'status' => 'multiple_active_interfaces' }, ref(:valid_snapshot), 'multiple_active_interfaces'],
+          [{ 'status' => 'multiple_active_interfaces' }, { 'status' => 'invalid_counters' },
+            'multiple_active_interfaces'],
+          [ref(:valid_snapshot), { 'status' => 'no_active_interface' }, 'no_active_interface']
+        ]
+      end
+
+      with_them do
+        it 'emits the recorded status' do
+          expect(attributes).to eq('gitlab.cicd.network.status' => expected_status)
+        end
+      end
+    end
+
+    context 'when a counter decreases between snapshots' do
+      let(:current) { previous.merge(key => value) }
+
+      where(:key, :value) do
+        [
+          ['receive_bytes', 99],
+          ['transmit_bytes', 199]
+        ]
+      end
+
+      with_them do
+        it 'emits counter_reset status and omits byte deltas' do
+          expect(attributes).to eq('gitlab.cicd.network.status' => 'counter_reset')
+        end
       end
     end
 
@@ -195,12 +248,12 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       let(:current) { previous.merge(key => value) }
 
       where(:key, :value) do
-        %w[receive_bytes transmit_bytes].product([99, -1, nil, '250', 1 << 63, (1 << 64) - 1, 10**400])
+        %w[receive_bytes transmit_bytes].product([-1, nil, '250', [], [100], 1 << 63, (1 << 64) - 1, 10**400])
       end
 
       with_them do
-        it 'omits all network attributes' do
-          expect(attributes).to be_empty
+        it 'emits invalid_counters status and omits byte deltas' do
+          expect(attributes).to eq('gitlab.cicd.network.status' => 'invalid_counters')
         end
       end
     end
@@ -210,12 +263,12 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
       let(:current) { collector.snapshot }
 
       where(:key, :value) do
-        %w[receive_bytes transmit_bytes].product([-5, nil, '1', 1 << 63])
+        %w[receive_bytes transmit_bytes].product([-5, nil, '1', [], [100], 1 << 63])
       end
 
       with_them do
-        it 'omits all network attributes' do
-          expect(attributes).to be_empty
+        it 'emits invalid_counters status and omits byte deltas' do
+          expect(attributes).to eq('gitlab.cicd.network.status' => 'invalid_counters')
         end
       end
     end
@@ -228,9 +281,9 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         File.write(other_namespace_file, '')
       end
 
-      it 'omits measurements', :aggregate_failures do
+      it 'emits identity_changed status', :aggregate_failures do
         expect(current['identity'].last).to eq(previous['identity'].last)
-        expect(attributes).to be_empty
+        expect(attributes).to eq('gitlab.cicd.network.status' => 'identity_changed')
       end
     end
 
@@ -246,9 +299,9 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         collector.snapshot
       end
 
-      it 'omits measurements', :aggregate_failures do
+      it 'emits identity_changed status', :aggregate_failures do
         expect(previous['identity'].first).to eq(current['identity'].first)
-        expect(attributes).to be_empty
+        expect(attributes).to eq('gitlab.cicd.network.status' => 'identity_changed')
       end
     end
 
@@ -259,13 +312,15 @@ RSpec.describe OtelSpanNetworkUsage, feature_category: :tooling do
         [
           [nil, ref(:snapshot)],
           [ref(:snapshot), nil],
-          [ref(:snapshot), {}]
+          [ref(:snapshot), {}],
+          ['invalid', ref(:snapshot)],
+          [{ 'status' => 'unknown_reason' }, ref(:snapshot)]
         ]
       end
 
       with_them do
-        it 'omits measurements' do
-          expect(attributes).to be_empty
+        it 'emits missing_snapshot status' do
+          expect(attributes).to eq('gitlab.cicd.network.status' => 'missing_snapshot')
         end
       end
     end

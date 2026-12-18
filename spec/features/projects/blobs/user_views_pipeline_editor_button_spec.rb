@@ -21,7 +21,7 @@ RSpec.describe 'User views pipeline editor button on root ci config file', :js, 
 
       click_button 'Edit'
 
-      expect(page).to have_content('Edit in pipeline editor')
+      expect(page).to have_text('Edit in pipeline editor')
     end
 
     it 'does not shows the Pipeline Editor button' do
@@ -30,7 +30,7 @@ RSpec.describe 'User views pipeline editor button on root ci config file', :js, 
 
       click_button 'Edit'
 
-      expect(page).not_to have_content('Edit in pipeline editor')
+      expect(page).to have_no_text('Edit in pipeline editor')
     end
   end
 
@@ -44,7 +44,7 @@ RSpec.describe 'User views pipeline editor button on root ci config file', :js, 
 
       click_button 'Edit'
 
-      expect(page).not_to have_content('Edit in pipeline editor')
+      expect(page).to have_no_text('Edit in pipeline editor')
     end
   end
 end

@@ -100,7 +100,13 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::ComponentUsage, feature_category: :p
     end
 
     context 'when a component resolved from a bundle' do
-      let(:bundled_component_hash) { { project: nil, sha: 'bundle_sha', name: 'bundled_component' } }
+      let(:bundled_component_hash) do
+        { project: nil, full_path: 'components/bundled', sha: 'bundle_sha', name: 'bundled_component' }
+      end
+
+      let(:serialized_bundled_component) do
+        { 'full_path' => 'components/bundled', 'sha' => 'bundle_sha', 'name' => 'bundled_component' }
+      end
 
       before do
         allow(command).to receive(:yaml_processor_result)
@@ -112,13 +118,12 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::ComponentUsage, feature_category: :p
       context 'with source components too' do
         let(:included_components) { [component_hash, bundled_component_hash] }
 
-        it 'tracks only the source components' do
+        it 'tracks the source components by project ID and the bundled ones by full path' do
           expect(::Ci::Catalog::Resources::TrackComponentUsageWorker).to receive(:perform_async)
-            .with(project.id, user.id, [{
-              'project_id' => component.project.id,
-              'sha' => version.sha,
-              'name' => component.name
-            }])
+            .with(project.id, user.id, [
+              { 'project_id' => component.project.id, 'sha' => version.sha, 'name' => component.name },
+              serialized_bundled_component
+            ])
 
           perform
         end
@@ -127,9 +132,22 @@ RSpec.describe Gitlab::Ci::Pipeline::Chain::ComponentUsage, feature_category: :p
       context 'with only bundled components' do
         let(:included_components) { [bundled_component_hash] }
 
-        it 'does not enqueue the worker' do
-          expect(::Ci::Catalog::Resources::TrackComponentUsageWorker).not_to receive(:perform_async)
-          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+        it 'tracks the bundled components by full path' do
+          expect(::Ci::Catalog::Resources::TrackComponentUsageWorker).to receive(:perform_async)
+            .with(project.id, user.id, [serialized_bundled_component])
+
+          perform
+        end
+      end
+
+      context 'with a component that has neither a project nor a full path' do
+        let(:included_components) { [component_hash, { project: nil, sha: 'sha', name: 'unknown' }] }
+
+        it 'tracks only the components it can identify' do
+          expect(::Ci::Catalog::Resources::TrackComponentUsageWorker).to receive(:perform_async)
+            .with(project.id, user.id, [
+              { 'project_id' => component.project.id, 'sha' => version.sha, 'name' => component.name }
+            ])
 
           perform
         end

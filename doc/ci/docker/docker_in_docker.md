@@ -37,7 +37,7 @@ TLS is the default in Docker 19.03.12 and later and is supported by
 > [!warning]
 > This task enables `--docker-privileged`, which effectively disables the container's security mechanisms and exposes your host to privilege
 > escalation. This action can cause container breakout. For more information, see
-> [runtime privilege and Linux capabilities](https://docs.docker.com/engine/reference/run/#runtime-privilege-and-linux-capabilities).
+> [runtime privilege and Linux capabilities](https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities).
 
 To use Docker-in-Docker with TLS enabled:
 
@@ -70,7 +70,7 @@ To use Docker-in-Docker with TLS enabled:
    ```toml
    [[runners]]
      url = "https://gitlab.com/"
-     token = TOKEN
+     token = "<runner_authentication_token>"
      executor = "docker"
      [runners.docker]
        tls_verify = false
@@ -143,7 +143,7 @@ that you are using.
    ```toml
    [[runners]]
      url = "https://gitlab.com/"
-     token = TOKEN
+     token = "<runner_authentication_token>"
      executor = "docker"
      [runners.docker]
        tls_verify = false
@@ -204,7 +204,7 @@ The following is a sample `config.toml` with temporary volume shared between bui
 ```toml
 [[runners]]
   url = "https://gitlab.com/"
-  token = TOKEN
+  token = "<runner_authentication_token>"
   executor = "docker"
   [runners.docker]
     image = "docker:24.0.5-cli"

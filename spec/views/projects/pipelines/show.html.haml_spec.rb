@@ -168,15 +168,29 @@ RSpec.describe 'projects/pipelines/show', feature_category: :pipeline_compositio
         end
       end
 
-      context 'when the failure reason is user_not_verified' do
+      context 'when the identity verification alert is shown' do
         before do
-          allow(pipeline).to receive_messages(user_not_verified?: true)
+          allow(view).to receive(:identity_verification_required?).with(presented_pipeline).and_return(true)
         end
 
         it 'does not show the generic "Unable to run pipeline" danger alert' do
           render
 
           expect(rendered).not_to have_content('Unable to run pipeline')
+        end
+      end
+
+      context 'when the failure reason is user_not_verified and the identity verification alert is not shown' do
+        before do
+          allow(pipeline).to receive_messages(user_not_verified?: true)
+          allow(view).to receive(:identity_verification_required?).with(presented_pipeline).and_return(false)
+        end
+
+        it 'shows the error messages' do
+          render
+
+          expect(rendered).to have_content('Unable to run pipeline')
+          expect(rendered).to have_content('some errors')
         end
       end
     end

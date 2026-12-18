@@ -89,6 +89,12 @@ RSpec.describe AntiAbuse::UserMetadata, feature_category: :instance_resiliency d
 
       expect(described_class.metric(user.id, key)).to eq(6)
     end
+
+    it 'returns the incremented value' do
+      create(:abuse_user_metadata, user: user, metadata: { top_level_groups_created_count: 5 })
+
+      expect(described_class.increment_metric(user.id, key, initial: 2)).to eq(6)
+    end
   end
 
   it 'is deleted with the user' do

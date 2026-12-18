@@ -23,7 +23,7 @@ module Packages
       strong_memoize_attr :policy
 
       def allowed?
-        can?(current_user, :admin_package, project)
+        Ability.allowed?(current_user, :admin_package, project)
       end
 
       def policy_params

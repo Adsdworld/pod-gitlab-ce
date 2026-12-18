@@ -1,18 +1,9 @@
 <script>
 import { GlButton, GlFormGroup } from '@gitlab/ui';
-import { __ } from '~/locale';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 export default {
   name: 'BoardAddNewColumnForm',
-  i18n: {
-    add: __('Add to board'),
-    cancel: __('Cancel'),
-    newList: __('New list'),
-    scope: __('Scope'),
-    scopeDescription: __('Issues must match this scope to appear in this list.'),
-    valueRequiredFieldFeedback: __('Value field is required.'),
-  },
   components: {
     GlButton,
     GlFormGroup,
@@ -47,15 +38,15 @@ export default {
       class="gl-relative gl-flex gl-h-full gl-flex-col gl-rounded-lg gl-bg-strong dark:gl-bg-subtle"
     >
       <h3 class="gl-m-0 gl-px-5 gl-py-5 gl-text-size-h2" data-testid="board-add-column-form-title">
-        {{ $options.i18n.newList }}
+        {{ __('New list') }}
       </h3>
 
       <div class="gl-flex gl-h-full gl-flex-col gl-items-start gl-overflow-y-auto">
         <div class="gl-px-5">
           <h4 class="gl-mb-2 gl-mt-3 gl-text-lg">
-            {{ $options.i18n.scope }}
+            {{ __('Scope') }}
           </h4>
-          <p class="gl-mb-3">{{ $options.i18n.scopeDescription }}</p>
+          <p class="gl-mb-3">{{ __('Issues must match this scope to appear in this list.') }}</p>
         </div>
 
         <slot name="select-list-type"></slot>
@@ -66,7 +57,7 @@ export default {
           :label="searchLabel"
           label-for="board-value-dropdown"
           :state="selectedIdValid"
-          :invalid-feedback="$options.i18n.valueRequiredFieldFeedback"
+          :invalid-feedback="__('Value field is required.')"
         >
           <template v-if="glSlots().dropdown" #default><slot name="dropdown"></slot></template>
         </gl-form-group>
@@ -77,12 +68,12 @@ export default {
           variant="confirm"
           class="gl-ml-4 gl-mr-3"
           @click="onSubmit"
-          >{{ $options.i18n.add }}</gl-button
+          >{{ __('Add to board') }}</gl-button
         >
         <gl-button
           data-testid="cancelAddNewColumn"
           @click="$emit('set-add-column-form-visibility', false)"
-          >{{ $options.i18n.cancel }}</gl-button
+          >{{ __('Cancel') }}</gl-button
         >
       </div>
     </div>

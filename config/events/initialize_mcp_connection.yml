@@ -6,7 +6,7 @@ identifiers:
 - user
 product_group: agent_execution
 product_categories:
-- mcp_server
+- agent_tools
 additional_properties:
   protocol_version:
     description: The MCP protocol version negotiated with the client

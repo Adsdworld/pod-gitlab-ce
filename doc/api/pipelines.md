@@ -374,16 +374,28 @@ Example of response
 
 ## Retrieve pipeline variables
 
+{{< history >}}
+
+- `page` and `per_page` attributes [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273989) in GitLab 19.7.
+
+{{< /history >}}
+
 Retrieves the [pipeline variables](../ci/variables/_index.md#use-pipeline-variables) of a pipeline.
 
 ```plaintext
 GET /projects/:id/pipelines/:pipeline_id/variables
 ```
 
+By default, the response contains all variables.
+To paginate the results, set the `page` or `per_page`
+[pagination](rest/_index.md#offset-based-pagination) parameter.
+
 | Attribute     | Type           | Required | Description |
 |---------------|----------------|----------|-------------|
 | `id`          | integer or string | Yes      | The ID or [URL-encoded path of the project](rest/_index.md#namespaced-paths) |
 | `pipeline_id` | integer        | Yes      | The ID of a pipeline |
+| `page`        | integer        | No       | Page number of results to retrieve. |
+| `per_page`    | integer        | No       | Number of items to list per page. |
 
 If the pipeline variables file is missing from storage, returns [`404`](rest/troubleshooting.md#status-codes).
 
@@ -414,8 +426,16 @@ Example of response
 
 ## Retrieve a test report for a pipeline
 
-> [!note]
-> This API route is part of the [Unit test report](../ci/testing/unit_test_reports.md) feature.
+{{< history >}}
+
+- Size limit and test case limit on GitLab.com [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280440) in GitLab 19.8 [with a feature flag](../administration/feature_flags/_index.md) named `limit_pipeline_test_report_api_size`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the size limit and the test case limit on GitLab.com is controlled by a feature flag. For more information, see the history.
+
+This API route is part of the [Unit test report](../ci/testing/unit_test_reports.md) feature.
 
 ```plaintext
 GET /projects/:id/pipelines/:pipeline_id/test_report
@@ -423,6 +443,13 @@ GET /projects/:id/pipelines/:pipeline_id/test_report
 
 Use the `page` and `per_page` [pagination](rest/_index.md#offset-based-pagination) parameters to
 control the pagination of results.
+
+On GitLab.com, the request returns a `413` error if the test reports of the jobs in the pipeline
+are larger than 250 MB in total when uncompressed, or have more than 250,000 test cases in total.
+The totals count only the test reports you can access.
+GitLab Self-Managed and GitLab Dedicated do not have these limits.
+To get the test counts for a pipeline of any size, use the
+[test report summary](#retrieve-a-test-report-summary-for-a-pipeline) endpoint.
 
 | Attribute     | Type           | Required | Description |
 |---------------|----------------|----------|-------------|

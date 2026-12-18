@@ -3,22 +3,22 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Ci::RunnerReleases, feature_category: :fleet_visibility do
-  subject { described_class.instance }
+  subject(:runner_releases) { described_class.instance }
 
   let(:runner_releases_url) { 'http://testurl.com/runner_public_releases' }
 
   def releases
-    subject.releases
+    runner_releases.releases
   end
 
   def releases_by_minor
-    subject.releases_by_minor
+    runner_releases.releases_by_minor
   end
 
   before do
-    subject.reset_backoff!
+    runner_releases.reset_backoff!
 
-    allow(subject).to receive(:runner_releases_url).and_return(runner_releases_url)
+    allow(runner_releases).to receive(:runner_releases_url).and_return(runner_releases_url)
   end
 
   describe 'caching behavior', :use_clean_rails_memory_store_caching do
@@ -85,7 +85,7 @@ RSpec.describe Gitlab::Ci::RunnerReleases, feature_category: :fleet_visibility d
 
         # An initial HTTP request fails
         travel_to(start_time)
-        subject.reset_backoff!
+        runner_releases.reset_backoff!
         expect(releases).to be_nil
         expect(releases_by_minor).to be_nil
 

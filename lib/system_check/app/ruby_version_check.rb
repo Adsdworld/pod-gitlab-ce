@@ -3,8 +3,8 @@
 module SystemCheck
   module App
     class RubyVersionCheck < SystemCheck::BaseCheck
-      set_name -> { "Ruby version >= #{self.required_version} ?" }
-      set_check_pass -> { "yes (#{self.current_version})" }
+      set_name -> { "Ruby version >= #{required_version} ?" }
+      set_check_pass -> { "yes (#{current_version})" }
 
       def self.required_version
         @required_version ||= Gitlab::VersionInfo.new(3, 0, 6)

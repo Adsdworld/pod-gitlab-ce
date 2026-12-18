@@ -59,7 +59,7 @@ describe('StackDropdown', () => {
 
     wrapper = mountExtended(StackDropdown, {
       apolloProvider,
-      pinia,
+      global: { plugins: [pinia] },
       provide: { defaultBranch: 'main' },
     });
   };

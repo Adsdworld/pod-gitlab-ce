@@ -56,17 +56,13 @@ module ShaAttribute
       sha_attribute_fields.each do |field|
         column = columns_hash[field.to_s]
 
-        if column && column.type != :binary
-          raise ShaAttributeTypeMismatchError.new(column.name, column.type)
-        end
+        raise ShaAttributeTypeMismatchError.new(column.name, column.type) if column && column.type != :binary
       end
 
       sha256_attribute_fields.each do |field|
         column = columns_hash[field.to_s]
 
-        if column && column.type != :binary
-          raise Sha256AttributeTypeMismatchError.new(column.name, column.type)
-        end
+        raise Sha256AttributeTypeMismatchError.new(column.name, column.type) if column && column.type != :binary
       end
     end
   end

@@ -3,6 +3,7 @@ import { GlPopover, GlDashboardPanel, GlResizeObserverDirective } from '@gitlab/
 import { alertVariantIconMap } from '@gitlab/ui/src/utils/constants';
 import { isObject } from 'lodash-es';
 import { VARIANT_DANGER, VARIANT_WARNING, VARIANT_INFO } from '~/alert';
+import { sprintf, __ } from '~/locale';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
 /**
@@ -28,6 +29,11 @@ export default {
       type: String,
       required: false,
       default: '',
+    },
+    titleTag: {
+      type: String,
+      required: false,
+      default: 'div',
     },
     subtitle: {
       type: String,
@@ -113,6 +119,11 @@ export default {
     showAlertPopover() {
       return this.showAlertState && !this.dropdownOpen;
     },
+    actionsToggleText() {
+      return this.title
+        ? sprintf(__('Actions for %{title}'), { title: this.title }, false)
+        : __('Actions');
+    },
   },
   methods: {
     updateBodyOverflows() {
@@ -141,6 +152,7 @@ export default {
   <gl-dashboard-panel
     container-class="grid-stack-item-content"
     :title="title"
+    :title-tag="titleTag"
     :subtitle="subtitle"
     :title-icon-class="alertIconClasses"
     :title-icon="displayedTitleIcon"
@@ -149,7 +161,7 @@ export default {
     :loading-delayed="loadingDelayed"
     :loading-delayed-text="__('Still loading…')"
     :actions="actions"
-    :actions-toggle-text="__('Actions')"
+    :actions-toggle-text="actionsToggleText"
     :border-color-class="borderColor"
     :body-content-class="bodyContentClass"
     @dropdown-open="dropdownOpen = true"

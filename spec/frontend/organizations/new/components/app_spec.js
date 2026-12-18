@@ -1,3 +1,4 @@
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import VueApollo from 'vue-apollo';
 import Vue, { nextTick } from 'vue';
 
@@ -8,14 +9,16 @@ import App from '~/organizations/new/components/app.vue';
 import organizationCreateMutation from '~/organizations/new/graphql/mutations/organization_create.mutation.graphql';
 import NewEditForm from '~/organizations/shared/components/new_edit_form.vue';
 import FormErrorsAlert from '~/organizations/shared/components/errors_alert.vue';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import { createAlert } from '~/alert';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 
 Vue.use(VueApollo);
 
-jest.mock('~/lib/utils/url_utility');
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
+  visitUrlWithAlerts: jest.fn(),
+}));
 jest.mock('~/alert');
 
 describe('OrganizationNewApp', () => {
@@ -82,7 +85,7 @@ describe('OrganizationNewApp', () => {
         await waitForPromises();
       });
 
-      it('calls mutation with correct variables and redirects user to organization web url', () => {
+      it('calls mutation with correct variables and redirects user to organization web path', () => {
         expect(successfulResponseHandler).toHaveBeenCalledWith({
           input: {
             name: 'Foo bar',
@@ -93,7 +96,7 @@ describe('OrganizationNewApp', () => {
           },
         });
         expect(visitUrlWithAlerts).toHaveBeenCalledWith(
-          organizationCreateResponse.data.organizationCreate.organization.webUrl,
+          organizationCreateResponse.data.organizationCreate.organization.webPath,
           [
             {
               id: 'organization-successfully-created',

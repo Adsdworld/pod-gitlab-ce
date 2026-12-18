@@ -370,7 +370,6 @@ Consider the following `UNION` query:
 SELECT id FROM users WHERE id = 1
 UNION
 SELECT id, name FROM users WHERE id = 2
-end
 ```
 
 The query results in the following error message:

@@ -14,20 +14,20 @@ module API
 
     allow_ai_workflows_access
 
-    urgency :low, [
-      '/projects/:id/merge_requests/:noteable_id/notes',
-      '/projects/:id/merge_requests/:noteable_id/notes/:note_id',
-      '/projects/:id/issues/:noteable_id/notes',
-      '/projects/:id/issues/:noteable_id/notes/:note_id',
-      '/groups/:id/epics/:noteable_id/notes',
-      '/groups/:id/epics/:noteable_id/notes/:note_id'
-    ]
+    # Set per noteable type in the loop below, because the Epic type and its routes exist only in EE.
+    LOW_URGENCY_NOTEABLE_CLASSES = %w[Issue MergeRequest Epic].freeze
 
     Helpers::NotesHelpers.noteable_types.each do |noteable_type|
       parent_type = noteable_type.parent_type
       noteables_str = noteable_type.noteables_str
       feature_category = noteable_type.feature_category
       noteable_class = noteable_type.noteable_class
+
+      if LOW_URGENCY_NOTEABLE_CLASSES.include?(noteable_class.name)
+        notes_path = "/#{parent_type.pluralize}/:id/#{noteables_str}/:noteable_id/notes"
+        urgency :low, [notes_path, "#{notes_path}/:note_id"]
+      end
+
       tier = noteable_type.tier
       boundary_type = parent_type.to_sym
       noteable_name = noteable_type.human_name
@@ -43,7 +43,13 @@ module API
         else
           'ID of the resource the note is attached to.'
         end
+      create_note_entity = noteable_class == Issue ? Entities::IssueNoteWithCommandSummary : Entities::Note
       create_detail_extra = ''
+      if noteable_class == Issue
+        create_detail_extra = ' This endpoint does not apply some quick actions, such as `/status`. For these ' \
+          'quick actions, `summary` includes an error message.'
+      end
+
       if noteable_class == MergeRequest
         create_detail_extra = ' The note is not attached to a specific line of the merge request. To comment on ' \
           'a line, create a discussion thread or comment on a commit instead.'
@@ -104,13 +110,15 @@ module API
           # page can have less elements than :per_page even if
           # there's more than one page.
           notes_filter = UserPreference::NOTES_FILTERS[params[:activity_filter].to_sym]
-          raw_notes = noteable.notes.with_metadata.with_notes_filter(notes_filter).reorder(order_options_with_tie_breaker)
+          raw_notes = noteable.notes.with_metadata.with_notes_filter(notes_filter)
+            .preload(:resolved_by, :suggestions)
+            .reorder(order_options_with_tie_breaker)
 
           # paginate() only works with a relation. This could lead to a
           # mismatch between the pagination headers info and the actual notes
           # array returned, but this is really a edge-case.
           notes = paginate(raw_notes)
-          notes = prepare_and_filter_notes(notes)
+          notes = prepare_and_filter_notes_for_api(notes, noteable)
           present_note_collection(notes, noteable, noteable_class)
         end
         # rubocop: enable CodeReuse/ActiveRecord
@@ -149,14 +157,14 @@ module API
 
         desc "Create #{noteable_article} #{noteable_name} note" do
           detail "Creates a note for #{noteable_article} #{noteable_name}.#{create_detail_extra}"
-          success Entities::Note
+          success create_note_entity
           tags %w[notes]
         end
         params do
           requires :noteable_id, type: Integer, desc: noteable_id_desc
           requires :body, type: String, desc: body_desc
           optional :confidential, type: Boolean, desc: 'If `true`, marks the note as internal. Deprecated. Use `internal` instead.'
-          optional :internal, type: Boolean, default: false, desc: 'Internal note flag.'
+          optional :internal, type: Boolean, desc: 'Internal note flag. Default is false.'
           optional :created_at, type: String, desc: 'Date and time the note was created, in ISO 8601 format such as `2016-03-11T03:45:40Z`. Must be on or after 1970-01-01. Requires administrator or project/group owner rights.'
           optional :merge_request_diff_head_sha, type: String, desc: "SHA of the head commit, which ensures the merge request wasn't updated after the API request was sent. Required for the [`/merge`](https://docs.gitlab.com/user/project/quick_actions/#merge) quick action."
         end
@@ -174,7 +182,7 @@ module API
             note: params[:body],
             noteable_type: noteable.class.name,
             noteable_id: noteable.id,
-            internal: params[:internal] || params[:confidential],
+            internal: params[:internal].nil? ? params[:confidential] : params[:internal],
             created_at: params[:created_at],
             merge_request_diff_head_sha: params[:merge_request_diff_head_sha],
             scope_validator: validator
@@ -184,7 +192,11 @@ module API
             note = create_note(noteable, opts)
 
             process_note_creation_result(note) do
-              present_single_note(note, noteable, noteable_class)
+              if noteable_class == Issue
+                present note, with: create_note_entity, current_user: current_user
+              else
+                present_single_note(note, noteable, noteable_class)
+              end
             end
           rescue QuickActions::InterpretService::QuickActionsNotAllowedError => error
             forbidden!(error.message)

@@ -9,6 +9,7 @@ module BulkImports
       SELF_RELATION = 'self'
       USER_CONTRIBUTIONS_RELATION = 'user_contributions'
       MAX_IIDS_RELATION = 'max_iids'
+      WIKI_RELATION = 'wiki'
 
       def initialize(portable, offline: false)
         @portable = portable
@@ -112,10 +113,9 @@ module BulkImports
       attr_reader :portable
 
       def attributes_finder
-        strong_memoize(:attributes_finder) do
-          ::Gitlab::ImportExport::AttributesFinder.new(config: import_export_config)
-        end
+        ::Gitlab::ImportExport::AttributesFinder.new(config: import_export_config)
       end
+      strong_memoize_attr :attributes_finder
 
       def import_export_config
         @config ||= ::Gitlab::ImportExport::Config.new(config: import_export_yaml).to_h

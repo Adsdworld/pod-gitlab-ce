@@ -37,7 +37,7 @@ module Tasks
 
           update_todo
           print_errors(format_stale_todo_entries(stale))
-          abort
+          abort # rubocop:disable Rails/Exit -- used only in rake tasks
         end
 
         def update_todo
@@ -60,7 +60,7 @@ module Tasks
 
           print_errors(format_all_errors)
 
-          abort
+          abort # rubocop:disable Rails/Exit -- used only in rake tasks
         end
 
         def print_success_message

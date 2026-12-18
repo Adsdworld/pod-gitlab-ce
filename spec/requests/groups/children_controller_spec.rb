@@ -12,13 +12,9 @@ RSpec.describe Groups::ChildrenController, feature_category: :groups_and_project
 
   describe 'GET #index' do
     context 'for access level of project rows' do
-      let_it_be(:owner) { create(:user) }
       let_it_be(:parent) { create(:group, :public) }
+      let_it_be(:owner) { create(:user, owner_of: parent) }
       let_it_be(:project) { create(:project, :public, namespace: parent) }
-
-      before_all do
-        parent.add_owner(owner)
-      end
 
       before do
         sign_in(owner)
@@ -55,13 +51,85 @@ RSpec.describe Groups::ChildrenController, feature_category: :groups_and_project
         control = ActiveRecord::QueryRecorder.new { get_list }
         RequestStore.clear!
 
-        extra_projects = create_list(:project, 2, :public, namespace: parent)
-        # The can_* fields already run this many queries per project row, see
-        # https://gitlab.com/gitlab-org/gitlab/-/work_items/635080. This example guards the permission fields only.
-        queries_per_row_from_other_fields = 5
+        create_list(:project, 2, :public, namespace: parent)
 
         expect { get_list }.not_to exceed_query_limit(control)
-          .with_threshold(extra_projects.size * queries_per_row_from_other_fields)
+      end
+
+      it 'does not add queries for more project rows with direct membership', :request_store, :aggregate_failures do
+        # Not the group owner: a lower direct role than the inherited one fails validation.
+        developer = create(:user, developer_of: project)
+        sign_in(developer)
+
+        get_list
+        RequestStore.clear!
+
+        control = ActiveRecord::QueryRecorder.new { get_list }
+        RequestStore.clear!
+        expect(row_for(project)['can_leave']).to be(true)
+
+        member_projects = create_list(:project, 2, :public, namespace: parent, developers: developer)
+        other_member_project = create(:project, :public, namespace: parent, developers: create(:user))
+
+        expect { get_list }.not_to exceed_query_limit(control)
+        expect(member_projects.map { |extra| row_for(extra)['can_leave'] }).to all(be(true))
+        expect(row_for(other_member_project)['can_leave']).to be(false)
+      end
+    end
+
+    context 'for policy checks of group rows', :request_store do
+      let_it_be(:parent) { create(:group, :public) }
+      let_it_be(:developer) { create(:user, developer_of: parent) }
+
+      before_all do
+        create_list(:group, 2, :public, parent: parent)
+      end
+
+      before do
+        sign_in(developer)
+      end
+
+      def get_list
+        get group_children_path(parent, format: :json)
+      end
+
+      it 'does not add queries for more group rows' do
+        get_list
+        RequestStore.clear!
+
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get_list }
+        RequestStore.clear!
+
+        extra_groups = create_list(:group, 2, :public, parent: parent)
+        # GroupChildEntity#membership and Group#member still look up the user's members row per group, see
+        # https://gitlab.com/gitlab-org/gitlab/-/work_items/640897.
+        queries_per_row_from_membership = 3
+
+        expect { get_list }.not_to exceed_all_query_limit(control)
+          .with_threshold(extra_groups.size * queries_per_row_from_membership)
+        expect(json_response.size).to eq(4)
+      end
+
+      context 'when the access comes from a group share' do
+        let_it_be(:team) { create(:group) }
+        let_it_be(:share_owner) { create(:user, owner_of: team) }
+
+        before_all do
+          create(:group_group_link, :owner, shared_group: parent, shared_with_group: team)
+        end
+
+        before do
+          sign_in(share_owner)
+        end
+
+        it 'renders the group rows with the permissions from the share' do
+          expect(Ability).to receive(:preload_for_batch_checks).and_call_original
+
+          get_list
+
+          expect(json_response.size).to eq(2)
+          expect(json_response).to all(include('can_edit' => true, 'can_remove' => true))
+        end
       end
     end
 
@@ -421,6 +489,9 @@ RSpec.describe Groups::ChildrenController, feature_category: :groups_and_project
         end
 
         it 'queries the expected amount for a group row' do
+          # Two group rows, so the control already includes the batched policy preload.
+          create(:group, :public, parent: group)
+
           control = ActiveRecord::QueryRecorder.new { get_list }
 
           _new_group = create(:group, :public, parent: group)
@@ -446,6 +517,8 @@ RSpec.describe Groups::ChildrenController, feature_category: :groups_and_project
 
           it 'queries the expected amount when nested rows are increased for a group' do
             matched_group = create(:group, :public, parent: group, name: 'filterme')
+            # Two group rows, so the control already includes the batched policy preload.
+            create(:group, :public, parent: group, name: 'filterme2')
 
             control = ActiveRecord::QueryRecorder.new { get_filtered_list }
 

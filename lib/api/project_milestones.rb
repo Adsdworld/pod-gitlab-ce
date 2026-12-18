@@ -23,13 +23,19 @@ module API
         detail 'Lists all milestones for a specified project.'
         success Entities::Milestone
         is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
         use :list_params
       end
       route_setting :authorization, permissions: :read_milestone, boundary_type: :project
-      get ":id/milestones" do
+      get ":id/milestones" do # rubocop:disable API/ListEndpointPagination -- paginates through :list_params in API::MilestoneResponses
         authorize! :read_milestone, user_project
 
         list_milestones_for(user_project)
@@ -38,6 +44,12 @@ module API
       desc 'Retrieve a project milestone' do
         detail 'Retrieves a specified project milestone.'
         success Entities::Milestone
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
@@ -53,6 +65,12 @@ module API
       desc 'Create a project milestone' do
         detail 'Creates a project milestone.'
         success Entities::Milestone
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
@@ -61,7 +79,7 @@ module API
       end
       route_setting :authorization, permissions: :create_milestone, boundary_type: :project
       post ":id/milestones" do
-        authorize! :admin_milestone, user_project
+        authorize! :create_milestone, user_project
 
         create_milestone_for(user_project)
       end
@@ -69,6 +87,12 @@ module API
       desc 'Update a project milestone' do
         detail 'Updates a specified project milestone.'
         success Entities::Milestone
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
@@ -76,20 +100,25 @@ module API
       end
       route_setting :authorization, permissions: :update_milestone, boundary_type: :project
       put ":id/milestones/:milestone_id" do
-        authorize! :admin_milestone, user_project
+        authorize! :update_milestone, user_project
 
         update_milestone_for(user_project)
       end
 
       desc 'Delete a project milestone' do
-        detail 'Deletes a specified project milestone. Only for users with the Planner, Reporter, Developer, ' \
-          'Maintainer, or Owner role for the project.'
+        detail 'Deletes a specified project milestone. Only for users with the Planner, Reporter, Security Manager, ' \
+          'Developer, Maintainer, or Owner role for the project.'
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
         success code: 204
       end
       route_setting :authorization, permissions: :delete_milestone, boundary_type: :project
       delete ":id/milestones/:milestone_id" do
-        authorize! :admin_milestone, user_project
+        authorize! :delete_milestone, user_project
 
         milestone = user_project.milestones.find(params[:milestone_id])
         Milestones::DestroyService.new(user_project, current_user).execute(milestone)
@@ -101,6 +130,12 @@ module API
         detail 'Lists all issues assigned to a specified project milestone.'
         success Entities::IssueBasic
         is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
@@ -118,6 +153,12 @@ module API
         detail 'Lists all merge requests assigned to a specified project milestone.'
         success Entities::MergeRequestBasic
         is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       params do
@@ -134,12 +175,19 @@ module API
       desc 'Promote a project milestone to a group milestone' do
         detail 'Promotes a specified project milestone to a group milestone. Only for users with the Planner, ' \
           'Reporter, Developer, Maintainer, or Owner role for the group.'
+        success code: 200
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['milestones']
       end
       route_setting :authorization, permissions: :promote_milestone, boundary_type: :project
       post ':id/milestones/:milestone_id/promote' do
-        authorize! :admin_milestone, user_project
-        authorize! :admin_milestone, user_project.group
+        authorize! :promote_milestone, user_project
+        authorize! :promote_milestone, user_project.group
 
         milestone = user_project.milestones.find(params[:milestone_id])
         Milestones::PromoteService.new(user_project, current_user).execute(milestone)

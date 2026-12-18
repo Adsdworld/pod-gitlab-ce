@@ -13,7 +13,7 @@ module Resolvers
 
       alias_method :runner, :object
 
-      def resolve_with_lookahead(**args)
+      def resolve_with_lookahead(**_args)
         return unless runner.group_type?
 
         BatchLoader::GraphQL.for(runner.id).batch(key: :runner_namespaces) do |runner_ids, loader|
@@ -21,7 +21,7 @@ module Resolvers
             ::Ci::RunnerNamespace
               .for_runner(runner_ids)
               .select(:runner_id, :namespace_id)
-              .pluck(:runner_id, :namespace_id) # rubocop: disable CodeReuse/ActiveRecord)
+              .pluck(:runner_id, :namespace_id) # rubocop: disable CodeReuse/ActiveRecord -- batch query used only here
 
           namespace_ids = plucked_runner_and_namespace_ids.collect(&:last).uniq
           groups = apply_lookahead(::Group.id_in(namespace_ids))

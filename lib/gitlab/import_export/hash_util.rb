@@ -16,7 +16,7 @@ module Gitlab
       end
 
       def self.deep_symbolize_array_with_date!(array)
-        self.deep_symbolize_array!(array) do |hash|
+        deep_symbolize_array!(array) do |hash|
           hash.select { |k, _v| k.to_s.end_with?('_date') }.each do |key, value|
             hash[key] = Time.zone.parse(value)
           end

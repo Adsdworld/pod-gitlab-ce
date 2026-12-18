@@ -300,10 +300,10 @@ class ProjectSetting < ApplicationRecord
 
   def presence_of_merge_request_title_regex_settings
     # Either both are present, or neither
-    if merge_request_title_regex.present? != merge_request_title_regex_description.present?
-      errors.add :merge_request_title_regex, _('and regex description must be either both set, or neither.')
-      errors.add :merge_request_title_regex_description, _('and regex must be either both set, or neither.')
-    end
+    return if merge_request_title_regex.present? == merge_request_title_regex_description.present?
+
+    errors.add :merge_request_title_regex, _('and regex description must be either both set, or neither.')
+    errors.add :merge_request_title_regex_description, _('and regex must be either both set, or neither.')
   end
 
   def mr_default_title_template_no_newlines
@@ -315,9 +315,9 @@ class ProjectSetting < ApplicationRecord
   end
 
   def validates_mr_default_target_self
-    if mr_default_target_self_changed? && !project.forked?
-      errors.add :mr_default_target_self, _('This setting is allowed for forked projects only')
-    end
+    return unless mr_default_target_self_changed? && !project.forked?
+
+    errors.add :mr_default_target_self, _('This setting is allowed for forked projects only')
   end
 
   def enqueue_auto_merge_workers

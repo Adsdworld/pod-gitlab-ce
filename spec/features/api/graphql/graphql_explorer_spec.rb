@@ -26,81 +26,97 @@ RSpec.describe 'GraphQL Explorer', :js, feature_category: :api do
     expect(page).to have_content('A GraphQL schema provides a root type for each kind of operation.')
   end
 
-  it 'allows user to execute a query' do
-    visit '/-/graphql-explorer'
+  context 'with the committed introspection result' do
+    # A live introspection takes about 9 s, so answer the page-load query with the committed file, as production
+    # does. Other queries, including `__type` introspection, still run against the schema.
+    before do
+      # rubocop:disable Gitlab/JsonSafeParse -- the committed file is larger than safe_parse allows
+      introspection_file = Rails.root.join('public/-/graphql/introspection_result.json')
+      introspection_result = Gitlab::Json.parse(File.read(introspection_file))
+      # rubocop:enable Gitlab/JsonSafeParse
 
-    fill_in_editor('query { currentUser { id } }')
-    click_execute_button
+      allow(GitlabSchema).to receive(:execute).and_call_original
+      allow(GitlabSchema).to receive(:execute)
+        .with(anything, hash_including(operation_name: GraphqlController::INTROSPECTION_QUERY_OPERATION_NAME))
+        .and_return(introspection_result)
+    end
 
-    expect_response(%("currentUser": { "id": "#{user.to_gid}" }))
-  end
+    it 'allows user to execute a query' do
+      visit '/-/graphql-explorer'
 
-  it 'allows user to execute a query with a custom header' do
-    visit '/-/graphql-explorer'
+      fill_in_editor('query { currentUser { id } }')
+      click_execute_button
 
-    fill_in_editor('query { currentUser { id } }')
-    # Test with a non-existing URL endpoint, so that we expect a 404
-    fill_in_header('{ "REQUEST_PATH": "/alternative/path/graphql" }')
-    click_execute_button
+      expect_response(%("currentUser": { "id": "#{user.to_gid}" }))
+    end
 
-    expect_response(%("statusCode": 404))
-  end
+    it 'allows user to execute a query with a custom header' do
+      visit '/-/graphql-explorer'
 
-  it 'allows user to execute one of multiple named queries' do
-    visit '/-/graphql-explorer'
+      fill_in_editor('query { currentUser { id } }')
+      # Test with a non-existing URL endpoint, so that we expect a 404
+      fill_in_header('{ "REQUEST_PATH": "/alternative/path/graphql" }')
+      click_execute_button
 
-    fill_in_editor(
-      'query currentUserId { currentUser { ...UserIdFragment } } ' \
-        'query currentUsername { currentUser { username } } ' \
-        'fragment UserIdFragment on User { id }'
-    )
-    sleep 0.1 # GraphiQL needs to parse the query in the background before we click execute
+      expect_response(%("statusCode": 404))
+    end
 
-    click_execute_button
-    find('.graphiql-dropdown-item', text: 'currentUserId').click
+    it 'allows user to execute one of multiple named queries' do
+      visit '/-/graphql-explorer'
 
-    expect_response(%("currentUser": { "id": "#{user.to_gid}" }))
-  end
+      fill_in_editor(
+        'query currentUserId { currentUser { ...UserIdFragment } } ' \
+          'query currentUsername { currentUser { username } } ' \
+          'fragment UserIdFragment on User { id }'
+      )
+      sleep 0.1 # GraphiQL needs to parse the query in the background before we click execute
 
-  it 'allows user to execute a mutation' do
-    visit '/-/graphql-explorer'
+      click_execute_button
+      find('.graphiql-dropdown-item', text: 'currentUserId').click
 
-    fill_in_editor('mutation { echoCreate(input: { messages: ["hello world!"] }) { echoes } }')
-    click_execute_button
+      expect_response(%("currentUser": { "id": "#{user.to_gid}" }))
+    end
 
-    expect_response('"echoes": [ "hello world!" ]')
-  end
+    it 'allows user to execute a mutation' do
+      visit '/-/graphql-explorer'
 
-  it 'allows user to execute a subscription' do
-    work_item = create(:work_item, project: create(:project, :public))
+      fill_in_editor('mutation { echoCreate(input: { messages: ["hello world!"] }) { echoes } }')
+      click_execute_button
 
-    visit '/-/graphql-explorer'
+      expect_response('"echoes": [ "hello world!" ]')
+    end
 
-    fill_in_editor(%(subscription { workItemUpdated(workItemId: "#{work_item.to_gid}") { title } }))
-    wait_for_new_graphql_subscription { click_execute_button }
+    it 'allows user to execute a subscription' do
+      work_item = create(:work_item, project: create(:project, :public))
 
-    work_item.update!(title: 'My new title')
-    GraphqlTriggers.work_item_updated(work_item)
+      visit '/-/graphql-explorer'
 
-    expect_response('"workItemUpdated": { "title": "My new title" }')
-  end
+      fill_in_editor(%(subscription { workItemUpdated(workItemId: "#{work_item.to_gid}") { title } }))
+      wait_for_new_graphql_subscription { click_execute_button }
 
-  it 'allows user to execute a query containing __typename' do
-    visit '/-/graphql-explorer'
+      work_item.update!(title: 'My new title')
+      GraphqlTriggers.work_item_updated(work_item)
 
-    fill_in_editor('query { currentUser { id __typename } }')
-    click_execute_button
+      expect_response('"workItemUpdated": { "title": "My new title" }')
+    end
 
-    expect_response(%("currentUser": { "id": "#{user.to_gid}", "__typename": "CurrentUser" }))
-  end
+    it 'allows user to execute a query containing __typename' do
+      visit '/-/graphql-explorer'
 
-  it 'executes a query containing __type as an introspection query' do
-    visit '/-/graphql-explorer'
+      fill_in_editor('query { currentUser { id __typename } }')
+      click_execute_button
 
-    fill_in_editor('query { __type(name: "User") { name kind } }')
-    click_execute_button
+      expect_response(%("currentUser": { "id": "#{user.to_gid}", "__typename": "CurrentUser" }))
+    end
 
-    expect_response('"__type": { "name": "User", "kind": "INTERFACE" }')
+    it 'executes a query containing __type as an introspection query' do
+      visit '/-/graphql-explorer'
+
+      fill_in_editor('query { __type(name: "User") { name kind } }')
+      click_execute_button
+
+      expect_response('"__type": { "name": "User", "kind": "INTERFACE" }')
+    end
   end
 
   def fill_in_editor(text)

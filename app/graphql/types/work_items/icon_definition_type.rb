@@ -7,6 +7,8 @@ module Types
       graphql_name 'WorkItemTypeIconDefinition'
       description 'Represents an available icon for work item types.'
 
+      authorize_granular_token parent_authorizes: :read_work_item_type
+
       field :name, GraphQL::Types::String,
         null: false,
         description: 'Name of the icon.'

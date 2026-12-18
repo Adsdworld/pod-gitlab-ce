@@ -40,8 +40,21 @@ RSpec.describe API::Notes, feature_category: :team_planning do
     end
 
     it_behaves_like 'a GET that leaves stale markdown caches to the refresh worker' do
-      let(:stale_note) { issue_note }
+      let(:stale_note) { create(:system_note, noteable: issue, project: project) }
       let(:perform_get) { get api("/projects/#{project.id}/issues/#{issue.iid}/notes", user) }
+    end
+
+    context 'when the note has text and a quick action' do
+      let_it_be(:milestone) { create(:milestone, project: project) }
+
+      it 'returns the quick action summary with the created note', :aggregate_failures do
+        post api("/projects/#{project.id}/issues/#{issue.iid}/notes", user),
+          params: { body: "Release update\n\n/milestone #{milestone.to_reference}" }
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(json_response).to include('body' => 'Release update', 'summary' => [a_string_including('Set the milestone')])
+        expect(issue.reload.milestone).to eq(milestone)
+      end
     end
 
     context 'when user does not have access to create noteable' do
@@ -477,8 +490,29 @@ RSpec.describe API::Notes, feature_category: :team_planning do
     end
 
     it_behaves_like 'a GET that leaves stale markdown caches to the refresh worker' do
-      let(:stale_note) { merge_request_note }
+      let(:stale_note) { create(:system_note, noteable: merge_request, project: project) }
       let(:perform_get) { get api(request_path, user) }
+    end
+
+    it 'renders the Markdown of system notes only' do
+      system_note = create(:system_note, noteable: merge_request, project: project)
+
+      expect_next_instance_of(Notes::RenderService) do |service|
+        expect(service).to receive(:execute).with([system_note]).and_call_original
+      end
+
+      get api(request_path, user)
+
+      expect(json_response.pluck('id')).to contain_exactly(system_note.id, merge_request_note.id)
+    end
+
+    it 'loads the project only once', :request_store do
+      path = api(request_path, user)
+      recorder = ActiveRecord::QueryRecorder.new { get path }
+      project_loads = /FROM (find_projects_by_id\(#{project.id}\)|"projects" WHERE .*"projects"\."id" = #{project.id}\b)/
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(recorder.log.grep(project_loads).size).to eq(1)
     end
 
     it_behaves_like 'enforcing job token policies', :read_merge_requests,
@@ -492,6 +526,87 @@ RSpec.describe API::Notes, feature_category: :team_planning do
       allow_public_access_for_enabled_project_features: [:repository, :merge_requests] do
       let(:request) do
         get api("#{request_path}/#{merge_request_note.id}"), params: { job_token: target_job.token }
+      end
+    end
+
+    context 'when a note is posted with a composite identity token', :request_store, :aggregate_failures do
+      let_it_be(:human) { create(:user, developer_of: project) }
+      let_it_be(:service_account) do
+        create(:user, :service_account, composite_identity_enforced: true, developer_of: project)
+      end
+
+      let_it_be(:application) { create(:oauth_application, owner: service_account) }
+      let_it_be(:human_todo) do
+        create(:todo, :pending, :mentioned, user: human, project: project, target: merge_request, author: user)
+      end
+
+      let_it_be(:service_account_todo) do
+        create(:todo, :pending, :mentioned, user: service_account, project: project, target: merge_request, author: user)
+      end
+
+      let(:token) do
+        OauthAccessToken.create!(
+          application_id: application.id, user: service_account, scopes: "user:#{human.id} api",
+          organization_id: project.organization_id
+        )
+      end
+
+      def post_note
+        post api(request_path), params: { body: 'Flow note', access_token: token.plaintext_token }
+      end
+
+      it 'leaves the scoped user to-dos pending and resolves the service account to-dos' do
+        post_note
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(Note.find(json_response['id']).author).to eq(service_account)
+        expect(human_todo.reload).to be_pending
+        expect(service_account_todo.reload).to be_done
+      end
+
+      context 'when the feature flag is disabled' do
+        before do
+          stub_feature_flags(todo_resolve_composite_identity_actor: false)
+        end
+
+        it 'resolves the scoped user to-dos' do
+          post_note
+
+          expect(response).to have_gitlab_http_status(:created)
+          expect(human_todo.reload).to be_done
+          expect(service_account_todo.reload).to be_pending
+        end
+      end
+    end
+
+    context 'with diff notes, suggestions, and resolved notes', :request_store do
+      let_it_be(:repository_project) { create(:project, :public, :repository, developers: user) }
+      let_it_be(:repository_merge_request) do
+        create(:merge_request, source_project: repository_project, target_project: repository_project)
+      end
+
+      let(:notes_path) { "/projects/#{repository_project.id}/merge_requests/#{repository_merge_request.iid}/notes" }
+
+      def create_notes
+        diff_note = create(:diff_note_on_merge_request, :resolved,
+          noteable: repository_merge_request, project: repository_project)
+        create(:suggestion, note: diff_note)
+        create(:system_note, noteable: repository_merge_request, project: repository_project)
+      end
+
+      it 'avoids N+1 queries, including cached ones' do
+        create_notes
+        get api(notes_path, user)
+        RequestStore.clear!
+
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(notes_path, user) }
+
+        create_notes
+        create_notes
+        RequestStore.clear!
+
+        expect { get api(notes_path, user) }.not_to exceed_all_query_limit(control)
+        expect(json_response.size).to eq(6)
       end
     end
 

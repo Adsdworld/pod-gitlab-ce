@@ -32,6 +32,7 @@ module RuboCop
       end
 
       alias_method :on_numblock, :on_block
+      alias_method :on_itblock, :on_block
 
       def external_dependency_checksum
         @external_dependency_checksum ||= begin

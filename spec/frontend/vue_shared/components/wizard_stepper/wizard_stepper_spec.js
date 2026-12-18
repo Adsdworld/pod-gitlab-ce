@@ -112,15 +112,20 @@ describe('WizardStepper', () => {
       expect(findStepRoot(3).attributes('aria-disabled')).toBeUndefined();
     });
 
-    it('renders disabled step as <button disabled> when interactive', () => {
-      createComponent({
-        steps: disabledSteps,
-        currentStep: 1,
-        listeners: { 'step-click': () => {} },
+    describe('when interactive', () => {
+      beforeEach(() => {
+        createComponent({
+          steps: disabledSteps,
+          currentStep: 1,
+          listeners: { 'step-click': () => {} },
+        });
       });
-      const root = findStepRoot(2);
-      expect(root.element.tagName).toBe('BUTTON');
-      expect(root.element.disabled).toBe(true);
+
+      it('renders disabled step as <button disabled>', () => {
+        const root = findStepRoot(2);
+        expect(root.element.tagName).toBe('BUTTON');
+        expect(root.element.disabled).toBe(true);
+      });
     });
 
     it('renders the muted indicator (not the done check) for a disabled step whose id is below currentStep', () => {
@@ -197,38 +202,58 @@ describe('WizardStepper', () => {
       expect(idA).not.toBe(idB);
     });
 
-    it('falls back to a default error message when errorMessage is not provided', () => {
-      createComponent({
-        steps: [{ id: 1, label: 'Details', error: true }],
-        currentStep: 1,
+    describe('when errorMessage is not provided', () => {
+      beforeEach(() => {
+        createComponent({
+          steps: [{ id: 1, label: 'Details', error: true }],
+          currentStep: 1,
+        });
       });
-      expect(findStepErrorMessage(1).text()).toBe('Step has validation errors');
+
+      it('falls back to a default error message', () => {
+        expect(findStepErrorMessage(1).text()).toBe('Step has validation errors');
+      });
     });
   });
 
   describe('step-click emit', () => {
-    it('emits step-click with the step id when a non-disabled step is clicked', async () => {
-      createComponent({ listeners: { 'step-click': () => {} } });
-      await findStepRoot(2).trigger('click');
-      expect(wrapper.emitted('step-click')).toEqual([[2]]);
+    describe('when a non-disabled step is clicked', () => {
+      beforeEach(async () => {
+        createComponent({ listeners: { 'step-click': () => {} } });
+        await findStepRoot(2).trigger('click');
+      });
+
+      it('emits step-click with the step id', () => {
+        expect(wrapper.emitted('step-click')).toEqual([[2]]);
+      });
     });
 
-    it('does not emit step-click when a disabled step is clicked', async () => {
-      const steps = [
-        { id: 1, label: 'Details' },
-        { id: 2, label: 'Requirements', disabled: true },
-      ];
-      createComponent({ steps, currentStep: 1, listeners: { 'step-click': () => {} } });
-      await findStepRoot(2).trigger('click');
-      expect(wrapper.emitted('step-click')).toBeUndefined();
+    describe('when a disabled step is clicked', () => {
+      beforeEach(async () => {
+        const steps = [
+          { id: 1, label: 'Details' },
+          { id: 2, label: 'Requirements', disabled: true },
+        ];
+        createComponent({ steps, currentStep: 1, listeners: { 'step-click': () => {} } });
+        await findStepRoot(2).trigger('click');
+      });
+
+      it('does not emit step-click', () => {
+        expect(wrapper.emitted('step-click')).toBeUndefined();
+      });
     });
 
-    it('emits step-click for done, current, and pending steps when interactive', async () => {
-      createComponent({ currentStep: 2, listeners: { 'step-click': () => {} } });
-      await findStepRoot(1).trigger('click'); // done
-      await findStepRoot(2).trigger('click'); // current
-      await findStepRoot(3).trigger('click'); // pending
-      expect(wrapper.emitted('step-click')).toEqual([[1], [2], [3]]);
+    describe('when done, current and pending steps are clicked', () => {
+      beforeEach(async () => {
+        createComponent({ currentStep: 2, listeners: { 'step-click': () => {} } });
+        await findStepRoot(1).trigger('click'); // done
+        await findStepRoot(2).trigger('click'); // current
+        await findStepRoot(3).trigger('click'); // pending
+      });
+
+      it('emits step-click for done, current, and pending steps', () => {
+        expect(wrapper.emitted('step-click')).toEqual([[1], [2], [3]]);
+      });
     });
   });
 
@@ -260,16 +285,21 @@ describe('WizardStepper', () => {
   describe('backward compatibility (no @step-click listener)', () => {
     beforeEach(() => createComponent());
 
-    it('renders steps as non-interactive elements when no listener is attached', () => {
+    it('renders steps as non-interactive elements', () => {
       baseSteps.forEach((step) => {
         const root = findStepRoot(step.id);
         expect(root.element.tagName).not.toBe('BUTTON');
       });
     });
 
-    it('does not emit step-click when steps are clicked without a listener', async () => {
-      await findStepRoot(2).trigger('click');
-      expect(wrapper.emitted('step-click')).toBeUndefined();
+    describe('when a step is clicked', () => {
+      beforeEach(async () => {
+        await findStepRoot(2).trigger('click');
+      });
+
+      it('does not emit step-click', () => {
+        expect(wrapper.emitted('step-click')).toBeUndefined();
+      });
     });
   });
 });

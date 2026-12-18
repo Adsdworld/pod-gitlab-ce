@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::CycleAnalytics::Permissions do
+RSpec.describe Gitlab::CycleAnalytics::Permissions, feature_category: :value_stream_management do
   let(:project) { create(:project, public_builds: false) }
   let(:user) { create(:user) }
 

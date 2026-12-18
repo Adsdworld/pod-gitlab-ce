@@ -26,7 +26,7 @@ describe('Project remove modal', () => {
     });
   };
 
-  describe('intialized', () => {
+  describe('initialized', () => {
     beforeEach(() => {
       createComponent();
     });

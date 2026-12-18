@@ -8,6 +8,8 @@ module Types
         graphql_name 'SastCiConfigurationEntity'
         description 'Represents an entity in SAST CI configuration'
 
+        authorize_granular_token parent_authorizes: :read_security_configuration
+
         field :field, GraphQL::Types::String, null: true,
           description: 'CI keyword of entity.'
 
@@ -34,6 +36,7 @@ module Types
         field :size, ::Types::CiConfiguration::Sast::UiComponentSizeEnum, null: true,
           description: 'Size of the UI component.'
       end
+      # rubocop: enable Graphql/AuthorizeTypes
     end
   end
 end

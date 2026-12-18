@@ -309,7 +309,7 @@ RSpec.describe Gitlab::Metrics, :prometheus, feature_category: :scalability do
     let(:loaded_files) { [] }
 
     before do
-      allow(described_class).to receive(:require_dependency) { |file| loaded_files << file }
+      allow(described_class).to receive(:require) { |file| loaded_files << file }
     end
 
     it 'does not load SLI modules from the ee directory when running as FOSS', :aggregate_failures do

@@ -229,7 +229,10 @@ describe('Batch comments store actions', () => {
 
       await store.publishReviewInBatches({}, 1);
 
-      expect(axios.post.mock.calls[0]).toEqual(['http://test.host', { ids: [1] }]);
+      expect(axios.post.mock.calls[0]).toEqual([
+        'http://test.host',
+        { ids: [1], defer_notifications: true },
+      ]);
       expect(axios.post.mock.calls[1]).toEqual(['http://test.host', { ids: [2] }]);
       expect(store[types.RECEIVE_PUBLISH_REVIEW_SUCCESS]).toHaveBeenCalled();
     });
@@ -291,8 +294,7 @@ describe('Batch comments store actions', () => {
       expect(store[types.RECEIVE_PUBLISH_REVIEW_ERROR]).toHaveBeenCalled();
     });
 
-    it('publishes every batch into one review when improvedReviewEmail is enabled', async () => {
-      window.gon.features = { improvedReviewEmail: true };
+    it('publishes every batch into one review', async () => {
       mock.onAny().reply(HTTP_STATUS_OK, { review_id: 5 });
       jest.spyOn(axios, 'post');
 
@@ -308,7 +310,6 @@ describe('Batch comments store actions', () => {
     });
 
     it('continues the same review when a failed batch is retried', async () => {
-      window.gon.features = { improvedReviewEmail: true };
       mock
         .onPost()
         .replyOnce(HTTP_STATUS_OK, { review_id: 5 })

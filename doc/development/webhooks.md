@@ -59,8 +59,7 @@ To add webhook support for a resource:
 1. Add [documentation of the webhook](../user/project/integrations/webhook_events.md).
 1. Add REST API support:
    1. Update `API::ProjectHooks`, `API::GroupHooks`, and `API::SystemHooks` to support the argument.
-   1. Update `API::Entities::ProjectHook` and `API::Entities::GroupHook` to support the new field.
-      (System hook use the generic `API::Entities::Hook`).
+   1. Update `API::Entities::ProjectHook`, `API::Entities::GroupHook`, and `API::Entities::SystemHook` to support the new field.
    1. Update API documentation for [project webhooks](../api/project_webhooks.md), [group webhooks](../api/group_webhooks.md), and [system hooks](../api/system_hooks.md).
 
 ### Decision: Project, group, and system webhooks
@@ -313,7 +312,7 @@ A [JSON schema](https://json-schema.org) description of the above:
     },
     "action": {
       "type": "string",
-      "description": "A domain-specific verb of what just happened to the object, using present tense. Examples: create, revoke",
+      "description": "A domain-specific verb of what just happened to the object, using present tense. Examples: create, revoke"
     },
     "object_attributes": {
       "type": "object",

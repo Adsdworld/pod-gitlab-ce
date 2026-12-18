@@ -81,13 +81,13 @@ module Tasks
 
         def validate!
           [user_prefix, @publication_name_override].compact.each do |value|
-            abort "Invalid identifier #{value.inspect}: must match #{IDENTIFIER_REGEX.source}" unless
+            abort "Invalid identifier #{value.inspect}: must match #{IDENTIFIER_REGEX.source}" unless # rubocop:disable Rails/Exit -- used only in rake tasks
               value.match?(IDENTIFIER_REGEX)
           end
 
           return unless @publication_name_override && @database.nil?
 
-          abort 'SIPHON_PUBLICATION_NAME requires SIPHON_DATABASE: one name cannot serve several databases'
+          abort 'SIPHON_PUBLICATION_NAME requires SIPHON_DATABASE: one name cannot serve several databases' # rubocop:disable Rails/Exit -- used only in rake tasks
         end
 
         def setup_database(connection, database_name)

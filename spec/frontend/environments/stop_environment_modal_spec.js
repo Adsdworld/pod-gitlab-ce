@@ -108,11 +108,15 @@ describe('StopEnvironmentModal', () => {
         });
       });
 
-      it('resets the option when the modal is hidden', async () => {
-        findModal().vm.$emit('hidden');
-        await nextTick();
+      describe('when the modal is hidden', () => {
+        beforeEach(async () => {
+          findModal().vm.$emit('hidden');
+          await nextTick();
+        });
 
-        expect(findModal().props('actionPrimary')).toMatchObject({ text: 'Stop environment' });
+        it('resets the option', () => {
+          expect(findModal().props('actionPrimary')).toMatchObject({ text: 'Stop environment' });
+        });
       });
     });
   });

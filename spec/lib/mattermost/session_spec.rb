@@ -39,6 +39,7 @@ RSpec.describe Mattermost::Session, type: :request, feature_category: :integrati
 
       it 'returns nill on calling a non exisitng method on request' do
         return_value = subject.request.method_missing("non_existing_method", "something") do
+          nil
         end
         expect(return_value).to be_nil
       end
@@ -88,9 +89,7 @@ RSpec.describe Mattermost::Session, type: :request, feature_category: :integrati
                   code: request.uri.query_values['code']
                 }
 
-              if response.status == 200
-                { headers: { 'token' => 'thisworksnow' }, status: 202 }
-              end
+              { headers: { 'token' => 'thisworksnow' }, status: 202 } if response.status == 200
             end
 
           stub_full_request("#{mattermost_url}/api/v4/users/logout", method: :post)
@@ -98,7 +97,8 @@ RSpec.describe Mattermost::Session, type: :request, feature_category: :integrati
         end
 
         it 'can set up a session' do
-          subject.with_session do |session|
+          subject.with_session do |_session|
+            nil
           end
 
           expect(subject.token).not_to be_nil
@@ -113,7 +113,7 @@ RSpec.describe Mattermost::Session, type: :request, feature_category: :integrati
         end
 
         it 'creates token in the same organization as the user' do
-          expect { subject.with_session {} }
+          expect { subject.with_session { nil } }
             .to change { OauthAccessToken.find_by(resource_owner: user)&.organization_id }
             .from(nil)
             .to(user.organization.id)

@@ -21,53 +21,77 @@ describe('PasteMarkdownTable', () => {
   });
 
   describe('isTable', () => {
-    it('return false when no HTML data is provided', () => {
-      data.types = ['text/plain'];
-
-      expect(new PasteMarkdownTable(data).isTable()).toBe(false);
-    });
-
-    it('returns false when no text data is provided', () => {
-      data.types = ['text/html'];
-
-      expect(new PasteMarkdownTable(data).isTable()).toBe(false);
-    });
-
-    it('returns true when a table is provided in both text and HTML', () => {
-      data.types = ['text/html', 'text/plain'];
-
-      expect(new PasteMarkdownTable(data).isTable()).toBe(true);
-    });
-
-    it('returns false when no HTML table is included', () => {
-      data.types = ['text/html', 'text/plain'];
-      data.getData = jest.fn().mockImplementation(() => 'nothing');
-
-      expect(new PasteMarkdownTable(data).isTable()).toBe(false);
-    });
-
-    it('returns false when the number of rows are not consistent', () => {
-      data.types = ['text/html', 'text/plain'];
-      data.getData = jest.fn().mockImplementation((mimeType) => {
-        if (mimeType === 'text/html') {
-          return '<table><tr><td>def test<td></tr></table>';
-        }
-        return "def test\n  'hello'\n";
+    describe('when no HTML data is provided', () => {
+      beforeEach(() => {
+        data.types = ['text/plain'];
       });
 
-      expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      it('returns false', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      });
     });
 
-    it('returns false when the table copy comes from a diff', () => {
-      data.types = ['text/html', 'text/plain'];
-      data.getData = jest.fn().mockImplementation((mimeType) => {
-        if (mimeType === 'text/html') {
-          return '<table class="diff-wrap-lines"><tr><td>First</td><td>Second</td></tr></table>';
-        }
-        return 'First\tSecond';
+    describe('when no text data is provided', () => {
+      beforeEach(() => {
+        data.types = ['text/html'];
       });
 
-      expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      it('returns false', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      });
+    });
+
+    describe('when a table is provided in both text and HTML', () => {
+      beforeEach(() => {
+        data.types = ['text/html', 'text/plain'];
+      });
+
+      it('returns true', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(true);
+      });
+    });
+
+    describe('when no HTML table is included', () => {
+      beforeEach(() => {
+        data.types = ['text/html', 'text/plain'];
+        data.getData = jest.fn().mockImplementation(() => 'nothing');
+      });
+
+      it('returns false', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      });
+    });
+
+    describe('when the number of rows is not consistent', () => {
+      beforeEach(() => {
+        data.types = ['text/html', 'text/plain'];
+        data.getData = jest.fn().mockImplementation((mimeType) => {
+          if (mimeType === 'text/html') {
+            return '<table><tr><td>def test<td></tr></table>';
+          }
+          return "def test\n  'hello'\n";
+        });
+      });
+
+      it('returns false', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      });
+    });
+
+    describe('when the table copy comes from a diff', () => {
+      beforeEach(() => {
+        data.types = ['text/html', 'text/plain'];
+        data.getData = jest.fn().mockImplementation((mimeType) => {
+          if (mimeType === 'text/html') {
+            return '<table class="diff-wrap-lines"><tr><td>First</td><td>Second</td></tr></table>';
+          }
+          return 'First\tSecond';
+        });
+      });
+
+      it('returns false', () => {
+        expect(new PasteMarkdownTable(data).isTable()).toBe(false);
+      });
     });
   });
 

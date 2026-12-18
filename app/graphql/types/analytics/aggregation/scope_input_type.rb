@@ -33,3 +33,5 @@ module Types
     end
   end
 end
+
+Types::Analytics::Aggregation::ScopeInputType.prepend_mod

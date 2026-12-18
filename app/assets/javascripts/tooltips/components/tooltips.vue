@@ -7,14 +7,9 @@ const getTooltipTitle = (element) => {
   return element.getAttribute('title') || element.dataset.title;
 };
 
-const getTooltipCustomClass = (element) => {
-  return element.dataset.tooltipCustomClass;
-};
-
 const newTooltip = (element, config = {}) => {
-  const { placement, container, boundary, html, triggers } = element.dataset;
+  const { placement, html, triggers, noFade } = element.dataset;
   const title = getTooltipTitle(element);
-  const customClass = getTooltipCustomClass(element);
 
   return {
     id: uniqueId('gl-tooltip'),
@@ -22,11 +17,9 @@ const newTooltip = (element, config = {}) => {
     title,
     html,
     placement,
-    container,
-    boundary,
     triggers,
     disabled: !title,
-    customClass,
+    noFade: noFade === 'true',
     ...config,
   };
 };
@@ -52,7 +45,7 @@ export default {
       });
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.observer.disconnect();
   },
   methods: {
@@ -97,7 +90,7 @@ export default {
       const tooltipRef = this.$refs[tooltip?.id];
 
       if (tooltipRef) {
-        tooltipRef[0].$emit(event);
+        tooltipRef[0][event]();
       }
     },
     tooltipExists(element) {
@@ -122,11 +115,9 @@ export default {
       :target="tooltip.target"
       :triggers="tooltip.triggers"
       :placement="tooltip.placement"
-      :container="tooltip.container"
-      :boundary="tooltip.boundary"
       :disabled="tooltip.disabled"
       :show="tooltip.show"
-      :custom-class="tooltip.customClass"
+      :no-fade="tooltip.noFade"
       @hidden="$emit('hidden', tooltip)"
     >
       <span v-if="tooltip.html" v-safe-html:[$options.safeHtmlConfig]="tooltip.title"></span>

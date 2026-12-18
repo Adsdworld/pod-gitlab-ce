@@ -506,6 +506,42 @@ To resolve this issue:
 
 For more information, see [configure Azure OpenAI](supported_llm_serving_platforms.md#configure-azure-openai).
 
+## Model rejects the `reasoning_content` property
+
+A reasoning model served through an OpenAI-compatible API might fail
+after the first tool call of a flow or agent.
+For example, Groq might return an error similar to the following:
+
+```plaintext
+BadRequestError: 'messages.1' : for 'role:assistant' the following must be satisfied[('messages.1' : property 'reasoning_content' is unsupported)]
+```
+
+The AI Gateway sends the reasoning from earlier responses
+back to the model in the `reasoning_content` property.
+Some APIs do not accept this property.
+For a model served through Groq, the `groq/` prefix stops the AI Gateway from sending the property.
+
+Prerequisites:
+
+- Administrator access.
+- GitLab 19.6 or later, with the [matching AI Gateway image](../../install/install_ai_gateway.md#upgrade-the-ai-gateway-docker-image).
+  Earlier versions send the property for every prefix.
+
+To resolve this issue for a model served through Groq:
+
+1. In the upper-right corner, select {{< ui text="Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select {{< ui text="AiPowered|Manage models" >}} or
+   {{< ui text="AiPowered|Configure GitLab Duo Self-Hosted" >}}.
+1. Select the {{< ui text="AdminSelfHostedModels|Self-hosted models" >}} tab.
+1. Next to the model, select the vertical ellipsis ({{< icon name="ellipsis_v" >}}),
+   then {{< ui text="Edit" >}}.
+1. For {{< ui text="AdminSelfHostedModels|Model identifier" >}}, replace the
+   `custom_openai/`, `openai/`, or `openai_like/` prefix with `groq/`.
+   For example, change `custom_openai/<model name>` to `groq/<model name>`.
+   Keep the same {{< ui text="AdminSelfHostedModels|Endpoint" >}}.
+1. Select {{< ui text="Save changes" >}}.
+
 ## Feature not accessible or feature button not visible
 
 If a feature is not working or a feature button (for example, **`/troubleshoot`**) is not visible:
@@ -654,3 +690,28 @@ global:
   extraEnv:
     GITLAB_PROXY_NO_DNS: "1"
 ```
+
+## Error: `... failed to open self-hosted tracking stream`
+
+With an online license, a flow that uses a self-hosted model requires
+a usage tracking stream to the cloud GitLab Duo Workflow service.
+GitLab Workhorse opens this stream when the flow starts.
+If outbound access to that service is blocked:
+
+- The flow fails before it runs any step.
+- The Workhorse log records a `duo workflow connection failed` entry,
+  with `error_stage` set to `runner_initialization`.
+  Its `error` contains the following message:
+
+  ```plaintext
+  failed to initialize stream manager: failed to initialize cloud service stream: failed to open self-hosted tracking stream
+  ```
+
+This error occurs even when your local Agent Platform service is reachable.
+
+To resolve this issue, allow outbound connections to the cloud GitLab Duo Workflow service.
+For more information, see [internet connectivity requirements for the Agent Platform](_index.md#internet-connectivity-requirements-for-the-agent-platform).
+
+To test the connection, [run a health check for GitLab Duo](../gitlab_duo/configure/_index.md#run-a-health-check-for-gitlab-duo).
+Under {{< ui text="HealthCheck|Self-hosted GitLab Duo usage billing prerequisites" >}},
+check whether the cloud GitLab Duo Agent Platform service is reachable for usage billing.

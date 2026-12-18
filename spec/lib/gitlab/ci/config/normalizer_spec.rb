@@ -191,6 +191,30 @@ RSpec.describe Gitlab::Ci::Config::Normalizer, feature_category: :pipeline_compo
         end
       end
 
+      context 'with a context' do
+        let(:context) { instance_double(Gitlab::Ci::Config::External::Context, check_execution_time!: nil) }
+        let(:normalizer) { described_class.new(config, context: context) }
+
+        subject(:normalized_jobs) { normalizer.normalize_jobs }
+
+        it 'checks the execution time for each normalized job' do
+          normalized_jobs
+
+          expect(context).to have_received(:check_execution_time!).exactly(5).times
+        end
+
+        context 'when the deadline has passed' do
+          before do
+            allow(context).to receive(:check_execution_time!)
+              .and_raise(Gitlab::Ci::Config::External::Context::TimeoutError)
+          end
+
+          it 'raises the timeout error' do
+            expect { normalized_jobs }.to raise_error(Gitlab::Ci::Config::External::Context::TimeoutError)
+          end
+        end
+      end
+
       it_behaves_like 'parallel dependencies'
       it_behaves_like 'parallel needs'
     end
@@ -340,10 +364,269 @@ RSpec.describe Gitlab::Ci::Config::Normalizer, feature_category: :pipeline_compo
       end
     end
 
+    context 'with a parallel matrix using value aliases and needs referencing it' do
+      let(:variables_config) { {} }
+
+      let(:parallel_config) do
+        {
+          matrix: [
+            {
+              VAR_1: ['A'],
+              VAR_2: [{ value: 'registry.example.com/builder-u20:0.0.3', alias: 'u20' }]
+            }
+          ]
+        }
+      end
+
+      let(:config) do
+        {
+          job_name => job_config,
+          by_alias: {
+            script: 'echo 1',
+            needs: {
+              job: [
+                { name: job_name.to_s, parallel: { matrix: [{ VAR_1: ['A'], VAR_2: ['u20'] }] } }
+              ]
+            }
+          },
+          by_value: {
+            script: 'echo 1',
+            needs: {
+              job: [
+                {
+                  name: job_name.to_s,
+                  parallel: {
+                    matrix: [{ VAR_1: ['A'], VAR_2: ['registry.example.com/builder-u20:0.0.3'] }]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      end
+
+      it 'generates the job name with the alias' do
+        is_expected.to include(:'rspec: [A, u20]')
+      end
+
+      it 'resolves needs referencing the alias to the aliased job name' do
+        expect(subject.dig(:by_alias, :needs, :job)).to match_array([{ name: 'rspec: [A, u20]' }])
+      end
+
+      it 'resolves needs referencing the full value to the aliased job name' do
+        expect(subject.dig(:by_value, :needs, :job)).to match_array([{ name: 'rspec: [A, u20]' }])
+      end
+
+      context 'when a need lists both the alias and the full value of the same job' do
+        let(:config) do
+          {
+            job_name => job_config,
+            both: {
+              script: 'echo 1',
+              needs: {
+                job: [
+                  {
+                    name: job_name.to_s,
+                    parallel: {
+                      matrix: [
+                        { VAR_1: ['A'], VAR_2: ['u20'] },
+                        { VAR_1: ['A'], VAR_2: ['registry.example.com/builder-u20:0.0.3'] }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        end
+
+        it 'needs the aliased job once' do
+          expect(subject.dig(:both, :needs, :job)).to match_array([{ name: 'rspec: [A, u20]' }])
+        end
+      end
+
+      context 'when an alias equals the value of another matrix entry' do
+        let(:parallel_config) do
+          { matrix: [{ IMAGE: [{ value: 'x', alias: 'y' }, { value: 'y', alias: 'z' }] }] }
+        end
+
+        let(:config) do
+          {
+            job_name => job_config,
+            test: {
+              script: 'echo 1',
+              needs: { job: [{ name: job_name.to_s, parallel: { matrix: [{ IMAGE: ['y'] }] } }] }
+            }
+          }
+        end
+
+        it 'resolves the need to the job whose value matches' do
+          expect(subject.dig(:test, :needs, :job)).to match_array([{ name: 'rspec: [z]' }])
+        end
+      end
+
+      context 'when needs only references a subset of the matrix identifiers' do
+        let(:config) do
+          {
+            job_name => job_config,
+            partial: {
+              script: 'echo 1',
+              needs: { job: [{ name: job_name.to_s, parallel: { matrix: [{ VAR_2: ['u20'] }] } }] }
+            }
+          }
+        end
+
+        it 'does not match the aliased job and keeps the generated name' do
+          expect(subject.dig(:partial, :needs, :job)).to match_array([{ name: 'rspec: [u20]' }])
+        end
+      end
+    end
+
+    context 'with needs:parallel:matrix repeating a combination without value aliases' do
+      let(:variables_config) { {} }
+      let(:parallel_config) { { matrix: [{ OS: %w[a b] }] } }
+
+      let(:config) do
+        {
+          job_name => job_config,
+          test: {
+            script: 'echo 1',
+            needs: { job: [{ name: job_name.to_s, parallel: { matrix: [{ OS: ['a'] }, { OS: ['a'] }] } }] }
+          }
+        }
+      end
+
+      it 'keeps the duplicated needs so they are reported' do
+        expect(subject.dig(:test, :needs, :job)).to match_array([{ name: 'rspec: [a]' }, { name: 'rspec: [a]' }])
+      end
+    end
+
     context 'when jobs config is nil' do
       let(:config) { nil }
 
       it { is_expected.to eq({}) }
+    end
+
+    context 'when parallelized jobs have the same needs' do
+      let(:build_needs) do
+        [
+          { name: 'build: [aws]', artifacts: true, optional: false },
+          { name: 'build: [gcp]', artifacts: true, optional: false }
+        ]
+      end
+
+      let(:config) do
+        {
+          build: { script: 'build', parallel: { matrix: [{ PROVIDER: %w[aws gcp] }] } },
+          test: {
+            script: 'test',
+            parallel: test_parallel_config,
+            needs: { job: [{ name: 'build', artifacts: true, optional: false }] }
+          }
+        }
+      end
+
+      context 'with parallel:matrix' do
+        let(:test_parallel_config) { { matrix: [{ STACK: %w[ruby python] }] } }
+
+        it 'shares one frozen needs list between the jobs', :aggregate_failures do
+          ruby_needs = normalized_jobs.dig(:'test: [ruby]', :needs, :job)
+
+          expect(ruby_needs).to eq(build_needs)
+          expect(normalized_jobs.dig(:'test: [python]', :needs, :job)).to be(ruby_needs)
+          expect(ruby_needs).to be_frozen
+          expect(ruby_needs).to all(be_frozen)
+        end
+      end
+
+      context 'with parallel:N' do
+        let(:test_parallel_config) { 2 }
+
+        it 'shares one needs list and keeps the original needs', :aggregate_failures do
+          first_needs = normalized_jobs.dig(:'test 1/2', :needs, :job)
+
+          expect(first_needs).to eq(build_needs)
+          expect(normalized_jobs.dig(:'test 2/2', :needs, :job)).to be(first_needs)
+          expect(config.dig(:test, :needs, :job)).to eq([{ name: 'build', artifacts: true, optional: false }])
+        end
+      end
+    end
+
+    context 'with a needs size limit' do
+      let(:normalizer) { described_class.new(config, needs_size_limit: needs_size_limit) }
+      let(:needs_size_limit) { 2 }
+      let(:test_rules) { nil }
+
+      let(:config) do
+        {
+          build: { script: 'build', parallel: { matrix: [{ PROVIDER: %w[aws gcp azure] }] } },
+          test: {
+            name: 'test',
+            script: 'test',
+            rules: test_rules,
+            needs: { job: [{ name: 'build', artifacts: true, optional: false }] }
+          }.compact
+        }
+      end
+
+      subject(:normalized_jobs) { normalizer.normalize_jobs }
+
+      it 'returns no jobs and an error when expanded needs exceed the limit', :aggregate_failures do
+        expect(normalized_jobs).to eq({})
+        expect(normalizer.errors).to contain_exactly(
+          'test: one job can only need 2 others, but you have listed 3. ' \
+            'See needs keyword documentation for more details'
+        )
+      end
+
+      context 'when expanded needs are within the limit' do
+        let(:needs_size_limit) { 3 }
+
+        it 'expands the needs without errors', :aggregate_failures do
+          expect(normalized_jobs.dig(:test, :needs, :job).size).to eq(3)
+          expect(normalizer.errors).to be_empty
+        end
+      end
+
+      context 'when the job has rules' do
+        where(:test_rules) do
+          [
+            [[{ if: '$CI' }]],
+            [[{ if: '$CI', needs: { job: [{ name: 'other' }] } }]]
+          ]
+        end
+
+        with_them do
+          it 'returns an error' do
+            normalized_jobs
+
+            expect(normalizer.errors).to contain_exactly(/one job can only need 2 others/)
+          end
+        end
+      end
+
+      context 'when no job is parallelized' do
+        let(:config) do
+          {
+            build: { script: 'build' },
+            lint: { script: 'lint' },
+            deploy: { script: 'deploy' },
+            test: {
+              name: 'test',
+              script: 'test',
+              needs: { job: [{ name: 'build' }, { name: 'lint' }, { name: 'deploy' }] }
+            }
+          }
+        end
+
+        it 'returns an error when needs exceed the limit', :aggregate_failures do
+          expect(normalized_jobs).to eq({})
+          expect(normalizer.errors).to contain_exactly(
+            'test: one job can only need 2 others, but you have listed 3. ' \
+              'See needs keyword documentation for more details'
+          )
+        end
+      end
     end
 
     context 'with matrix expressions in needs configuration' do

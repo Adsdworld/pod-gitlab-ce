@@ -5,9 +5,9 @@ import { DiffFile } from '~/rapid_diffs/web_components/diff_file';
 jest.mock('~/rapid_diffs/app/image_viewer/image_diff_viewer_with_discussions.vue', () => ({
   props: jest.requireActual('~/rapid_diffs/app/image_viewer/image_diff_viewer_with_discussions.vue')
     .default.props,
-  inject: ['userPermissions', 'endpoints', 'noteableType'],
+  inject: ['userPermissions', 'endpoints', 'noteableType', 'newCommentTemplatePaths'],
   render(h) {
-    const { userPermissions, endpoints, noteableType } = this;
+    const { userPermissions, endpoints, noteableType, newCommentTemplatePaths } = this;
     return h('div', {
       attrs: {
         id: 'image-viewer',
@@ -16,6 +16,7 @@ jest.mock('~/rapid_diffs/app/image_viewer/image_diff_viewer_with_discussions.vue
           userPermissions,
           endpoints,
           noteableType,
+          newCommentTemplatePaths,
         }),
       },
     });
@@ -34,11 +35,12 @@ describe('commitImageViewerAdapter', () => {
     userPermissions: 'userPermissions',
     discussionsEndpoint: 'discussionsEndpoint',
     previewMarkdownEndpoint: 'previewMarkdownEndpoint',
-    markdownDocsEndpoint: 'markdownDocsEndpoint',
+    markdownDocsPath: 'markdownDocsPath',
     registerPath: 'registerPath',
     signInPath: 'signInPath',
     reportAbusePath: 'reportAbusePath',
     noteableType: 'Commit',
+    newCommentTemplatePaths: [{ text: 'Your comment templates', href: '/templates' }],
   };
 
   const getDiffFile = () => document.querySelector('diff-file');
@@ -69,11 +71,13 @@ describe('commitImageViewerAdapter', () => {
     mount();
     const { props, injected } = getDiffViewerApp().dataset;
     const { imageData: imageDataAttr, oldPath, newPath } = JSON.parse(props);
-    const { userPermissions, endpoints, noteableType } = JSON.parse(injected);
+    const { userPermissions, endpoints, noteableType, newCommentTemplatePaths } =
+      JSON.parse(injected);
     expect(imageDataAttr).toMatchObject(imageData);
     expect(oldPath).toBe('/old');
     expect(newPath).toBe('/new');
     expect(noteableType).toBe('Commit');
+    expect(newCommentTemplatePaths).toStrictEqual(appData.newCommentTemplatePaths);
     expect(userPermissions).toStrictEqual(userPermissions);
     expect(endpoints).toStrictEqual(endpoints);
   });

@@ -5,6 +5,7 @@ module Gitlab
     MAIN_DATABASE_NAME = 'main'
     CI_DATABASE_NAME = 'ci'
     SEC_DATABASE_NAME = 'sec'
+    PM_DATABASE_NAME = 'pm'
     DEFAULT_POOL_HEADROOM = 10
 
     # This constant is used when renaming tables concurrently.
@@ -66,6 +67,8 @@ module Gitlab
       @database_base_models_using_load_balancing = nil
       @gitlab_base_models = nil
       @schemas_to_base_models = nil
+      @db_config_names_memo = nil
+      @gitlab_schemas_for_connection_memo = nil
     end
 
     def self.all_database_connection_files
@@ -87,6 +90,13 @@ module Gitlab
 
     def self.all_database_names
       all_database_connections.keys.map(&:to_s)
+    end
+
+    # @note `all_database_names` follows the order in config/database.yml, which differs between
+    #   installations. Sorting keeps the generated OpenAPI document the same everywhere.
+    # @return [Array<String>]
+    def self.sorted_database_names
+      all_database_names.sort
     end
 
     def self.all_gitlab_schemas
@@ -297,42 +307,54 @@ module Gitlab
     end
 
     def self.db_config_names(with_schema:)
+      memo = @db_config_names_memo ||= Concurrent::Map.new
+      memo.compute_if_absent(with_schema) { find_db_config_names(with_schema: with_schema) }
+    end
+
+    def self.find_db_config_names(with_schema:)
       db_config_names = ::ActiveRecord::Base.configurations
         .configs_for(env_name: Rails.env).map(&:name)
-      return db_config_names unless with_schema
+      return db_config_names.freeze unless with_schema
 
       schema_models = schemas_to_base_models.fetch(with_schema)
       db_config_names.select do |db_config_name|
         db_info = all_database_connections.fetch(db_config_name)
         schema_models.include?(db_info.connection_class)
-      end
+      end.freeze
     end
+    private_class_method :find_db_config_names
 
     # This returns all matching schemas that a given connection can use
     # Since the `ActiveRecord::Base` might change the connection (from main to ci)
     # This does not look at literal connection names, but rather compares
     # models that are holders for a given db_config_name
     def self.gitlab_schemas_for_connection(connection)
-      db_config = self.db_config_for_connection(connection)
+      db_config = db_config_for_connection(connection)
 
       # connection might not be yet adopted (returning NullPool, and no connection_klass)
       # in such cases it is fine to ignore such connections
       return unless db_config
 
+      memo = @gitlab_schemas_for_connection_memo ||= Concurrent::Map.new
+      memo.compute_if_absent(db_config.name) { find_gitlab_schemas_for_connection(db_config) }
+    end
+
+    def self.find_gitlab_schemas_for_connection(db_config)
       db_config_name = db_config.name.delete_suffix(LoadBalancing::LoadBalancer::REPLICA_SUFFIX)
 
-      primary_model = self.database_base_models[db_config_name.to_sym]
+      primary_model = database_base_models[db_config_name.to_sym]
 
       return unless primary_model
 
-      self.schemas_to_base_models.select do |_, child_models|
+      schemas_to_base_models.select do |_, child_models|
         child_models.any? do |child_model|
           child_model == primary_model || \
             # The model might indicate a child connection, ensure that this is enclosed in a `db_config`
-            self.database_base_models[self.db_config_share_with(child_model.connection_db_config)] == primary_model
+            database_base_models[db_config_share_with(child_model.connection_db_config)] == primary_model
         end
-      end.keys.map!(&:to_sym)
+      end.keys.map!(&:to_sym).freeze
     end
+    private_class_method :find_gitlab_schemas_for_connection
 
     def self.db_config_for_connection(connection)
       Gitlab::Database::LoadBalancing.db_config_for_connection(connection)
@@ -418,9 +440,9 @@ module Gitlab
         def transaction(**options, &block)
           transaction_type = get_transaction_type(connection.transaction_open?, options[:requires_new])
 
-          ::Gitlab::Database::Metrics.subtransactions_increment(self.name) if transaction_type == :sub_transaction
+          ::Gitlab::Database::Metrics.subtransactions_increment(name) if transaction_type == :sub_transaction
 
-          super(**options, &block)
+          super
         end
 
         private

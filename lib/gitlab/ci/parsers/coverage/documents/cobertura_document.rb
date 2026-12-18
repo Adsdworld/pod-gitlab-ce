@@ -31,9 +31,9 @@ module Gitlab
 
               if node_name == 'class' && node_attrs["filename"].present?
                 self.filename = determine_filename(node_attrs["filename"])
-                self.matched_filenames << filename if filename
+                matched_filenames << filename if filename
               elsif node_name == 'line'
-                self.parsed_lines << parse_line(node_attrs)
+                parsed_lines << parse_line(node_attrs)
               end
             end
 
@@ -67,7 +67,7 @@ module Gitlab
               return unless project_path && paths && node.exclude?(GO_SOURCE_PATTERN)
 
               source = build_source_path(node)
-              self.sources << source if source.present?
+              sources << source if source.present?
             end
 
             def build_source_path(node)

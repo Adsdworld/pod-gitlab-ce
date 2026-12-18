@@ -189,10 +189,11 @@ RSpec.describe 'Merge Requests Diffs stream', feature_category: :code_review_wor
           .to receive(:new).and_raise(StandardError.new('something went wrong'))
       end
 
-      it 'prints out error message' do
+      it 'renders the error class without the error message', :aggregate_failures do
         go
 
-        expect(response.body).to include('something went wrong')
+        expect(response.body).to include('<streaming-error message="StandardError">')
+        expect(response.body).not_to include('something went wrong')
       end
     end
 

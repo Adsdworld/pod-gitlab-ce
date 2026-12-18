@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :merge_request_issue do
-    issue
+    issue { association(:issue, project: merge_request.target_project) }
     merge_request
   end
 end

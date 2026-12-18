@@ -4,15 +4,15 @@ require 'spec_helper'
 
 RSpec.describe Ability, feature_category: :system_access do
   describe '#policy_for' do
-    subject(:policy) { described_class.policy_for(user, subject, **options) }
+    subject(:policy) { described_class.policy_for(user, policy_subject, **options) }
 
     let(:user) { User.new }
-    let(:subject) { :global }
+    let(:policy_subject) { :global }
     let(:options) { {} }
 
     context 'using a nil subject' do
       let(:user) { nil }
-      let(:subject) { nil }
+      let(:policy_subject) { nil }
 
       it 'has no permissions' do
         expect(policy).to be_banned
@@ -25,7 +25,11 @@ RSpec.describe Ability, feature_category: :system_access do
       end
 
       it 'caches in the request store' do
-        expect(DeclarativePolicy).to receive(:policy_for).with(user, subject, cache: ::Gitlab::SafeRequestStore.storage)
+        expect(DeclarativePolicy).to receive(:policy_for).with(
+          user,
+          policy_subject,
+          cache: ::Gitlab::SafeRequestStore.storage
+        )
 
         policy
       end
@@ -34,7 +38,7 @@ RSpec.describe Ability, feature_category: :system_access do
         let(:options) { { cache: false } }
 
         it 'uses a fresh cache each time' do
-          expect(DeclarativePolicy).to receive(:policy_for).with(user, subject, cache: {})
+          expect(DeclarativePolicy).to receive(:policy_for).with(user, policy_subject, cache: {})
 
           policy
         end
@@ -749,6 +753,302 @@ RSpec.describe Ability, feature_category: :system_access do
           end
         end
       end
+    end
+  end
+
+  describe '.any_allowed?' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:group) { create(:group, :private, guests: user) }
+
+    it 'returns true when the user has one of the permissions' do
+      expect(described_class.any_allowed?(user, %i[admin_group read_group], group)).to be(true)
+    end
+
+    it 'returns false when the user has none of the permissions' do
+      expect(described_class.any_allowed?(user, %i[admin_group remove_group], group)).to be(false)
+    end
+
+    it 'returns false for an empty list' do
+      expect(described_class.any_allowed?(user, [], group)).to be(false)
+    end
+
+    context 'when checking how allowed? is called', :aggregate_failures do
+      before do
+        allow(described_class).to receive(:allowed?).and_call_original
+      end
+
+      it 'stops at the first permission allowed' do
+        described_class.any_allowed?(user, %i[read_group admin_group], group)
+
+        expect(described_class).to have_received(:allowed?).with(user, :read_group, group)
+        expect(described_class).not_to have_received(:allowed?).with(user, :admin_group, group)
+      end
+
+      it 'checks the global subject by default' do
+        expect(described_class.any_allowed?(user, [:read_users_list])).to be(true)
+        expect(described_class).to have_received(:allowed?).with(user, :read_users_list, :global)
+      end
+
+      it 'passes options through to allowed?' do
+        expect(described_class.any_allowed?(user, [:read_group], group, scope: :user)).to be(true)
+        expect(described_class).to have_received(:allowed?).with(user, :read_group, group, scope: :user)
+      end
+    end
+  end
+
+  describe '.all_allowed?' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:group) { create(:group, :private, guests: user) }
+
+    it 'returns true when the user has every permission' do
+      expect(described_class.all_allowed?(user, %i[read_group read_group_member], group)).to be(true)
+    end
+
+    it 'returns false when the user is missing one of the permissions' do
+      expect(described_class.all_allowed?(user, %i[read_group admin_group], group)).to be(false)
+    end
+
+    it 'returns true for an empty list' do
+      expect(described_class.all_allowed?(user, [], group)).to be(true)
+    end
+
+    context 'when checking how allowed? is called', :aggregate_failures do
+      before do
+        allow(described_class).to receive(:allowed?).and_call_original
+      end
+
+      it 'stops at the first permission denied' do
+        described_class.all_allowed?(user, %i[admin_group read_group], group)
+
+        expect(described_class).to have_received(:allowed?).with(user, :admin_group, group)
+        expect(described_class).not_to have_received(:allowed?).with(user, :read_group, group)
+      end
+
+      it 'checks the global subject by default' do
+        expect(described_class.all_allowed?(user, [:read_users_list])).to be(true)
+        expect(described_class).to have_received(:allowed?).with(user, :read_users_list, :global)
+      end
+
+      it 'passes options through to allowed?' do
+        expect(described_class.all_allowed?(user, [:read_group], group, scope: :user)).to be(true)
+        expect(described_class).to have_received(:allowed?).with(user, :read_group, group, scope: :user)
+      end
+    end
+  end
+
+  describe '.debug', :request_store do
+    let_it_be(:group) { create(:group, :private) }
+    let_it_be_with_reload(:primary_user) { create(:user, :service_account) }
+    let_it_be(:scoped_user) { create(:user) }
+
+    let(:user) { primary_user }
+    let(:out) { StringIO.new }
+    let(:output) { out.string }
+    let(:composite_section) { output.partition(described_class::COMPOSITE_IDENTITY_DEBUG_BANNER).drop(1).join }
+
+    subject(:result) { described_class.debug(user, :read_group, group, out: out) }
+
+    context 'without composite identity' do
+      before_all do
+        group.add_developer(primary_user)
+      end
+
+      it 'prints the DeclarativePolicy trace and a skipped composite identity section', :aggregate_failures do
+        expect(result).to be(true)
+        expect(output).to include("DeclarativePolicy: read_group (@#{primary_user.username} : Group/#{group.id})")
+        expect(output).to include('=> allowed')
+        expect(composite_section).to include('{skipped} composite_identity_enforced? is false')
+      end
+
+      it 'does not use the request store policy cache by default' do
+        allow(described_class).to receive(:policy_for).and_call_original
+        expect(described_class).to receive(:policy_for).with(user, group, cache: false).and_call_original
+
+        result
+      end
+
+      it 'does not mention the request store when the request store is not active' do
+        allow(Gitlab::SafeRequestStore).to receive(:active?).and_return(false)
+
+        result
+
+        expect(output).not_to include('RequestStore')
+      end
+
+      it 'passes the cache option through' do
+        allow(described_class).to receive(:policy_for).and_call_original
+        expect(described_class).to receive(:policy_for).with(user, group, cache: true).and_call_original
+
+        described_class.debug(user, :read_group, group, out: out, cache: true)
+      end
+
+      it 'checks the ability in the given scope' do
+        expect(DeclarativePolicy).to receive(:user_scope).and_call_original
+
+        described_class.debug(user, :read_group, group, out: out, scope: :user)
+      end
+
+      it 'accepts the options as a hash in place of the subject, like allowed?', :aggregate_failures do
+        expect(DeclarativePolicy).to receive(:user_scope).at_least(:once).and_call_original
+
+        debug_result = described_class.debug(user, :create_group, { scope: :user }, out: out)
+
+        expect(debug_result).to eq(described_class.allowed?(user, :create_group, { scope: :user }))
+        expect(output).to include("DeclarativePolicy: create_group (@#{user.username} : :global)")
+      end
+
+      it 'skips the composite identity section for an anonymous user', :aggregate_failures do
+        described_class.debug(nil, :read_group, group, out: out)
+
+        expect(output).to include("DeclarativePolicy: read_group (anonymous : Group/#{group.id})")
+        expect(composite_section).to include('{skipped} anonymous does not support composite identity')
+      end
+
+      it 'does not print a composite identity section when the check is disabled' do
+        described_class.debug(user, :read_group, group, out: out, composite_identity_check: false)
+
+        expect(output).not_to include(described_class::COMPOSITE_IDENTITY_DEBUG_BANNER)
+      end
+    end
+
+    context 'with composite identity' do
+      before do
+        primary_user.update!(composite_identity_enforced: true)
+      end
+
+      context 'when the request store is not active' do
+        before_all do
+          group.add_developer(primary_user)
+        end
+
+        before do
+          allow(Gitlab::SafeRequestStore).to receive(:active?).and_return(false)
+        end
+
+        it 'stops the composite identity check with an error', :aggregate_failures do
+          expect(result).to be(false)
+          expect(composite_section).to include(
+            '- {error} RequestStore is not active',
+            'Wrap the call in Ability.debug_context',
+            described_class::COMPOSITE_IDENTITY_DEBUG_FOOTER
+          )
+          expect(composite_section).not_to include('{identity}', '{resolved}')
+        end
+      end
+
+      context 'with linked identity' do
+        before do
+          ::Gitlab::Auth::Identity.new(primary_user).link!(scoped_user)
+        end
+
+        context 'when both users are members' do
+          before_all do
+            group.add_developer(primary_user)
+            group.add_developer(scoped_user)
+          end
+
+          it 'traces the identity resolution and the scoped user policy check', :aggregate_failures do
+            expect(result).to be(true)
+            expect(composite_section).to include(
+              '+ {enforced}',
+              '+ {linked}',
+              '+ {valid}',
+              "+ {resolved} checking as @#{scoped_user.username}",
+              "DeclarativePolicy: read_group (@#{scoped_user.username} : Group/#{group.id})",
+              '+ {result} composite identity check passed',
+              described_class::COMPOSITE_IDENTITY_DEBUG_FOOTER
+            )
+          end
+
+          it 'agrees with allowed?' do
+            expect(result).to eq(described_class.allowed?(primary_user, :read_group, group))
+          end
+
+          it 'keeps the composite identity trace out of the DeclarativePolicy trace' do
+            result
+
+            expect(output.split(described_class::COMPOSITE_IDENTITY_DEBUG_BANNER).first)
+              .not_to include('{enforced}')
+          end
+        end
+
+        context 'when only the primary user is a member' do
+          before_all do
+            group.add_developer(primary_user)
+          end
+
+          it 'fails the composite identity check', :aggregate_failures do
+            expect(result).to be(false)
+            expect(result).to eq(described_class.allowed?(primary_user, :read_group, group))
+            expect(composite_section).to include('- {result} composite identity check failed')
+          end
+        end
+
+        context 'when the policy check is denied' do
+          it 'notes that allowed? would not reach the composite identity check', :aggregate_failures do
+            expect(result).to be(false)
+            expect(composite_section).to include('{note} policy denied')
+          end
+        end
+      end
+
+      context 'without linked identity' do
+        before_all do
+          group.add_developer(primary_user)
+        end
+
+        it 'reports that there is no user to check as', :aggregate_failures do
+          expect(result).to be(false)
+          expect(composite_section).to include('- {linked}', '- {resolved} no user to check as',
+            '- {result} composite identity check failed')
+        end
+      end
+
+      context 'when called with the scoped user' do
+        let_it_be(:scoped_user) { create(:user) }
+
+        let(:user) { scoped_user }
+
+        before_all do
+          group.add_developer(primary_user)
+          group.add_developer(scoped_user)
+        end
+
+        before do
+          scoped_user.composite_identity_enforced!
+          ::Gitlab::Auth::Identity.new(primary_user).link!(scoped_user)
+        end
+
+        it 'looks up the primary user', :aggregate_failures do
+          expect(result).to be(true)
+          expect(composite_section).to include(
+            'is not a service account: finding its primary user',
+            "+ {resolved} checking as @#{primary_user.username}"
+          )
+        end
+      end
+    end
+  end
+
+  describe '.debug_context', :do_not_mock_admin_mode_setting do
+    let_it_be(:admin) { create(:admin) }
+    let_it_be(:other_admin) { create(:admin) }
+
+    let(:out) { StringIO.new }
+
+    before do
+      allow(Gitlab::Runtime).to receive(:console?).and_return(true)
+    end
+
+    it 'prints the context banner and respects admin_mode', :aggregate_failures do
+      described_class.debug_context(admin_mode_required: true, admin_mode: admin) do
+        expect(described_class.debug(admin, :admin_all_resources, out: out)).to be(true)
+        expect(described_class.debug(other_admin, :admin_all_resources, out: out)).to be(false)
+      end
+
+      expect(out.string).to include(
+        "######## Ability debug context: admin_mode_required=on, admin_mode=[@#{admin.username}] ########"
+      )
     end
   end
 

@@ -68,6 +68,24 @@ describe('Job Log Header Line', () => {
     it('renders the provided style as a class attribute', () => {
       expect(findLine().find(`.${defaultProps.line.content[0].style}`).exists()).toBe(true);
     });
+
+    it('renders a hyperlink segment as an anchor', () => {
+      createComponent({
+        line: {
+          content: [
+            { text: 'A link to ', style: 'style-1' },
+            { text: 'docs', style: 'style-2', url: 'https://docs.example.com' },
+          ],
+          lineNumber: 77,
+        },
+      });
+
+      const link = wrapper.find('a[rel="nofollow noopener noreferrer"]');
+      expect(link.exists()).toBe(true);
+      expect(link.text()).toBe('docs');
+      expect(link.attributes('href')).toBe('https://docs.example.com');
+      expect(link.attributes('rel')).toBe('nofollow noopener noreferrer');
+    });
   });
 
   describe('when isClosed is true', () => {

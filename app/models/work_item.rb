@@ -18,6 +18,10 @@ class WorkItem < Issue
 
   strip_attributes! :title
 
+  # Banzai::ObjectRenderer writes each work item's rendered description here when it renders
+  # a whole page at once, and MarkupHelper.markdown_field uses it instead of rendering again.
+  attr_accessor :redacted_description_html
+
   belongs_to :namespace, inverse_of: :work_items
 
   has_one :parent_link, class_name: '::WorkItems::ParentLink', inverse_of: :work_item
@@ -415,9 +419,9 @@ class WorkItem < Issue
   end
 
   def supports_parent?
-    return false if work_item_type.issue?
-
-    hierarchy_supports_parent?
+    work_item_type
+      .allowed_parent_types(authorize: true, resource_parent: resource_parent)
+      .any?
   end
 
   def due_date
@@ -575,10 +579,6 @@ class WorkItem < Issue
     return unless max_child_depth + ancestor_depth > restriction.maximum_depth - 1
 
     errors.add(:work_item_type_id, _('reached maximum depth'))
-  end
-
-  def hierarchy_supports_parent?
-    ::WorkItems::TypesFramework::SystemDefined::HierarchyRestriction.find_by(child_type_id: work_item_type_id).present?
   end
 end
 

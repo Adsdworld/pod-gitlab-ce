@@ -135,6 +135,33 @@ RSpec.describe Gitlab::Ci::Config::Yaml::Tags::Reference, feature_category: :pip
       end
     end
 
+    context 'when referencing a false value' do
+      let(:yaml) do
+        <<~YML
+        a: { b: false }
+        c: !reference [a, b]
+        YML
+      end
+
+      it { is_expected.to match(a_hash_including({ c: false })) }
+    end
+
+    context 'when referencing a null value' do
+      let(:yaml) do
+        <<~YML
+        a: { b: null }
+        c: !reference [a, b]
+        YML
+      end
+
+      it 'raises a MissingReferenceError' do
+        expect { subject }.to raise_error(
+          Gitlab::Ci::Config::Yaml::Tags::Reference::MissingReferenceError,
+          '!reference ["a", "b"] could not be found'
+        )
+      end
+    end
+
     context 'with hashes in arrays' do
       let(:yaml) do
         <<~YML

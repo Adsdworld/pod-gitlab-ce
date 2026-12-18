@@ -1,10 +1,11 @@
-import { GlFormGroup, GlLoadingIcon } from '@gitlab/ui';
+import { GlFormGroup, GlLink, GlLoadingIcon, GlSprintf } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import {
   shallowMountExtended,
   extendedWrapper,
   mountExtended,
 } from 'helpers/vue_test_utils_helper';
+import { helpPagePath } from '~/helpers/help_page_helper';
 import Markdown from '~/vue_shared/components/markdown/non_gfm_markdown.vue';
 import VariablesForm from '~/ci/common/variables_form.vue';
 import { CI_VARIABLE_TYPE_FILE, CI_VARIABLE_TYPE_ENV_VAR } from '~/ci/pipeline_new/constants';
@@ -14,7 +15,9 @@ describe('Pipeline variables form group', () => {
 
   const createComponent = ({ props = {}, mountFn = shallowMountExtended, slots = {} } = {}) => {
     const stubs =
-      mountFn === shallowMountExtended ? { GlFormGroup } : { InputsAdoptionBanner: true };
+      mountFn === shallowMountExtended
+        ? { GlFormGroup, GlSprintf }
+        : { InputsAdoptionBanner: true };
 
     wrapper = mountFn(VariablesForm, {
       propsData: { ...props },
@@ -41,6 +44,7 @@ describe('Pipeline variables form group', () => {
     extendedWrapper(findVariableRows().at(i)).findComponentByTestId(
       'remove-ci-variable-button-desktop',
     );
+  const findLoadingState = () => wrapper.findByTestId('ci-variables-loading');
   const findMarkdown = () => wrapper.findComponent(Markdown);
   const findVariableValuesListbox = () =>
     wrapper.findAllComponentsByTestId('pipeline-form-ci-variable-value-dropdown');
@@ -56,29 +60,53 @@ describe('Pipeline variables form group', () => {
   };
 
   describe('loading state', () => {
-    it('shows loading icon when isLoading is true', () => {
-      createComponent({ props: { isLoading: true } });
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent({ props: { isLoading: true } });
+      });
 
-      expect(findLoadingIcon().exists()).toBe(true);
-      expect(findVariableRows().exists()).toBe(false);
+      it('shows the loading icon', () => {
+        expect(findLoadingIcon().exists()).toBe(true);
+        expect(findVariableRows().exists()).toBe(false);
+      });
+
+      it('shows the loading message', () => {
+        expect(findLoadingState().text()).toContain(
+          'Loading CI/CD variables from the pipeline configuration.',
+        );
+        expect(findLoadingState().text()).toContain('This might take a few seconds.');
+      });
+
+      it('shows the prefilled variables hint', () => {
+        expect(findLoadingState().text()).toContain(
+          'Wait for loading to complete to use prefilled variables in the pipeline.',
+        );
+      });
+
+      it('links to the prefill variables documentation', () => {
+        const link = findLoadingState().findComponent(GlLink);
+
+        expect(link.text()).toBe('prefilled variables');
+        expect(link.attributes('href')).toBe(
+          helpPagePath('ci/pipelines/_index', { anchor: 'prefill-variables-in-manual-pipelines' }),
+        );
+        expect(link.attributes('target')).toBe('_blank');
+      });
     });
 
-    it('explains what is loading when isLoading is true', () => {
-      createComponent({ props: { isLoading: true } });
+    describe('when not loading', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      const loadingState = wrapper.findByTestId('ci-variables-loading');
+      it('shows the variable rows', () => {
+        expect(findLoadingIcon().exists()).toBe(false);
+        expect(findVariableRows().exists()).toBe(true);
+      });
 
-      expect(loadingState.text()).toContain(
-        'Loading CI/CD variables from the pipeline configuration.',
-      );
-      expect(loadingState.text()).toContain('This might take a few seconds.');
-    });
-
-    it('removes loading icon when isLoading is false', () => {
-      createComponent();
-
-      expect(findLoadingIcon().exists()).toBe(false);
-      expect(findVariableRows().exists()).toBe(true);
+      it('does not show the prefilled variables hint', () => {
+        expect(findLoadingState().exists()).toBe(false);
+      });
     });
   });
 
@@ -86,7 +114,7 @@ describe('Pipeline variables form group', () => {
     beforeEach(() => {
       createComponent();
     });
-    it('creates an empty variable row when initialVariables is set', () => {
+    it('creates an empty variable row', () => {
       expect(findVariableRows()).toHaveLength(1);
       expect(findKeyInputComponents().at(0).props('value')).toBe('');
       expect(findValueInputs().at(0).props('value')).toBe('');
@@ -96,7 +124,7 @@ describe('Pipeline variables form group', () => {
       expect(findVariableTypes().at(0).props('selected')).toBe(CI_VARIABLE_TYPE_ENV_VAR);
     });
 
-    it('does not show variable security button when not editing', () => {
+    it('does not show variable security button', () => {
       expect(findVariableSecurityBtn().exists()).toBe(false);
     });
 
@@ -157,58 +185,60 @@ describe('Pipeline variables form group', () => {
       expect(findVariableRows()).toHaveLength(1);
     });
 
-    it('emits update-variables event when variable is added', async () => {
+    it('emits update-variables event on mount', () => {
       expect(wrapper.emitted('update-variables')).toHaveLength(1);
-      await addVariableToForm();
-
-      expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
-        { destroy: false, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
-        { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
-      ]);
     });
 
-    it('emits update-variables event when variable is removed', async () => {
-      expect(wrapper.emitted('update-variables')).toHaveLength(1);
-      await addVariableToForm();
+    describe('when variable is added', () => {
+      beforeEach(async () => {
+        await addVariableToForm();
+      });
 
-      expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
-        { destroy: false, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
-        { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
-      ]);
-      findRemoveButtonAt(0).trigger('click');
-      await nextTick();
-
-      // Check that the variable was marked as destroyed but not actually removed from the array
-      expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
-        { destroy: true, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
-        { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
-      ]);
+      it('emits update-variables event', () => {
+        expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
+          { destroy: false, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
+          { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
+        ]);
+      });
     });
 
-    it('marks a variable as non-empty when its value changes', async () => {
-      await addVariableToForm();
+    describe('when variable is removed', () => {
+      beforeEach(async () => {
+        await addVariableToForm();
+        findRemoveButtonAt(0).trigger('click');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
-        { destroy: false, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
-        { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
-      ]);
+      it('marks the variable as destroyed but keeps it in the emitted variables', () => {
+        expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
+          { destroy: true, empty: true, key: 'test_var', value: '', variableType: 'ENV_VAR' },
+          { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
+        ]);
+      });
+    });
 
-      const valueInput = findValueInputs().at(0);
-      valueInput.setValue('some value');
-      valueInput.trigger('change');
-      await nextTick();
+    describe('when a variable value changes', () => {
+      beforeEach(async () => {
+        await addVariableToForm();
 
-      // Check that the variable is no longer marked as empty
-      expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
-        {
-          destroy: false,
-          empty: false,
-          key: 'test_var',
-          value: 'some value',
-          variableType: 'ENV_VAR',
-        },
-        { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
-      ]);
+        const valueInput = findValueInputs().at(0);
+        valueInput.setValue('some value');
+        valueInput.trigger('change');
+        await nextTick();
+      });
+
+      it('marks the variable as non-empty', () => {
+        expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
+          {
+            destroy: false,
+            empty: false,
+            key: 'test_var',
+            value: 'some value',
+            variableType: 'ENV_VAR',
+          },
+          { destroy: false, empty: true, key: '', value: '', variableType: 'ENV_VAR' },
+        ]);
+      });
     });
 
     it('invalidates key that has non-alphanumeric or underscore character', async () => {
@@ -294,13 +324,63 @@ describe('Pipeline variables form group', () => {
       expect(wrapper.emitted('validity-change')[1]).toEqual([true]);
     });
 
-    it('emits validity-change event only when form validity changes', async () => {
+    it('emits validity-change event only for a change in form validity', async () => {
       await findKeyInputsAt(0).setValue('some_value');
       await findKeyInputsAt(0).setValue('some invalid value');
 
       await nextTick();
 
       expect(wrapper.emitted('validity-change')).toEqual([[false]]);
+    });
+  });
+
+  describe('with variables from the parent', () => {
+    const findKeyValues = () => findKeyInputs().wrappers.map((input) => input.element.value);
+
+    beforeEach(() => {
+      createComponent({
+        mountFn: mountExtended,
+        props: {
+          initialVariables: [
+            {
+              uniqueId: 'var-cfg',
+              key: 'CFG',
+              value: '',
+              variableType: CI_VARIABLE_TYPE_ENV_VAR,
+              description: 'Config variable',
+              destroy: false,
+            },
+          ],
+        },
+      });
+    });
+
+    it('keeps the new row on the first keystroke in its key', async () => {
+      const newKeyInput = findKeyInputsAt(1).element;
+
+      // A keystroke fires `input` only. On Vue 3, `setValue` also fires `change`, which adds a row.
+      newKeyInput.value = 'N';
+      await findKeyInputsAt(1).trigger('input');
+
+      expect(findKeyInputsAt(1).element).toBe(newKeyInput);
+      expect(findKeyValues()).toEqual(['CFG', 'N']);
+    });
+
+    describe('when a config variable changes', () => {
+      beforeEach(async () => {
+        await findKeyInputsAt(1).setValue('NEW_VAR');
+        await findKeyInputsAt(1).trigger('change');
+        await findKeyInputsAt(0).setValue('CFG2');
+      });
+
+      it('keeps a row the user added', () => {
+        expect(findKeyValues()).toEqual(['CFG2', 'NEW_VAR', '']);
+        expect(wrapper.emitted('update-variables').at(-1)[0]).toMatchObject([
+          { key: 'CFG2' },
+          { key: 'NEW_VAR' },
+          { key: '' },
+        ]);
+      });
     });
   });
 
@@ -421,102 +501,113 @@ describe('Pipeline variables form group', () => {
       expect(findKeyInputComponents().at(1).props('value')).toBe(mockVariables[1].key);
     });
 
-    it('shows variable security button when editing with variables', () => {
+    it('shows variable security button', () => {
       expect(findVariableSecurityBtn().exists()).toBe(true);
     });
 
-    it('hides variable values by default when editing', () => {
+    it('hides variable values by default', () => {
       expect(findHiddenValueInputs()).toHaveLength(2);
       expect(findValueInputs()).toHaveLength(1);
     });
 
-    it('toggles variable value visibility when security button is clicked', async () => {
-      // Initially values are hidden
-      expect(findHiddenValueInputs()).toHaveLength(2);
-      expect(findValueInputs()).toHaveLength(1);
+    it('shows the reveal button label while values are hidden', () => {
       expect(findVariableSecurityBtn().text()).toBe('Reveal values');
+    });
 
-      // Click the button to show values
-      findVariableSecurityBtn().vm.$emit('click');
-      await nextTick();
+    describe('when security button is clicked', () => {
+      beforeEach(async () => {
+        findVariableSecurityBtn().vm.$emit('click');
+        await nextTick();
+      });
 
-      // Now values should be visible
-      expect(findHiddenValueInputs()).toHaveLength(0);
-      expect(findValueInputs()).toHaveLength(3);
-      expect(findValueInputs().at(0).props('value')).toBe(mockVariables[0].value);
-      expect(findValueInputs().at(1).props('value')).toBe(mockVariables[1].value);
-      expect(findVariableSecurityBtn().text()).toBe('Hide values');
+      it('toggles variable value visibility', async () => {
+        expect(findHiddenValueInputs()).toHaveLength(0);
+        expect(findValueInputs()).toHaveLength(3);
+        expect(findValueInputs().at(0).props('value')).toBe(mockVariables[0].value);
+        expect(findValueInputs().at(1).props('value')).toBe(mockVariables[1].value);
+        expect(findVariableSecurityBtn().text()).toBe('Hide values');
 
-      // Click again to hide values
-      findVariableSecurityBtn().vm.$emit('click');
-      await nextTick();
+        findVariableSecurityBtn().vm.$emit('click');
+        await nextTick();
 
-      // Values should be hidden again
-      expect(findHiddenValueInputs()).toHaveLength(2);
-      expect(findValueInputs()).toHaveLength(1);
-      expect(findVariableSecurityBtn().text()).toBe('Reveal values');
+        expect(findHiddenValueInputs()).toHaveLength(2);
+        expect(findValueInputs()).toHaveLength(1);
+        expect(findVariableSecurityBtn().text()).toBe('Reveal values');
+      });
     });
   });
 
   describe('Variable descriptions', () => {
-    it('renders markdown when variable has description', () => {
-      const variablesWithDescription = [
-        {
-          key: 'VAR1',
-          value: 'value1',
-          variableType: CI_VARIABLE_TYPE_ENV_VAR,
-          description: 'Variable with **Markdown** _description_',
-        },
-      ];
+    describe('when variable has description', () => {
+      beforeEach(() => {
+        const variablesWithDescription = [
+          {
+            key: 'VAR1',
+            value: 'value1',
+            variableType: CI_VARIABLE_TYPE_ENV_VAR,
+            description: 'Variable with **Markdown** _description_',
+          },
+        ];
 
-      createComponent({
-        props: {
-          initialVariables: variablesWithDescription,
-        },
+        createComponent({
+          props: {
+            initialVariables: variablesWithDescription,
+          },
+        });
       });
 
-      expect(findMarkdown().exists()).toBe(true);
-      expect(findMarkdown().props('markdown')).toBe('Variable with **Markdown** _description_');
+      it('renders markdown', () => {
+        expect(findMarkdown().exists()).toBe(true);
+        expect(findMarkdown().props('markdown')).toBe('Variable with **Markdown** _description_');
+      });
     });
 
-    it('does not render markdown when variable has no description', () => {
-      const variablesWithoutDescription = [
-        {
-          key: 'VAR1',
-          value: 'value1',
-          variableType: CI_VARIABLE_TYPE_ENV_VAR,
-        },
-      ];
+    describe('when variable has no description', () => {
+      beforeEach(() => {
+        const variablesWithoutDescription = [
+          {
+            key: 'VAR1',
+            value: 'value1',
+            variableType: CI_VARIABLE_TYPE_ENV_VAR,
+          },
+        ];
 
-      createComponent({
-        props: {
-          initialVariables: variablesWithoutDescription,
-        },
+        createComponent({
+          props: {
+            initialVariables: variablesWithoutDescription,
+          },
+        });
       });
 
-      expect(findMarkdown().exists()).toBe(false);
+      it('does not render markdown', () => {
+        expect(findMarkdown().exists()).toBe(false);
+      });
     });
   });
 
   describe('Value options dropdown', () => {
-    it('shows dropdown when variable has multiple value options', () => {
-      const variablesWithOptions = [
-        {
-          key: 'ENV',
-          value: 'prod',
-          variableType: CI_VARIABLE_TYPE_ENV_VAR,
-          valueOptions: ['dev', 'staging', 'prod'],
-        },
-      ];
+    describe('when variable has multiple value options', () => {
+      beforeEach(() => {
+        const variablesWithOptions = [
+          {
+            key: 'ENV',
+            value: 'prod',
+            variableType: CI_VARIABLE_TYPE_ENV_VAR,
+            valueOptions: ['dev', 'staging', 'prod'],
+          },
+        ];
 
-      createComponent({
-        props: {
-          initialVariables: variablesWithOptions,
-        },
-        mountFn: mountExtended,
+        createComponent({
+          props: {
+            initialVariables: variablesWithOptions,
+          },
+          mountFn: mountExtended,
+        });
       });
 
-      expect(findVariableValuesListbox().exists()).toBe(true);
+      it('shows dropdown', () => {
+        expect(findVariableValuesListbox().exists()).toBe(true);
+      });
     });
 
     it('removes duplicate options from the dropdown', () => {
@@ -543,25 +634,29 @@ describe('Pipeline variables form group', () => {
       ]);
     });
 
-    it('shows textarea when variable has less than 2 value options', () => {
-      const variablesWithOneOption = [
-        {
-          key: 'VAR',
-          value: 'only-option',
-          variableType: CI_VARIABLE_TYPE_ENV_VAR,
-          valueOptions: ['only-option'],
-        },
-      ];
+    describe('when variable has less than 2 value options', () => {
+      beforeEach(() => {
+        const variablesWithOneOption = [
+          {
+            key: 'VAR',
+            value: 'only-option',
+            variableType: CI_VARIABLE_TYPE_ENV_VAR,
+            valueOptions: ['only-option'],
+          },
+        ];
 
-      createComponent({
-        props: {
-          initialVariables: variablesWithOneOption,
-        },
-        mountFn: mountExtended,
+        createComponent({
+          props: {
+            initialVariables: variablesWithOneOption,
+          },
+          mountFn: mountExtended,
+        });
       });
 
-      expect(findVariableValuesListbox().exists()).toBe(false);
-      expect(findValueInputs()).toHaveLength(2); // The variable + empty row
+      it('shows textarea', () => {
+        expect(findVariableValuesListbox().exists()).toBe(false);
+        expect(findValueInputs()).toHaveLength(2); // The variable + empty row
+      });
     });
   });
 
@@ -600,41 +695,53 @@ describe('Pipeline variables form group', () => {
       expect(findValueInputs().at(0).attributes('disabled')).toBeDefined();
     });
 
-    it('does not render remove buttons even when multiple variables exist', async () => {
-      await wrapper.setProps({
-        initialVariables: [
-          ...mockVariables,
-          {
-            id: '2',
-            key: 'TEST_VAR_2',
-            value: 'test-value-2',
-            variableType: CI_VARIABLE_TYPE_ENV_VAR,
-            destroy: false,
-          },
-        ],
+    describe('when multiple variables exist', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({
+          initialVariables: [
+            ...mockVariables,
+            {
+              id: '2',
+              key: 'TEST_VAR_2',
+              value: 'test-value-2',
+              variableType: CI_VARIABLE_TYPE_ENV_VAR,
+              destroy: false,
+            },
+          ],
+        });
       });
 
-      expect(findRemoveButtonAt(0).exists()).toBe(false);
-      expect(findRemoveButtonDesktopAt(0).exists()).toBe(false);
+      it('does not render remove buttons', () => {
+        expect(findRemoveButtonAt(0).exists()).toBe(false);
+        expect(findRemoveButtonDesktopAt(0).exists()).toBe(false);
+      });
     });
   });
 
   describe('description slot', () => {
     const descriptionContent = 'Custom description text';
-    it('renders description slot content when provided', () => {
-      createComponent({
-        slots: {
-          description: descriptionContent,
-        },
+    describe('when provided', () => {
+      beforeEach(() => {
+        createComponent({
+          slots: {
+            description: descriptionContent,
+          },
+        });
       });
 
-      expect(wrapper.text()).toContain(descriptionContent);
+      it('renders description slot content', () => {
+        expect(wrapper.text()).toContain(descriptionContent);
+      });
     });
 
-    it('does not render description section when slot is not provided', () => {
-      createComponent();
+    describe('when slot is not provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(wrapper.text()).not.toContain(descriptionContent);
+      it('does not render description section', () => {
+        expect(wrapper.text()).not.toContain(descriptionContent);
+      });
     });
   });
 });

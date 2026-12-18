@@ -1,7 +1,7 @@
 require './spec/support/sidekiq_middleware'
 
 SNIPPET_REPO_URL = "https://gitlab.com/gitlab-org/gitlab-snippet-test.git"
-BUNDLE_PATH = File.join(Rails.root, 'db/fixtures/development/gitlab-snippet-test.bundle')
+BUNDLE_PATH = File.join(Dir.tmpdir, 'gitlab-snippet-test.bundle')
 
 class Gitlab::Seeder::SnippetRepository
   def initialize(snippet)

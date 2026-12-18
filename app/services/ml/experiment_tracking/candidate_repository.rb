@@ -36,12 +36,11 @@ module Ml
       end
 
       def add_metric!(candidate, name, value, tracked_at, step)
-        candidate.metrics.create!(
-          name: name,
-          value: value,
-          tracked_at: tracked_at,
-          step: step
-        )
+        attributes = { name: name, value: value, tracked_at: tracked_at, step: step }
+        return candidate.metrics.create!(attributes) unless write_latest_metrics?
+
+        ::Ml::CandidateMetric.new(candidate: candidate, **attributes).validate!
+        ::Ml::CandidateLatestMetric.insert_metrics(candidate, [attributes])
       end
 
       def add_param!(candidate, name, value)
@@ -55,6 +54,8 @@ module Ml
       end
 
       def add_metrics(candidate, metric_definitions)
+        return add_metrics_with_latest(candidate, metric_definitions) if write_latest_metrics?
+
         extra_keys = { tracked_at: :timestamp, step: :step }
         insert_many(candidate, metric_definitions, ::Ml::CandidateMetric, extra_keys)
       end
@@ -72,6 +73,20 @@ module Ml
       end
 
       private
+
+      def add_metrics_with_latest(candidate, metric_definitions)
+        return if candidate.blank? || metric_definitions.blank?
+
+        metrics = metric_definitions.map do |d|
+          { name: d[:key], value: d[:value], tracked_at: d[:timestamp], step: d[:step] }
+        end
+
+        ::Ml::CandidateLatestMetric.insert_metrics(candidate, metrics)
+      end
+
+      def write_latest_metrics?
+        Feature.enabled?(:write_ml_candidate_latest_metrics, project)
+      end
 
       def handle_gitlab_tags(candidate, tag_definitions)
         return unless tag_definitions.any? { |t| t[:key]&.starts_with?('gitlab.') }

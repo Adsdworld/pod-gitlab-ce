@@ -5,8 +5,6 @@ module Gitlab
     class RunnerInstructions
       class ArgumentError < ::ArgumentError; end
 
-      include Gitlab::Allowable
-
       OS = {
         linux: {
           human_readable_name: "Linux",
@@ -65,7 +63,9 @@ module Gitlab
 
       def install_script
         with_error_handling [Gitlab::Ci::RunnerInstructions::ArgumentError] do
-          raise Gitlab::Ci::RunnerInstructions::ArgumentError, _('Architecture not found for OS') unless environment[:download_locations].key?(@arch.to_sym)
+          unless environment[:download_locations].key?(@arch.to_sym)
+            raise Gitlab::Ci::RunnerInstructions::ArgumentError, _('Architecture not found for OS')
+          end
 
           replace_variables(get_file(environment[:install_script_template_path]))
         end
@@ -73,7 +73,9 @@ module Gitlab
 
       def register_command
         with_error_handling [Gitlab::Ci::RunnerInstructions::ArgumentError, Gitlab::Access::AccessDeniedError] do
-          raise Gitlab::Ci::RunnerInstructions::ArgumentError, _('No runner executable') unless environment[:runner_executable]
+          unless environment[:runner_executable]
+            raise Gitlab::Ci::RunnerInstructions::ArgumentError, _('No runner executable')
+          end
 
           server_url = Gitlab::Routing.url_helpers.root_url(only_path: false)
           runner_executable = environment[:runner_executable]
@@ -103,7 +105,7 @@ module Gitlab
       end
 
       def replace_variables(expression)
-        expression.sub('${GITLAB_CI_RUNNER_DOWNLOAD_LOCATION}', (environment[:download_locations][@arch.to_sym]).to_s)
+        expression.sub('${GITLAB_CI_RUNNER_DOWNLOAD_LOCATION}', environment[:download_locations][@arch.to_sym].to_s)
       end
 
       def get_file(path)

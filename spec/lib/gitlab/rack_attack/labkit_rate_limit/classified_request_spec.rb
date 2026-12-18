@@ -64,13 +64,36 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest, feature_c
   end
 
   describe '#labkit_facts' do
+    it 'builds the facts once and freezes them', :aggregate_failures do
+      request = described_class.new(Rack::MockRequest.env_for('/api/v4/projects'))
+      allow(request).to receive(:classification_facts).and_call_original
+
+      facts = request.labkit_facts
+
+      expect(facts).to be_frozen
+      expect(request.labkit_facts).to be(facts)
+      expect(request).to have_received(:classification_facts).once
+    end
+
     describe 'identity and matcher-input values' do
-      it 'carries the discriminator and matcher values, never coerced' do
+      it 'carries the discriminator and matcher values, never coerced except aid' do
         facts = facts_for('/api/v4/projects?aid=xyz', 'REMOTE_ADDR' => '1.2.3.4', 'REQUEST_METHOD' => 'POST')
 
         expect(facts).to include(
           ip: '1.2.3.4', remote_ip: '1.2.3.4', path: '/api/v4/projects', aid: 'xyz', method: 'POST'
         )
+      end
+
+      it 'stringifies a Hash-shaped aid param so its logged shape stays consistent' do
+        facts = facts_for('/api/v4/projects?aid[x]=1')
+
+        expect(facts[:aid]).to eq({ 'x' => '1' }.to_s)
+      end
+
+      it 'stringifies an Array-shaped aid param so its logged shape stays consistent' do
+        facts = facts_for('/api/v4/projects?aid[]=a')
+
+        expect(facts[:aid]).to eq(['a'].to_s)
       end
 
       it 'counts an IPv6 address by its network and keeps the exact address as remote_ip' do
@@ -235,7 +258,7 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest, feature_c
       def request_with(path:, runner: nil, job: nil, requester: nil)
         request = described_class.new(Rack::MockRequest.env_for(path))
         authenticator = instance_double(Gitlab::Auth::RequestAuthenticator,
-          find_authenticated_requester: requester, runner: runner, job_from_token: job)
+          find_authenticated_requester: requester, runner: runner, job_scoped_runner_token: nil, job_from_token: job)
         allow(request).to receive(:request_authenticator).and_return(authenticator)
         request
       end
@@ -251,6 +274,23 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest, feature_c
         request = request_with(path: '/api/v4/jobs/request', runner: instance_double(Ci::Runner, id: 1))
 
         expect(request.labkit_facts).to include(runner_jobs: true, runner_id: '1', requester_id: nil)
+      end
+
+      context 'with a job-scoped runner token' do
+        let_it_be(:runner) { create(:ci_runner) }
+        let_it_be(:job) { create(:ci_build, :running, runner_manager: create(:ci_runner_machine, runner: runner)) }
+
+        let(:env) { { ::Ci::JobScopedRunnerToken::HEADER => ::Ci::JobScopedRunnerToken.encode(job) } }
+
+        it 'is true with the runner of the token on the job trace path' do
+          expect(facts_for("/api/v4/jobs/#{job.id}/trace", env))
+            .to include(runner_jobs: true, runner_id: runner.id.to_s, requester_id: nil)
+        end
+
+        it 'is false without a runner on another runner-jobs path' do
+          expect(facts_for("/api/v4/jobs/#{job.id}/artifacts", env))
+            .to include(runner_jobs: false, runner_id: nil, requester_id: nil)
+        end
       end
 
       it 'is false for a PAT-authenticated request on the runner-jobs path' do
@@ -405,6 +445,30 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::ClassifiedRequest, feature_c
       it 'ignores a token of any scope on the token endpoint' do
         expect(facts_for('/oauth/token', 'REQUEST_METHOD' => 'POST',
           'HTTP_AUTHORIZATION' => "Bearer #{openid_token.plaintext_token}")).to include(requester_id: nil)
+      end
+    end
+
+    describe 'an ActionCable upgrade' do
+      let_it_be(:user) { create(:user) }
+      let_it_be(:token) { create(:oauth_access_token, resource_owner: user, scopes: [:openid]) }
+      let_it_be(:personal_access_token) { create(:personal_access_token, user: user, scopes: [:read_user]) }
+
+      it 'counts a valid bearer token against its user' do
+        expect(facts_for('/-/cable', 'HTTP_AUTHORIZATION' => "Bearer #{token.plaintext_token}"))
+          .to include(requester_id: user.id.to_s, requester_type: 'user')
+      end
+
+      it 'counts a valid PRIVATE-TOKEN header against its user' do
+        expect(facts_for('/-/cable', 'HTTP_PRIVATE_TOKEN' => personal_access_token.token))
+          .to include(requester_id: user.id.to_s, requester_type: 'user')
+      end
+
+      it 'resolves no requester for an unknown token' do
+        expect(facts_for('/-/cable', 'HTTP_AUTHORIZATION' => 'Bearer unknown')).to include(requester_id: nil)
+      end
+
+      it 'resolves no requester without a token' do
+        expect(facts_for('/-/cable')).to include(requester_id: nil)
       end
     end
 

@@ -7,6 +7,7 @@ module Types
       description 'An object containing a stack trace entry for a Sentry error'
 
       authorize :read_sentry_issue
+      authorize_granular_token parent_authorizes: :read_sentry_issue
 
       field :date_received, GraphQL::Types::String,
         null: false,

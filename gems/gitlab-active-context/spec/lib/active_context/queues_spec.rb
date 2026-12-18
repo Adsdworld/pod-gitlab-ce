@@ -81,6 +81,22 @@ RSpec.describe ActiveContext::Queues do
       end
     end
 
+    describe '.all_retry_queues' do
+      let(:custom_retry_queue) do
+        Class.new(ActiveContext::RetryQueue) do
+          def self.name
+            'TestModule::CustomRetryQueue'
+          end
+        end
+      end
+
+      it 'returns the configured retry queues followed by the retry chain' do
+        allow(ActiveContext::Config).to receive(:queue_classes).and_return([test_queue_class, custom_retry_queue])
+
+        expect(described_class.all_retry_queues).to eq([custom_retry_queue, *described_class.retry_chain])
+      end
+    end
+
     describe '.register_all_queues!' do
       it 'registers all configured queues' do
         described_class.register_all_queues!

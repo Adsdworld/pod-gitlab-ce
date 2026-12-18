@@ -6,6 +6,7 @@ module Types
       graphql_name 'CiCdSettings'
 
       authorize :read_ci_namespace_settings
+      authorize_granular_token permissions: :read_ci_namespace_settings, boundary: :namespace, boundary_type: :group
 
       field :pipeline_variables_default_role, GraphQL::Types::String,
         null: true,

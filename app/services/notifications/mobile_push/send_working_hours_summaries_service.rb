@@ -26,11 +26,14 @@ module Notifications
 
         users.each do |user|
           break if limiter.over_time?
+
           # Claimed right before its push, so a job killed mid-run loses one
           # summary at most, and two overlapping runs cannot both send.
-          next unless ::Gitlab::MobilePush::WorkingHoursHold.claim(user.id)
+          held_todo_ids = ::Gitlab::MobilePush::WorkingHoursHold.claim(user.id)
+          next unless held_todo_ids
 
-          outcomes[::Gitlab::MobilePush::HeldSummary.new(user, sender: sender).resume] += 1
+          summary = ::Gitlab::MobilePush::HeldSummary.new(user, sender: sender, held_todo_ids: held_todo_ids)
+          outcomes[summary.resume] += 1
         end
 
         ServiceResponse.success(payload: outcomes)

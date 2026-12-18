@@ -28,7 +28,8 @@ The following tools are used:
 
   - `tooling/bin/gettext_extractor locale/gitlab.pot`: scan all source files for [new content to translate](#updating-the-po-files-with-the-new-content)
   - `rake gettext:compile`: reads the contents of the PO files and generates JS files which
-    contain all the available translations for the Frontend.
+    contain the translations the Frontend uses. If a string you start using in the Frontend
+    already has a translation but still shows in English, run this task again.
   - `rake gettext:lint`: [validate PO files](#validating-po-files)
 - [`gettext_i18n_rails`](https://github.com/grosser/gettext_i18n_rails):
   this gem allows us to translate content from models, views, and controllers.
@@ -329,7 +330,10 @@ The translation helpers work throughout a component, so inlining is not limited 
 - In the `<template>`, call `__()`, `s__()`, `n__()`, and `sprintf()` directly. The `translate`
   mixin provides them, so no import is needed. For more information, see [Vue files](#vue-files).
 - In component JavaScript, such as a method, a lifecycle hook, a `computed` property, or an Apollo
-  `error()` handler, call them as `this.__()` and `this.s__()`, or import them from `~/locale`.
+  `error()` handler, import the helpers from `~/locale` and call them directly.
+  Do not call `this.__()`, `this.s__()`, or `this.n__()`.
+  These calls work at runtime, but the `gettext` extractor skips them,
+  so their strings do not reach the `pot` file and are not translated.
 - In a prop `default` or `validator`, the component instance does not exist yet, so neither `this`
   nor `$options.i18n` is reachable. Import the helper and call it directly.
 

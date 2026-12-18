@@ -146,6 +146,16 @@ RSpec.describe ::Ml::CreateModelVersionService, feature_category: :mlops do
         )
         expect(Gitlab::Audit::Auditor).to have_received(:audit).with(audit_context)
       end
+
+      it 'moves the latest metrics of the run to the default experiment of the model' do
+        latest_metric = create(:ml_candidate_latest_metrics,
+          metric: create(:ml_candidate_metrics, candidate: candidate))
+
+        service
+        Ml::Experiment.find(experiment.id).destroy!
+
+        expect(latest_metric.reload.experiment_id).to eq(model.default_experiment.id)
+      end
     end
 
     context 'when a version exist and no value is passed for version' do
@@ -179,6 +189,25 @@ RSpec.describe ::Ml::CreateModelVersionService, feature_category: :mlops do
         expect(model.latest_version.package.version).to eq(model.latest_version.version)
         expect(service).to be_success
         expect(Gitlab::Audit::Auditor).to have_received(:audit).with(audit_context)
+      end
+    end
+
+    context 'when a model with the same name is marked for deletion' do
+      let!(:marked_version) { create(:ml_model_versions, :with_package, version: '2.0.0') }
+      let!(:model) do
+        name = marked_version.model.name
+        marked_version.model.mark_for_deletion
+
+        create(:ml_models, name: name, project: marked_version.project)
+      end
+
+      let(:params) { { user: user, version: '2.0.0' } }
+
+      it 'creates a new package and marks the package of the marked model' do
+        expect(service).to be_success
+        expect(model_version.package).to have_attributes(name: model.name, version: '2.0.0')
+        expect(model_version.package).not_to eq(marked_version.package)
+        expect(marked_version.package.reload).to be_pending_destruction
       end
     end
 

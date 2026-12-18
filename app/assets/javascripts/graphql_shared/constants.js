@@ -50,6 +50,7 @@ export const TYPENAME_USER = 'User';
 export const TYPENAME_VALUE_STREAM = 'Analytics::CycleAnalytics::ValueStream';
 export const TYPENAME_VALUE_STREAM_STAGE = 'Analytics::CycleAnalytics::Stage';
 export const TYPENAME_VULNERABILITY = 'Vulnerability';
+export const TYPENAME_WORKFORCE_UNIT = 'Workforce::Unit';
 export const TYPENAME_WORK_ITEM = 'WorkItem';
 export const TYPENAME_WORK_ITEM_RELATED_BRANCH = 'WorkItemRelatedBranch';
 export const TYPENAME_WORK_ITEMS_TYPE = 'WorkItems::Type';
@@ -64,5 +65,8 @@ export const QUERY_PARAM_START_CURSOR = 'start_cursor';
 export const QUERY_PARAM_END_CURSOR = 'end_cursor';
 
 export const GRAPHQL_GET_QUERY_PARAM_KEYS = ['variables'];
+
+// Error code from Gitlab::Graphql::Errors::RateLimitedError::ERROR_TYPE
+export const RATE_LIMITED_ERROR_TYPE = 'rate_limited';
 
 export const ENUM_USAGE_BILLING_FORBIDDEN = 'USAGE_BILLING_FORBIDDEN';

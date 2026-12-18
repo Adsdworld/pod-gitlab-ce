@@ -56,7 +56,6 @@ RSpec.describe MergeRequests::Mergeability::CheckCiStatusService, feature_catego
 
       context 'when there is a pipeline being created for the source ref' do
         before do
-          stub_feature_flags(track_ref_pipeline_creation: true)
           allow(Ci::PipelineCreation::Requests).to receive_messages(
             pipeline_creating_for_merge_request?: false,
             pipeline_creating_for_ref?: true

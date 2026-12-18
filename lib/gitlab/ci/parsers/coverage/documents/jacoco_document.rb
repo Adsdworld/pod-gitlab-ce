@@ -6,13 +6,14 @@ module Gitlab
       module Coverage
         module Documents
           class JacocoDocument < Nokogiri::XML::SAX::Document
-            PATH_TAGS = %w[group package sourcefile].freeze
-
-            def initialize(coverage_report, merge_request_file_paths)
+            def initialize(coverage_report, merge_request_file_paths, worktree_paths:)
               @coverage_report = coverage_report
-              @merge_request_file_paths = merge_request_file_paths
+              @path_resolver = JacocoPathResolver.new(merge_request_file_paths, worktree_paths: worktree_paths)
 
-              @current_path_array = []
+              @group_names = []
+              @package_name = nil
+              @matched_path = nil
+              @parsed_lines = {}
             end
 
             def error(error)
@@ -24,46 +25,48 @@ module Gitlab
 
               node_attrs = attrs.to_h
 
-              if PATH_TAGS.include?(node_name) && node_attrs["name"].present?
-                current_path_array << unixify(node_attrs["name"])
-              elsif node_name == 'line'
+              case node_name
+              when 'group'
+                group_names << unixify(node_attrs['name'].to_s)
+              when 'package'
+                @package_name = unixify(node_attrs['name'].to_s)
+              when 'sourcefile'
+                @matched_path = path_resolver.resolve(
+                  package_name: package_name,
+                  sourcefile_name: unixify(node_attrs['name'].to_s),
+                  group_names: group_names
+                )
+                @parsed_lines = {}
+              when 'line'
                 parse_line(node_attrs)
               end
             end
 
             def end_element(node_name)
-              # remove the element from the current path, as if leaving the current directory
-              return unless PATH_TAGS.include?(node_name)
-
-              current_path_array.pop
+              case node_name
+              when 'group'
+                group_names.pop
+              when 'package'
+                @package_name = nil
+              when 'sourcefile'
+                coverage_report.add_file(matched_path, parsed_lines) if matched_path && parsed_lines.present?
+                @matched_path = nil
+                @parsed_lines = {}
+              end
             end
 
             private
 
-            attr_accessor :coverage_report, :merge_request_file_paths,
-              :current_path_array
+            attr_reader :coverage_report, :path_resolver, :group_names, :package_name, :matched_path, :parsed_lines
 
             def parse_line(node_attrs)
-              matched_path = matched_full_path
               return unless matched_path
 
-              coverage_data = { node_attrs.fetch('nr').to_i => node_attrs.fetch('ci').to_i }
-              coverage_report.add_file(matched_path, coverage_data)
+              line_nr = node_attrs.fetch('nr').to_i
+              covered_instructions = node_attrs.fetch('ci').to_i
+              parsed_lines[line_nr] = parsed_lines.fetch(line_nr, 0) + covered_instructions
             rescue KeyError
               raise Jacoco::InvalidLineInformationError, "Line information had invalid attributes"
-            end
-
-            def current_path
-              File.join(current_path_array)
-            end
-
-            # Jacoco reports only provide the relative path
-            # so we need to match the files against the ones changed on the MR
-            # and provide the full path in our reports
-            def matched_full_path
-              merge_request_file_paths.find do |full_path|
-                full_path.include?(current_path)
-              end
             end
 
             def unixify(path)

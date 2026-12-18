@@ -29,6 +29,10 @@ module QA
           base.view 'app/assets/javascripts/wikis/components/delete_wiki_modal.vue' do
             element 'delete-button'
           end
+
+          base.view 'app/components/layouts/panel_sidebar_component.html.haml' do
+            element 'panel-sidebar-close'
+          end
         end
 
         def set_path(path)
@@ -45,7 +49,7 @@ module QA
         end
 
         def close_sidebar
-          find('.wiki-sidebar .toggle-close').click if has_css?('.wiki-sidebar .toggle-close', wait: 1)
+          click_element('panel-sidebar-close') if has_element?('panel-sidebar-close', wait: 1)
         end
 
         def set_message(message)

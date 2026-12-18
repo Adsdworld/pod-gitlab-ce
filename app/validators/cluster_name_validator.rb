@@ -16,9 +16,7 @@ class ClusterNameValidator < ActiveModel::EachValidator
         record.errors.add(attribute, "can not be changed because it's synchronized with provider")
       end
 
-      unless value.length >= 1 && value.length <= 63
-        record.errors.add(attribute, 'syntax is invalid')
-      end
+      record.errors.add(attribute, 'syntax is invalid') unless value.length >= 1 && value.length <= 63
 
       unless Gitlab::Regex.kubernetes_namespace_regex.match(value)
         record.errors.add(attribute, Gitlab::Regex.kubernetes_namespace_regex_message)

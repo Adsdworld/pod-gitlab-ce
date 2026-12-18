@@ -46,6 +46,7 @@ different input files.
 | Property                                 | Description | Example values | Property of |
 | ---------------------------------------- | ----------- | -------------- | ----------- |
 | `gitlab:dependency_scanning:category`    | The name of the category or dependency group that the dependency belongs to. If no category is specified, `production` is used by default. | `production`, `development`, `test` | `components` |
+| `gitlab:dependency_scanning:incomplete_graph` | Set to `true` when the dependency graph is missing dependencies that the package manager could not resolve. Omitted when the dependency graph is complete. | `true` | `metadata` |
 
 ### Namespaces
 

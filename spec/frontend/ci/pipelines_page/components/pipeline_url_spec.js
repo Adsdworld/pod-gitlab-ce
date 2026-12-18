@@ -1,18 +1,20 @@
-import { merge } from 'lodash-es';
+import { useConfigurePathHelpers } from 'helpers/configure_path_helpers';
 import { mockTracking, unmockTracking } from 'helpers/tracking_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import PipelineUrlComponent from '~/ci/pipelines_page/components/pipeline_url.vue';
 import UserAvatarLink from '~/vue_shared/components/user_avatar/user_avatar_link.vue';
 import CommitPopover from '~/vue_shared/components/commit_popover.vue';
 import { TRACKING_CATEGORIES } from '~/ci/constants';
-import {
-  mockPipeline,
-  mockPipelineBranch,
-  mockPipelineTag,
-} from '../../pipeline_details/mock_data';
 import { mockBranchPipeline } from '../mock_data';
 
-const projectPath = 'test/test';
+const mergeRequestPipeline = {
+  ...mockBranchPipeline,
+  mergeRequest: {
+    id: 'gid://gitlab/MergeRequest/1',
+    iid: '1',
+    webPath: '/test/test/-/merge_requests/1',
+  },
+};
 
 describe('Pipeline Url Component', () => {
   let wrapper;
@@ -30,13 +32,11 @@ describe('Pipeline Url Component', () => {
   const findCommitIconType = () => wrapper.findByTestId('commit-icon-type');
   const findCommitRefName = () => wrapper.findComponentByTestId('commit-ref-name');
   const findCommitPopover = () => wrapper.findComponent(CommitPopover);
+  const findUserAvatarLink = () => wrapper.findComponent(UserAvatarLink);
 
-  const defaultProps = { ...mockPipeline(projectPath) };
-
-  const createComponent = ({ props, provide } = {}) => {
+  const createComponent = (pipeline = {}) => {
     wrapper = shallowMountExtended(PipelineUrlComponent, {
-      propsData: { ...defaultProps, ...props },
-      provide: { ...provide },
+      propsData: { pipeline: { ...mockBranchPipeline, ...pipeline } },
     });
   };
 
@@ -49,118 +49,72 @@ describe('Pipeline Url Component', () => {
   it('should render a link the provided path and id', () => {
     createComponent();
 
-    expect(findPipelineUrlLink().attributes('href')).toBe('foo');
-    expect(findPipelineUrlLink().text()).toBe('#1');
+    expect(findPipelineUrlLink().attributes('href')).toBe('/root/ci-project/-/pipelines/972');
+    expect(findPipelineUrlLink().text()).toBe('#972 Ruby 3.0 master branch pipeline');
   });
 
-  it('should render the  pipeline schedule with REST data', () => {
+  it.each`
+    case                         | name
+    ${'with a pipeline name'}    | ${'Scheduled Pipeline'}
+    ${'without a pipeline name'} | ${null}
+  `('should render the pipeline schedule identifier $case', ({ name }) => {
     createComponent({
-      props: merge(mockPipeline(projectPath), {
-        pipeline: {
-          name: 'Build pipeline',
-          pipeline_schedule: { id: 1, description: 'Schedule', path: 'schedule/path' },
-        },
-      }),
+      name,
+      pipelineSchedule: {
+        id: 'gid://gitlab/Ci::PipelineSchedule/8',
+        description: 'Schedule',
+        editPath: 'schedule/path',
+      },
     });
 
-    expect(findRefName().exists()).toBe(true);
     expect(findCommitShortSha().exists()).toBe(true);
     expect(findPipelineIdentifierLink().text()).toBe('Schedule');
     expect(findPipelineIdentifierLink().attributes('href')).toBe('schedule/path');
     expect(findPipelineIdentifierMissingMessage().exists()).toBe(false);
   });
 
-  it('should render the  pipeline schedule with GraphQL data', () => {
-    createComponent({
-      props: merge(mockPipeline(projectPath), {
-        pipeline: {
-          name: 'Scheduled Pipeline',
-          pipelineSchedule: {
-            id: 'gid://gitlab/Ci::PipelineSchedule/8',
-            description: 'Schedule',
-            editPath: 'schedule/path',
-          },
-        },
-      }),
+  describe('when pipeline has no schedule', () => {
+    beforeEach(() => {
+      createComponent();
     });
 
-    expect(findRefName().exists()).toBe(true);
-    expect(findCommitShortSha().exists()).toBe(true);
-    expect(findPipelineIdentifierLink().text()).toBe('Schedule');
-    expect(findPipelineIdentifierLink().attributes('href')).toBe('schedule/path');
-    expect(findPipelineIdentifierMissingMessage().exists()).toBe(false);
+    it('should render the commit title', () => {
+      expect(findCommitShortSha().exists()).toBe(true);
+      expect(findPipelineIdentifierLink().text()).toBe('Edit .gitlab-ci.yml');
+      expect(findPipelineIdentifierLink().attributes('href')).toBe(
+        '/root/ci-project/-/commit/de80f1042526e0374ba1cfdca7c1d6595406e949',
+      );
+    });
   });
 
-  it('should render the pipeline name identifier instead of commit title', () => {
-    createComponent({
-      props: merge(mockPipeline(projectPath), {
-        pipeline: { name: 'Build pipeline', pipeline_schedule: null },
-      }),
+  describe('when pipeline has no identifier or commit', () => {
+    beforeEach(() => {
+      createComponent({ commit: null });
     });
 
-    expect(findRefName().exists()).toBe(true);
-    expect(findCommitShortSha().exists()).toBe(true);
-    expect(findPipelineIdentifierLink().text()).toBe('Commit');
-    expect(findPipelineIdentifierLink().attributes('href')).toBe('/test/test/commit/aabbccdd');
-  });
-
-  it('should render the pipeline schedule identifier when pipeline has no name but schedule', () => {
-    createComponent({
-      props: merge(mockPipeline(projectPath), {
-        pipeline: {
-          pipeline_schedule: { id: 1, description: 'Schedule', path: 'schedule/path' },
-        },
-      }),
+    it('should render a missing ref', () => {
+      expect(findCommitShortSha().exists()).toBe(true);
+      expect(findPipelineIdentifierLink().exists()).toBe(false);
+      expect(findPipelineIdentifierMissingMessage().classes('gl-text-subtle')).toBe(true);
+      expect(findPipelineIdentifierMissingMessage().text()).toBe(
+        "Can't find HEAD commit for this branch",
+      );
     });
-
-    expect(findRefName().exists()).toBe(true);
-    expect(findCommitShortSha().exists()).toBe(true);
-    expect(findPipelineIdentifierLink().text()).toBe('Schedule');
-    expect(findPipelineIdentifierLink().attributes('href')).toBe('schedule/path');
-  });
-
-  it('should render the commit title when pipeline has no identifier', () => {
-    createComponent();
-
-    expect(findRefName().exists()).toBe(true);
-    expect(findCommitShortSha().exists()).toBe(true);
-    expect(findPipelineIdentifierLink().text()).toBe('Commit');
-    expect(findPipelineIdentifierLink().attributes('href')).toBe('/test/test/commit/aabbccdd');
-  });
-
-  it('should render a missing ref when pipeline has no identifier or commit', () => {
-    createComponent({
-      props: merge(mockPipeline(projectPath), {
-        pipeline: { commit: null },
-      }),
-    });
-
-    expect(findRefName().exists()).toBe(true);
-    expect(findCommitShortSha().exists()).toBe(true);
-    expect(findPipelineIdentifierLink().exists()).toBe(false);
-    expect(findPipelineIdentifierMissingMessage().classes('gl-text-subtle')).toBe(true);
-    expect(findPipelineIdentifierMissingMessage().text()).toBe(
-      "Can't find HEAD commit for this branch",
-    );
   });
 
   describe('when the commit is not readable', () => {
-    const commitPath = `/${projectPath}/-/commit/aabbccddeeff00112233445566778899aabbccdd`;
+    const commitPath = '/test/test/-/commit/aabbccddeeff00112233445566778899aabbccdd';
     const commitTitle = 'Fix the build';
     const commitAuthorName = 'Jane Author';
     const commitAuthorGravatar = 'https://www.gravatar.com/avatar/jane';
 
     beforeEach(() => {
       createComponent({
-        props: merge(mockPipeline(projectPath), {
-          pipeline: {
-            commit: null,
-            commitPath,
-            commitTitle,
-            commitAuthorName,
-            commitAuthorGravatar,
-          },
-        }),
+        commit: null,
+        commitPath,
+        commitTitle,
+        commitAuthorName,
+        commitAuthorGravatar,
       });
     });
 
@@ -172,7 +126,7 @@ describe('Pipeline Url Component', () => {
     });
 
     it('renders the author gravatar without a link', () => {
-      expect(wrapper.findComponent(UserAvatarLink).props()).toMatchObject({
+      expect(findUserAvatarLink().props()).toMatchObject({
         imgSrc: commitAuthorGravatar,
         imgAlt: commitAuthorName,
         tooltipText: commitAuthorName,
@@ -182,67 +136,76 @@ describe('Pipeline Url Component', () => {
   });
 
   describe('commit user avatar', () => {
-    it('renders when commit author exists', () => {
-      const pipelineBranch = mockPipelineBranch();
-      const { avatar_url: imgSrc, name, path } = pipelineBranch.pipeline.commit.author;
-      createComponent({ props: pipelineBranch });
+    describe('when commit author exists', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      const component = wrapper.findComponent(UserAvatarLink);
-      expect(component.exists()).toBe(true);
-      expect(component.props()).toMatchObject({
-        imgSize: 16,
-        imgSrc,
-        imgAlt: name,
-        linkHref: path,
-        tooltipText: name,
+      it('renders the commit author avatar', () => {
+        const { avatarUrl, name, webPath } = mockBranchPipeline.commit.author;
+
+        expect(findUserAvatarLink().props()).toMatchObject({
+          imgSize: 16,
+          imgSrc: avatarUrl,
+          imgAlt: name,
+          linkHref: webPath,
+          tooltipText: name,
+        });
       });
     });
 
-    it('does not render when commit author does not exist', () => {
-      createComponent();
+    describe('when the commit author has no avatar', () => {
+      beforeEach(() => {
+        createComponent({
+          commit: {
+            ...mockBranchPipeline.commit,
+            author: { ...mockBranchPipeline.commit.author, avatarUrl: null },
+          },
+        });
+      });
 
-      expect(wrapper.findComponent(UserAvatarLink).exists()).toBe(false);
+      it('does not render the commit author avatar', () => {
+        expect(findUserAvatarLink().exists()).toBe(false);
+      });
     });
 
     describe('when the author is not a GitLab user', () => {
-      const gravatar = 'https://www.gravatar.com/avatar/external';
+      beforeEach(() => {
+        createComponent({
+          commit: { ...mockBranchPipeline.commit, author: null },
+          commitAuthorName: 'External Author',
+          commitAuthorGravatar: 'https://www.gravatar.com/avatar/external',
+        });
+      });
 
-      it.each`
-        authorEmail               | linkHref
-        ${'external@example.com'} | ${'mailto:external@example.com'}
-        ${null}                   | ${''}
-      `(
-        'links to "$linkHref" when the author email is $authorEmail',
-        ({ authorEmail, linkHref }) => {
-          createComponent({
-            props: merge(mockPipeline(projectPath), {
-              pipeline: {
-                commit: {
-                  author: null,
-                  author_name: 'External Author',
-                  author_email: authorEmail,
-                  author_gravatar_url: gravatar,
-                },
-              },
-            }),
-          });
+      it('renders the commit author fields', () => {
+        expect(findUserAvatarLink().props()).toMatchObject({
+          imgSrc: 'https://www.gravatar.com/avatar/external',
+          imgAlt: 'External Author',
+          tooltipText: 'External Author',
+          linkHref: '',
+        });
+      });
+    });
 
-          expect(wrapper.findComponent(UserAvatarLink).props()).toMatchObject({
-            imgSrc: gravatar,
-            imgAlt: 'External Author',
-            tooltipText: 'External Author',
-            linkHref,
-          });
-        },
-      );
+    describe('when there is no commit author', () => {
+      beforeEach(() => {
+        createComponent({ commit: { ...mockBranchPipeline.commit, author: null } });
+      });
+
+      it('does not render the commit author avatar', () => {
+        expect(findUserAvatarLink().exists()).toBe(false);
+      });
     });
   });
 
   describe('commit popover', () => {
-    beforeEach(() => createComponent({ props: { pipeline: mockBranchPipeline } }));
+    beforeEach(() => createComponent());
 
-    it('renders CommitPopover when pipeline has a commit', () => {
-      expect(findCommitPopover().exists()).toBe(true);
+    describe('when pipeline has a commit', () => {
+      it('renders CommitPopover', () => {
+        expect(findCommitPopover().exists()).toBe(true);
+      });
     });
 
     it('passes pipeline.commit to CommitPopover', () => {
@@ -264,13 +227,21 @@ describe('Pipeline Url Component', () => {
 
   it.each`
     pipeline                | expectedTitle
-    ${mockPipelineTag()}    | ${'Tag'}
-    ${mockPipelineBranch()} | ${'Branch'}
-    ${mockPipeline()}       | ${'Merge Request'}
+    ${{ type: 'tag' }}      | ${'Tag'}
+    ${{}}                   | ${'Branch'}
+    ${mergeRequestPipeline} | ${'Merge Request'}
   `('should render tooltip $expectedTitle for commit icon type', ({ pipeline, expectedTitle }) => {
-    createComponent({ props: pipeline });
+    createComponent(pipeline);
 
     expect(findCommitIconType().attributes('title')).toBe(expectedTitle);
+  });
+
+  it('should render the merge request ref for a merge request pipeline', () => {
+    createComponent(mergeRequestPipeline);
+
+    expect(findRefName().text()).toBe('1');
+    expect(findRefName().attributes('href')).toBe('/test/test/-/merge_requests/1');
+    expect(findCommitRefName().exists()).toBe(false);
   });
 
   describe('tracking', () => {
@@ -293,7 +264,7 @@ describe('Pipeline Url Component', () => {
     });
 
     it('tracks merge request ref click', () => {
-      createComponent();
+      createComponent(mergeRequestPipeline);
 
       findRefName().vm.$emit('click');
 
@@ -303,7 +274,7 @@ describe('Pipeline Url Component', () => {
     });
 
     it('tracks commit ref name click', () => {
-      createComponent({ props: mockPipelineBranch() });
+      createComponent();
 
       findCommitRefName().vm.$emit('click');
 
@@ -313,9 +284,7 @@ describe('Pipeline Url Component', () => {
     });
 
     it('tracks commit title click', () => {
-      createComponent({
-        props: merge(mockPipelineBranch(), { pipeline: { name: null } }),
-      });
+      createComponent({ name: null });
 
       findPipelineIdentifierLink().vm.$emit('click');
 
@@ -325,9 +294,7 @@ describe('Pipeline Url Component', () => {
     });
 
     it('tracks commit short sha click', () => {
-      createComponent({
-        props: mockPipelineBranch(),
-      });
+      createComponent();
 
       findCommitShortSha().vm.$emit('click');
 
@@ -338,36 +305,51 @@ describe('Pipeline Url Component', () => {
   });
 
   describe('commit links', () => {
-    it('formats ref URL correctly', () => {
-      createComponent({
-        props: {
-          pipeline: { ...mockBranchPipeline, merge_request: null },
-        },
+    it.each(['/root/ci-project/-/pipelines', '/root/ci-project/-/commit/de80f104/pipelines'])(
+      'links to branch commits from %s',
+      (pagePath) => {
+        createComponent();
+
+        const href = findCommitRefName().attributes('href');
+        const url = new URL(href, `https://gitlab.example.com${pagePath}`);
+
+        expect(url.pathname).toBe('/root/ci-project/-/commits/main');
+        expect(findCommitRefName().text()).toBe('main');
+      },
+    );
+
+    describe('when the pipeline has no project', () => {
+      beforeEach(() => {
+        createComponent({ project: null });
       });
 
-      expect(findCommitRefName().attributes('href')).toBe('commits/main');
+      it('keeps the relative fallback', () => {
+        expect(findCommitRefName().attributes('href')).toBe('commits/main');
+      });
     });
 
-    it('renders commit SHA link with webPath from GraphQL data', () => {
-      createComponent({
-        props: {
-          pipeline: { ...mockBranchPipeline, merge_request: null },
-        },
+    describe('when GitLab is installed in a subdirectory', () => {
+      useConfigurePathHelpers('/gitlab');
+
+      beforeEach(() => {
+        createComponent({
+          ref: 'release/v1#preview',
+          type: 'tag',
+          project: { fullPath: 'group/team/fork' },
+        });
       });
+
+      it('uses the pipeline project and encodes the tag name', () => {
+        expect(findCommitRefName().attributes('href')).toBe(
+          '/gitlab/group/team/fork/-/commits/release/v1%23preview',
+        );
+      });
+    });
+
+    it('renders commit SHA link with webPath', () => {
+      createComponent();
 
       expect(findCommitShortSha().attributes('href')).toBe(
-        '/root/ci-project/-/commit/de80f1042526e0374ba1cfdca7c1d6595406e949',
-      );
-    });
-
-    it('renders commit title link with webPath from GraphQL data', () => {
-      createComponent({
-        props: {
-          pipeline: { ...mockBranchPipeline, merge_request: null, name: null },
-        },
-      });
-
-      expect(findPipelineIdentifierLink().attributes('href')).toBe(
         '/root/ci-project/-/commit/de80f1042526e0374ba1cfdca7c1d6595406e949',
       );
     });

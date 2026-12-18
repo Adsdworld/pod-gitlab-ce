@@ -98,7 +98,57 @@ RSpec.describe Subscriptions::WorkItems::NamespaceWorkItemChanges, feature_categ
     end
   end
 
-  def namespace_work_item_changes_subscription(namespace, current_user)
+  context 'when authenticated with a granular personal access token' do
+    let(:access_token) do
+      create(:granular_pat, user: member, boundary: ::Authz::Boundary.for(namespace_boundary),
+        permissions: [::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name])
+    end
+
+    let(:subscribe) { namespace_work_item_changes_subscription(namespace, current_user, access_token) }
+
+    context 'when subscribing to a group' do
+      let(:namespace_boundary) { group }
+
+      context 'with the read permission of work items' do
+        let(:permission) { :read_work_item }
+
+        it 'receives the changed work item id' do
+          expect(received['workItemId']).to eq(work_item.to_gid.to_s)
+        end
+      end
+
+      context 'with only the read permission of the group' do
+        let(:permission) { :read_group }
+
+        it 'does not receive any data' do
+          expect(response).to be_nil
+        end
+      end
+    end
+
+    context 'when subscribing to a project namespace' do
+      let(:namespace) { project.project_namespace }
+      let(:namespace_boundary) { project }
+
+      context 'with the read permission of work items' do
+        let(:permission) { :read_work_item }
+
+        it 'receives the changed work item id' do
+          expect(received['workItemId']).to eq(work_item.to_gid.to_s)
+        end
+      end
+
+      context 'with only the read permission of the project' do
+        let(:permission) { :read_project }
+
+        it 'does not receive any data' do
+          expect(response).to be_nil
+        end
+      end
+    end
+  end
+
+  def namespace_work_item_changes_subscription(namespace, current_user, access_token = nil)
     mock_channel = Graphql::Subscriptions::ActionCable::MockActionCable.get_mock_channel
 
     query = <<~SUBSCRIPTION
@@ -110,7 +160,10 @@ RSpec.describe Subscriptions::WorkItems::NamespaceWorkItemChanges, feature_categ
       }
     SUBSCRIPTION
 
-    GitlabSchema.execute(query, context: { current_user: current_user, channel: mock_channel })
+    context = { current_user: current_user, channel: mock_channel }
+    context[:access_token] = access_token if access_token
+
+    GitlabSchema.execute(query, context: context)
 
     mock_channel
   end

@@ -141,7 +141,7 @@ RSpec.describe Users::DestroyService, feature_category: :user_management do
 
     describe "calls the before/after callbacks" do
       it 'of project_members' do
-        expect_any_instance_of(ProjectMember).to receive(:_run_destroy_callbacks).once
+        expect_any_instance_of(ProjectMember).to receive(:_run_destroy_callbacks).once.and_call_original
 
         service.execute(user)
       end
@@ -150,7 +150,7 @@ RSpec.describe Users::DestroyService, feature_category: :user_management do
         group_member = create(:group_member)
         group_member.group.group_members.create!(user: user, access_level: 40)
 
-        expect_any_instance_of(GroupMember).to receive(:_run_destroy_callbacks).once
+        expect_any_instance_of(GroupMember).to receive(:_run_destroy_callbacks).once.and_call_original
 
         service.execute(user)
       end
@@ -189,6 +189,36 @@ RSpec.describe Users::DestroyService, feature_category: :user_management do
       end
     end
 
+    describe 'destroying memberships' do
+      before do
+        stub_const("#{described_class}::MEMBERSHIPS_BATCH_SIZE", 2)
+
+        create_list(:group, 4).each { |group| group.add_developer(user) }
+      end
+
+      it 'destroys memberships across batches' do
+        expect { service.execute(user) }.to change { user.members.count }.to(0)
+      end
+
+      it 'fetches memberships without ordering by id' do
+        recorder = ActiveRecord::QueryRecorder.new { service.execute(user) }
+
+        membership_select = /FROM "members" WHERE "members"\."user_id" = \d+ (ORDER BY .+ )?LIMIT 2\b/
+        membership_selects = recorder.log.grep(membership_select)
+
+        expect(membership_selects.size).to be > 1
+        expect(membership_selects).to all(exclude('ORDER BY'))
+      end
+
+      it 'raises instead of fetching a membership that cannot be destroyed again' do
+        allow_next_found_instance_of(GroupMember) do |member|
+          allow(member).to receive(:destroy).and_return(false)
+        end
+
+        expect { service.execute(user) }.to raise_error(ActiveRecord::RecordNotDestroyed)
+      end
+    end
+
     describe 'removing project authorizations' do
       let(:group) { create(:group) }
       let!(:group_project) { create(:project, group: group) }
@@ -202,22 +232,10 @@ RSpec.describe Users::DestroyService, feature_category: :user_management do
           .to change { user.custom_attributes.by_key(UserCustomAttribute::DELETION_STARTED_AT).exists? }.to(true)
       end
 
-      it 'removes the authorizations through the refreshes of the destroyed memberships' do
+      it 'removes the authorizations through the refreshes of the destroyed memberships, without notifying' do
         expect { service.execute(user) }
           .to change { user.project_authorizations.where(project: group_project).exists? }.from(true).to(false)
-          .and publish_event(ProjectAuthorizations::AuthorizationsRemovedEvent)
-            .with(project_id: group_project.id, user_ids: [user.id])
-      end
-
-      context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-        before do
-          stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-        end
-
-        it 'removes the authorizations through the refreshes of the destroyed memberships' do
-          expect { service.execute(user) }
-            .to change { user.project_authorizations.where(project: group_project).exists? }.from(true).to(false)
-        end
+          .and not_publish_event(ProjectAuthorizations::AuthorizationsRemovedEvent)
       end
     end
 
@@ -324,7 +342,7 @@ RSpec.describe Users::DestroyService, feature_category: :user_management do
       let(:organization) { create(:organization) }
 
       before do
-        organization.add_owner(user)
+        ::Organizations::OrganizationUser.create_owner(organization, user)
       end
 
       it 'returns the user with attached errors' do

@@ -2,6 +2,7 @@
 import { GlButton, GlForm, GlFormGroup, GlFormInput, GlAlert } from '@gitlab/ui';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import { logError } from '~/lib/logger';
+import { isAbsolute, isValidURL } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
 import createCustomEmojiMutation from '../queries/create_custom_emoji.mutation.graphql';
 
@@ -37,8 +38,16 @@ export default {
 
       return true;
     },
+    urlFeedback() {
+      const url = this.updateCustomEmoji.url.trim();
+
+      if (url && !isAbsolute(url)) return __('The URL should start with http:// or https://');
+      if (!isValidURL(url)) return __('Please enter a URL for the custom emoji.');
+
+      return '';
+    },
     isUrlValid() {
-      if (this.showValidation) return Boolean(this.updateCustomEmoji.url);
+      if (this.showValidation) return !this.urlFeedback;
 
       return true;
     },
@@ -121,7 +130,7 @@ export default {
     <gl-form-group
       :label="__('URL')"
       :state="isUrlValid"
-      :invalid-feedback="__('Please enter a URL for the custom emoji.')"
+      :invalid-feedback="urlFeedback"
       data-testid="custom-emoji-url-form-group"
     >
       <gl-form-input

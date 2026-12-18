@@ -107,12 +107,10 @@ To view Service Desk tickets:
 - Custom fields for tickets [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/630485) in GitLab 19.6.
 - Status for tickets [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/580398) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named
   `work_item_ticket_migration`. Enabled by default.
+- Custom fields and status for tickets [generally available](https://gitlab.com/groups/gitlab-org/-/work_items/10772) in GitLab 19.7.
+  Feature flag `work_item_ticket_migration` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 Tickets are a work item type, so they support these work item features:
 
@@ -182,9 +180,23 @@ attachments are sent as part of the email. In other cases, the email contains li
 
 ## Convert a regular issue to a Service Desk ticket
 
+{{< history >}}
+
+- Identity verification requirement [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278760) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `service_desk_external_participants_identity_verification`. Disabled by default.
+- Identity verification requirement [enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278760) in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the identity verification requirement is controlled by a feature flag.
+> For more information, see the history.
+
 Prerequisites:
 
 - Service Desk must be [set up for the project](configure.md).
+- On GitLab.com, you must have a [verified identity](../../../security/identity_verification.md) if both apply:
+  - Your account was created on or after December 10, 2026.
+  - The top-level group or personal namespace is on the Free tier (including a free trial) or in the GitLab for Open Source Program.
 
 Use the quick action `/convert_to_ticket external-ticket-author@example.com` to convert any regular issue
 into a Service Desk ticket. This assigns the provided email address as the external author of the ticket

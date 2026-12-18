@@ -14,12 +14,12 @@ module SessionsHelper
   end
 
   def session_expire_modal_data
-    return unless Gitlab::Sessions::Expiry.reported?
+    return unless Gitlab::Sessions::Expiry.reported?(current_user)
 
     last_write_at = Gitlab::Sessions::CacheStore.last_write_at_after_commit(
       session, request.session_options[:redis_expiry]
     )
-    expires_at = Gitlab::Sessions::Expiry.expires_at(session, last_write_at: last_write_at)
+    expires_at = Gitlab::Sessions::Expiry.expires_at(session, last_write_at: last_write_at, user: current_user)
 
     return unless expires_at
 

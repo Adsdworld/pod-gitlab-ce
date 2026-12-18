@@ -6,9 +6,13 @@ module Keeps
   class CleanupUnusedIndexes < ::Gitlab::Housekeeper::Keep
     # Maps a `gitlab_schema` to the Mimir `type` label of its Patroni cluster.
     # The `patroni-<db>` naming is operator-defined in gitlab-com/runbooks;
-    # unknown schemas fall back to the main `patroni` cluster.
+    # schemas on any other database fall back to the main `patroni` cluster.
     class InstanceClusterMapper
       DEFAULT_TYPE = 'patroni'
+
+      # Databases with their own Patroni cluster on GitLab.com. A connection such
+      # as `pm` can exist before its cluster does, while it still falls back to main.
+      DATABASES_WITH_OWN_CLUSTER = %w[ci sec].freeze
 
       def for_schema(gitlab_schema)
         return DEFAULT_TYPE if gitlab_schema.nil?
@@ -26,7 +30,7 @@ module Keeps
         end
         db_name = db_info&.name&.to_s
 
-        return DEFAULT_TYPE if db_name.nil? || db_name == Gitlab::Database::MAIN_DATABASE_NAME
+        return DEFAULT_TYPE unless DATABASES_WITH_OWN_CLUSTER.include?(db_name)
 
         "patroni-#{db_name}"
       end

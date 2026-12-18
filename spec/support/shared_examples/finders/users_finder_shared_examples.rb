@@ -266,20 +266,18 @@ RSpec.shared_examples 'executes users finder as admin' do |user_is_admin: true|
     expect(users).to match_array(expected)
   end
 
-  if user_is_admin
-    it 'filters by custom attributes' do
-      create :user_custom_attribute, user: normal_user, key: 'foo', value: 'foo'
-      create :user_custom_attribute, user: normal_user, key: 'bar', value: 'bar'
-      create :user_custom_attribute, user: blocked_user, key: 'foo', value: 'foo'
-      create :user_custom_attribute, user: internal_user, key: 'foo', value: 'foo'
+  it 'filters by custom attributes', if: user_is_admin do
+    create :user_custom_attribute, user: normal_user, key: 'foo', value: 'foo'
+    create :user_custom_attribute, user: normal_user, key: 'bar', value: 'bar'
+    create :user_custom_attribute, user: blocked_user, key: 'foo', value: 'foo'
+    create :user_custom_attribute, user: internal_user, key: 'foo', value: 'foo'
 
-      users = described_class.new(
-        user,
-        custom_attributes: { foo: 'foo', bar: 'bar' }
-      ).execute
+    users = described_class.new(
+      user,
+      custom_attributes: { foo: 'foo', bar: 'bar' }
+    ).execute
 
-      expect(users).to contain_exactly(normal_user)
-    end
+    expect(users).to contain_exactly(normal_user)
   end
 
   it 'filters by private emails search' do

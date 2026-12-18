@@ -58,9 +58,7 @@ module MarkupHelper
     end
 
     # Add any custom CSS classes to the GFM-generated reference links
-    if html_options[:class]
-      fragment.css('a.gfm').add_class(html_options[:class])
-    end
+    fragment.css('a.gfm').add_class(html_options[:class]) if html_options[:class]
 
     fragment.to_html.html_safe
   end
@@ -220,7 +218,6 @@ module MarkupHelper
   end
 
   def markdown_toolbar_button(options = {})
-    data = options[:data].merge({ container: 'body' })
     css_classes = %w[js-md has-tooltip] << options[:css_class].to_s
 
     render Pajamas::ButtonComponent.new(
@@ -229,7 +226,7 @@ module MarkupHelper
       icon: options[:icon],
       button_options: {
         class: css_classes.join(' '),
-        data: data,
+        data: options[:data],
         title: options[:title],
         aria: {
           label: options[:title]

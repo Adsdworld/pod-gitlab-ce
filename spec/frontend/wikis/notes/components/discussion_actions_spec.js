@@ -1,12 +1,16 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
+import { createAlert } from '~/alert';
 import DiscussionActions from '~/wikis/wiki_notes/components/discussion_actions.vue';
 import ResolveDiscussionButton from '~/notes/components/resolve_discussion_button.vue';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import discussionToggleResolveMutation from '~/wikis/wiki_notes/graphql/discussion_toggle_resolve.mutation.graphql';
 
 Vue.use(VueApollo);
+
+jest.mock('~/alert');
 
 describe('DiscussionActions', () => {
   let wrapper;
@@ -14,7 +18,9 @@ describe('DiscussionActions', () => {
 
   const createWrapper = (propsData = {}) => {
     mockApollo = createMockApollo();
-    mockApollo.defaultClient.mutate = jest.fn();
+    mockApollo.defaultClient.mutate = jest
+      .fn()
+      .mockResolvedValue({ data: { discussionToggleResolve: { errors: [] } } });
 
     wrapper = shallowMountExtended(DiscussionActions, {
       apolloProvider: mockApollo,
@@ -53,8 +59,8 @@ describe('DiscussionActions', () => {
     });
 
     it('sends a discussionToggleResolveMutation when it is clicked', async () => {
-      await findResolveDiscussionButton().vm.$emit('on-click');
-      await nextTick();
+      findResolveDiscussionButton().vm.$emit('on-click');
+      await waitForPromises();
 
       expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
         mutation: discussionToggleResolveMutation,
@@ -63,6 +69,37 @@ describe('DiscussionActions', () => {
           resolve: true,
         },
       });
+      expect(createAlert).not.toHaveBeenCalled();
+    });
+
+    it('shows an alert and resets loading when the mutation is rejected', async () => {
+      mockApollo.defaultClient.mutate.mockRejectedValue(new Error('Network error'));
+
+      findResolveDiscussionButton().vm.$emit('on-click');
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Something went wrong while resolving this discussion. Please try again.',
+        error: expect.any(Error),
+        captureError: true,
+      });
+      expect(findResolveDiscussionButton().props('isResolving')).toBe(false);
+    });
+
+    it('shows an alert and resets loading when the mutation payload contains errors', async () => {
+      mockApollo.defaultClient.mutate.mockResolvedValue({
+        data: { discussionToggleResolve: { errors: ['Could not resolve discussion'] } },
+      });
+
+      findResolveDiscussionButton().vm.$emit('on-click');
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Something went wrong while resolving this discussion. Please try again.',
+        error: expect.any(Error),
+        captureError: true,
+      });
+      expect(findResolveDiscussionButton().props('isResolving')).toBe(false);
     });
   });
 
@@ -77,8 +114,8 @@ describe('DiscussionActions', () => {
     });
 
     it('sends a discussionToggleResolveMutation when it is clicked', async () => {
-      await findResolveDiscussionButton().vm.$emit('on-click');
-      await nextTick();
+      findResolveDiscussionButton().vm.$emit('on-click');
+      await waitForPromises();
 
       expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
         mutation: discussionToggleResolveMutation,
@@ -87,6 +124,21 @@ describe('DiscussionActions', () => {
           resolve: false,
         },
       });
+      expect(createAlert).not.toHaveBeenCalled();
+    });
+
+    it('shows a reopen alert and resets loading when the mutation is rejected', async () => {
+      mockApollo.defaultClient.mutate.mockRejectedValue(new Error('Network error'));
+
+      findResolveDiscussionButton().vm.$emit('on-click');
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Something went wrong while reopening this discussion. Please try again.',
+        error: expect.any(Error),
+        captureError: true,
+      });
+      expect(findResolveDiscussionButton().props('isResolving')).toBe(false);
     });
   });
 

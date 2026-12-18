@@ -15,15 +15,15 @@ RSpec.describe Resolvers::Users::RecentlyViewedMergeRequestsResolver, feature_ca
     let_it_be(:project) { create(:project) }
     let_it_be(:membership) { create(:project_member, project: project, user: user) }
     let_it_be(:recently_viewed_merge_request1) do
-      create(:merge_request, source_project: project, source_branch: 'branch-1', author: user)
+      create(:merge_request, :skip_diff_creation, source_project: project, source_branch: 'branch-1', author: user)
     end
 
     let_it_be(:recently_viewed_merge_request2) do
-      create(:merge_request, source_project: project, source_branch: 'branch-2', author: user)
+      create(:merge_request, :skip_diff_creation, source_project: project, source_branch: 'branch-2', author: user)
     end
 
     let_it_be(:unviewed_merge_request) do
-      create(:merge_request, source_project: project, source_branch: 'branch-3', author: user)
+      create(:merge_request, :skip_diff_creation, source_project: project, source_branch: 'branch-3', author: user)
     end
 
     let_it_be(:finder) { ::Gitlab::Search::RecentMergeRequests.new(user: user) }

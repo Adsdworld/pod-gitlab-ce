@@ -27,6 +27,54 @@ RSpec.describe Import::Offline::Export, feature_category: :importers do
   end
 
   describe 'scopes' do
+    describe '.including_user_and_organization' do
+      it 'preloads users and organizations for the selected exports', :aggregate_failures do
+        first_export = create(:offline_export)
+        second_export = create(:offline_export)
+        exports = described_class.where(id: [first_export.id, second_export.id])
+          .including_user_and_organization.to_a
+
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          exports.each do |export|
+            export.user
+            export.organization
+          end
+        end
+
+        expect(exports).to contain_exactly(first_export, second_export)
+        expect(recorder.log).to be_empty
+      end
+    end
+
+    describe '.order_by_updated_at_and_id' do
+      let_it_be(:newer_export) { create(:offline_export, :started, updated_at: 25.hours.ago) }
+      let_it_be(:older_export) { create(:offline_export, :started, updated_at: 2.days.ago) }
+      let_it_be(:same_time_export) { create(:offline_export, :created, updated_at: older_export.updated_at) }
+
+      it 'orders exports by updated_at ascending and uses id to break ties' do
+        expect(described_class.order_by_updated_at_and_id(:asc)).to eq([older_export, same_time_export, newer_export])
+      end
+
+      it 'orders exports by updated_at descending and uses id ascending to break ties' do
+        expect(described_class.order_by_updated_at_and_id(:desc)).to eq([newer_export, older_export, same_time_export])
+      end
+    end
+
+    describe '.stale_candidates', :freeze_time do
+      it 'uses the model staleness threshold when no cutoff is provided' do
+        stale_export = create(:offline_export, :started, updated_at: 25.hours.ago)
+        create(:offline_export, :started, updated_at: 23.hours.ago)
+        create(:offline_export, :finished, updated_at: 2.days.ago)
+        create(:offline_export, :failed, updated_at: 2.days.ago)
+        create(:offline_export, :canceled, updated_at: 2.days.ago)
+        create(:offline_export, :created, updated_at: 24.hours.ago)
+        create(:offline_export, :started, updated_at: 24.hours.ago)
+
+        expect(described_class.stale_candidates).to contain_exactly(stale_export)
+        expect(described_class.stale_candidates(26.hours.ago)).to be_empty
+      end
+    end
+
     describe '.order_by_created_at' do
       let_it_be(:export_1) { create(:offline_export, created_at: 3.days.ago) }
       let_it_be(:export_2) { create(:offline_export, created_at: 2.days.ago) }
@@ -45,7 +93,7 @@ RSpec.describe Import::Offline::Export, feature_category: :importers do
   describe '.all_human_statuses' do
     it 'returns all human readable entity statuses' do
       expect(described_class.all_human_statuses)
-        .to contain_exactly('created', 'started', 'finished', 'failed')
+        .to contain_exactly('created', 'started', 'finished', 'failed', 'canceled')
     end
   end
 
@@ -93,6 +141,37 @@ RSpec.describe Import::Offline::Export, feature_category: :importers do
           export_without_config.fail_op
         end
       end
+    end
+  end
+
+  describe '#cancel' do
+    where(:status, :can_cancel) do
+      :created  | true
+      :started  | true
+      :finished | false
+      :failed   | false
+      :canceled | false
+    end
+
+    with_them do
+      let(:export) { create(:offline_export, status) }
+
+      it 'only cancels exports that are in progress', :aggregate_failures do
+        expect(export.can_cancel?).to eq(can_cancel)
+        expect(export.cancel).to eq(can_cancel)
+        expect(export.reload.status_name).to eq(can_cancel ? :canceled : status)
+      end
+    end
+
+    it 'schedules configuration cleanup without sending a completion or failure email' do
+      export = create(:offline_export, :started, :with_configuration)
+      expect(Import::Offline::ConfigurationPurgeWorker)
+        .to receive(:perform_in).with(described_class::PURGE_CONFIGURATION_DELAY, export.configuration.id).once
+      expect(Notify).not_to receive(:offline_export_complete)
+      expect(Notify).not_to receive(:offline_export_failed)
+
+      export.cancel!
+      export.cancel
     end
   end
 
@@ -178,6 +257,7 @@ RSpec.describe Import::Offline::Export, feature_category: :importers do
       :started  | false
       :finished | true
       :failed   | true
+      :canceled | true
     end
 
     with_them do
@@ -185,6 +265,40 @@ RSpec.describe Import::Offline::Export, feature_category: :importers do
 
       it 'returns the expected result' do
         expect(export.completed?).to eq(expected_result)
+      end
+    end
+  end
+
+  describe '#stale?', :freeze_time do
+    let_it_be(:group) { create(:group) }
+    let(:export) do
+      create(:offline_export, status, created_at: 3.days.ago, updated_at: export_age.hours.ago)
+    end
+
+    where(:status, :export_age, :relation_age, :expected) do
+      :created  | 25 | nil | true
+      :started  | 25 | nil | true
+      :created  | 1  | nil | false
+      :started  | 24 | nil | false
+      :finished | 25 | nil | false
+      :failed   | 25 | nil | false
+      :canceled | 25 | nil | false
+      :started  | 25 | 1   | false
+      :started  | 25 | 24  | false
+      :started  | 25 | 25  | true
+    end
+
+    with_them do
+      before do
+        if relation_age
+          create(:bulk_import_export, group: group, offline_export: export,
+            created_at: 3.days.ago, updated_at: relation_age.hours.ago)
+        end
+      end
+
+      it 'checks activity on the offline export and its relation exports', :aggregate_failures do
+        expect(export.stale?(24.hours.ago)).to eq(expected)
+        expect(export.stale?).to eq(expected)
       end
     end
   end

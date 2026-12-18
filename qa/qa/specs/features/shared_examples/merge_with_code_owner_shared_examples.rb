@@ -32,13 +32,13 @@ module QA
 
       protected_branch.set_require_code_owner_approval
 
-      # Push a change to the file with a CODEOWNERS rule
-      Resource::Repository::Push.fabricate! do |push|
-        push.repository_http_uri = project.repository_http_location.uri
-        push.branch_name = branch_name
-        push.file_name = 'README.md'
-        push.file_content = 'Updated'
-      end
+      create(:commit,
+        project: project,
+        branch: branch_name,
+        start_branch: project.default_branch,
+        commit_message: 'Update README.md', actions: [
+          { action: 'update', file_path: 'README.md', content: 'Updated' }
+        ])
 
       merge_request = Resource::MergeRequest.fabricate! do |merge_request|
         merge_request.project = project
@@ -52,6 +52,8 @@ module QA
 
         Page::MergeRequest::Show.perform do |merge_request|
           expect(merge_request.approvals_required_from).to include('Code Owners')
+
+          merge_request.wait_for_merge_checks_to_finish
           expect(merge_request).not_to be_mergeable
 
           merge_request.click_approve

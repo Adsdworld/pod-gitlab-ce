@@ -19,7 +19,9 @@ module Packages
 
       validates :filename, :size, :md5sum, :section, :priority, :sha1sum, :sha256sum, :package_file, presence: true
       validates :filename, format: { with: FILENAME_REGEX }
-      validate :valid_package_file_digests, if: -> { md5sum.present? && sha1sum.present? && sha256sum.present? && package_file.present? }
+      validate :valid_package_file_digests, if: -> {
+        md5sum.present? && sha1sum.present? && sha256sum.present? && package_file.present?
+      }
 
       def component
         return 'main' if section.blank?
@@ -33,7 +35,7 @@ module Packages
       def valid_package_file_digests
         DIGESTS.each do |digest|
           package_file_digest = package_file["file_#{digest}"]
-          sum = public_send("#{digest}sum") # rubocop:disable GitlabSecurity/PublicSend
+          sum = public_send("#{digest}sum") # rubocop:disable GitlabSecurity/PublicSend -- The method name comes from the fixed DIGESTS list, not user input
           next if package_file_digest == sum
           next if digest == :md5 && package_file_digest.blank? # NB: MD5Sum was removed for FIPS compliance
 

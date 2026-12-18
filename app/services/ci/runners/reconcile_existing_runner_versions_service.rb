@@ -23,7 +23,7 @@ module Ci
         @runner_upgrade_check ||= Gitlab::Ci::RunnerUpgradeCheck.new(::Gitlab::VERSION)
       end
 
-      # rubocop: disable CodeReuse/ActiveRecord
+      # rubocop: disable CodeReuse/ActiveRecord -- version queries used only by this service
       def insert_runner_versions
         versions_from_runners = Set[]
         new_record_count = 0
@@ -63,9 +63,7 @@ module Ci
             .select { |runner_version| versions_from_runners.include?(runner_version['version']) }
             .filter_map { |runner_version| runner_version_with_updated_status(runner_version) }
 
-          if updated.any?
-            total_updated += Ci::RunnerVersion.upsert_all(updated, unique_by: :version).count
-          end
+          total_updated += Ci::RunnerVersion.upsert_all(updated, unique_by: :version).count if updated.any?
         end
 
         total_updated
@@ -74,12 +72,12 @@ module Ci
       def runner_version_with_updated_status(runner_version)
         _, new_status = upgrade_check.check_runner_upgrade_suggestion(runner_version.version)
 
-        if new_status != :error && new_status != runner_version.status.to_sym
-          {
-            version: runner_version.version,
-            status: Ci::RunnerVersion.statuses[new_status]
-          }
-        end
+        return if new_status == :error || new_status == runner_version.status.to_sym
+
+        {
+          version: runner_version.version,
+          status: Ci::RunnerVersion.statuses[new_status]
+        }
       end
     end
   end

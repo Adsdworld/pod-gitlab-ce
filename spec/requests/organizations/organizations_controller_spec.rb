@@ -304,12 +304,67 @@ RSpec.describe Organizations::OrganizationsController, feature_category: :organi
     subject(:gitlab_request) { get groups_and_projects_organization_path(organization) }
 
     it_behaves_like 'controller action that does not require authentication'
+
+    context 'when signed in as an organization owner' do
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organization_owner, organization: organization, user: user)
+      end
+
+      before do
+        sign_in(user)
+      end
+
+      it 'pushes the org_linked_group release as enabled' do
+        gitlab_request
+
+        expect(response.body).to have_pushed_frontend_feature_flags(orgLinkedGroup: true)
+      end
+
+      context 'when the org_linked_group release is disabled' do
+        before do
+          stub_organization_release(org_linked_group: false)
+        end
+
+        it 'pushes the release as disabled' do
+          gitlab_request
+
+          expect(response.body).to have_pushed_frontend_feature_flags(orgLinkedGroup: false)
+        end
+      end
+    end
   end
 
   describe 'GET #users' do
     subject(:gitlab_request) { get users_organization_path(organization) }
 
     it_behaves_like 'controller action that requires authentication by an organization user'
+
+    context 'when the user is a member but not an owner' do
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organization_user, organization: organization, user: user)
+      end
+
+      before do
+        sign_in(user)
+      end
+
+      it_behaves_like 'organization - not found response'
+    end
+
+    context 'when the user is an auditor who is not a member', if: Gitlab.ee? do
+      let(:user) { create(:user, :auditor) }
+
+      before do
+        stub_licensed_features(auditor_user: true)
+        sign_in(user)
+      end
+
+      it_behaves_like 'organization - not found response'
+    end
   end
 
   describe 'GET #new' do

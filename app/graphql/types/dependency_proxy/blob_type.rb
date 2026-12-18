@@ -7,6 +7,7 @@ module Types
     description 'Dependency proxy blob'
 
     authorize :read_dependency_proxy
+    authorize_granular_token permissions: :read_dependency_proxy, boundary: :group, boundary_type: :group
 
     field :created_at, Types::TimeType, null: false, description: 'Date of creation.'
     field :file_name, GraphQL::Types::String, null: false, description: 'Name of the blob.'

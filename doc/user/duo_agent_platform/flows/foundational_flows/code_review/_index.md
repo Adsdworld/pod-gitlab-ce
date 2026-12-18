@@ -14,11 +14,12 @@ title: Code Review Flow
 
 {{< collapsible title="Model information" >}}
 
-- LLM: Anthropic Claude Sonnet 5.5 Gemini Enterprise Agent Platform
+- LLM: Anthropic Claude Sonnet 5.5 Gemini Enterprise Agent Platform, for both Lite and Standard reviews.
 - LLM for GitLab 19.0 or earlier: [Default LLM](../../../../gitlab_duo/model_selection.md#default-models) for GitLab Duo Code Review, the non-agentic version.
-- On GitLab.com, [select a different model](../../../model_selection.md#select-a-model-for-a-feature) using the **Agentic Code Review** setting.
+- On GitLab.com, [select a different model](../../../model_selection.md#select-a-model-for-a-feature) using the **Agentic Code Review** settings.
 - On GitLab Self-Managed and GitLab Dedicated, [select a different model](../../../../../administration/gitlab_duo/model_selection.md#select-a-model-for-code-review-flow) using the setting appropriate for your GitLab version.
 - Available on [GitLab Duo with self-hosted models](../../../../../administration/gitlab_duo_self_hosted/_index.md).
+  GitLab has not tested Standard reviews with self-hosted models.
   You can select [model families that GitLab does not test with Code Review Flow](../../../../../administration/gitlab_duo_self_hosted/supported_models_and_hardware_requirements.md#code-review-flow).
 
 {{< /collapsible >}}
@@ -31,7 +32,8 @@ title: Code Review Flow
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/5555) to Claude Sonnet 4.6 Vertex on May 20, 2026.
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/6422) to Claude Sonnet 5 Vertex on August 6, 2026.
 - LLM [updated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/7238) to Claude Sonnet 5.5 Gemini Enterprise Agent Platform on October 5, 2026.
-- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273964) in GitLab 19.5.10, 19.6.3, and 19.7 to check the **Agentic Code Review** setting for self-hosted models instead of **Agents & flows**. Code Review Flow now runs with every model family that setting accepts, not just General, GPT, Claude, or Qwen.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273964) in GitLab 19.7 to check the **Agentic Code Review** setting for self-hosted models instead of **Agents & flows**. Code Review Flow now runs with every model family that setting accepts, not just General, GPT, Claude, or Qwen.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271061) to bill users instead of namespaces in GitLab 19.7.
 
 {{< /history >}}
 
@@ -58,7 +60,7 @@ This flow:
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../../_index.md#prerequisites).
-- Turn on **Allow foundational flows** and **Code Review** [for the top-level group](../_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|Code Review" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](../_index.md#turn-foundational-flows-on-or-off).
 - Have the Developer, Maintainer, or Owner role for the project.
 - If you belong to multiple GitLab Duo namespaces, [set a default GitLab Duo namespace](../../../../profile/preferences.md#set-a-default-gitlab-duo-namespace).
 - [Configure your own runners](../../execution/_index.md#configure-runners-to-execute-flows) with the `gitlab--duo` tag and
@@ -70,8 +72,21 @@ This flow:
 
 The Code Review Flow is available in the GitLab UI and through the REST API.
 
-Code Review Flow runs as a service account, which affects how its usage is billed.
-For more information, see [billing subjects for credit usage](../../../../../subscriptions/gitlab_credits.md#billing-subjects-for-credit-usage).
+Code Review Flow usage is billed to the user who requests the review.
+For automatic reviews, usage is billed to the merge request author.
+For more information, see [GitLab Credits and usage billing](../../../../../subscriptions/gitlab_credits.md).
+
+### Review requests
+
+Code Review Flow starts when you request a review.
+If [automatic reviews](#automatic-reviews) are turned on, the flow can also start when you create a merge request, mark it ready, or push new commits.
+
+Only human users can request a review, either directly or through a flow they start.
+If a service account or bot requests a review on its own, no review starts, and no message explains why.
+If the author of a merge request is a service account or bot, the merge request does not get an automatic review.
+
+Code Review Flow does not use automations.
+You cannot create one, and none appears in {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Automations" >}}.
 
 ### Request a review in the GitLab UI
 
@@ -153,8 +168,7 @@ For more information, see [interact with GitLab Duo](../../../../project/merge_r
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254981) as a [beta](../../../../../policy/development_stages_support.md#beta) in GitLab 19.5 [with a feature flag](../../../../../administration/feature_flags/_index.md) named `duo_code_review_decisions`. Disabled by default.
-- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/631086) in GitLab 19.6.
-- [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270328) in GitLab 19.6.
+- [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/631086) in GitLab 19.6.
 - Requirement for experiment and beta features [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267657) in GitLab 19.6.
 
 {{< /history >}}
@@ -166,17 +180,21 @@ For more information, see [interact with GitLab Duo](../../../../project/merge_r
 GitLab Duo can approve or request changes on a merge request based on its review findings:
 
 - When GitLab Duo finds nothing to comment on, it approves the merge request.
-  An approval from GitLab Duo does not count toward required approvals.
-
-- When GitLab Duo finds something to comment on, it requests changes. If a user's request for
-  changes blocks a merge request on your project, a request from GitLab Duo has the same effect.
-  The request for changes remains until GitLab Duo approves in a follow-up review, or a user
-  [bypasses the request for changes](../../../../project/merge_requests/reviews/_index.md#bypass-a-request-for-changes).
+  - An approval from GitLab Duo does not count toward required approvals.
+  - If the merge request changes while GitLab Duo reviews it, GitLab Duo does not approve.
+    To get an approval for the latest changes, request a new review.
+- When GitLab Duo finds something to comment on, it requests changes.
+  - If a user's request for changes blocks a merge request on your project, a request from GitLab Duo has the same effect.
+  - The request for changes remains until GitLab Duo approves in a follow-up review, or a user
+    [bypasses the request for changes](../../../../project/merge_requests/reviews/_index.md#bypass-a-request-for-changes).
 
 Provide feedback on this feature in [issue 634068](https://gitlab.com/gitlab-org/gitlab/-/work_items/634068).
 
 When experiment and beta features are turned on, GitLab Duo approvals and requests for changes are on by default.
 You can turn them off for a project or a group.
+
+Subgroups and projects inherit this setting from their parent group.
+After you change this setting for a subgroup or project, it no longer inherits from the parent group, even if you change it back.
 
 {{< tabs >}}
 
@@ -210,8 +228,6 @@ To change this setting for a group:
 1. Expand the **Merge requests** section.
 1. In the **GitLab Duo Code Review** section, select or clear **GitLab Duo can approve and request changes**.
 1. Select **Save changes**.
-
-Settings cascade from group to project. More specific settings override broader ones.
 
 {{< /tab >}}
 
@@ -259,9 +275,149 @@ To get the most from follow-up reviews:
 - Push fixes and let GitLab Duo verify them in the next review.
 - Keep discussion of a GitLab Duo finding in its thread. Follow-up reviews do not read comments outside GitLab Duo threads.
 
+## Review level
+
+{{< details >}}
+
+- Status: Beta
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/23598) as a [beta](../../../../../policy/development_stages_support.md#beta) in GitLab 19.7 [with a feature flag](../../../../../administration/feature_flags/_index.md) named `duo_code_review_standard_flow`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+The review level specifies how much context GitLab Duo gathers for a review,
+such as the diff, surrounding files, project history, and code relationships.
+
+Code Review Flow supports two review levels:
+
+- Lite: a fast review for routine changes.
+- Standard: a thorough review for complex changes, where GitLab Duo explores more of the codebase as needed. A Standard review usually surfaces more findings, but takes longer.
+
+Each level has its own model setting and [supported models](../../../model_selection.md#code-review-flow).
+
+Lite reviews use flat pricing, and Standard reviews use variable pricing.
+For more information, see [billing methods](../../../../../subscriptions/gitlab_credits.md#billing-methods).
+
+By default, Code Review Flow runs Lite reviews.
+To use Standard reviews, [turn on experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features).
+You can then request a Standard review for a single merge request, or make {{< ui text="DuoCodeReview|Standard" >}}
+the default review level for all merge requests.
+
+### Change the level for a single review
+
+After GitLab Duo reviews a merge request, you can request another review at a different level.
+
+Prerequisites:
+
+- Experiment and beta features turned on.
+- {{< ui text="DuoCodeReview|Allow Standard reviews" >}} turned on for the project. It is on by default.
+
+To change the level for a single review:
+
+1. In the left sidebar, select {{< ui text="Code" >}} > {{< ui text="Merge requests" >}} and find your merge request.
+1. In the right sidebar, under {{< ui text="Reviewer" >}}, next to `@GitLabDuo`, select the
+   dropdown list that shows the current review level.
+1. Select {{< ui text="DuoCodeReview|Lite" >}} or {{< ui text="DuoCodeReview|Standard" >}}.
+
+To request another review at the last level, next to `@GitLabDuo`, select
+{{< ui text="DuoCodeReview|Re-request Lite review" >}} or
+{{< ui text="DuoCodeReview|Re-request Standard review" >}} ({{< icon name="redo" >}}).
+
+You can also set the level with the [`/request_review`](../../../../project/quick_actions.md#request_review) quick action.
+In a comment, enter `/request_review @GitLabDuo -lite` or `/request_review @GitLabDuo -standard`.
+
+### Configure review level settings
+
+You can configure review level settings in a project, a group, or an instance.
+
+When you change a setting for an instance or a group, GitLab applies the new value to all groups,
+subgroups, and projects below it and replaces their values.
+You can then change the setting again for a subgroup or a project.
+
+{{< tabs >}}
+
+{{< tab title="Project" >}}
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project.
+- [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
+
+To configure the review level for a project:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Merge requests" >}}.
+1. In the {{< ui text="DuoCodeReview|GitLab Duo Code Review" >}} section:
+   - Select or clear the {{< ui text="DuoCodeReview|Allow Standard reviews" >}} checkbox.
+   - Under {{< ui text="DuoCodeReview|Review level" >}}, select {{< ui text="DuoCodeReview|Lite (Default)" >}} or {{< ui text="DuoCodeReview|Standard" >}}.
+1. Select {{< ui text="Save changes" >}}.
+
+{{< /tab >}}
+
+{{< tab title="Group" >}}
+
+Prerequisites:
+
+- The Owner role for the group.
+- [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
+
+To configure the review level for a group and its subgroups and projects:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your group.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="General" >}}.
+1. Expand the {{< ui text="Merge requests" >}} section.
+1. In the {{< ui text="DuoCodeReview|GitLab Duo Code Review" >}} section:
+   - Select or clear the {{< ui text="DuoCodeReview|Allow Standard reviews" >}} checkbox.
+   - Under {{< ui text="DuoCodeReview|Review level" >}}, select {{< ui text="DuoCodeReview|Lite (Default)" >}} or {{< ui text="DuoCodeReview|Standard" >}}.
+1. Select {{< ui text="Save changes" >}}.
+
+{{< /tab >}}
+
+{{< tab title="Instance" >}}
+
+Prerequisites:
+
+- Administrator access.
+- [Experiment and beta features](../../../turn_on_off.md#turn-on-beta-and-experimental-features) turned on.
+
+To configure the review level for all groups and projects in an instance:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="General" >}}.
+1. In the {{< ui text="DuoCodeReview|GitLab Duo Code Review" >}} section:
+   - Select or clear the {{< ui text="DuoCodeReview|Allow Standard reviews" >}} checkbox.
+   - Under {{< ui text="DuoCodeReview|Review level" >}}, select {{< ui text="DuoCodeReview|Lite (Default)" >}} or {{< ui text="DuoCodeReview|Standard" >}}.
+1. Select {{< ui text="Save changes" >}}.
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
 ## Contextual awareness
 
-Code Review Flow runs in two stages:
+Lite and Standard reviews gather context differently:
+
+- Lite reviews gather all context before the review starts.
+  A pre-scan selects related files from the merge request diffs, and the review uses only those files.
+- Standard reviews start with less context, mostly the merge request diffs.
+  During the review, GitLab Duo fetches more context as needed.
+  This context can include other project files, commit history, and code in other projects
+  that GitLab Duo can access.
+
+To specify content to exclude, see
+[manage context exclusions](../../../context.md#manage-context-exclusions).
+
+### Context for Lite reviews
+
+For Lite reviews, Code Review Flow runs in two stages:
 
 1. Pre-scan: The flow inspects the merge request diffs and uses them to identify related
    context to fetch from the project repository. The pre-scan typically includes directory
@@ -278,16 +434,34 @@ Code Review Flow runs in two stages:
    - On follow-up reviews, comment threads from previous GitLab Duo reviews, including replies.
    - Custom review instructions.
 
-To specify content to exclude, see
-[manage context exclusions](../../../context.md#manage-context-exclusions).
+### Context for Standard reviews
+
+For Standard reviews, Code Review Flow starts the review with the following data:
+
+- Merge request title.
+- Merge request description.
+- Merge request diffs.
+- Filenames.
+- Custom review instructions.
+- On follow-up reviews, comment threads from previous GitLab Duo reviews, including replies.
+
+During the review, GitLab Duo fetches more context when needed. For example, GitLab Duo can:
+
+- Read other files from the project repository, not only the files the merge request changes.
+- Search the repository for code that uses the changed code.
+- Check the commit history of the changed files.
+- Read files and search code in other projects that GitLab Duo can access, when the change depends on them.
 
 ### File and context limits
 
 Code Review Flow applies two limits to keep the prompt within a workable size:
 
-- For files longer than 10,000 lines, only the diff is sent to the model. The full file contents are not included.
-- The total context that the pre-scan gathers is capped at approximately 1 MiB. When the cap is
-  exceeded, the context is truncated to approximately 800 KiB before the review stage runs.
+- For a Lite review, files longer than 10,000 lines are sent to the model as diffs only.
+  The full file contents are not included.
+  A Standard review reads long files in parts, so this limit does not apply.
+- The merge request data that the flow fetches at the start of a review is capped at approximately 1 MiB.
+  When the cap is exceeded, the data is truncated to approximately 800 KiB before the review runs.
+  For a Standard review, the review summary states when the review does not cover all of the diff.
 
 These limits apply to the data the flow gathers and are separate from the
 [selected model's](../../../model_selection.md) context window.
@@ -313,7 +487,9 @@ You can guide GitLab Duo with repository-specific review instructions:
 - Target specific file patterns with tailored review criteria.
 - Provide more detailed explanations for certain types of changes.
 
-Code Review Flow does not reference `AGENTS.md` and `SKILL.md` files.
+Code Review Flow does not automatically read `AGENTS.md` or `SKILL.md` files.
+You can reference them in your custom instructions, but the flow might not read them.
+For a referenced file, the flow uses a summary, not the full text.
 
 To configure custom instructions, see [customize review instructions for GitLab Duo](../../../customize/review_instructions.md).
 
@@ -342,6 +518,8 @@ When a user creates a merge request, GitLab Duo automatically reviews it unless:
 - It contains no changes. For GitLab Duo to review the merge request, add changes to it.
 - It matches one or more exclusion rules you set. For GitLab Duo to review the merge request,
   manually request a review.
+
+Usage for automatic reviews is billed to the merge request author.
 
 Automatic reviews are turned on by default for groups:
 
@@ -412,6 +590,9 @@ new one.
 
 **Start a new review on push** is turned on by default. You can turn it off for a project or group.
 
+Subgroups and projects inherit this setting from their parent group.
+After you change this setting for a subgroup or project, it no longer inherits from the parent group, even if you change it back.
+
 {{< tabs >}}
 
 {{< tab title="Project" >}}
@@ -444,8 +625,6 @@ To change this setting for a group:
 1. Expand the **Merge requests** section.
 1. In the **GitLab Duo Code Review** section, select or clear **Start a new review on push**.
 1. Select **Save changes**.
-
-Settings cascade from group to project. More specific settings override broader ones.
 
 {{< /tab >}}
 
@@ -512,66 +691,25 @@ GitLab Duo does not apply rules on other branches.
 
 ### Exclude merge requests for a group
 
-To define exclusion rules for all projects in a group and its subgroups, specify a project to use
-as a template.
-The template project must contain a `.gitlab/duo/mr-review-automated-rules.yaml` file.
+{{< history >}}
 
-GitLab Duo combines the exclusion rules from the group template project with the rules defined
-in the individual project.
-If the same category is defined at both levels, the project's rules take
-precedence.
-When a group and its subgroups each set a template project, GitLab Duo combines the rules from
-every level.
+- Support for subgroups [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277055) in GitLab 19.7.
 
-> [!note]
-> If you already configured a project to store [custom review instructions](../../../customize/review_instructions.md#configure-custom-review-instructions-for-a-group)
-> for your group, store your `mr-review-automated-rules.yaml` in the same project.
-> You can only specify a single project to customize code review for a group, so GitLab automatically
-> checks that project for exclusion rules as well. You do not need to follow the steps below again.
+{{< /history >}}
 
-Prerequisites:
+You can define exclusion rules for a group.
+The rules apply to all projects in the group and its subgroups.
 
-- The Owner role for the group.
-- A project in the group contains the exclusion rules that you want to set.
+GitLab Duo combines exclusion rules from the group, all parent groups, and the project.
+If a group and the project define the same category, the project's rules take precedence.
 
 To configure exclusion rules for a group:
 
-{{< tabs >}}
-
-{{< tab title="GitLab.com" >}}
-
-For a top-level group:
-
-1. In the top bar, select **Search or go to** and find your top-level group.
-1. In the left sidebar, select **Settings** > **GitLab Duo**.
-1. Select **Change configuration**.
-1. Under **GitLab Duo features** > **Customize code review**, select the project that contains
-   the `.gitlab/duo/mr-review-automated-rules.yaml` file.
-1. Select **Save changes**.
-
-For a group or subgroup:
-
-1. In the top bar, select **Search or go to** and find your group or subgroup.
-1. In the left sidebar, select **Settings** > **General**.
-1. Expand **GitLab Duo features**.
-1. Under **Customize code review**, select the project that contains the
-   `.gitlab/duo/mr-review-automated-rules.yaml` file.
-1. Select **Save changes**.
-
-{{< /tab >}}
-
-{{< tab title="GitLab Self-Managed and GitLab Dedicated" >}}
-
-1. In the top bar, select **Search or go to** and find your group or subgroup.
-1. In the left sidebar, select **Settings** > **General**.
-1. Expand **GitLab Duo features**.
-1. Under **Customize code review**, select the project that contains the
-   `.gitlab/duo/mr-review-automated-rules.yaml` file.
-1. Select **Save changes**.
-
-{{< /tab >}}
-
-{{< /tabs >}}
+1. If the group does not have a source project,
+   [select one](../../../customize/_index.md#set-a-source-project-for-a-group).
+1. Add a `.gitlab/duo/mr-review-automated-rules.yaml` file to the default branch of the source
+   project.
+   Use the same format as exclusion rules for a project.
 
 ## Troubleshooting
 

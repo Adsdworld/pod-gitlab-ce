@@ -15,7 +15,7 @@ module Todos
     include ApplicationWorker
 
     data_consistency :delayed
-    feature_category :notifications
+    feature_category :mobile
     urgency :low
     worker_has_external_dependencies!
     idempotent!

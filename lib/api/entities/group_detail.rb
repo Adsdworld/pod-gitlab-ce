@@ -13,6 +13,14 @@ module API
             'Members of this group must then set it up even when require_two_factor_authentication is false. ' \
             '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/352728) in GitLab 19.6.'
         }
+      expose :deletion_in_progress_or_scheduled_in_hierarchy_chain?,
+        as: :marked_for_deletion,
+        documentation: {
+          type: 'Boolean',
+          desc: 'Whether the group or one of its ancestors is scheduled for deletion, or the group is being deleted. ' \
+            '`marked_for_deletion_on` is set only when the group itself is scheduled for deletion. ' \
+            '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277193) in GitLab 19.7.'
+        }
 
       expose :shared_with_groups, documentation: { is_array: true, type: 'Hash' } do |group, options|
         SharedGroupWithGroup.represent(group.shared_with_group_links_visible_to_user(options[:current_user]))

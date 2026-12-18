@@ -27,11 +27,6 @@ module Types
       null: false,
       description: 'Web path of the group.'
 
-    field :organization_edit_path, GraphQL::Types::String,
-      null: true,
-      description: 'Path for editing group at the organization level.',
-      experiment: { milestone: '17.1' }
-
     field :edit_path, GraphQL::Types::String,
       null: false,
       description: 'Path for editing group.'
@@ -202,7 +197,9 @@ module Types
     field :dependency_proxy_setting,
       Types::DependencyProxy::GroupSettingType,
       null: true,
-      description: 'Dependency Proxy settings for the group.'
+      description: 'Dependency Proxy settings for the group.',
+      directives: granular_scope_directive(
+        permissions: :read_dependency_proxy_setting, boundary: :itself, boundary_type: :group)
 
     field :dependency_proxy_manifests,
       Types::DependencyProxy::ManifestType.connection_type,
@@ -248,7 +245,9 @@ module Types
     field :dependency_proxy_image_ttl_policy,
       Types::DependencyProxy::ImageTtlGroupPolicyType,
       null: true,
-      description: 'Dependency proxy TTL policy for the group.'
+      description: 'Dependency proxy TTL policy for the group.',
+      directives: granular_scope_directive(
+        permissions: :read_dependency_proxy_setting, boundary: :itself, boundary_type: :group)
 
     field :labels,
       Types::LabelType.connection_type,
@@ -287,7 +286,22 @@ module Types
     field :group_members_count,
       GraphQL::Types::Int,
       null: false,
-      description: 'Count of direct members of the group.'
+      description: 'Count of direct members of the group.' do
+      argument :exclude_invites,
+        type: GraphQL::Types::Boolean,
+        required: false,
+        default_value: false,
+        validates: { allow_null: false },
+        description: 'Exclude pending invitations from the count.'
+      argument :limit,
+        type: GraphQL::Types::Int,
+        required: false,
+        validates: {
+          numericality: { greater_than: 0, less_than_or_equal_to: Types::LimitedCountableConnectionType::COUNT_LIMIT }
+        },
+        description: 'Count up to this limit. If the count is greater than the limit, returns `limit + 1`. ' \
+          "Maximum is #{Types::LimitedCountableConnectionType::COUNT_LIMIT}. Without a limit, returns the exact count."
+    end
 
     field :projects_count,
       GraphQL::Types::Int,
@@ -504,7 +518,7 @@ module Types
 
     def descendant_groups_count
       BatchLoader::GraphQL.for(object.id).batch do |group_ids, loader|
-        descendants_counts = Group.id_in(group_ids).descendant_groups_counts
+        descendants_counts = ::Namespaces::Groups::CountsFinder.new(Group.id_in(group_ids)).descendant_groups_counts
         descendants_counts.each { |group_id, count| loader.call(group_id, count) }
       end
     end
@@ -515,14 +529,16 @@ module Types
 
     def projects_count
       BatchLoader::GraphQL.for(object.id).batch do |group_ids, loader|
-        projects_counts = Group.id_in(group_ids).projects_counts
+        projects_counts = ::Namespaces::Groups::CountsFinder.new(Group.id_in(group_ids)).projects_counts
         projects_counts.each { |group_id, count| loader.call(group_id, count) }
       end
     end
 
-    def group_members_count
-      BatchLoader::GraphQL.for(object.id).batch do |group_ids, loader|
-        members_counts = Group.id_in(group_ids).group_members_counts
+    def group_members_count(exclude_invites:, limit: nil)
+      BatchLoader::GraphQL.for(object.id).batch(key: [exclude_invites, limit]) do |group_ids, loader, args|
+        exclude_invites, limit = args[:key]
+        finder = ::Namespaces::Groups::CountsFinder.new(Group.id_in(group_ids))
+        members_counts = finder.group_members_counts(exclude_invites: exclude_invites, limit: limit)
         members_counts.each { |group_id, count| loader.call(group_id, count) }
       end
     end
@@ -535,15 +551,6 @@ module Types
           loader.call(group_id, max_access_level)
         end
       end
-    end
-
-    def organization_edit_path
-      return if group.organization.nil?
-
-      ::Gitlab::Routing.url_helpers.edit_groups_organization_path(
-        group.organization,
-        id: group.to_param
-      )
     end
 
     def marked_for_deletion_on

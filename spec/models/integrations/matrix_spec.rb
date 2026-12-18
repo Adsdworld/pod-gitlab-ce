@@ -87,7 +87,8 @@ RSpec.describe Integrations::Matrix, feature_category: :integrations do
     end
 
     context 'with project-level integration' do
-      let(:subject) { create(:matrix_integration) }
+      subject { create(:matrix_integration) }
+
       let(:context) { { project: subject.project, no_sourcepos: true } }
 
       it 'sends PUT request with `project` context' do
@@ -99,7 +100,8 @@ RSpec.describe Integrations::Matrix, feature_category: :integrations do
     end
 
     context 'without project-level integration' do
-      let(:subject) { create(:matrix_integration, :instance) }
+      subject { create(:matrix_integration, :instance) }
+
       let(:context) { { skip_project_check: true, no_sourcepos: true } }
 
       it 'sends PUT request with `skip_project_check` context' do

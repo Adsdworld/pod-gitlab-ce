@@ -39,7 +39,7 @@ export default class MergeRequestStore {
     this.machineValue = this.stateMachine.value;
     this.preparing = false;
     this.mergeabilityChecks = null;
-    this.mergeError = data.mergeError;
+    this.mergeError = null;
     this.multipleApprovalRulesAvailable = data.multiple_approval_rules_available || false;
     this.id = data.id;
     this.autoMergeEnabled = false;
@@ -81,7 +81,6 @@ export default class MergeRequestStore {
     this.targetBranchSha = data.target_branch_sha;
     this.sourceBranch = data.source_branch;
     this.sourceBranchProtected = data.source_branch_protected;
-    this.conflictsDocsPath = data.conflicts_docs_path;
     this.commitMessage = data.default_merge_commit_message;
     this.shortMergeCommitSha = data.short_merged_commit_sha;
     this.mergeCommitSha = data.merged_commit_sha;
@@ -91,7 +90,7 @@ export default class MergeRequestStore {
     this.pipelineCoverageDelta = data.pipeline_coverage_delta;
     this.buildsWithCoverage = data.builds_with_coverage;
     this.mergePipeline = data.merge_pipeline || {};
-    this.deployments = this.deployments || data.deployments || [];
+    this.deployments = this.deployments || [];
     this.postMergeDeployments = this.postMergeDeployments || [];
     this.commits = data.commits_without_merge_commits || [];
     this.squashCommitMessage = data.default_squash_commit_message;
@@ -120,7 +119,6 @@ export default class MergeRequestStore {
       }
     }
 
-    this.updatedAt = data.updated_at;
     this.metrics = MergeRequestStore.buildMetrics(data.metrics);
     this.setToAutoMergeBy = MergeRequestStore.formatUserObject(data.merge_user || {});
     this.mergeUserId = data.merge_user_id;
@@ -137,7 +135,6 @@ export default class MergeRequestStore {
     this.showAutomaticRebaseInfo = data.show_automatic_rebase_info;
     this.mergeRequestState = data.state;
     this.isOpen = this.mergeRequestState === STATUS_OPEN;
-    this.latestSHA = data.diff_head_sha;
     this.mergeOngoing = data.merge_ongoing;
     this.allowCollaboration = data.allow_collaboration;
     this.sourceProjectId = data.source_project_id;
@@ -145,6 +142,7 @@ export default class MergeRequestStore {
 
     // CI related
     this.hasCI = data.has_ci;
+    this.pipelineUnavailableReason = data.pipeline_unavailable_reason;
     this.ciStatus = data.ci_status;
     this.isPipelinePassing =
       this.ciStatus === 'success' || this.ciStatus === 'success-with-warnings';
@@ -162,13 +160,9 @@ export default class MergeRequestStore {
     this.terraformReportsPath = data.terraform_reports_path;
     this.testResultsPath = data.test_reports_path;
     this.accessibilityReportPath = data.accessibility_report_path;
-    if (!gon.features?.mergeRequestReportsWidgetGroup) {
-      this.reportsTabPath = data.reportsTabPath;
-    }
     this.exposedArtifactsPath = data.exposed_artifacts_path;
     this.cancelAutoMergePath = data.cancel_auto_merge_path;
     this.canCancelAutomaticMerge = Boolean(data.cancel_auto_merge_path);
-    this.ciIntegrationJenkins = data.jenkins_integration_active;
     this.retargeted = data.retargeted;
 
     this.newBlobPath = data.new_blob_path;
@@ -176,10 +170,10 @@ export default class MergeRequestStore {
     this.sourceBranchLink = data.source_branch_with_namespace_link;
     this.rebasePath = data.rebase_path;
     this.targetBranchPath = data.target_branch_commits_path;
+    this.divergedCommitsComparePath = data.diverged_commits_compare_path;
     this.targetBranchTreePath = data.target_branch_tree_path;
     this.conflictResolutionPath = data.conflict_resolution_path;
     this.removeWIPPath = data.remove_wip_path;
-    this.createIssueToResolveDiscussionsPath = data.create_issue_to_resolve_discussions_path;
     this.mergePath = data.merge_path;
     this.mergeCommitPath = data.merged_commit_path;
     this.canPushToSourceBranch = data.can_push_to_source_branch;
@@ -337,18 +331,15 @@ export default class MergeRequestStore {
     this.reportsTabPath = data.reportsTabPath;
     this.mrTroubleshootingDocsPath = data.mr_troubleshooting_docs_path;
     this.ciTroubleshootingDocsPath = data.ci_troubleshooting_docs_path;
-    this.pipelineMustSucceedDocsPath = data.pipeline_must_succeed_docs_path;
     this.mergeRequestBasicPath = data.merge_request_basic_path;
     this.mergeRequestWidgetPath = data.merge_request_widget_path;
     this.mergeRequestCachedWidgetPath = data.merge_request_cached_widget_path;
     this.emailPatchesPath = data.email_patches_path;
     this.plainDiffPath = data.plain_diff_path;
-    this.mergeCheckPath = data.merge_check_path;
     this.mergeActionsContentPath = data.commit_change_content_path;
     this.targetProjectFullPath = data.target_project_full_path;
     this.sourceProjectFullPath = data.source_project_full_path;
     this.mergeRequestPipelinesHelpPath = data.merge_request_pipelines_docs_path;
-    this.conflictsDocsPath = data.conflicts_docs_path;
     this.reviewingDocsPath = data.reviewing_and_managing_merge_requests_docs_path;
     this.ciEnvironmentsStatusPath = data.ci_environments_status_path;
     this.codeCoverageCheckHelpPagePath = data.code_coverage_check_help_page_path;
@@ -359,15 +350,12 @@ export default class MergeRequestStore {
     this.newPipelinePath = data.new_project_pipeline_path;
     this.sourceProjectDefaultUrl = data.source_project_default_url;
     this.userCalloutsPath = data.user_callouts_path;
-    this.migrateJenkinsFeatureId = data.migrate_jenkins_feature_id;
-    this.isDismissedJenkinsMigration = data.is_dismissed_jenkins_migration;
     this.securityReportsDocsPath = data.security_reports_docs_path;
     this.securityConfigurationPath = data.security_configuration_path;
 
     // code quality
     const blobPath = data.blob_path || {};
     this.headBlobPath = blobPath.head_path || '';
-    this.baseBlobPath = blobPath.base_path || '';
     this.codequalityReportsPath = data.codequality_reports_path;
   }
 

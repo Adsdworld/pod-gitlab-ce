@@ -237,6 +237,114 @@ RSpec.describe JiraConnect::EventsController, :with_current_organization, featur
       expect(installation.cloud_id).to eq('jira-cloud-id-xyz')
     end
 
+    context 'with a Forge installation id in the payload' do
+      let(:forge_installation_xid) { "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}" }
+
+      let(:installation) do
+        JiraConnectInstallation.find_by_client_key_and_organization_id(client_key, current_organization.id)
+      end
+
+      it 'stores an installation ARI' do
+        post :installed, params: params.merge(installationId: forge_installation_xid)
+
+        expect(installation.forge_installation_xid).to eq(forge_installation_xid)
+      end
+
+      it 'ignores and logs a value that is not an installation ARI', :aggregate_failures do
+        allow(Gitlab::IntegrationsLogger).to receive(:info)
+
+        post :installed, params: params.merge(installationId: SecureRandom.uuid)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(installation.forge_installation_xid).to be_nil
+        expect(Gitlab::IntegrationsLogger).to have_received(:info)
+          .with(hash_including(message: 'JiraConnect skipped a Forge installation id that is not an installation ARI'))
+      end
+
+      it 'logs nothing for an event without a Forge installation id' do
+        expect(Gitlab::IntegrationsLogger).not_to receive(:info)
+
+        post :installed, params: params
+      end
+
+      it 'rejects an event without a client key', :aggregate_failures do
+        post :installed, params: params.except(:clientKey).merge(installationId: forge_installation_xid, cloudId: 'site')
+
+        expect(response).to have_gitlab_http_status(:unprocessable_entity)
+        expect(JiraConnectInstallation.exists?(forge_installation_xid: forge_installation_xid)).to be(false)
+      end
+
+      it 'ignores an id that another installation holds', :aggregate_failures do
+        create(:jira_connect_installation, :forge,
+          cloud_id: 'other-site', organization: create(:organization), forge_installation_xid: forge_installation_xid)
+
+        post :installed, params: params.merge(installationId: forge_installation_xid)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(installation.forge_installation_xid).to be_nil
+      end
+
+      context 'when another cell holds the Forge installation id' do
+        let(:claim_service) { Gitlab::TopologyServiceClient::ClaimService.instance }
+
+        let(:claimed_source_ids) { [] }
+
+        before do
+          stub_config_cell(enabled: true)
+          allow(Current).to receive(:cells_claims_leases?).and_return(true)
+          allow(claim_service).to receive(:commit_update)
+          allow(claim_service).to receive(:begin_update) do |create_records:, **|
+            raise GRPC::AlreadyExists if create_records.inspect.include?(forge_installation_xid)
+
+            claimed_source_ids.concat(create_records.map { |record| record.dig(:source, :rails_primary_key_id) })
+            Gitlab::Cells::TopologyService::Claims::V1::BeginUpdateResponse.new(
+              lease_uuid: Gitlab::Cells::TopologyService::Types::V1::UUID.new(value: SecureRandom.uuid)
+            )
+          end
+        end
+
+        it 'creates the installation without the id', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).to receive(:track_exception)
+            .with(instance_of(Cells::TransactionRecord::AlreadyClaimedError), hash_including(jira_client_key: client_key))
+
+          post :installed, params: params.merge(installationId: forge_installation_xid)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(installation.forge_installation_xid).to be_nil
+          expect(claimed_source_ids).to contain_exactly(Cells::Serialization.to_bytes(installation.id))
+        end
+      end
+
+      it 'ignores it when the feature flag is disabled' do
+        stub_feature_flags(jira_connect_accept_forge_invocation_tokens: false)
+
+        post :installed, params: params.merge(installationId: forge_installation_xid)
+
+        expect(installation.forge_installation_xid).to be_nil
+      end
+    end
+
+    context 'when every claim fails on a new installation' do
+      before do
+        stub_config_cell(enabled: true)
+        allow(Current).to receive(:cells_claims_leases?).and_return(true)
+        allow(Cells::OutstandingLease).to receive(:create_from_request!).and_raise(GRPC::Unavailable)
+      end
+
+      it 'raises the claim error' do
+        expect { post :installed, params: params }.to raise_error(Cells::TransactionRecord::Error)
+      end
+
+      it 'does not track it as a Forge installation id failure' do
+        forge_installation_xid = "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}"
+
+        expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+        expect { post :installed, params: params.merge(installationId: forge_installation_xid) }
+          .to raise_error(Cells::TransactionRecord::Error)
+      end
+    end
+
     context 'when a native Forge installation exists for the same site' do
       let_it_be(:cloud_id) { 'jira-cloud-id-xyz' }
 
@@ -257,11 +365,51 @@ RSpec.describe JiraConnect::EventsController, :with_current_organization, featur
           expect(native_installation.forge_installation_xid).to be_present
         end
 
+        it 'keeps the Forge installation id of the native row when the event sends another one',
+          :aggregate_failures do
+          native_xid = native_installation.forge_installation_xid
+
+          post :installed, params: params.merge(installationId: "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}")
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(native_installation.reload).to have_attributes(client_key: client_key, forge_installation_xid: native_xid)
+        end
+
         it 'leaves the native row unchanged when adoption fails', :aggregate_failures do
           post :installed, params: params.except(:sharedSecret)
 
           expect(response).to have_gitlab_http_status(:unprocessable_entity)
           expect(native_installation.reload.client_key).to be_nil
+        end
+
+        it 'does not retry a client key claim failure when the event resends the id of the native row' do
+          stub_config_cell(enabled: true)
+          allow(Current).to receive(:cells_claims_leases?).and_return(true)
+          lease_calls = 0
+          allow(Cells::OutstandingLease).to receive(:create_from_request!)
+            .and_wrap_original do |original, *args, **kwargs|
+            lease_calls += 1
+            raise GRPC::DeadlineExceeded if lease_calls == 1
+
+            original.call(*args, **kwargs)
+          end
+
+          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+          expect { post :installed, params: params.merge(installationId: native_installation.forge_installation_xid) }
+            .to raise_error(Cells::TransactionRecord::Error)
+        end
+
+        it 'raises a client key claim failure of the adoption without tracking it' do
+          stub_config_cell(enabled: true)
+          allow(Current).to receive(:cells_claims_leases?).and_return(true)
+          allow(Cells::OutstandingLease).to receive(:create_from_request!).and_raise(GRPC::Unavailable)
+          forge_installation_xid = "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}"
+
+          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
+
+          expect { post :installed, params: params.merge(installationId: forge_installation_xid) }
+            .to raise_error(Cells::TransactionRecord::Error)
         end
       end
 
@@ -332,6 +480,67 @@ RSpec.describe JiraConnect::EventsController, :with_current_organization, featur
           display_url: display_url,
           organization: current_organization
         )
+      end
+
+      it 'keeps the Forge installation id of the installation and logs another one', :aggregate_failures do
+        held_xid = "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}"
+        JiraConnectInstallation.find(installation.id).update!(forge_installation_xid: held_xid)
+        allow(Gitlab::IntegrationsLogger).to receive(:info)
+
+        post :installed, params: params.merge(
+          installationId: "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}",
+          displayUrl: 'https://new.example.com'
+        )
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(installation.reload).to have_attributes(forge_installation_xid: held_xid,
+          display_url: 'https://new.example.com')
+        expect(Gitlab::IntegrationsLogger).to have_received(:info)
+          .with(hash_including(message: 'JiraConnect kept the Forge installation id of the installation'))
+      end
+
+      it 'updates the installation without an id that another installation holds', :aggregate_failures do
+        other_xid = "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}"
+        create(:jira_connect_installation, :forge,
+          cloud_id: 'other-site', organization: create(:organization), forge_installation_xid: other_xid)
+
+        allow(Gitlab::IntegrationsLogger).to receive(:info)
+
+        post :installed, params: params.merge(installationId: other_xid)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(installation.reload.forge_installation_xid).to be_nil
+        expect(Gitlab::IntegrationsLogger).to have_received(:info)
+          .with(hash_including(message: 'JiraConnect skipped the Forge installation id held by another installation'))
+      end
+
+      context 'when the Forge installation id cannot be claimed' do
+        before do
+          stub_config_cell(enabled: true)
+          allow(Current).to receive(:cells_claims_leases?).and_return(true)
+          allow(Cells::OutstandingLease).to receive(:create_from_request!).and_raise(GRPC::DeadlineExceeded)
+        end
+
+        it 'updates the installation without the id', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).to receive(:track_exception)
+            .with(instance_of(Cells::TransactionRecord::Error), hash_including(jira_client_key: client_key))
+
+          post :installed, params: params.merge(
+            installationId: "ari:cloud:ecosystem::installation/#{SecureRandom.uuid}",
+            displayUrl: 'https://new.example.com'
+          )
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(installation.reload).to have_attributes(forge_installation_xid: nil,
+            display_url: 'https://new.example.com')
+        end
+      end
+
+      it 'raises a claim error of an update without a Forge installation id' do
+        allow(JiraConnectInstallations::UpdateService).to receive(:execute)
+          .and_raise(Cells::TransactionRecord::Error)
+
+        expect { post :installed, params: params }.to raise_error(Cells::TransactionRecord::Error)
       end
 
       it 'validates the JWT token in authorization header and returns 200 without creating a new installation', :aggregate_failures do

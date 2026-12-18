@@ -139,7 +139,7 @@ export default {
               <span ref="legend-icon" data-testid="legend-tooltip-target">
                 <help-icon class="gl-ml-2" />
               </span>
-              <gl-tooltip :target="() => $refs['legend-icon']" boundary="#content-body">
+              <gl-tooltip :target="() => $refs['legend-icon']">
                 <div class="deploy-board-legend gl-flex gl-flex-col">
                   <div
                     v-for="status in statuses"

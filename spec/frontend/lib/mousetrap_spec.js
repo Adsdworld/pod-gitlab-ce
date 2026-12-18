@@ -28,20 +28,26 @@ describe('mousetrap utils', () => {
       clearStopCallbacksForTests();
     });
 
-    it('delegates to the original stopCallback method when no additional callbacks added', () => {
-      const returnValue = mockKeydown();
+    describe('when no additional callbacks are added', () => {
+      let returnValue;
 
-      expect(mockOriginalStopCallbackMethod).toHaveBeenCalledTimes(1);
+      beforeEach(() => {
+        returnValue = mockKeydown();
+      });
 
-      const [thisArg] = mockOriginalStopCallbackMethod.mock.contexts;
-      const [eventArg, element, combo] = mockOriginalStopCallbackMethod.mock.calls[0];
+      it('delegates to the original stopCallback method', () => {
+        expect(mockOriginalStopCallbackMethod).toHaveBeenCalledTimes(1);
 
-      expect(thisArg).toBe(mockMousetrapInstance);
-      expect(eventArg).toBe(mockKeyboardEvent);
-      expect(element).toBe(document);
-      expect(combo).toBe(mockCombo);
+        const [thisArg] = mockOriginalStopCallbackMethod.mock.contexts;
+        const [eventArg, element, combo] = mockOriginalStopCallbackMethod.mock.calls[0];
 
-      expect(returnValue).toBe(originalMethodReturnValue);
+        expect(thisArg).toBe(mockMousetrapInstance);
+        expect(eventArg).toBe(mockKeyboardEvent);
+        expect(element).toBe(document);
+        expect(combo).toBe(mockCombo);
+
+        expect(returnValue).toBe(originalMethodReturnValue);
+      });
     });
 
     it('passes the expected arguments to the given stop callback', () => {
@@ -199,15 +205,19 @@ describe('mousetrap utils', () => {
         expect(runStopCallback()).toBe(originalMethodReturnValue);
       });
 
-      it('extends the timeout when called again', () => {
-        jest.advanceTimersByTime(400);
-        suppressShortcutsUntilInputFocus();
+      describe('when called again', () => {
+        beforeEach(() => {
+          jest.advanceTimersByTime(400);
+          suppressShortcutsUntilInputFocus();
+        });
 
-        jest.advanceTimersByTime(400);
-        expect(runStopCallback()).toBe(true);
+        it('extends the timeout', () => {
+          jest.advanceTimersByTime(400);
+          expect(runStopCallback()).toBe(true);
 
-        jest.advanceTimersByTime(150);
-        expect(runStopCallback()).toBe(originalMethodReturnValue);
+          jest.advanceTimersByTime(150);
+          expect(runStopCallback()).toBe(originalMethodReturnValue);
+        });
       });
 
       it('accepts a custom timeout', () => {
@@ -242,62 +252,102 @@ describe('mousetrap utils', () => {
         suppressShortcutsUntilInputFocus();
       });
 
-      it('releases the lock when an input element receives focus', () => {
-        const input = document.createElement('input');
-        document.body.appendChild(input);
+      describe('when an input element receives focus', () => {
+        let element;
 
-        input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        beforeEach(() => {
+          element = document.createElement('input');
+          document.body.appendChild(element);
 
-        expect(runStopCallback()).toBe(originalMethodReturnValue);
+          element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        });
 
-        input.remove();
+        afterEach(() => {
+          element.remove();
+        });
+
+        it('releases the lock', () => {
+          expect(runStopCallback()).toBe(originalMethodReturnValue);
+        });
       });
 
-      it('releases the lock when a textarea receives focus', () => {
-        const textarea = document.createElement('textarea');
-        document.body.appendChild(textarea);
+      describe('when a textarea receives focus', () => {
+        let element;
 
-        textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        beforeEach(() => {
+          element = document.createElement('textarea');
+          document.body.appendChild(element);
 
-        expect(runStopCallback()).toBe(originalMethodReturnValue);
+          element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        });
 
-        textarea.remove();
+        afterEach(() => {
+          element.remove();
+        });
+
+        it('releases the lock', () => {
+          expect(runStopCallback()).toBe(originalMethodReturnValue);
+        });
       });
 
-      it('releases the lock when a select element receives focus', () => {
-        const select = document.createElement('select');
-        document.body.appendChild(select);
+      describe('when a select element receives focus', () => {
+        let element;
 
-        select.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        beforeEach(() => {
+          element = document.createElement('select');
+          document.body.appendChild(element);
 
-        expect(runStopCallback()).toBe(originalMethodReturnValue);
+          element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        });
 
-        select.remove();
+        afterEach(() => {
+          element.remove();
+        });
+
+        it('releases the lock', () => {
+          expect(runStopCallback()).toBe(originalMethodReturnValue);
+        });
       });
 
-      it('releases the lock when a contenteditable element receives focus', () => {
-        const editable = document.createElement('div');
-        editable.setAttribute('contenteditable', 'true');
+      describe('when a contenteditable element receives focus', () => {
+        let element;
 
-        Object.defineProperty(editable, 'isContentEditable', { value: true });
-        document.body.appendChild(editable);
+        beforeEach(() => {
+          element = document.createElement('div');
+          element.setAttribute('contenteditable', 'true');
 
-        editable.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+          Object.defineProperty(element, 'isContentEditable', { value: true });
+          document.body.appendChild(element);
 
-        expect(runStopCallback()).toBe(originalMethodReturnValue);
+          element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        });
 
-        editable.remove();
+        afterEach(() => {
+          element.remove();
+        });
+
+        it('releases the lock', () => {
+          expect(runStopCallback()).toBe(originalMethodReturnValue);
+        });
       });
 
-      it('does not release the lock when a non-input element receives focus', () => {
-        const button = document.createElement('button');
-        document.body.appendChild(button);
+      describe('when a non-input element receives focus', () => {
+        let element;
 
-        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        beforeEach(() => {
+          element = document.createElement('button');
+          document.body.appendChild(element);
 
-        expect(runStopCallback()).toBe(true);
+          element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        });
 
-        button.remove();
+        afterEach(() => {
+          element.remove();
+        });
+
+        it('does not release the lock', () => {
+          expect(runStopCallback()).toBe(true);
+        });
       });
     });
   });

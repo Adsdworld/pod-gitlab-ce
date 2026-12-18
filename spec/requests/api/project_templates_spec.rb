@@ -5,15 +5,13 @@ require 'spec_helper'
 RSpec.describe API::ProjectTemplates, feature_category: :source_code_management do
   let_it_be(:public_project) { create(:project, :public, :repository, create_templates: :merge_request, path: 'path.with.dot') }
   let_it_be(:private_project) { create(:project, :private, :repository, create_templates: :issue) }
-  let_it_be(:reporter) { create(:user) }
-  let_it_be(:guest) { create(:user) }
+  let_it_be(:reporter) { create(:user, developer_of: private_project) }
+  let_it_be(:guest) { create(:user, guest_of: private_project) }
 
   let(:url_encoded_path) { "#{public_project.namespace.path}%2F#{public_project.path}" }
 
   before do
     stub_feature_flags(remove_monitor_metrics: false)
-    private_project.add_developer(reporter)
-    private_project.add_guest(guest)
   end
 
   shared_examples 'accepts project paths with dots' do
@@ -308,7 +306,7 @@ RSpec.describe API::ProjectTemplates, feature_category: :source_code_management 
   end
 
   describe 'GET /projects/:id/templates/licenses/:key' do
-    it 'fills placeholders in the license' do
+    it 'keeps instructional appendix placeholders in the AGPL template' do
       get api("/projects/#{public_project.id}/templates/licenses/agpl-3.0"),
         params: { project: 'Project Placeholder', fullname: 'Fullname Placeholder' }
 
@@ -317,8 +315,10 @@ RSpec.describe API::ProjectTemplates, feature_category: :source_code_management 
 
       content = json_response['content']
 
-      expect(content).to include('Project Placeholder')
-      expect(content).to include("Copyright (C) #{Time.now.year}  Fullname Placeholder")
+      expect(content).not_to include('Project Placeholder')
+      expect(content).not_to include("Copyright (C) #{Time.now.year}  Fullname Placeholder")
+      expect(content).to include('<year>')
+      expect(content).to include('<name of author>')
     end
 
     it_behaves_like 'accepts project paths with dots' do

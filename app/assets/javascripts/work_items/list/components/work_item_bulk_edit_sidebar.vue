@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { camelCase, chunk } from 'lodash-es';
 import { GlForm } from '@gitlab/ui';
 import { createAlert, VARIANT_DANGER, VARIANT_INFO } from '~/alert';
@@ -22,12 +23,14 @@ import WorkItemBulkEditMilestone from './work_item_bulk_edit_milestone.vue';
 import WorkItemBulkEditParent from './work_item_bulk_edit_parent.vue';
 import WorkItemBulkMove from './work_item_bulk_move.vue';
 
-const WorkItemBulkEditIteration = () =>
-  import('ee_component/work_items/list/components/work_item_bulk_edit_iteration.vue');
-const WorkItemBulkEditStatus = () =>
-  import('ee_component/work_items/list/components/work_item_bulk_edit_status.vue');
+const WorkItemBulkEditIteration = defineAsyncComponent(
+  () => import('ee_component/work_items/list/components/work_item_bulk_edit_iteration.vue'),
+);
+const WorkItemBulkEditStatus = defineAsyncComponent(
+  () => import('ee_component/work_items/list/components/work_item_bulk_edit_status.vue'),
+);
 
-const BULK_EDIT_CHUNK_SIZE = 25;
+const BULK_EDIT_CHUNK_SIZE = 15;
 
 const TIMEOUT_ERROR_PREFIX = 'Timeout on ';
 

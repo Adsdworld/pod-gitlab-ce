@@ -80,7 +80,7 @@ RSpec.describe Namespaces::StatePropagationWorker, feature_category: :groups_and
         subgroup.update!(state: :archived)
       end
 
-      it 'preserves the previous state of each overwritten descendant' do
+      it 'preserves the previous state only of descendants that did not inherit it from the origin' do
         worker.perform(root_group.id)
 
         subgroup.reload
@@ -89,7 +89,7 @@ RSpec.describe Namespaces::StatePropagationWorker, feature_category: :groups_and
         expect(subgroup.state).to eq('deletion_scheduled')
         expect(leaf_group.state).to eq('deletion_scheduled')
         expect(preserved_state(subgroup)).to eq('archived')
-        expect(preserved_state(leaf_group)).to eq('ancestor_inherited')
+        expect(preserved_state(leaf_group)).to be_nil
       end
     end
 

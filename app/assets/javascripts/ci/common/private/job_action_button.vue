@@ -136,7 +136,7 @@ export default {
 <template>
   <div>
     <gl-button
-      v-gl-tooltip.viewport.left
+      v-gl-tooltip.left
       :title="jobAction.title"
       :aria-label="jobAction.title"
       :disabled="isLoading || disabled"

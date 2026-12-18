@@ -41,18 +41,18 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
 
   let(:mutation_response_errors) { graphql_data_at(:createPackagesProtectionRule, :errors) }
 
-  subject { post_graphql_mutation(mutation, current_user: user) }
+  subject(:post_mutation) { post_graphql_mutation(mutation, current_user: user) }
 
   shared_examples 'a successful response' do
     it 'returns without error' do
-      subject
+      post_mutation
 
       expect_graphql_errors_to_be_empty
       expect(mutation_response_errors).to be_empty
     end
 
     it 'returns the created packages protection rule' do
-      subject
+      post_mutation
 
       expect(mutation_response_package_protection_rule).to include(
         'id' => be_present,
@@ -64,7 +64,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     end
 
     it 'creates one package protection rule' do
-      expect { subject }.to change { ::Packages::Protection::Rule.count }.by(1)
+      expect { post_mutation }.to change { ::Packages::Protection::Rule.count }.by(1)
 
       expect(Packages::Protection::Rule.last).to have_attributes(
         project: project,
@@ -78,7 +78,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
 
   shared_examples 'an erroneous response' do
     it 'does not create one package protection rule' do
-      expect { subject }.not_to change { ::Packages::Protection::Rule.count }
+      expect { post_mutation }.not_to change { ::Packages::Protection::Rule.count }
     end
   end
 
@@ -110,7 +110,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
       it_behaves_like 'an erroneous response'
 
       it 'returns an error' do
-        subject
+        post_mutation
 
         expect(mutation_response_errors).to include(/must have at least a minimum access role for push or delete./)
       end
@@ -129,7 +129,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     it_behaves_like 'an erroneous response'
 
     it 'returns error about required argument' do
-      subject
+      post_mutation
 
       expect_graphql_errors_to_include(/was provided invalid value for packageType/)
       expect_graphql_errors_to_include(/minimumAccessLevelForPush/)
@@ -142,7 +142,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     it_behaves_like 'an erroneous response'
 
     it 'returns an error' do
-      subject.tap { expect(mutation_response_errors).to include(/Package name pattern can't be blank/) }
+      post_mutation.tap { expect(mutation_response_errors).to include(/Package name pattern can't be blank/) }
     end
   end
 
@@ -157,7 +157,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     it_behaves_like 'an erroneous response'
 
     it 'returns an error' do
-      subject
+      post_mutation
 
       expect_graphql_errors_to_include([/minimumAccessLevelForPush/, /minimumAccessLevelForDelete/])
     end
@@ -169,7 +169,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     it_behaves_like 'an erroneous response'
 
     it 'returns an error' do
-      subject
+      post_mutation
 
       expect(mutation_response_errors).to include('A rule must have at least a minimum access role for push or delete.')
     end
@@ -185,7 +185,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     it_behaves_like 'an erroneous response'
 
     it 'returns an error' do
-      subject.tap { expect(mutation_response_errors).to include(/Package name pattern has already been taken/) }
+      post_mutation.tap { expect(mutation_response_errors).to include(/Package name pattern has already been taken/) }
     end
 
     context 'when field `package_name_pattern` is different than existing one' do
@@ -204,7 +204,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
 
       it_behaves_like 'an erroneous response'
       it 'returns an error' do
-        subject.tap { expect(mutation_response_errors).to include(/Package name pattern has already been taken/) }
+        post_mutation.tap { expect(mutation_response_errors).to include(/Package name pattern has already been taken/) }
       end
     end
   end
@@ -224,7 +224,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
     end
 
     it 'creates the package protection rule with wildcard pattern' do
-      subject
+      post_mutation
 
       expect(mutation_response_package_protection_rule['packageNamePattern']).to eq('*')
     end
@@ -244,7 +244,7 @@ RSpec.describe 'Creating the packages protection rule', :aggregate_failures, fea
       it_behaves_like 'an erroneous response'
 
       it 'returns an error' do
-        subject.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) }
+        post_mutation.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) }
       end
     end
   end

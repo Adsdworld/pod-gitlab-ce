@@ -37,7 +37,7 @@ module Gitlab
           end
 
           def <=>(other)
-            self.to_s <=> other.to_s
+            to_s <=> other.to_s
           end
         end
 

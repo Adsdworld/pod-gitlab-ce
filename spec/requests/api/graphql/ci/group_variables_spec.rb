@@ -107,6 +107,15 @@ RSpec.describe 'Query.group(fullPath).ciVariables', feature_category: :pipeline_
         'environmentScope' => 'staging'
       })
     end
+
+    it 'returns the variable count limit when it is lower and enforced' do
+      stub_feature_flags(ci_variable_count_limit_override: false)
+      group.actual_limits.update!(ci_group_variables_count: 5)
+
+      post_graphql(query, current_user: user)
+
+      expect(graphql_data.dig('group', 'ciVariables', 'limit')).to be(5)
+    end
   end
 
   context 'when the user cannot administer the group' do

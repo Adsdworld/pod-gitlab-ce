@@ -115,21 +115,7 @@ RSpec.describe Notes::BuildService, feature_category: :team_planning do
           it 'does not query the rest of the thread when the first note is unresolved' do
             recorder = ActiveRecord::QueryRecorder.new { new_note }
 
-            expect(recorder.log.grep(/SELECT 1 AS one FROM "notes"/)).to be_empty
-          end
-
-          context 'when reply_build_service_loads_first_note is disabled' do
-            before do
-              stub_feature_flags(reply_build_service_loads_first_note: false)
-            end
-
-            it_behaves_like 'a reply that follows the resolved state of the whole thread'
-
-            it 'loads the whole discussion' do
-              expect(Note).to receive(:find_discussion).and_call_original
-
-              expect(new_note.discussion_id).to eq(first_note.discussion_id)
-            end
+            expect(recorder.log.grep(/\ASELECT 1 AS one FROM "notes"/)).to be_empty
           end
         end
 
@@ -145,17 +131,6 @@ RSpec.describe Notes::BuildService, feature_category: :team_planning do
           it 'builds an unresolved DiscussionNote' do
             expect(new_note).to be_a(DiscussionNote)
             expect(new_note.resolved?).to be(false)
-          end
-
-          context 'when reply_build_service_loads_first_note is disabled' do
-            before do
-              stub_feature_flags(reply_build_service_loads_first_note: false)
-            end
-
-            it 'builds an unresolved DiscussionNote' do
-              expect(new_note).to be_a(DiscussionNote)
-              expect(new_note.resolved?).to be(false)
-            end
           end
         end
 
@@ -175,6 +150,75 @@ RSpec.describe Notes::BuildService, feature_category: :team_planning do
 
           it 'returns an error' do
             expect(new_note.errors[:base]).to include('Replies to system notes are not allowed')
+          end
+        end
+
+        context 'when the thread has reached the notes limit' do
+          let_it_be(:system_reply) do
+            create(:discussion_note_on_issue, :system, noteable: note.noteable, project: project, in_reply_to: note)
+          end
+
+          before do
+            stub_const('Discussion::MAX_NOTES_LIMIT', 2)
+          end
+
+          it 'returns an error' do
+            expect(new_note.errors[:base]).to include(_('Maximum number of comments in this thread exceeded'))
+          end
+
+          it 'counts the notes in the thread once' do
+            recorder = ActiveRecord::QueryRecorder.new { new_note }
+
+            expect(recorder.log.grep(/SELECT COUNT\(\*\) FROM \(SELECT 1 AS one FROM "notes"/).size).to eq(1)
+          end
+
+          context 'when skip_notes_limit is true' do
+            subject(:new_note) do
+              described_class.new(project, user, base_params.merge(params, skip_notes_limit: true)).execute
+            end
+
+            it 'builds the reply', :aggregate_failures do
+              expect(new_note.errors).to be_empty
+              expect(new_note.discussion_id).to eq(note.discussion_id)
+            end
+          end
+
+          context 'when limit_notes_per_discussion is disabled' do
+            before do
+              stub_feature_flags(limit_notes_per_discussion: false)
+            end
+
+            it 'builds the reply', :aggregate_failures do
+              expect(new_note.errors).to be_empty
+              expect(new_note.discussion_id).to eq(note.discussion_id)
+            end
+
+            it 'does not count the notes in the thread' do
+              recorder = ActiveRecord::QueryRecorder.new { new_note }
+
+              expect(recorder.log.grep(/SELECT COUNT\(\*\) FROM \(SELECT 1 AS one FROM "notes"/)).to be_empty
+            end
+          end
+        end
+
+        context 'when the thread is below the notes limit' do
+          before do
+            stub_const('Discussion::MAX_NOTES_LIMIT', 2)
+          end
+
+          it 'builds the reply', :aggregate_failures do
+            expect(new_note.errors).to be_empty
+            expect(new_note.discussion_id).to eq(note.discussion_id)
+          end
+
+          context 'when a note in another project has the same discussion_id' do
+            before_all do
+              create(:discussion_note_on_issue, discussion_id: note.discussion_id)
+            end
+
+            it 'counts only the notes in this project' do
+              expect(new_note.errors).to be_empty
+            end
           end
         end
       end
@@ -200,6 +244,15 @@ RSpec.describe Notes::BuildService, feature_category: :team_planning do
 
             expect(new_note).to be_valid
             expect(new_note.in_reply_to?(note)).to be_truthy
+          end
+
+          it 'returns an error when the thread has reached the notes limit' do
+            stub_const('Discussion::MAX_NOTES_LIMIT', 2)
+            snippet = create(:personal_snippet, :public)
+            note = create(:discussion_note_on_personal_snippet, noteable: snippet)
+            create(:discussion_note_on_personal_snippet, noteable: snippet, in_reply_to: note)
+
+            expect(reply(note).errors[:base]).to include(_('Maximum number of comments in this thread exceeded'))
           end
         end
 

@@ -49,14 +49,14 @@ RSpec.describe 'User searches for merge requests', :js, :clean_gitlab_redis_rate
     search_for_mr('Merge Request')
 
     page.within('.results') do
-      expect(page.all('.search-result-row').first).to have_link(merge_request2.title)
+      expect(page.first('.search-result-row')).to have_link(merge_request2.title)
       expect(page.all('.search-result-row').last).to have_link(merge_request1.title)
     end
 
     find_by_testid('sort-highest-icon').click
 
     page.within('.results') do
-      expect(page.all('.search-result-row').first).to have_link(merge_request1.title)
+      expect(page.first('.search-result-row')).to have_link(merge_request1.title)
       expect(page.all('.search-result-row').last).to have_link(merge_request2.title)
     end
   end

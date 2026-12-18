@@ -9,9 +9,7 @@ module Branches
     def execute(branch_name, force: false)
       return error('Branch name is invalid') unless valid_name?(branch_name)
 
-      if branch_exist?(branch_name) && !force
-        return error('Branch already exists')
-      end
+      return error('Branch already exists') if branch_exist?(branch_name) && !force
 
       success
     rescue Gitlab::Git::PreReceiveError => ex

@@ -1,4 +1,6 @@
 <script>
+import DetailLayoutSidebarSkeleton from './detail_layout_sidebar_skeleton.vue';
+
 /**
  * Skeleton rendered by DetailLayout while `loading` is true.
  * Based on the work item loading state (see work_items/components/work_item_loading.vue).
@@ -7,9 +9,9 @@
  */
 export default {
   name: 'DetailLayoutSkeleton',
+  components: { DetailLayoutSidebarSkeleton },
   loader: {
     descriptionLines: 4,
-    sidebarAttributes: 6,
     widgets: 2,
     activityNotes: 5,
   },
@@ -56,17 +58,10 @@ export default {
 
     <div
       v-if="sidebar"
-      class="gl-detail-layout-sidebar gl-flex !gl-h-auto gl-flex-col gl-gap-6"
+      class="gl-detail-layout-sidebar !gl-h-auto"
       data-testid="detail-layout-skeleton-sidebar"
     >
-      <div
-        v-for="i in $options.loader.sidebarAttributes"
-        :key="i"
-        class="gl-flex gl-flex-col gl-gap-3"
-      >
-        <div class="gl-animate-skeleton-loader gl-h-3 gl-w-1/5 gl-rounded-base"></div>
-        <div class="gl-animate-skeleton-loader gl-h-4 gl-max-w-full gl-rounded-base"></div>
-      </div>
+      <detail-layout-sidebar-skeleton />
     </div>
 
     <div

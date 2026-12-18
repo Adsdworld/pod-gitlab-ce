@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Internal::Ci::JobRouter, feature_category: :continuous_integration do
+RSpec.describe API::Internal::Ci::JobRouter, feature_category: :runner_core do
   include StubGitlabCalls
 
   let_it_be(:runner) { create(:ci_runner, :instance) }
@@ -92,6 +92,16 @@ RSpec.describe API::Internal::Ci::JobRouter, feature_category: :continuous_integ
         expect(response).to have_gitlab_http_status(:created)
         expect(json_response).to include('id' => job.id, 'token' => job.token)
         expect(json_response).to include('job_info', 'git_info')
+      end
+
+      context 'when the runner supports job-scoped runner tokens' do
+        let(:params) { super().merge(info: { features: { job_scoped_runner_token: true } }) }
+
+        it 'issues a token for the job' do
+          perform_request
+
+          expect(::Ci::JobScopedRunnerToken.decode(json_response['job_scoped_runner_token']).job).to eq(job)
+        end
       end
     end
 

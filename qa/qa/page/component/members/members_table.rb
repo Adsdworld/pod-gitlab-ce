@@ -21,11 +21,6 @@ module QA
               element 'members-table'
             end
 
-            base.view 'app/assets/javascripts/members/components/table/max_role.vue' do
-              element 'access-level-dropdown'
-              element 'access-level-link'
-            end
-
             base.view 'app/assets/javascripts/members/components/action_dropdowns/user_action_dropdown.vue' do
               element 'user-action-dropdown'
             end
@@ -45,17 +40,6 @@ module QA
             base.view 'app/assets/javascripts/members/components/action_buttons/remove_group_link_button.vue' do
               element('remove-group-link-button')
             end
-          end
-
-          def update_access_level(username, access_level)
-            search_member(username)
-
-            within_element('members-table', text: username) do
-              click_element('access-level-dropdown')
-              click_element('access-level-link', text: access_level)
-            end
-
-            click_confirmation_ok_button_if_present
           end
 
           def remove_member(username)

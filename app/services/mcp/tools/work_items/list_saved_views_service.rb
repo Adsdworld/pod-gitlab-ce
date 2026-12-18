@@ -6,12 +6,13 @@ module Mcp
       class ListSavedViewsService < Base::GraphqlService
         SORT_VALUES = %w[ID NAME_ASC RELATIVE_POSITION].freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'List the work item saved views in a GitLab project or group.',
           description: 'List the work item saved views in a project or group. Provide exactly one of url, ' \
             'project_id, or group_id. Each row carries the saved view ID, name, description, sort, ' \
             'visibility, and whether the current user is subscribed. Pass the ID to get_saved_view_work_items ' \
-            'for the filters and work items of one saved view.',
+            'for the filters and work items of one saved view. Use save_work_item_saved_view to create a new one.',
           input_schema: {
             type: 'object',
             properties: {
@@ -61,11 +62,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

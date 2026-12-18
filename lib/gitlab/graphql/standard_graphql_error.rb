@@ -8,3 +8,4 @@ module Gitlab
     end
   end
 end
+# rubocop:enable Cop/CustomErrorClass

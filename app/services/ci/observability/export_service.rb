@@ -36,7 +36,7 @@ module Ci
       end
 
       def observability_available?
-        observability_settings.present?
+        observability_settings.present? && otel_endpoint_url.present?
       end
 
       def observability_settings

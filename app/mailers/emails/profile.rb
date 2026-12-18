@@ -64,6 +64,19 @@ module Emails
     end
     # rubocop: enable CodeReuse/ActiveRecord
 
+    def updated_gpg_key_email(gpg_key_id, subkey_fingerprints, user_ids)
+      @gpg_key = GpgKey.find_by_id(gpg_key_id)
+
+      return unless @gpg_key
+
+      @subkey_fingerprints = subkey_fingerprints
+      @user_ids = user_ids
+      @current_user = @user = @gpg_key.user
+      @target_url = user_url(@user)
+      email_with_layout(to: @user.notification_email_or_default,
+        subject: subject(_("GPG key in your account was updated")))
+    end
+
     # resource owners are sent mail about expiring access tokens which belong to a bot user
     def bot_resource_access_token_about_to_expire_email(recipient, resource, token_name, params = {})
       params = params.with_indifferent_access
@@ -83,8 +96,9 @@ module Emails
         to: recipient.notification_email_or_default,
         subject: subject(
           safe_format(
-            _("Your resource access tokens will expire in %{days_to_expire} or less"),
-            days_to_expire: pluralize(@days_to_expire, _('day'))
+            n_("Your resource access tokens will expire in %{count} day or less",
+              "Your resource access tokens will expire in %{count} days or less", @days_to_expire),
+            count: @days_to_expire
           )
         )
       )
@@ -116,9 +130,8 @@ module Emails
       email_with_layout(
         to: @user.notification_email_or_default,
         subject: subject(
-          _("Your personal access tokens will expire in %{days_to_expire} days or less") % {
-            days_to_expire: @days_to_expire
-          }
+          format(_("Your personal access tokens will expire in %{days_to_expire} days or less"),
+            days_to_expire: @days_to_expire)
         )
       )
     end
@@ -176,9 +189,7 @@ module Emails
       email_with_layout(
         to: @user.notification_email_or_default,
         subject: subject(
-          _("Your deploy token will expire in %{days_to_expire} days or less") % {
-            days_to_expire: @days_to_expire
-          }
+          format(_("Your deploy token will expire in %{days_to_expire} days or less"), days_to_expire: @days_to_expire)
         )
       )
     end
@@ -213,7 +224,7 @@ module Emails
 
       email_with_layout(
         to: @user.notification_email_or_default,
-        subject: subject(_("%{host} sign-in from new location") % { host: Gitlab.config.gitlab.host }))
+        subject: subject(format(_("%{host} sign-in from new location"), host: Gitlab.config.gitlab.host)))
     end
 
     def two_factor_otp_attempt_failed_email(user, ip, time = Time.current)
@@ -224,9 +235,8 @@ module Emails
       email_with_layout(
         to: @user.notification_email_or_default,
         subject: subject(
-          _("Attempted sign in to %{host} using an incorrect verification code") % {
-            host: Gitlab.config.gitlab.host
-          }
+          format(_("Attempted sign in to %{host} using an incorrect verification code"),
+            host: Gitlab.config.gitlab.host)
         )
       )
     end
@@ -315,9 +325,8 @@ module Emails
       email_with_layout(
         to: @user.notification_email_or_default,
         subject: subject(
-          s_("Achievements|%{namespace_full_path} awarded you the %{achievement_name} achievement") % {
-            namespace_full_path: @achievement.namespace.full_path, achievement_name: @achievement.name
-          }
+          format(s_("Achievements|%{namespace_full_path} awarded you the %{achievement_name} achievement"),
+            namespace_full_path: @achievement.namespace.full_path, achievement_name: @achievement.name)
         )
       )
     end

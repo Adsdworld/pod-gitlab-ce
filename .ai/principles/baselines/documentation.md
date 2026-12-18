@@ -18,14 +18,11 @@
 
 - Resize wide or tall screenshots
 - Compress size on disk to 100 KB or less
-- Use descriptive lowercase filenames with underscores instead of hyphens
-- Filenames should include the major and minor version of GitLab in the format `_v18_6`
 
 ### Content Guidelines
 
 - Avoid writing about the document itself; get straight to the point instead of using phrases like "This page shows"
 - Do not promise work in future milestones; instead say work is being proposed
-- Avoid blockquotes
 - When linking to GitLab issues, include the GitLab issue number in the link text
 - Start optional steps with "Optional."
 

@@ -97,7 +97,7 @@ module CascadingNamespaceSettingAttribute
 
     def define_attr_writer(attribute)
       define_method("#{attribute}=") do |value|
-        return value if read_attribute(attribute).nil? && to_bool(value) == cascaded_ancestor_value(attribute)
+        return value if assigning_inherited_value?(attribute, value)
 
         clear_memoization(attribute)
         super(value)
@@ -108,9 +108,9 @@ module CascadingNamespaceSettingAttribute
       # rubocop:disable GitlabSecurity/PublicSend
       define_method("before_save_#{attribute}") do
         new_value = public_send(attribute)
-        if public_send("#{attribute}_was").nil? && new_value == cascaded_ancestor_value(attribute)
-          write_attribute(attribute, nil)
-        end
+        return unless public_send("#{attribute}_was").nil? && new_value == cascaded_ancestor_value(attribute)
+
+        write_attribute(attribute, nil)
       end
       # rubocop:enable GitlabSecurity/PublicSend
 
@@ -196,6 +196,17 @@ module CascadingNamespaceSettingAttribute
 
   private
 
+  def assigning_inherited_value?(attribute, value)
+    return false unless read_attribute(attribute).nil?
+
+    attribute_type = self.class.type_for_attribute(attribute)
+    cast_value = attribute_type.cast(value)
+    # Leave non-boolean input that needs casting on the normal validation path.
+    return false unless attribute_type.type == :boolean || value.eql?(cast_value)
+
+    cast_value == cascaded_ancestor_value(attribute)
+  end
+
   def locked_value(attribute)
     return application_setting_value(attribute) if locked_by_application_setting?(attribute)
 
@@ -258,9 +269,5 @@ module CascadingNamespaceSettingAttribute
     strong_memoize(:descendants) do
       namespace.descendants.pluck(:id)
     end
-  end
-
-  def to_bool(value)
-    ActiveModel::Type::Boolean.new.cast(value)
   end
 end

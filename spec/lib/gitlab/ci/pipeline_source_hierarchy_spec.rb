@@ -23,6 +23,13 @@ RSpec.describe Gitlab::Ci::PipelineSourceHierarchy, feature_category: :continuou
     relation.pluck(:pipeline_id)
   end
 
+  describe '.new' do
+    it 'raises when the pipeline is not persisted' do
+      expect { described_class.new(build(:ci_pipeline)) }
+        .to raise_error(ArgumentError, 'pipeline must be persisted')
+    end
+  end
+
   describe '#base_and_ancestors' do
     context 'when pipeline has no relatives' do
       let_it_be(:standalone) { create(:ci_pipeline) }

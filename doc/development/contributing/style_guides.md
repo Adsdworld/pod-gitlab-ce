@@ -127,6 +127,37 @@ pre-push:
 
 For more information, check out [Lefthook documentation Skipping commands section](https://github.com/evilmartians/lefthook/blob/master/docs/configuration.md#skip).
 
+### Skip or run a check in the Rails checks group
+
+Some `pre-push` checks that boot Rails, for example `graphql_docs`, are jobs in the `rails-checks` group
+of [`lefthook.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lefthook.yml). They are not in the `commands` section.
+The group boots Rails one time, then runs the Rake task of each check in the group that matches your changes.
+
+To skip a check in this group, add its name to `exclude_tags` in `lefthook-local.yml`:
+
+```yaml
+pre-push:
+  exclude_tags:
+    - graphql_docs
+```
+
+You can also set `LEFTHOOK_EXCLUDE=graphql_docs` when you push.
+
+Do not add the checks of this group to the `commands` section of `lefthook-local.yml`.
+If you do, every push fails with this error:
+
+```plaintext
+graphql_docs: either `run`,`script`, or `group` must be provided for a job
+```
+
+To run one check of this group alone, run its Rake task. For example:
+
+```shell
+bundle exec rake gitlab:graphql:docs:check
+```
+
+The command `lefthook run pre-push --commands graphql_docs` does not run the check.
+
 ## Database migrations
 
 See the dedicated [Database Migrations Style Guide](../migration_style_guide.md).

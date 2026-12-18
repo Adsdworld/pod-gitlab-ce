@@ -88,7 +88,17 @@ export default {
       </div>
       <time v-if="line.timestamp" :datetime="line.timestamp">{{ parseTime(line.timestamp) }}</time>
       <div>
-        <span v-for="(c, j) in line.content" :key="j" :class="c.style">{{ c.text }}</span>
+        <span v-for="(c, j) in line.content" :key="j" :class="c.style">
+          <a
+            v-if="c.url"
+            :href="c.url"
+            rel="nofollow noopener noreferrer"
+            class="!gl-text-inherit gl-underline"
+            @click.stop
+            >{{ c.text }}</a
+          >
+          <template v-else>{{ c.text }}</template>
+        </span>
       </div>
     </div>
     <div v-if="loading" class="loader-animation gl-p-3">

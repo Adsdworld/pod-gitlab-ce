@@ -1,4 +1,3 @@
-# rubocop:todo Naming/FileName
 # frozen_string_literal: true
 
 module QA

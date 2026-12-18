@@ -215,6 +215,53 @@ For example:
 zip_reader_limit_bytes = 209715200 # 200 MB
 ```
 
+## Request body size limit
+
+Workhorse can check the size of request bodies that it proxies to the Rails application.
+Most routes have a limit of 100 MB. Some routes set a lower limit, and some routes
+always enforce their limit.
+
+To set what Workhorse does with a request body that is larger than the limit,
+set the `WORKHORSE_REQUEST_LIMIT` environment variable to one of these values:
+
+| Value      | Description |
+| ---------- | ----------- |
+| `disabled` | Default. Workhorse does not check the size of request bodies. |
+| `logging`  | Workhorse counts the size of request bodies, but does not reject requests that are larger than the limit. |
+| `enforced` | Workhorse rejects requests with a body larger than the limit with `413 Request Entity Too Large`. |
+
+The value is not case-sensitive. If the variable is not set, or is set to any other value,
+Workhorse uses `disabled`.
+
+{{< tabs >}}
+
+{{< tab title="Linux package (Omnibus)" >}}
+
+```ruby
+gitlab_workhorse['env'] = {
+    'WORKHORSE_REQUEST_LIMIT' => 'enforced'
+}
+```
+
+{{< /tab >}}
+
+{{< tab title="Self-compiled (source)" >}}
+
+```plaintext
+export WORKHORSE_REQUEST_LIMIT='enforced'
+```
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
+Each access log line has two fields for the route of the request:
+
+- `body_limit`: the limit, in bytes.
+- `body_limit_mode`: the mode that applies to the request: the route's own mode, if it sets
+  one, otherwise the global mode. When it is `disabled`,
+  Workhorse does not check the request body against `body_limit`.
+
 ## Error tracking
 
 GitLab-Workhorse supports remote error tracking with [Sentry](https://sentry.io).
@@ -229,7 +276,7 @@ development.
 
 ```ruby
 gitlab_workhorse['env'] = {
-    'GITLAB_WORKHORSE_SENTRY_DSN' => 'https://foobar'
+    'GITLAB_WORKHORSE_SENTRY_DSN' => 'https://foobar',
     'GITLAB_WORKHORSE_SENTRY_ENVIRONMENT' => 'production'
 }
 ```
@@ -326,6 +373,84 @@ with the `X-Forwarded-For` HTTP header. For example:
 ```toml
 trusted_cidrs_for_x_forwarded_for = ["10.0.0.0/8", "127.0.0.1/32"]
 ```
+
+## Response buffering header
+
+Workhorse sets the `X-Accel-Buffering: no` header on the responses it
+streams, such as Git fetches, file downloads, and CI job logs. NGINX
+consumes this header and forwards the response to the client without
+buffering it.
+
+Other reverse proxies, such as Envoy Gateway, Traefik, or HAProxy, forward
+the header to the client instead. If an NGINX cache sits downstream, it
+honors the header and stops caching those responses. When NGINX is not in
+front of Workhorse, turn the header off:
+
+```toml
+nginx_response_buffering_control = false
+```
+
+When set to `false`, Workhorse also strips the header from responses on
+which Rails sets it.
+
+## Route the repository API to Gitway
+
+[Gitway](https://gitlab.com/gitlab-org/gitway) serves the repository API at
+`/api/repository/`, such as `/api/repository/files` and `/api/repository/commits`, and
+`git clone` from `https://gitlab.example.com/api/repository.git`.
+Clients authenticate with a `gitlab-repositories` token from `POST /api/v4/token_exchange`.
+The token names the repository, so the path does not.
+Gitway checks the token itself, so Workhorse sends these requests straight to Gitway
+without calling Rails.
+
+To route these requests to Gitway, add a `[gitway]` section with `url` set to the scheme and host
+of the Gitway HTTP listener:
+
+```toml
+[gitway]
+url = "http://gitway.internal:8181"
+```
+
+Workhorse rewrites the path of each request to the path Gitway serves:
+
+| Path on the GitLab host                       | Path on Gitway                               |
+|-----------------------------------------------|----------------------------------------------|
+| `/api/repository.git/<rest>`                  | `/v1/repository.git/<rest>`                  |
+| `/api/repository/<name>.git/info/refs`        | `/v1/repository/<name>.git/info/refs`        |
+| `/api/repository/<name>.git/git-upload-pack`  | `/v1/repository/<name>.git/git-upload-pack`  |
+| `/api/repository/<name>.git/git-receive-pack` | `/v1/repository/<name>.git/git-receive-pack` |
+| `/api/repository/<operation>`                 | `/v1/<operation>`                            |
+
+For example, `/api/repository/files` goes to `/v1/files`.
+In the named form, `<name>` is a UUID or a project path, such as `group/subgroup/project`.
+A path such as `/api/repository/files/foo.git/raw` is an operation, and goes to `/v1/files/foo.git/raw`.
+
+For these requests, Workhorse:
+
+- Resolves `.` and `..` segments and removes the relative URL root before it rewrites the path,
+  as it does for routing.
+- Forwards the query string, `Authorization` header, and request body unchanged.
+- Sets the `Host` header to the Gitway host, and the original host in `X-Forwarded-Host`.
+- Sets `X-Request-ID` to the correlation ID, and appends the client IP address that Workhorse
+  resolved to `X-Forwarded-For`.
+- Returns the Gitway response unchanged.
+  Workhorse does not replace error responses with GitLab error pages,
+  and does not act on `Gitlab-Workhorse-Send-Data` or `X-Sendfile` headers in it.
+- Skips Puma load shedding, because these requests never reach Puma.
+
+On a Geo secondary site that proxies to the primary site, Workhorse sends these requests,
+including clones, to the primary site.
+
+If you leave out the `[gitway]` section, Workhorse sends these requests to Rails.
+
+> [!warning]
+> Gitway trusts the `X-Request-ID` and `X-Forwarded-For` headers because only Workhorse
+> can reach its HTTP listener.
+> Do not expose this listener to any other client.
+> Workhorse takes the client IP address from the leftmost public address in the incoming
+> `X-Forwarded-For` header, whichever peer sent it, and `trusted_cidrs_for_x_forwarded_for`
+> does not apply.
+> The address is only as reliable as the proxy in front of Workhorse that sets this header.
 
 ## Continuous profiling
 

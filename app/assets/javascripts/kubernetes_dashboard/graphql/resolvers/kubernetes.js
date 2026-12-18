@@ -56,7 +56,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -99,7 +99,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -142,7 +142,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -185,7 +185,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -228,7 +228,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -271,7 +271,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -312,7 +312,7 @@ export default {
 
         const data = res?.items || [];
 
-        return data.map(mapWorkloadItem);
+        return data.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {

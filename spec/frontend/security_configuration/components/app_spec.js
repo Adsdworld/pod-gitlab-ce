@@ -461,8 +461,10 @@ describe('~/security_configuration/components/app', () => {
       it('should display the alert with correct title', () => {
         const alert = findMergeRequestsDisabledAlert();
         expect(alert.exists()).toBe(true);
-        expect(alert.text()).toContain(MergeRequestsDisabledAlert.i18n.title);
-        expect(alert.text()).toContain(MergeRequestsDisabledAlert.i18n.body);
+        expect(alert.text()).toContain('Merge requests are disabled');
+        expect(alert.text()).toContain(
+          'Security configuration uses merge requests to change the `.gitlab-ci.yml` file. Enable merge requests for this project if you are a maintainer, or ask a maintainer to do this for you.',
+        );
       });
     });
   });

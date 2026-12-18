@@ -3,7 +3,7 @@
 require 'uri'
 
 module ApplicationHelper
-  include ViteHelper
+  include WebpackHelper
 
   # See https://docs.gitlab.com/ee/development/ee_features.html#code-in-appviews
   # rubocop: disable CodeReuse/ActiveRecord
@@ -41,16 +41,6 @@ module ApplicationHelper
     lookup_context.exists?(template, [], false)
   end
   # rubocop: enable CodeReuse/ActiveRecord
-
-  def error_css
-    Rails.application
-      .assets_manifest
-      .find_sources('errors.css')
-      .first
-      .to_s
-      .force_encoding('UTF-8') # See https://gitlab.com/gitlab-org/gitlab/-/merge_requests/145363
-      .html_safe # rubocop:disable Rails/OutputSafety -- No escaping needed
-  end
 
   # Check if a particular controller is the current one
   #
@@ -207,8 +197,7 @@ module ApplicationHelper
       aria: { label: l(time.to_time.in_time_zone, format: :timeago_tooltip) },
       data: {
         toggle: 'tooltip',
-        placement: placement,
-        container: 'body'
+        placement: placement
       }
   end
 

@@ -82,9 +82,7 @@ class NotificationService
   # it won't be sent to internal users like the
   # ghost user or the EE support bot.
   def new_key(key)
-    if Ability.allowed?(key.user, :receive_notifications)
-      mailer.new_ssh_key_email(key.id).deliver_later
-    end
+    mailer.new_ssh_key_email(key.id).deliver_later if Ability.allowed?(key.user, :receive_notifications)
   end
 
   # Always notify the user about gpg key added
@@ -92,9 +90,17 @@ class NotificationService
   # This is a security email so it will be sent even if the user disabled
   # notifications
   def new_gpg_key(gpg_key)
-    if Ability.allowed?(gpg_key.user, :receive_notifications)
-      mailer.new_gpg_key_email(gpg_key.id).deliver_later
-    end
+    mailer.new_gpg_key_email(gpg_key.id).deliver_later if Ability.allowed?(gpg_key.user, :receive_notifications)
+  end
+
+  # Always notify the user when an update adds subkeys or user IDs to a gpg key
+  #
+  # This is a security email so it will be sent even if the user disabled
+  # notifications
+  def updated_gpg_key(gpg_key, subkey_fingerprints, user_ids)
+    return unless Ability.allowed?(gpg_key.user, :receive_notifications)
+
+    mailer.updated_gpg_key_email(gpg_key.id, subkey_fingerprints, user_ids).deliver_later
   end
 
   def bot_resource_access_token_about_to_expire(bot_user, token_name, params = {})
@@ -969,9 +975,7 @@ class NotificationService
   def owners_without_invites(project)
     recipients = project.members.active_without_invites_and_requests.owners
 
-    if recipients.empty? && project.group
-      recipients = project.group.members.active_without_invites_and_requests.owners
-    end
+    recipients = project.group.members.active_without_invites_and_requests.owners if recipients.empty? && project.group
 
     recipients.map(&:user)
   end
@@ -1136,5 +1140,6 @@ class NotificationService
     {}
   end
 end
+# rubocop:enable GitlabSecurity/PublicSend
 
 NotificationService.prepend_mod_with('NotificationService')

@@ -20,10 +20,6 @@ export const ANCESTOR_NOT_AVAILABLE = {
 
 export default {
   name: 'WorkItemAncestors',
-  i18n: {
-    ancestorLabel: s__('WorkItem|Ancestor'),
-    ancestorsTooltipLabel: s__('WorkItem|Show all ancestors'),
-  },
   components: {
     GlIcon,
     GlPopover,
@@ -53,7 +49,6 @@ export default {
       variables() {
         return {
           id: this.workItem.id,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -68,8 +63,12 @@ export default {
 
         // If the work item has a parent at root level but the parent object is null i.e, inaccessible
         // then add "ancestor is not available" as the only item
-        const widgets = findHierarchyWidget(data.workItem);
-        if (formattedAncestors.length === 0 && widgets?.hasParent && !widgets?.parent) {
+        const hierarchyWidget = findHierarchyWidget(data.workItem);
+        if (
+          formattedAncestors.length === 0 &&
+          hierarchyWidget?.hasParent &&
+          !hierarchyWidget?.parent
+        ) {
           formattedAncestors.push(ANCESTOR_NOT_AVAILABLE);
         }
         return formattedAncestors;
@@ -89,7 +88,6 @@ export default {
         variables() {
           return {
             id: this.workItem.id,
-            useWorkItemFeatures: true,
           };
         },
         skip() {
@@ -106,7 +104,7 @@ export default {
     v-if="ancestors.length > 0"
     :items="ancestors"
     :with-ellipsis="ancestors.length > 2"
-    :ellipsis-tooltip-label="$options.i18n.ancestorsTooltipLabel"
+    :ellipsis-tooltip-label="s__('WorkItem|Show all ancestors')"
   >
     <template #default="{ item, itemId }">
       <gl-popover
@@ -117,7 +115,7 @@ export default {
       >
         <template #title>
           <div>
-            <gl-badge variant="neutral">{{ $options.i18n.ancestorLabel }}</gl-badge>
+            <gl-badge variant="neutral">{{ s__('WorkItem|Ancestor') }}</gl-badge>
             <div v-safe-html="item.titleHtml" class="gl-pt-3"></div>
           </div>
         </template>

@@ -43,6 +43,13 @@ module API
         resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
           desc 'API to interface with MLflow Client, REST API version 1.28.0' do
             detail 'MLflow compatible API.'
+            success code: 200
+            failure [
+              { code: 400, message: 'Bad request' },
+              { code: 401, message: 'Unauthorized' },
+              { code: 403, message: 'Forbidden' },
+              { code: 404, message: 'Not found' }
+            ]
             tags ['mlops']
           end
           namespace MLFLOW_API_PREFIX do

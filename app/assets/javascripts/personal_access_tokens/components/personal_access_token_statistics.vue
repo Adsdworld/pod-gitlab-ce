@@ -48,7 +48,7 @@ export default {
       },
       error() {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('AccessTokens|An error occurred while fetching token statistics.'),
           variant: VARIANT_DANGER,
         });
       },
@@ -61,22 +61,22 @@ export default {
     statisticsCards() {
       return [
         {
-          title: this.$options.i18n.activeTokens,
+          title: s__('AccessTokens|Active tokens'),
           value: this.statistics.active,
           filter: STATISTICS_FILTERS.active,
         },
         {
-          title: this.$options.i18n.expiringSoon,
+          title: s__('AccessTokens|Tokens expiring in 2 weeks'),
           value: this.statistics.expiringSoon,
           filter: STATISTICS_FILTERS.expiringSoon,
         },
         {
-          title: this.$options.i18n.revokedTokens,
+          title: s__('AccessTokens|Revoked tokens'),
           value: this.statistics.revoked,
           filter: STATISTICS_FILTERS.revoked,
         },
         {
-          title: this.$options.i18n.expiredTokens,
+          title: s__('AccessTokens|Expired tokens'),
           value: this.statistics.expired,
           filter: STATISTICS_FILTERS.expired,
         },
@@ -88,17 +88,10 @@ export default {
       this.$emit('filter', statistic.filter);
     },
     tooltipTitle(statistic) {
-      return sprintf(this.$options.i18n.filterFor, { status: statistic.title.toLowerCase() });
+      return sprintf(s__('AccessTokens|Filter for %{status}'), {
+        status: statistic.title.toLowerCase(),
+      });
     },
-  },
-  i18n: {
-    activeTokens: s__('AccessTokens|Active tokens'),
-    expiringSoon: s__('AccessTokens|Tokens expiring in 2 weeks'),
-    revokedTokens: s__('AccessTokens|Revoked tokens'),
-    expiredTokens: s__('AccessTokens|Expired tokens'),
-    filter: s__('AccessTokens|Filter list'),
-    filterFor: s__('AccessTokens|Filter for %{status}'),
-    fetchError: s__('AccessTokens|An error occurred while fetching token statistics.'),
   },
 };
 </script>
@@ -120,7 +113,7 @@ export default {
           variant="link"
           @click="handleFilter(statistic)"
         >
-          {{ $options.i18n.filter }}
+          {{ s__('AccessTokens|Filter list') }}
         </gl-button>
       </gl-card>
     </div>

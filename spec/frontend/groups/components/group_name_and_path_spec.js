@@ -1,7 +1,7 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { merge } from 'lodash-es';
-import { GlCollapsibleListbox } from '@gitlab/ui';
+import { GlCollapsibleListbox, GlFormGroup } from '@gitlab/ui';
 import { mountExtended, extendedWrapper } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -77,7 +77,7 @@ describe('GroupNameAndPath', () => {
   const findChangeUrlAlert = () => extendedWrapper(wrapper.findByTestId('changing-url-alert'));
   const findDotInPathAlert = () => extendedWrapper(wrapper.findByTestId('dot-in-path-alert'));
   const findFormGroupByLabelFor = (labelFor) =>
-    wrapper.findAllComponents({ name: 'BFormGroup' }).wrappers.find((formGroup) => {
+    wrapper.findAllComponents(GlFormGroup).wrappers.find((formGroup) => {
       return formGroup.props('labelFor') === labelFor;
     });
   const findGroupNameFormGroup = () => findFormGroupByLabelFor(defaultProvide.fields.name.id);

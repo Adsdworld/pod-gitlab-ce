@@ -18,11 +18,11 @@ RSpec.describe 'maven package details', feature_category: :package_registry do
     end
   end
 
-  context 'a maven package with version' do
-    subject { post_graphql(query, current_user: user) }
+  context 'with a maven package with version' do
+    subject(:post_query) { post_graphql(query, current_user: user) }
 
     before do
-      subject
+      post_query
     end
 
     it_behaves_like 'a package detail'
@@ -30,16 +30,16 @@ RSpec.describe 'maven package details', feature_category: :package_registry do
     it_behaves_like 'a package with files'
   end
 
-  context 'a versionless maven package' do
+  context 'with a versionless maven package' do
     let_it_be_with_reload(:maven_metadatum) { create(:maven_metadatum, app_version: nil) }
     let_it_be_with_reload(:package) do
       create(:maven_package, :last_downloaded_at, project: project, version: nil, maven_metadatum: maven_metadatum)
     end
 
-    subject { post_graphql(query, current_user: user) }
+    subject(:post_query) { post_graphql(query, current_user: user) }
 
     before do
-      subject
+      post_query
     end
 
     it_behaves_like 'a package detail'
@@ -47,7 +47,7 @@ RSpec.describe 'maven package details', feature_category: :package_registry do
     it_behaves_like 'a package with files'
 
     it 'has an empty version' do
-      subject
+      post_query
 
       expect(metadata_response['appVersion']).to be_nil
     end

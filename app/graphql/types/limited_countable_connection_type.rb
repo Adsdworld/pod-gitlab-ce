@@ -20,4 +20,5 @@ module Types
       limited_count(object.items, limit)
     end
   end
+  # rubocop: enable Graphql/AuthorizeTypes
 end

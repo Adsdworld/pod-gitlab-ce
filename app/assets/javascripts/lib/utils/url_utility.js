@@ -1,5 +1,5 @@
 import ipaddr from 'ipaddr.js';
-import { getGlobalAlerts, setGlobalAlerts } from './global_alerts';
+import { idePath, ideProjectPath } from '~/lib/utils/path_helpers/routes';
 
 export const DASH_SCOPE = '-';
 
@@ -314,14 +314,24 @@ export const setUrlFragment = (url, fragment) => {
 
 export const escapeFileUrl = (fileUrl) => encodeURIComponent(fileUrl).replace(/%2F/g, '/');
 
-export function webIDEUrl(route = undefined) {
-  let returnUrl = `${gon.relative_url_root || ''}/-/ide/`;
+export function stripRelativeUrlRootFromPath(path) {
+  // eslint-disable-next-line @gitlab/no-hardcoded-urls -- Low level util that removes the relative URL root from a path
+  const relativeUrlRoot = joinPaths(window.gon.relative_url_root, '/');
 
-  if (route) {
-    returnUrl += `project${route.replace(new RegExp(`^${gon.relative_url_root || ''}/`), '/')}`;
+  // If we have no relative url root or path doesn't start with it, just return the path
+  if (relativeUrlRoot === '/' || !path.startsWith(relativeUrlRoot)) {
+    return path;
   }
 
-  return escapeFileUrl(returnUrl);
+  return joinPaths('/', path.substring(relativeUrlRoot.length));
+}
+
+export function webIDEUrl(route = undefined) {
+  if (!route) {
+    return escapeFileUrl(idePath());
+  }
+
+  return escapeFileUrl(joinPaths(ideProjectPath(), stripRelativeUrlRootFromPath(route)));
 }
 
 /**
@@ -329,6 +339,7 @@ export function webIDEUrl(route = undefined) {
  */
 export function getBaseURL() {
   const { protocol, host } = window.location;
+  // eslint-disable-next-line @gitlab/no-hardcoded-urls -- Low level util that builds the current origin
   return `${protocol}//${host}`;
 }
 
@@ -776,37 +787,8 @@ export function visitUrl(destination, openWindow = false) {
   }
 }
 
-/**
- * Navigates to a URL and display alerts.
- *
- * If destination is a querystring, it will be automatically transformed into a fully qualified URL.
- * If the URL is not valid (see isValidURL implementation), this function will log an exception into Sentry.
- *
- * @param {*} destination - url to navigate to. This can be a fully qualified URL or a querystring.
- * @param {{id: String, title?: String, message: String, variant: String, dismissible?: Boolean, persistOnPages?: String[]}[]} alerts - Alerts to display
- */
-export function visitUrlWithAlerts(destination, alerts) {
-  setGlobalAlerts([...getGlobalAlerts(), ...alerts]);
-  visitUrl(destination);
-}
-
 export function refreshCurrentPage() {
   window.location.reload();
-}
-
-/**
- * Reloads the current page and displays alerts once it has loaded.
- *
- * Use this instead of visitUrlWithAlerts when the destination is the page you are
- * already on. Assigning the current URL, or one that differs from it only by its
- * fragment, is a same-document navigation, which skips the reload that renders
- * the alerts.
- *
- * @param {{id: String, title?: String, message: String, variant: String, dismissible?: Boolean, persistOnPages?: String[]}[]} alerts - Alerts to display
- */
-export function refreshCurrentPageWithAlerts(alerts) {
-  setGlobalAlerts([...getGlobalAlerts(), ...alerts]);
-  refreshCurrentPage();
 }
 
 // Adds a ref_type param to the path if refType is available
@@ -820,17 +802,6 @@ export function buildURLwithRefType({ base = window.location.origin, path, refTy
     url.searchParams.delete('ref_type');
   }
   return url.pathname + url.search;
-}
-
-export function stripRelativeUrlRootFromPath(path) {
-  const relativeUrlRoot = joinPaths(window.gon.relative_url_root, '/');
-
-  // If we have no relative url root or path doesn't start with it, just return the path
-  if (relativeUrlRoot === '/' || !path.startsWith(relativeUrlRoot)) {
-    return path;
-  }
-
-  return joinPaths('/', path.substring(relativeUrlRoot.length));
 }
 
 const LINE_RANGE_HASH_REGEX = /^#L(\d+)(?:-(\d+))?$/;

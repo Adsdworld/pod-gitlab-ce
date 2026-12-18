@@ -239,12 +239,12 @@ export const tooltipTitleFromParams = (
 };
 
 const toTooltipContent = (rows) =>
-  Object.fromEntries(rows.map(({ seriesName, value, color }) => [seriesName, { value, color }]));
+  new Map(rows.map(({ seriesName, value, color }) => [seriesName, { value, color }]));
 
 // Within each stack, list the largest value first. Bar charts and unstacked
 // series keep series order.
 export const tooltipContentFromParams = (params, displayType = DISPLAY_TYPES.COLUMN_CHART) => {
-  if (!params?.seriesData) return {};
+  if (!params?.seriesData) return new Map();
   const valueIndex = displayType === DISPLAY_TYPES.BAR_CHART ? 0 : 1;
   const rows = params.seriesData.map(
     ({ seriesName, value, color, borderColor, stack, seriesIndex }) => ({

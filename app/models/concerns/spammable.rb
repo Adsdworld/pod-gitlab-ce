@@ -48,10 +48,10 @@ module Spammable
   end
 
   def needs_recaptcha!
-    if self.supports_recaptcha?
+    if supports_recaptcha?
       self.needs_recaptcha = true
     else
-      self.spam!
+      spam!
     end
   end
 
@@ -66,9 +66,9 @@ module Spammable
   def render_recaptcha?
     return false unless Gitlab::Recaptcha.enabled? && supports_recaptcha?
 
-    return false if self.errors.count > 1 # captcha should not be rendered if are still other errors
+    return false if errors.count > 1 # captcha should not be rendered if are still other errors
 
-    self.needs_recaptcha?
+    needs_recaptcha?
   end
 
   def spam!
@@ -91,19 +91,19 @@ module Spammable
   end
 
   def recaptcha_error!
-    self.errors.add(:base, format(_("Your %{spammable_entity_type} has been recognized as spam. "\
-                    "Please, change the content or solve the reCAPTCHA to proceed."),
+    errors.add(:base, format(_("Your %{spammable_entity_type} has been recognized as spam. "\
+      "Please, change the content or solve the reCAPTCHA to proceed."),
       spammable_entity_type: spammable_entity_type))
   end
 
   def unrecoverable_spam_error!
-    self.errors.add(:base, format(_("Your %{spammable_entity_type} has been recognized as spam. "\
-                    "Please, change the content to proceed."), spammable_entity_type: spammable_entity_type))
+    errors.add(:base, format(_("Your %{spammable_entity_type} has been recognized as spam. "\
+      "Please, change the content to proceed."), spammable_entity_type: spammable_entity_type))
   end
 
   def spam_check_throttled_error!
-    self.errors.add(:base, format(_("Your %{spammable_entity_type} could not be saved because too many changes " \
-                    "were made in a short time. Wait a minute and try again."),
+    errors.add(:base, format(_("Your %{spammable_entity_type} could not be saved because too many changes " \
+      "were made in a short time. Wait a minute and try again."),
       spammable_entity_type: spammable_entity_type))
   end
 

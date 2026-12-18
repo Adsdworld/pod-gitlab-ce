@@ -301,7 +301,7 @@ export default {
       });
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     notesEventHub.$off(`loadCollapsedDiff/${this.diffFileHash}`, this.requestDiff);
     eventHub.$off(EVT_EXPAND_ALL_FILES, this.expandAllListener);
   },

@@ -39,6 +39,24 @@ RSpec.describe Ci::Preloaders::RunnerPolicyPreloader, feature_category: :fleet_v
       preloader.execute
     end
 
+    context 'when the projects are more than the slice size' do
+      before do
+        stub_const("#{described_class}::POLICY_PRELOAD_SLICE_SIZE", 1)
+      end
+
+      it 'calls ProjectPolicyPreloader with one slice of runner projects at a time' do
+        expect(::Preloaders::ProjectPolicyPreloader).to receive(:new)
+                                                          .with([project], user)
+                                                          .twice
+                                                          .and_call_original
+        expect(::Preloaders::ProjectPolicyPreloader).to receive(:new)
+                                                          .with([another_project], user)
+                                                          .and_call_original
+
+        preloader.execute
+      end
+    end
+
     it 'calls GroupPolicyPreloader with runner groups and owner groups' do
       expect(::Preloaders::GroupPolicyPreloader).to receive(:new)
                                                       .with([group], user)

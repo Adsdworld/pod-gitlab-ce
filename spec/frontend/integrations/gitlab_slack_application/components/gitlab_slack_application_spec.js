@@ -157,9 +157,9 @@ describe('GitlabSlackApplication', () => {
           );
         });
 
-        it('says where to install on a group that is not listed', () => {
-          expect(wrapper.findByTestId('group-not-listed').text()).toBe(
-            "Don't see your group? Install the app from the group's settings.",
+        it('says where to install on a group or project that is not listed', () => {
+          expect(wrapper.findByTestId('target-not-listed').text()).toBe(
+            "Don't see your group or project? Install the app from its settings.",
           );
         });
 
@@ -242,10 +242,18 @@ describe('GitlabSlackApplication', () => {
           expect(findHint().exists()).toBe(false);
         });
 
-        it('leaves out the note about unlisted groups, which the instance notice covers', () => {
+        it('leaves out the note about unlisted groups and projects, which the instance notice covers', () => {
           createWithInstanceWorkspace();
 
-          expect(wrapper.findByTestId('group-not-listed').exists()).toBe(false);
+          expect(wrapper.findByTestId('target-not-listed').exists()).toBe(false);
+        });
+
+        it('leaves out the note about unlisted projects with only projects to offer', () => {
+          createComponent({
+            props: { projects: mockProjects, groups: [], instanceWorkspace: { name: 'Everyone' } },
+          });
+
+          expect(wrapper.findByTestId('project-not-listed').exists()).toBe(false);
         });
 
         it('leaves GitLab Duo out of the dropdown label', () => {
@@ -268,6 +276,12 @@ describe('GitlabSlackApplication', () => {
 
         it('renders ProjectsDropdown', () => {
           expect(findProjectsDropdown().props('projects')).toBe(mockProjects);
+        });
+
+        it('says where to install on a project that is not listed', () => {
+          expect(wrapper.findByTestId('project-not-listed').text()).toBe(
+            "Don't see your project? Install the app from the project's settings.",
+          );
         });
 
         it('redirects to slackLinkPath when submitted', async () => {

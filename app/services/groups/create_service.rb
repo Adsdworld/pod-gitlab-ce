@@ -75,6 +75,7 @@ module Groups
             # inbound group or project share: the owner's authorizations cannot change.
             @group.add_owner(current_user, skip_authorized_projects_refresh: true)
             Integration.create_from_default_integrations(@group, :group_id)
+            after_save_in_transaction_hook
           end
         end
       end
@@ -84,13 +85,15 @@ module Groups
       inherit_group_shared_runners_settings
     end
 
+    def after_save_in_transaction_hook; end
+
     def after_successful_creation_hook
       handle_crm_settings_update
       ::Sprints::SyncWorker.schedule(@group)
     end
 
     def remove_unallowed_params
-      unless can?(current_user, :create_group_with_default_branch_protection)
+      unless Ability.allowed?(current_user, :create_group_with_default_branch_protection)
         params.delete(:default_branch_protection)
         params.delete(:default_branch_protection_defaults)
       end
@@ -108,14 +111,14 @@ module Groups
 
     def valid_user_permissions?
       if @group.subgroup?
-        unless can?(current_user, :create_subgroup, @group.parent)
+        unless Ability.allowed?(current_user, :create_subgroup, @group.parent)
           @group.parent = nil
           @group.errors.add(:parent_id, s_('CreateGroup|You don’t have permission to create a subgroup in this group.'))
 
           return false
         end
       else
-        unless can?(current_user, :create_group)
+        unless Ability.allowed?(current_user, :create_group)
           @group.errors.add(:base, s_('CreateGroup|You don’t have permission to create groups.'))
 
           return false
@@ -133,7 +136,7 @@ module Groups
 
     def can_create_group_in_organization?
       return true if @group.subgroup?
-      return true if can?(current_user, :create_group, @group.organization)
+      return true if Ability.allowed?(current_user, :create_group, @group.organization)
 
       message = s_("CreateGroup|You don't have permission to create a group in the provided organization.")
       @group.errors.add(:organization_id, message)

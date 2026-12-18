@@ -120,6 +120,15 @@ module Gitlab
           config[:sentinel_password] = gitlab_redis_queues.sentinel_password
         end
 
+        # Read the raw settings: mail_room builds the token itself, and #params
+        # needs classes that are not loaded in this process.
+        if (provider = gitlab_redis_queues.credentials_provider)
+          provider = { provider: provider } unless provider.is_a?(Hash)
+          username = gitlab_redis_queues.username || provider[:username]
+          config[:redis_username] = username if username
+          config[:redis_credentials_provider] = provider.except(:username)
+        end
+
         config
       end
 

@@ -9,6 +9,8 @@ module Types
           graphql_name 'CiCatalogResourceSemver'
           description 'Semantic version information for a catalog resource version'
 
+          authorize_granular_token parent_authorizes: :read_catalog_resource
+
           field :major, GraphQL::Types::Int, null: true,
             description: 'Major version number.'
 

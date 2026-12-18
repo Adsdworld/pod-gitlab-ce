@@ -50,10 +50,12 @@ RSpec.describe Gitlab::SidekiqSharding::Validator, feature_category: :scalabilit
       it 'tracks the unrouted Sidekiq call and raises the expected error, if any' do
         expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).and_call_original
 
+        ping_call = expect { ping }
+
         if expected_error
-          expect { ping }.to raise_error(expected_error)
+          ping_call.to raise_error(expected_error)
         else
-          expect { ping }.not_to raise_error
+          ping_call.not_to raise_error
         end
       end
     end

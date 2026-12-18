@@ -8,9 +8,18 @@ module Banzai
     class SanitizationFilter < Banzai::Filter::BaseSanitizationFilter
       # Styles used by Markdown for table alignment
       TABLE_ALIGNMENT_PATTERN = /text-align: (?<alignment>center|left|right)/
+      TABLE_COLUMN_WIDTH_PATTERN = /\Awidth: ?(?<width>\d{1,4})ch;?\z/
       ALLOWED_IDIFF_CLASSES = %w[idiff left right deletion addition].freeze
-      ALLOWED_IMG_CLASSES = %w[glfm-float-right glfm-float-left glfm-float-none].freeze
-      HEADER_NODE_NAMES = %w[h1 h2 h3 h4 h5 h6].freeze
+      IMG_CLASSES = {
+        'float-right' => 'glfm-float-right',
+        'float-left' => 'glfm-float-left',
+        'float-none' => 'glfm-float-none',
+        'glfm-float-right' => 'glfm-float-right',
+        'glfm-float-left' => 'glfm-float-left',
+        'glfm-float-none' => 'glfm-float-none'
+      }.freeze
+      IMG_CONTROLSLIST = 'nodownload'
+      USER_CONTENT_ID_NODE_NAMES = %w[h1 h2 h3 h4 h5 h6 dt].freeze
       TASK_LIST_ITEM_CHECKBOX_PARENTS = %w[li td th].freeze
       JSON_TABLE_FIELD_KEYS = Set.new(%w[key label sortable]).freeze
 
@@ -18,6 +27,7 @@ module Banzai
         allowlist[:allow_comments] = context[:allow_comments]
 
         allow_table_alignment(allowlist)
+        allow_table_column_widths(allowlist)
         allow_json_table_attributes(allowlist)
         allow_sourcepos_and_escaped_char(allowlist)
         allow_id_attributes(allowlist)
@@ -25,6 +35,7 @@ module Banzai
         allow_section_footnotes(allowlist)
         allow_anchor_data_heading_content(allowlist)
         allow_tasklists(allowlist)
+        allow_image_attributes(allowlist)
 
         allowlist
       end
@@ -41,6 +52,13 @@ module Banzai
         allowlist[:transformers].push(self.class.method(:remove_unsafe_table_style))
       end
 
+      def allow_table_column_widths(allowlist)
+        allowlist[:elements].push('colgroup', 'col')
+        allowlist[:attributes]['col'] = %w[style]
+        allowlist[:css][:properties].push('width')
+        allowlist[:transformers].push(self.class.method(:remove_unsafe_column_style))
+      end
+
       def allow_json_table_attributes(allowlist)
         # Allow json table attributes
         allowlist[:attributes]['table'] = %w[data-table-fields data-table-filter data-table-markdown]
@@ -54,10 +72,11 @@ module Banzai
       end
 
       def allow_id_attributes(allowlist)
-        # Allow `id` in `a` and `li` elements for footnotes and `h1`~`h6` elements for header anchors.
+        # Allow `id` in <a> and <li> elements for footnotes and <h1>~<h6> elements for
+        # header/description term anchors.
         # Remove any `id` properties not matching these patterns via transformer
         allowlist[:attributes]['a'].push('id')
-        (["li"] + HEADER_NODE_NAMES).each do |tag|
+        (["li"] + USER_CONTENT_ID_NODE_NAMES).each do |tag|
           allowlist[:attributes][tag] = %w[id]
         end
         allowlist[:transformers].push(self.class.method(:remove_id_attributes))
@@ -99,6 +118,11 @@ module Banzai
         allowlist[:transformers].push(self.class.method(:remove_non_tasklist_inputs))
       end
 
+      def allow_image_attributes(allowlist)
+        allowlist[:attributes]['img'].push('controlslist')
+        allowlist[:transformers].push(self.class.method(:remove_unsafe_controlslist))
+      end
+
       class << self
         def remove_unsafe_table_style(env)
           node = env[:node]
@@ -113,7 +137,19 @@ module Banzai
           end
         end
 
-        def remove_unsafe_classes(env) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity -- dispatch method.
+        def remove_unsafe_column_style(env)
+          node = env[:node]
+
+          return unless node.name == 'col'
+
+          if node['style'] =~ TABLE_COLUMN_WIDTH_PATTERN
+            node['style'] = "width: #{$~[:width]}ch"
+          else
+            node.remove_attribute('style')
+          end
+        end
+
+        def remove_unsafe_classes(env) # rubocop:disable Metrics/CyclomaticComplexity -- dispatch method.
           node = env[:node]
 
           return unless node.has_attribute?('class')
@@ -136,7 +172,7 @@ module Banzai
           when 'th', 'td'
             node.remove_attribute('class') if remove_th_td_class?(node)
           when 'img'
-            node.remove_attribute('class') if remove_img_class?(node)
+            normalize_img_classes(node)
           when 'input'
             node.remove_attribute('class') if remove_input_class?(node)
           end
@@ -181,12 +217,25 @@ module Banzai
           node['class'] != 'task-table-item'
         end
 
-        def remove_img_class?(node)
-          (node['class'].split - ALLOWED_IMG_CLASSES).present?
+        def normalize_img_classes(node)
+          classes = node.classes.filter_map { |name| IMG_CLASSES[name] }.uniq
+
+          if classes.empty?
+            node.remove_attribute('class')
+          else
+            node['class'] = classes.join(' ')
+          end
         end
 
         def remove_input_class?(node)
           node['class'] != 'task-list-item-checkbox'
+        end
+
+        def remove_unsafe_controlslist(env)
+          node = env[:node]
+          return unless node.has_attribute?('controlslist')
+
+          node.remove_attribute('controlslist') unless node['controlslist'] == IMG_CONTROLSLIST
         end
 
         def remove_id_attributes(env)
@@ -202,8 +251,8 @@ module Banzai
           when 'li'
             # footnote ids should not be removed
             return if id.start_with?(Banzai::Filter::FootnoteFilter::FOOTNOTE_ID_PREFIX)
-          when *HEADER_NODE_NAMES
-            # headers with generated header anchors should not be removed
+          when *USER_CONTENT_ID_NODE_NAMES
+            # headers/description terms with generated anchors should not be removed
             return if id.start_with?(Banzai::Renderer::USER_CONTENT_ID_PREFIX)
           else
             return

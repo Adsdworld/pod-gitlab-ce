@@ -33,9 +33,6 @@ export default {
     editDescription: s__('DesignManagement|Edit description'),
     descriptionLabel: s__('DesignManagement|Description'),
     addDescriptionLabel: s__('DesignManagement|Add a description'),
-    cancelEdit: s__('DesignManagement|Are you sure you want to cancel editing the description?'),
-    primaryModalButton: s__('DesignManagement|Discard changes'),
-    cancelModalButton: s__('DesignManagement|Continue editing'),
   },
   formFieldProps: {
     id: 'design-description',
@@ -104,11 +101,14 @@ export default {
       if (this.descriptionText && this.descriptionText !== this.design.description) {
         this.isCancellingEdit = true;
         try {
-          const confirmed = await confirmAction(this.$options.i18n.cancelEdit, {
-            primaryBtnText: this.$options.i18n.primaryModalButton,
-            cancelBtnText: this.$options.i18n.cancelModalButton,
-            primaryBtnVariant: 'danger',
-          });
+          const confirmed = await confirmAction(
+            s__('DesignManagement|Are you sure you want to cancel editing the description?'),
+            {
+              primaryBtnText: s__('DesignManagement|Discard changes'),
+              cancelBtnText: s__('DesignManagement|Continue editing'),
+              primaryBtnVariant: 'danger',
+            },
+          );
 
           if (!confirmed) {
             return;

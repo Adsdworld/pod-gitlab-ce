@@ -7,9 +7,11 @@ module API
       extend Grape::API::Helpers
 
       params :optional_params_ee do
+        # Overridden in EE
       end
 
       params :optional_index_params_ee do
+        # Overridden in EE
       end
 
       def model_errors(model)

@@ -3,8 +3,7 @@
 module Slack
   module Manifest
     BASE_BOT_EVENTS = %w[app_home_opened].freeze
-    DUO_BOT_EVENTS = %w[app_mention].freeze
-    AGENT_APP_BOT_EVENTS = %w[message.im].freeze
+    DUO_BOT_EVENTS = %w[app_mention message.im].freeze
 
     class << self
       def share_url(duo_enabled: false, mcp_enabled: false)
@@ -18,13 +17,11 @@ module Slack
       end
 
       def to_h(duo_enabled: false, mcp_enabled: false)
-        agent_app = duo_enabled && SlackIntegration.agent_app_enabled?
-
         {
           display_information: display_information,
-          features: features(agent_app: agent_app),
+          features: features(duo_enabled: duo_enabled),
           oauth_config: oauth_config(duo_enabled: duo_enabled, mcp_enabled: mcp_enabled),
-          settings: settings(duo_enabled: duo_enabled, agent_app: agent_app, mcp_enabled: mcp_enabled)
+          settings: settings(duo_enabled: duo_enabled, mcp_enabled: mcp_enabled)
         }
       end
 
@@ -59,9 +56,9 @@ module Slack
         }
       end
 
-      def features(agent_app:)
+      def features(duo_enabled:)
         features = {
-          app_home: app_home(agent_app: agent_app),
+          app_home: app_home(duo_enabled: duo_enabled),
           bot_user: {
             display_name: 'GitLab',
             always_online: true
@@ -77,7 +74,7 @@ module Slack
           ]
         }
 
-        if agent_app
+        if duo_enabled
           features[:agent_view] = {
             agent_description: s_(
               'SlackIntegration|GitLab Duo — AI-powered assistance for your GitLab projects, right in Slack.'
@@ -89,11 +86,11 @@ module Slack
         features
       end
 
-      def app_home(agent_app:)
+      def app_home(duo_enabled:)
         {
           home_tab_enabled: true,
-          messages_tab_enabled: agent_app,
-          messages_tab_read_only_enabled: !agent_app
+          messages_tab_enabled: duo_enabled,
+          messages_tab_read_only_enabled: !duo_enabled
         }
       end
 
@@ -109,10 +106,9 @@ module Slack
         }
       end
 
-      def settings(duo_enabled:, agent_app:, mcp_enabled:)
+      def settings(duo_enabled:, mcp_enabled:)
         bot_events = BASE_BOT_EVENTS.dup
         bot_events += DUO_BOT_EVENTS if duo_enabled
-        bot_events += AGENT_APP_BOT_EVENTS if agent_app
 
         settings = {
           event_subscriptions: {

@@ -141,18 +141,22 @@ describe('GoogleCloudRegistrationInstructions', () => {
     expect(findMachineTypeInput().find('input').element.value).toEqual('n2d-standard-2');
   });
 
-  it('Shows an alert when the form has empty fields', async () => {
-    createComponent();
+  describe('when the form has empty fields', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    findInstructionsButton().vm.$emit('click');
+      findInstructionsButton().vm.$emit('click');
 
-    await waitForPromises();
+      await waitForPromises();
+    });
 
-    expect(findAlert().exists()).toBe(true);
+    it('Shows an alert', () => {
+      expect(findAlert().exists()).toBe(true);
 
-    expect(findAlert().text()).toContain(
-      'To view the setup instructions, complete the previous form.',
-    );
+      expect(findAlert().text()).toContain(
+        'To view the setup instructions, complete the previous form.',
+      );
+    });
   });
 
   describe('when fetching instructions for a project runner', () => {
@@ -165,7 +169,7 @@ describe('GoogleCloudRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Hides an alert when the form is valid', () => {
+    it('Hides the alert for a valid form', () => {
       expect(findAlert().exists()).toBe(false);
     });
 
@@ -192,7 +196,7 @@ describe('GoogleCloudRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Hides an alert when the form is valid', () => {
+    it('Hides the alert for a valid form', () => {
       expect(findAlert().exists()).toBe(false);
     });
 
@@ -219,7 +223,7 @@ describe('GoogleCloudRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Does not display a modal with text when validation errors occur', () => {
+    it('Does not display a modal with text for validation errors', () => {
       expect(errorResolver).toHaveBeenCalled();
 
       expect(findAlert().text()).toContain(

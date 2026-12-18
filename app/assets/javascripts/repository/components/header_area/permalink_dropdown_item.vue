@@ -57,7 +57,7 @@ export default {
     this.mousetrap.bind(keysFor(PROJECT_FILES_COPY_FILE_PERMALINK), this.triggerCopyPermalink);
     window.addEventListener('hashchange', this.onHashChange);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.mousetrap.unbind(keysFor(PROJECT_FILES_COPY_FILE_PERMALINK));
     window.removeEventListener('hashchange', this.onHashChange);
   },

@@ -64,7 +64,7 @@ export default {
   <div>
     <div
       v-if="showParticipantLabel"
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       :title="participantLabel"
       class="sidebar-collapsed-icon"
       @click="$emit('toggle-sidebar')"

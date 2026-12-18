@@ -88,7 +88,7 @@ export default {
       return this.resolvedDiscussions.length > 0;
     },
     resolvedDiscussionsTitle() {
-      return `${this.$options.i18n.resolveCommentsToggleText} (${this.resolvedDiscussions.length})`;
+      return `${s__('DesignManagement|Resolved threads')} (${this.resolvedDiscussions.length})`;
     },
     isResolvedDiscussionsExpanded: {
       get() {
@@ -120,12 +120,6 @@ export default {
       this.discussionWithOpenForm = id;
     },
   },
-  i18n: {
-    resolveCommentsToggleText: s__('DesignManagement|Resolved threads'),
-    newDiscussionText: s__(
-      `DesignManagement|Click on the image where you'd like to add a new comment.`,
-    ),
-  },
   EMPTY_DISCUSSION_URL,
 };
 </script>
@@ -153,7 +147,9 @@ export default {
             :svg-path="$options.EMPTY_DISCUSSION_URL"
           >
             <template #description>
-              {{ $options.i18n.newDiscussionText }}
+              {{
+                s__("DesignManagement|Click on the image where you'd like to add a new comment.")
+              }}
             </template>
           </gl-empty-state>
           <design-note-signed-out

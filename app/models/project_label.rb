@@ -34,14 +34,14 @@ class ProjectLabel < Label
   def title_must_not_exist_at_group_level
     return unless group.present? && title_changed?
 
-    if group.labels.with_title(self.title).exists?
-      errors.add(:title, :label_already_exists_at_group_level, group: group.name)
-    end
+    return unless group.labels.with_title(title).exists?
+
+    errors.add(:title, :label_already_exists_at_group_level, group: group.name)
   end
 
   def permitted_numbers_of_priorities
-    if priorities && priorities.size > MAX_NUMBER_OF_PRIORITIES
-      errors.add(:priorities, 'Number of permitted priorities exceeded')
-    end
+    return unless priorities && priorities.size > MAX_NUMBER_OF_PRIORITIES
+
+    errors.add(:priorities, 'Number of permitted priorities exceeded')
   end
 end

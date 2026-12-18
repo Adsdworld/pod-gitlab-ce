@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module Multiversion
@@ -7,8 +9,11 @@ module Tooling
       # the `shared_queries` build alias (config/helpers/aliases.js), so they count as frontend even
       # though they live in the backend tree. They are excluded from GRAPHQL_BACKEND_REGEX below,
       # otherwise touching one alone would satisfy both sides of the check.
-      FRONTEND_REGEX = %r{\A((ee|jh)/)?(app/assets/.*\.(vue|js|graphql)|app/graphql/queries/.*\.graphql)\z}
-      GRAPHQL_BACKEND_REGEX = %r{\A((ee|jh)/)?app/graphql/(?!queries/)}
+      FRONTEND_REGEX = %r{
+        \A#{ProjectHelper::DOMAIN_PREFIX}((ee|jh)/)?
+        (app/assets/.*\.(vue|js|graphql)|app/graphql/queries/.*\.graphql)\z
+      }x
+      GRAPHQL_BACKEND_REGEX = %r{\A#{ProjectHelper::DOMAIN_PREFIX}((ee|jh)/)?app/graphql/(?!queries/)}
 
       # A schema change does not have to touch app/graphql: roughly a hundred enums take their values
       # from constants and collections defined in app/models, app/finders, app/services and lib. Both

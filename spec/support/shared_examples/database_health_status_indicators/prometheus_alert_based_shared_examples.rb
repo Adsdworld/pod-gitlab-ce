@@ -115,10 +115,13 @@ RSpec.shared_examples 'Prometheus Alert based health indicator' do
       end
     end
 
+    main_fallback_databases = %w[sec pm]
+
     Gitlab::Database.database_base_models_with_gitlab_shared.each do |database_base_model, connection|
       next unless connection.present?
-      # TODO: temporary until CRs can be rolled out with https://gitlab.com/gitlab-org/gitlab/-/issues/501105
-      next if database_base_model == 'sec' && ::Gitlab::Database.has_database?(database_base_model)
+      # These fall back to the main queries, which prometheus_alert_indicator_spec.rb covers.
+      next if main_fallback_databases.include?(database_base_model) &&
+        ::Gitlab::Database.has_database?(database_base_model)
 
       context 'when using prometheus client' do
         let(:uses_mimir_client) { false }
@@ -134,7 +137,10 @@ RSpec.shared_examples 'Prometheus Alert based health indicator' do
         let(:uses_mimir_client) { true }
         let(:client_user) { 'user' }
         let(:client_password) { 'pass' }
-        let(:config) { [mimir_url: mimir_url, user: client_user, password: client_password, options: client_options] }
+        let(:config) do
+          [{ mimir_url: mimir_url, user: client_user, password: client_password, options: client_options }]
+        end
+
         let(:client) { instance_double(Gitlab::MimirClient) }
 
         it_behaves_like 'Patroni Apdex Evaluator', database_base_model.to_sym

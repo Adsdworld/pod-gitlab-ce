@@ -68,7 +68,9 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.membershipCountFetchError,
+          message: s__(
+            'AdminUsers|Could not load user membership counts. Please refresh the page to try again.',
+          ),
           captureError: true,
           error,
         });
@@ -82,11 +84,6 @@ export default {
     membershipCountsLoading() {
       return this.$apollo.queries.membershipCounts.loading;
     },
-  },
-  i18n: {
-    membershipCountFetchError: s__(
-      'AdminUsers|Could not load user membership counts. Please refresh the page to try again.',
-    ),
   },
 };
 </script>

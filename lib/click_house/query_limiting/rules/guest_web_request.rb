@@ -15,8 +15,13 @@ module ClickHouse # rubocop:disable Gitlab/BoundedContexts -- existing module
           readonly: 2
         }.freeze
 
-        def self.type = 'guest_web_request'
-        def self.settings = SETTINGS
+        def self.type
+          'guest_web_request'
+        end
+
+        def self.settings
+          SETTINGS
+        end
 
         def self.applies?(context)
           context&.get_attribute(Labkit::Fields::GL_USER_ID).nil? &&

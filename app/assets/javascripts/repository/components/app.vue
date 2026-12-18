@@ -1,7 +1,11 @@
 <script>
+// Static, not async: an async chunk would insert the row late and shift <router-view>.
+// EE entries already bundle CodeOwners; CE resolves this to the empty component.
+import CodeOwnersWrapper from 'ee_component/repository/components/code_owners_wrapper.vue';
 import FileTreeBrowser from '~/repository/file_tree_browser/file_tree_browser.vue';
 import repositoryPathMixin from '~/repository/mixins/repository_path';
 import { generateHistoryUrl } from '~/repository/utils/url_utility';
+import AmbiguousRefModal from '~/vue_shared/components/ref/components/ambiguous_ref_modal.vue';
 import BlobAuxiliaryViewer from './blob_auxiliary_viewer.vue';
 import HeaderArea from './header_area.vue';
 import ForkInfo from './fork_info.vue';
@@ -15,6 +19,8 @@ export default {
     ForkInfo,
     LastCommit,
     BlobAuxiliaryViewer,
+    CodeOwnersWrapper,
+    AmbiguousRefModal,
   },
   mixins: [repositoryPathMixin],
   props: {
@@ -35,6 +41,11 @@ export default {
       required: false,
       default: null,
     },
+    ambiguousRef: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     historyLink: {
       type: String,
       required: true,
@@ -44,6 +55,13 @@ export default {
       required: false,
       default: null,
     },
+  },
+  data() {
+    return {
+      // Decided once: client-side navigation keeps this root mounted, so the modal never re-opens.
+      // The backend already reports `ambiguousRef: false` when the URL sets a valid `ref_type`.
+      showAmbiguousRefModal: this.ambiguousRef,
+    };
   },
   computed: {
     isBlobRoute() {
@@ -71,7 +89,8 @@ export default {
       :current-ref="currentRef"
       :ref-type="refType"
     />
-    <div class="gl-w-full gl-min-w-0">
+    <!-- Gap spacing and the last commit container classes match the legacy `#tree-holder` markup. -->
+    <div class="gl-flex gl-w-full gl-min-w-0 gl-flex-col gl-gap-5">
       <header-area
         :project-path="projectPath"
         :project-id="projectId"
@@ -79,11 +98,16 @@ export default {
         :ref-type="refType"
       />
       <fork-info v-if="forkInfo" v-bind="forkInfo" />
-      <div class="info-well project-last-commit gl-mt-5">
+      <div class="project-last-commit gl-border gl-overflow-clip gl-rounded-lg gl-bg-subtle">
         <last-commit
           :current-path="computedPath"
           :ref-type="routeRefType"
           :history-url="historyUrl"
+        />
+        <code-owners-wrapper
+          :project-path="projectPath"
+          :file-path="computedPath"
+          :branch="currentRef"
         />
         <!-- Keyed so a blob without a notice does not keep showing the previous blob's notice. -->
         <blob-auxiliary-viewer
@@ -97,5 +121,6 @@ export default {
       </div>
       <router-view :key="$route.path" />
     </div>
+    <ambiguous-ref-modal v-if="showAmbiguousRefModal" :ref-name="currentRef" />
   </div>
 </template>

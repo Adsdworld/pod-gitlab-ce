@@ -4,8 +4,8 @@ require 'spec_helper'
 
 RSpec.describe 'issue discussions', feature_category: :team_planning do
   describe 'GET /:namespace/:project/-/issues/:iid/discussions' do
-    let_it_be_with_reload(:user) { create(:user) }
     let_it_be_with_reload(:project) { create(:project) }
+    let_it_be_with_reload(:user) { create(:user, maintainer_of: project) }
     let_it_be_with_reload(:issue) { create(:issue, project: project) }
     let_it_be_with_reload(:note_author) { create(:user) }
     # `freeze: false` is required here: this `let_it_be` subject is mutated
@@ -15,17 +15,11 @@ RSpec.describe 'issue discussions', feature_category: :team_planning do
     # is the only correct cure (see gitlab-org/gitlab#602925).
     let_it_be(:notes, freeze: false) { create_list(:note, 5, project: project, noteable: issue, author: note_author) }
 
-    before_all do
-      project.add_maintainer(user)
-    end
-
     context 'HTTP caching' do
       def get_discussions
         get discussions_namespace_project_issue_path(namespace_id: project.namespace, project_id: project, id: issue.iid), headers: {
-          'If-None-Match' => @etag
+          'If-None-Match' => response&.etag
         }
-
-        @etag = response.etag
       end
 
       before do

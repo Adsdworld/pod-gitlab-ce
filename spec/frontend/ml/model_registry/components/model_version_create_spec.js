@@ -1,9 +1,10 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlAlert } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { visitUrl, visitUrlWithAlerts } from '~/lib/utils/url_utility';
+import { visitUrl } from '~/lib/utils/url_utility';
 import ModelVersionCreate from '~/ml/model_registry/components/model_version_create.vue';
 import ImportArtifactZone from '~/ml/model_registry/components/import_artifact_zone.vue';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
@@ -18,10 +19,13 @@ import { createModelVersionResponses } from '../graphql_mock_data';
 
 Vue.use(VueApollo);
 
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
+  visitUrlWithAlerts: jest.fn(),
+}));
 jest.mock('~/lib/utils/url_utility', () => ({
   ...jest.requireActual('~/lib/utils/url_utility'),
   visitUrl: jest.fn(),
-  visitUrlWithAlerts: jest.fn(),
 }));
 
 jest.mock('~/ml/model_registry/services/upload_model', () => ({
@@ -109,10 +113,12 @@ describe('ModelVersionCreate', () => {
         expect(wrapper.findByTestId('versionDescriptionId').attributes().description).toBe(
           'Must be a semantic version.',
         );
-        expect(wrapper.findByTestId('versionDescriptionId').attributes('invalid-feedback')).toBe(
+        expect(wrapper.findComponentByTestId('versionDescriptionId').props('invalidFeedback')).toBe(
           '',
         );
-        expect(wrapper.findByTestId('versionDescriptionId').attributes('valid-feedback')).toBe('');
+        expect(wrapper.findComponentByTestId('versionDescriptionId').props('validFeedback')).toBe(
+          '',
+        );
       });
 
       it('renders the description input', () => {
@@ -140,10 +146,12 @@ describe('ModelVersionCreate', () => {
         });
       });
 
-      it('disables the create button in the modal when semver is incorrect', () => {
-        expect(findPrimaryButton().props()).toMatchObject({
-          variant: 'confirm',
-          disabled: true,
+      describe('when semver is incorrect', () => {
+        it('disables the create button in the modal', () => {
+          expect(findPrimaryButton().props()).toMatchObject({
+            variant: 'confirm',
+            disabled: true,
+          });
         });
       });
 
@@ -182,7 +190,9 @@ describe('ModelVersionCreate', () => {
       createWrapper();
     });
     it('renders the version input label for initial state', () => {
-      expect(wrapper.findByTestId('versionDescriptionId').attributes('invalid-feedback')).toBe('');
+      expect(wrapper.findComponentByTestId('versionDescriptionId').props('invalidFeedback')).toBe(
+        '',
+      );
       expect(findPrimaryButton().props()).toMatchObject({
         variant: 'confirm',
         disabled: true,
@@ -193,7 +203,7 @@ describe('ModelVersionCreate', () => {
       async (version) => {
         findVersionInput().vm.$emit('input', version);
         await nextTick();
-        expect(wrapper.findByTestId('versionDescriptionId').attributes('invalid-feedback')).toBe(
+        expect(wrapper.findComponentByTestId('versionDescriptionId').props('invalidFeedback')).toBe(
           'Version is not a valid semantic version.',
         );
         expect(findPrimaryButton().props()).toMatchObject({
@@ -207,7 +217,7 @@ describe('ModelVersionCreate', () => {
       async (version) => {
         findVersionInput().vm.$emit('input', version);
         await nextTick();
-        expect(wrapper.findByTestId('versionDescriptionId').attributes('valid-feedback')).toBe(
+        expect(wrapper.findComponentByTestId('versionDescriptionId').props('validFeedback')).toBe(
           'Version is valid semantic version.',
         );
         expect(findPrimaryButton().props()).toMatchObject({

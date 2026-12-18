@@ -1,14 +1,10 @@
 <script>
 import { GlSorting } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'WorkItemDisplaySettingsSort',
   components: {
     GlSorting,
-  },
-  i18n: {
-    sortByLabel: __('Sort by'),
   },
   props: {
     sortOptions: {
@@ -63,7 +59,7 @@ export default {
     class="gl-flex gl-items-center gl-justify-between gl-gap-3"
     data-testid="display-settings-sort"
   >
-    <span>{{ $options.i18n.sortByLabel }}</span>
+    <span>{{ __('Sort by') }}</span>
     <gl-sorting
       :sort-options="transformedSortOptions"
       :sort-by="sortById"

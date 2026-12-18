@@ -30,7 +30,7 @@ describe('FileBrowserToggle', () => {
     const pinia = createTestingPinia();
     useFileBrowser();
     wrapper = mountFn(FileBrowserToggle, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

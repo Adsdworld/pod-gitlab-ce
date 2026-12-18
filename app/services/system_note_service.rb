@@ -171,8 +171,18 @@ module SystemNoteService
   end
 
   # Called when 'auto merge' is aborted
-  def abort_auto_merge(noteable, project, author, reason)
-    ::SystemNotes::MergeRequestsService.new(noteable: noteable, container: project, author: author).abort_auto_merge(reason)
+  def abort_auto_merge(noteable, project, author, reason, action: nil)
+    ::SystemNotes::MergeRequestsService.new(noteable: noteable, container: project, author: author)
+      .abort_auto_merge(reason, action: action)
+  end
+
+  # @param noteable [MergeRequest]
+  # @param project [Project]
+  # @param author [User]
+  # @param merge_schedule [MergeRequests::MergeSchedule] the schedule just saved or destroyed
+  # @return [Note]
+  def change_merge_schedule(noteable, project, author, merge_schedule)
+    merge_requests_service(noteable, project, author).change_merge_schedule(merge_schedule)
   end
 
   def handle_merge_request_draft(noteable, project, author)
@@ -258,8 +268,8 @@ module SystemNoteService
     ::SystemNotes::MergeRequestsService.new(noteable: issue, container: project, author: author).new_merge_request(merge_request)
   end
 
-  def cross_reference(mentioned, mentioned_in, author)
-    ::SystemNotes::IssuablesService.new(noteable: mentioned, author: author).cross_reference(mentioned_in)
+  def cross_reference(mentioned, mentioned_in, author, note_author: nil)
+    ::SystemNotes::IssuablesService.new(noteable: mentioned, author: author).cross_reference(mentioned_in, note_author: note_author)
   end
 
   def cross_reference_exists?(mentioned, mentioned_in)

@@ -8,7 +8,7 @@ module Types
           # Builds a sub-object type for metrics sharing a dotted identifier
           # prefix (`duration.max`, `duration.mean` => `duration { max mean }`).
           def build(group_name, metrics, graphql_context)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
             types_prefix = adapter.types_prefix(graphql_context[:types_prefix])
 
             Class.new(BaseObject) do

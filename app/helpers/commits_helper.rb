@@ -104,7 +104,7 @@ module CommitsHelper
     end
 
     render Pajamas::ButtonComponent.new(href: url,
-      button_options: { title: tooltip, class: 'has-tooltip btn-icon', data: { container: 'body' } }) do
+      button_options: { title: tooltip, class: 'has-tooltip btn-icon' }) do
       sprite_icon('folder-open')
     end
   end
@@ -275,8 +275,7 @@ module CommitsHelper
       button_options: {
         rel: 'noopener noreferrer',
         title: "View on #{environment.formatted_external_url}",
-        class: 'has-tooltip gl-ml-3',
-        data: { container: 'body' }
+        class: 'has-tooltip gl-ml-3'
       }
     )
   end

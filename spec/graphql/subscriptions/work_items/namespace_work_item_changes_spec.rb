@@ -127,12 +127,13 @@ RSpec.describe Subscriptions::WorkItems::NamespaceWorkItemChanges, feature_categ
       end
 
       # The one query left is BaseSubscription's `current_user.reset`, which is out of this cache's reach.
-      it 'serves a repeated authorization without loading the namespace or its members' do
+      it 'serves a repeated authorization without loading the namespace or its members', :aggregate_failures do
         authorize
 
         recorder = ActiveRecord::QueryRecorder.new { authorize }
 
-        expect(recorder.log.grep(/FROM "(namespaces|members|organizations|organization_users)"/)).to be_empty
+        expect(recorder).not_to exceed_query_limit(0)
+          .for_query(/FROM "(namespaces|members|organizations|organization_users)"/)
         expect(recorder.count).to eq(1)
       end
 

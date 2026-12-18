@@ -3,7 +3,7 @@
 // To regenerate, run: bin/rake gitlab:js:routes
 
 import { __jsr } from '~/lib/utils/path_helpers/core';
-import { splitProjectFullPath } from '~/lib/utils/path_helpers/utils';
+import { withProjectFullPath } from '~/lib/utils/path_helpers/utils';
 
 
 /**
@@ -18,13 +18,9 @@ import { splitProjectFullPath } from '~/lib/utils/path_helpers/utils';
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const outboxProjectReleasesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _outboxNamespaceProjectReleasesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[2,[7,"/"],[2,[6,"outbox"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _outboxNamespaceProjectReleasesPath(namespacePath, projectPath, ...args);
-};
+export const outboxProjectReleasesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[2,[7,"/"],[2,[6,"outbox"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -38,13 +34,9 @@ export const outboxProjectReleasesPath = /*#__PURE__*/ (projectFullPath, ...args
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const inboxProjectReleasesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _inboxNamespaceProjectReleasesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[2,[7,"/"],[2,[6,"inbox"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _inboxNamespaceProjectReleasesPath(namespacePath, projectPath, ...args);
-};
+export const inboxProjectReleasesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[2,[7,"/"],[2,[6,"inbox"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -58,11 +50,7 @@ export const inboxProjectReleasesPath = /*#__PURE__*/ (projectFullPath, ...args)
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectReleasesPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectReleasesPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectReleasesPath(namespacePath, projectPath, ...args);
-};
+export const projectReleasesPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"releases"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]])
+);
 

@@ -12,9 +12,7 @@ module Pajamas
         dismissible: dismissible,
         variant: variant.to_sym
       )) do |c|
-        if body
-          c.with_body { body }
-        end
+        c.with_body { body } if body
       end
     end
   end

@@ -31,7 +31,7 @@ export default {
   },
   computed: {
     selectedProjectName() {
-      return this.selectedProject.nameWithNamespace || this.$options.i18n.dropdownText;
+      return this.selectedProject.nameWithNamespace || s__('ProjectSelect|Select a project');
     },
     selectedProject() {
       return this.projects.find((prj) => prj.id === this.selectedProjectId) || {};
@@ -61,7 +61,9 @@ export default {
           // To be displayed in GlCollapsibleListbox once we implement
           // https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/2591
           // https://gitlab.com/gitlab-org/gitlab/-/issues/389974
-          this.errorMessage = this.$options.i18n.errorFetchingProjects;
+          this.errorMessage = s__(
+            'ProjectSelect|There was an error fetching the projects. Please try again.',
+          );
         })
         .finally(() => {
           this.isFetching = false;
@@ -75,15 +77,7 @@ export default {
       this.$emit('input', project);
     },
   },
-  i18n: {
-    dropdownText: s__('ProjectSelect|Select a project'),
-    searchPlaceholder: s__('ProjectSelect|Search projects'),
-    emptySearchResult: s__('ProjectSelect|No matching results'),
-    errorFetchingProjects: s__(
-      'ProjectSelect|There was an error fetching the projects. Please try again.',
-    ),
-    projectSelectLabelId: PROJECT_SELECT_LABEL_ID,
-  },
+  projectSelectLabelId: PROJECT_SELECT_LABEL_ID,
   defaultFetchOptions: {
     exclude_internal: true,
     active: true,
@@ -98,8 +92,8 @@ export default {
     :searching="isFetching"
     :toggle-text="selectedProjectName"
     :toggle-aria-labelled-by="$options.projectSelectLabelId"
-    :search-placeholder="$options.i18n.searchPlaceholder"
-    :no-results-text="$options.i18n.emptySearchResult"
+    :search-placeholder="s__('ProjectSelect|Search projects')"
+    :no-results-text="s__('ProjectSelect|No matching results')"
     data-testid="project-select-dropdown"
     class="gl-collapsible-listbox-w-full"
     @search="searchTerm = $event"

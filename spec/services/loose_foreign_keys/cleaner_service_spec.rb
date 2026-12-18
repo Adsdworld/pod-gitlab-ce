@@ -37,7 +37,7 @@ RSpec.describe LooseForeignKeys::CleanerService, feature_category: :database do
       end
 
       it 'logs argument error' do
-        expect(Sidekiq.logger).to receive(:error).with("Invalid on_delete argument: invalid")
+        expect(Sidekiq.logger).to receive(:error).with(message: "Invalid on_delete argument", on_delete: "invalid")
 
         cleaner_service.execute
       end
@@ -164,7 +164,10 @@ RSpec.describe LooseForeignKeys::CleanerService, feature_category: :database do
             expect(instance).to receive(:delete_query).and_return('wrong query')
           end
 
-          expect(Sidekiq.logger).to receive(:error).with("FATAL: foreign key condition is missing from the generated query: wrong query")
+          expect(Sidekiq.logger).to receive(:error).with(
+            message: "FATAL: foreign key condition is missing from the generated query",
+            query: "wrong query"
+          )
 
           cleaner_service.execute
         end

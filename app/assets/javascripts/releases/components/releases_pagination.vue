@@ -29,9 +29,9 @@ export default {
   <div class="gl-mt-6 gl-flex gl-justify-center">
     <gl-keyset-pagination
       v-bind="pageInfo"
-      v-on="glListeners()"
       @prev="onPrev($event)"
       @next="onNext($event)"
+      v-on="glListeners()"
     />
   </div>
 </template>

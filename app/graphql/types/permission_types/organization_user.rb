@@ -7,9 +7,14 @@ module Types
 
       authorize_granular_token parent_authorizes: :read_organization_user
 
-      abilities :delete_organization_user, :admin_organization
+      abilities :delete_organization_user
 
-      def admin_organization
+      # Keeps the public adminOrganization field; the permission behind it is update_organization.
+      permission_field :admin_organization,
+        resolver_method: :can_update_organization?,
+        description: 'If `true`, the user can perform `update_organization` on this resource'
+
+      def can_update_organization?
         Ability.allowed?(context[:current_user], :update_organization, object)
       end
     end

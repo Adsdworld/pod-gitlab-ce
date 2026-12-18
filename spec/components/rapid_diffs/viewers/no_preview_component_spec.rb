@@ -135,6 +135,32 @@ RSpec.describe RapidDiffs::Viewers::NoPreviewComponent, feature_category: :code_
   end
 
   describe 'no preview reason' do
+    context 'when the external diff is missing' do
+      before do
+        allow(diff_file).to receive(:external_diff_missing?).and_return(true)
+      end
+
+      it 'shows the missing diff message with the warning style', :aggregate_failures do
+        render_component
+        expect(page).to have_text("The stored diff for this file could not be read.")
+        expect(page).to have_css('.rd-no-preview-important')
+      end
+
+      it 'does not show the missing diff message for a binary file', :aggregate_failures do
+        allow(diff_file).to receive(:text?).and_return(false)
+        render_component
+        expect(page).not_to have_text("The stored diff for this file could not be read.")
+        expect(page).not_to have_css('.rd-no-preview-important')
+      end
+
+      it 'keeps the LFS message for a file stored in LFS', :aggregate_failures do
+        allow(diff_file).to receive(:stored_externally?).and_return(true)
+        render_component
+        expect(page).not_to have_text("The stored diff for this file could not be read.")
+        expect(page).to have_text("File stored in LFS")
+      end
+    end
+
     context 'when file is too large' do
       before do
         allow(diff_file).to receive(:too_large?).and_return(true)
@@ -186,6 +212,19 @@ RSpec.describe RapidDiffs::Viewers::NoPreviewComponent, feature_category: :code_
         expect(page).to have_css('code', text: '.gitattributes')
         expect(page).to have_link('Learn more.', href: /collapse-generated-files/)
         verify_virtual_rendering_params
+      end
+
+      context 'when the file is also stored in LFS' do
+        before do
+          allow(diff_file).to receive(:stored_externally?).and_return(true)
+        end
+
+        it 'shows the generated file message instead of the LFS message', :aggregate_failures do
+          render_component
+          expect(page).to have_text('Generated files are collapsed by default.')
+          expect(page).not_to have_text('File stored in LFS.')
+          verify_virtual_rendering_params
+        end
       end
     end
 
@@ -350,6 +389,19 @@ RSpec.describe RapidDiffs::Viewers::NoPreviewComponent, feature_category: :code_
             verify_virtual_rendering_params
           end
         end
+
+        context 'when the external diff is missing' do
+          before do
+            allow(diff_file).to receive(:external_diff_missing?).and_return(true)
+          end
+
+          it 'shows view file links instead of the preview button', :aggregate_failures do
+            render_component
+            expect(page).not_to have_button("Show changes")
+            expect(page).to have_link("View original file")
+            expect(page).to have_link("View changed file")
+          end
+        end
       end
 
       context 'when diff is whitespace only' do
@@ -368,6 +420,96 @@ RSpec.describe RapidDiffs::Viewers::NoPreviewComponent, feature_category: :code_
     context 'when file is not previewable' do
       before do
         allow(diff_file).to receive(:diffable_text?).and_return(false)
+      end
+
+      context 'with an image collapsed because it is generated' do
+        before do
+          allow(diff_file).to receive_messages(
+            collapsed?: true, generated?: true, too_large?: false, image_diff?: true, content_changed?: true
+          )
+        end
+
+        it 'shows preview button' do
+          render_component
+          expect(page).to have_button("Show changes")
+          expect(page).not_to have_link("View changed file")
+          verify_virtual_rendering_params
+        end
+
+        context 'when the image is only renamed' do
+          before do
+            allow(diff_file).to receive_messages(content_changed?: false, new_file?: false, deleted_file?: false)
+          end
+
+          it 'shows view file link' do
+            render_component
+            expect(page).not_to have_button("Show changes")
+            expect(page).to have_link("View file")
+            verify_virtual_rendering_params
+          end
+        end
+
+        context 'when the image is added' do
+          before do
+            allow(diff_file).to receive_messages(content_changed?: false, new_file?: true)
+          end
+
+          it 'shows preview button' do
+            render_component
+            expect(page).to have_button("Show changes")
+            verify_virtual_rendering_params
+          end
+        end
+
+        context 'when the image is deleted' do
+          before do
+            allow(diff_file).to receive_messages(content_changed?: false, deleted_file?: true)
+          end
+
+          it 'shows preview button' do
+            render_component
+            expect(page).to have_button("Show changes")
+            verify_virtual_rendering_params
+          end
+        end
+
+        context 'when the image is too large' do
+          before do
+            allow(diff_file).to receive(:too_large?).and_return(true)
+          end
+
+          it 'shows view file links' do
+            render_component
+            expect(page).not_to have_button("Show changes")
+            expect(page).to have_link("View changed file")
+            verify_virtual_rendering_params
+          end
+        end
+
+        context 'when the file is not an image' do
+          before do
+            allow(diff_file).to receive(:image_diff?).and_return(false)
+          end
+
+          it 'shows view file links' do
+            render_component
+            expect(page).not_to have_button("Show changes")
+            expect(page).to have_link("View changed file")
+            verify_virtual_rendering_params
+          end
+        end
+
+        context 'when the image is stored in LFS' do
+          before do
+            allow(diff_file).to receive(:stored_externally?).and_return(true)
+          end
+
+          it 'shows preview button' do
+            render_component
+            expect(page).to have_button("Show changes")
+            verify_virtual_rendering_params
+          end
+        end
       end
 
       context 'with a deleted file' do

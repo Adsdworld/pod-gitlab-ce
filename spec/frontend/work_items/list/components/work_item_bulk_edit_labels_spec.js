@@ -9,7 +9,6 @@ import { projectLabelsResponse } from 'jest/work_items/mock_data';
 import { createAlert } from '~/alert';
 import projectLabelsQuery from '~/sidebar/components/labels/labels_select_widget/graphql/project_labels.query.graphql';
 import WorkItemBulkEditLabels from '~/work_items/list/components/work_item_bulk_edit_labels.vue';
-import { WIDGET_TYPE_LABELS } from '~/work_items/constants';
 
 jest.mock('~/alert');
 
@@ -167,17 +166,13 @@ describe('WorkItemBulkEditLabels component', () => {
       it('only renders labels from the checked items', async () => {
         const checkedItems = [
           {
-            widgets: [
-              {
-                type: WIDGET_TYPE_LABELS,
-                labels: { nodes: [{ id: 'gid://gitlab/Label/1', title: 'Label 1' }] },
-              },
-            ],
+            features: {
+              labels: { labels: { nodes: [{ id: 'gid://gitlab/Label/1', title: 'Label 1' }] } },
+            },
           },
           {
-            widgets: [
-              {
-                type: WIDGET_TYPE_LABELS,
+            features: {
+              labels: {
                 labels: {
                   nodes: [
                     { id: 'gid://gitlab/Label/1', title: 'Label 1' },
@@ -185,7 +180,7 @@ describe('WorkItemBulkEditLabels component', () => {
                   ],
                 },
               },
-            ],
+            },
           },
         ];
         createComponent({ props: { checkedItems } });

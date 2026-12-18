@@ -90,12 +90,17 @@ describe('Deploy keys key', () => {
         `${localeDateFormat.asDateTimeFullWithWeekday.format(expiresAt)}`,
       );
     });
-    it('renders never when no expiration date', async () => {
-      await createComponent({
-        deployKey: { ...deployKey, expiresAt: null },
+
+    describe('when there is no expiration date', () => {
+      beforeEach(async () => {
+        await createComponent({
+          deployKey: { ...deployKey, expiresAt: null },
+        });
       });
 
-      expect(wrapper.find('[data-testid="expires-never"]').exists()).toBe(true);
+      it('renders the never-expires label', () => {
+        expect(wrapper.find('[data-testid="expires-never"]').exists()).toBe(true);
+      });
     });
 
     it('shows pencil button for editing', async () => {
@@ -104,39 +109,57 @@ describe('Deploy keys key', () => {
       expect(wrapper.find('.btn [data-testid="pencil-icon"]').exists()).toBe(true);
     });
 
-    it('shows disable button when the project is not deletable', async () => {
-      await createComponent({ deployKey });
-      await waitForPromises();
+    describe('when the project is not deletable', () => {
+      beforeEach(async () => {
+        await createComponent({ deployKey });
+        await waitForPromises();
+      });
 
-      expect(wrapper.find('.btn [data-testid="cancel-icon"]').exists()).toBe(true);
+      it('shows the disable button', () => {
+        expect(wrapper.find('.btn [data-testid="cancel-icon"]').exists()).toBe(true);
+      });
     });
 
-    it('shows remove button when the project is deletable', async () => {
-      await createComponent({
-        deployKey: { ...deployKey, destroyedWhenOrphaned: true, almostOrphaned: true },
+    describe('when the project is deletable', () => {
+      beforeEach(async () => {
+        await createComponent({
+          deployKey: { ...deployKey, destroyedWhenOrphaned: true, almostOrphaned: true },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
-      expect(wrapper.find('.btn [data-testid="remove-icon"]').exists()).toBe(true);
+
+      it('shows the remove button', () => {
+        expect(wrapper.find('.btn [data-testid="remove-icon"]').exists()).toBe(true);
+      });
     });
   });
 
   describe('deploy key labels', () => {
     const deployKey = mapDeployKey(enabledKeys.keys[0]);
     const deployKeysProjects = [...deployKey.deployKeysProjects];
-    it('shows write access title when key has write access', async () => {
-      deployKeysProjects[0] = { ...deployKeysProjects[0], canPush: true };
-      await createComponent({ deployKey: { ...deployKey, deployKeysProjects } });
 
-      expect(wrapper.find('.deploy-project-label').attributes('title')).toBe(
-        'Grant write permissions to this key',
-      );
+    describe('when the key has write access', () => {
+      beforeEach(async () => {
+        deployKeysProjects[0] = { ...deployKeysProjects[0], canPush: true };
+        await createComponent({ deployKey: { ...deployKey, deployKeysProjects } });
+      });
+
+      it('shows the write access title', () => {
+        expect(wrapper.find('.deploy-project-label').attributes('title')).toBe(
+          'Grant write permissions to this key',
+        );
+      });
     });
 
-    it('does not show write access title when key has write access', async () => {
-      deployKeysProjects[0] = { ...deployKeysProjects[0], canPush: false };
-      await createComponent({ deployKey: { ...deployKey, deployKeysProjects } });
+    describe('when the key has read access only', () => {
+      beforeEach(async () => {
+        deployKeysProjects[0] = { ...deployKeysProjects[0], canPush: false };
+        await createComponent({ deployKey: { ...deployKey, deployKeysProjects } });
+      });
 
-      expect(wrapper.find('.deploy-project-label').attributes('title')).toBe('Read access only');
+      it('shows the read-only access title', () => {
+        expect(wrapper.find('.deploy-project-label').attributes('title')).toBe('Read access only');
+      });
     });
 
     it('shows expandable button if more than two projects', async () => {
@@ -207,12 +230,16 @@ describe('Deploy keys key', () => {
       expect(wrapper.find('.btn [data-testid="pencil-icon"]').exists()).toBe(true);
     });
 
-    it('shows disable button when key is enabled', async () => {
-      currentScopeMock.mockReturnValue('enabledKeys');
-      await createComponent({ deployKey });
-      await waitForPromises();
+    describe('when the key is enabled', () => {
+      beforeEach(async () => {
+        currentScopeMock.mockReturnValue('enabledKeys');
+        await createComponent({ deployKey });
+        await waitForPromises();
+      });
 
-      expect(wrapper.find('.btn [data-testid="cancel-icon"]').exists()).toBe(true);
+      it('shows the disable button', () => {
+        expect(wrapper.find('.btn [data-testid="cancel-icon"]').exists()).toBe(true);
+      });
     });
   });
 });

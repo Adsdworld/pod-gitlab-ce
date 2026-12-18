@@ -110,9 +110,13 @@ export default {
         // Only push if the new path differs from the old path.
         if (newPath !== this.$route.path) {
           this.$router.push(newPath);
-          this.updateJsIssueWidgets(index);
         }
       },
+    },
+  },
+  watch: {
+    activeTabIndex(index) {
+      this.updateJsIssueWidgets(index);
     },
   },
   mounted() {
@@ -134,16 +138,16 @@ export default {
       if (parent !== null) {
         const itemsToHide = parent.querySelectorAll('.js-issue-widgets');
         const lineSeparator = parent.querySelector('.js-detail-page-description');
-        const editButton = document.querySelector('.js-issuable-edit');
         const isSummaryTab = tabIndex === 0;
 
         lineSeparator.classList.toggle('gl-border-b-0', !isSummaryTab);
 
         itemsToHide.forEach((item) => {
           item.classList.toggle('gl-hidden', !isSummaryTab);
+          item
+            .closest('.gl-detail-layout-widgets, .gl-detail-layout-activity')
+            ?.classList.toggle('gl-hidden', !isSummaryTab);
         });
-
-        editButton?.classList.toggle('@md/panel:!gl-block', isSummaryTab);
       }
     },
   },

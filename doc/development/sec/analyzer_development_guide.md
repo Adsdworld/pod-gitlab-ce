@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: Sec section analyzer development
 ---
@@ -297,7 +297,7 @@ After the above steps have been completed, the automatic release process execute
 | Member of                              | [`gitlab-org/security-products`](https://gitlab.com/groups/gitlab-org/security-products/-/group_members?search=gl-service-dev-secure-analyzers-automation) |
 | Maximum role                           | `Developer`                                                                                                                       |
 | Scope of the associated `GITLAB_TOKEN` | `api`                                                                                                                             |
-| Expiry date of `GITLAB_TOKEN`          | `November 11, 2026`                                                                                                               |
+| Expiry date of `GITLAB_TOKEN`          | `November 23, 2027`                                                                                                               |
 
 > [!warning]
 > Any changes to the service account's access token scopes or the `GITLAB_TOKEN`

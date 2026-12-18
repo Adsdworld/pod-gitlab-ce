@@ -1,4 +1,4 @@
-import { GlLink, GlIcon } from '@gitlab/ui';
+import { GlLink, GlIcon, GlDisclosureDropdownGroup } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import { workItemRelatedBranchNodes } from 'jest/work_items/mock_data';
 import WorkItemDevelopmentBranchItem from '~/work_items/components/work_item_development/work_item_development_branch_item.vue';
@@ -38,6 +38,8 @@ describe('WorkItemDevelopmentBranchItem', () => {
   const findCreateMRAction = () =>
     wrapper.findComponent('[data-testid="branch-create-merge-request"]');
 
+  const findGroups = () => wrapper.findAllComponents(GlDisclosureDropdownGroup);
+
   it('should render the comparePath and name with icon', () => {
     createComponent();
     expect(findIcon().exists()).toBe(true);
@@ -64,6 +66,14 @@ describe('WorkItemDevelopmentBranchItem', () => {
         expect(findCreateMRAction().exists()).toBe(true);
       });
 
+      it('renders the action in a group with a bottom border', () => {
+        expect(findGroups()).toHaveLength(1);
+        expect(findGroups().at(0).props()).toMatchObject({
+          bordered: true,
+          borderPosition: 'bottom',
+        });
+      });
+
       it('navigates to the correct URL when create merge request is clicked', async () => {
         await findCreateMRAction().vm.$emit('action');
 
@@ -75,6 +85,17 @@ describe('WorkItemDevelopmentBranchItem', () => {
         expect(visitUrl).toHaveBeenCalledWith(
           '/fullPath/-/merge_requests/new?merge_request%5Bissue_iid%5D=1&merge_request%5Bsource_branch%5D=branch_name',
         );
+      });
+    });
+
+    describe('when user cannot create a merge request', () => {
+      beforeEach(() => {
+        createComponent({ canCreateMergeRequest: false });
+      });
+
+      it('does not render the create merge request action or its group', () => {
+        expect(findCreateMRAction().exists()).toBe(false);
+        expect(findGroups()).toHaveLength(0);
       });
     });
   });

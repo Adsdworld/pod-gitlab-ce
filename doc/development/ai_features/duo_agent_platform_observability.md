@@ -12,15 +12,36 @@ Workhorse-side instrumentation is not covered.
 
 ### Existing metrics
 
-All three metrics live in `AuditEvents::AiAuditEvents::WriteService`
-(`ee/app/services/audit_events/ai_audit_events/write_service.rb`) and track
-AI audit event persistence only.
+These metrics track AI audit event persistence only.
+The dropped counter lives in `Ai::DuoWorkflows::IngestAuditEventsService`
+(`ee/app/services/ai/duo_workflows/ingest_audit_events_service.rb`).
+The insert histogram lives in `AuditEvents::AiAuditEvents::ClickHouseIngest`
+(`ee/app/services/audit_events/ai_audit_events/click_house_ingest.rb`).
+The others live in `AuditEvents::AiAuditEvents::WriteService`
+(`ee/app/services/audit_events/ai_audit_events/write_service.rb`).
 
 | Metric name | Type | Labels | What it tracks |
 | --- | --- | --- | --- |
-| `gitlab_ai_audit_events_buffered_total` | Counter | none | AI audit events enqueued to the ClickHouse Redis write buffer |
+| `gitlab_ai_audit_events_buffered_total` | Counter | none | AI audit events enqueued to the ClickHouse Redis write buffer. Moves when the `ai_audit_events_direct_clickhouse_insert` feature flag is disabled, and for callers that don't opt in to direct inserts, such as the Claude Code transcript sync. |
+| `gitlab_ai_audit_events_clickhouse_insert_duration_seconds` | Histogram | `result: :success`, `:error`, `:circuit_open`, `:throttled` | Duration of one job's direct ClickHouse insert. With `circuit_open`, the insert is skipped within milliseconds because the circuit breaker is open after repeated ClickHouse failures. With `throttled`, the insert is skipped after waiting up to 0.8 seconds because all 20 insert slots, which every Sidekiq process shares, are in use, and the batch goes through the store-only retry. |
+| `gitlab_ai_audit_events_dropped_total` | Counter | `reason: :malformed`, `:unknown_event`, `:retries_exhausted`, `:store_retries_exhausted` | AI audit events dropped. `retries_exhausted` counts the events in a `ProcessAuditEventsWorker` job that ran out of retries before it was stored, streamed, or logged. `store_retries_exhausted` counts the events whose store-only retry ran out; the first run streamed and logged them, so only the stored copy is lost. |
 | `gitlab_ai_audit_events_pg_fallback_total` | Counter | none | AI audit events stored by PostgreSQL when ClickHouse is unavailable |
-| `gitlab_ai_audit_events_stored_total` | Counter | `store: :postgresql` | AI audit events durably written to PostgreSQL |
+| `gitlab_ai_audit_events_stored_total` | Counter | `store: :postgresql`, `:clickhouse` | AI audit events written to a store. A retried job counts them again. `clickhouse` moves only when the `ai_audit_events_direct_clickhouse_insert` feature flag is enabled. |
+
+### GraphQL subscriptions
+
+| Metric name | Type | Labels | What it tracks |
+| --- | --- | --- | --- |
+| `gitlab_duo_agent_platform_graphql_subscriptions_total` | Counter | `event` (`subscribe`) | `workflowEventsUpdated` subscriptions created |
+| `gitlab_graphql_subscription_rejected_total` | Counter | `subscription`, `reason` (`session_cap_exceeded`, `user_cap_exceeded`) | Subscriptions rejected because the user reached the subscription cap |
+
+Every update to a session runs `workflowEventsUpdated` once for each live subscription.
+To bound that work, `workflowEventsUpdated` allows a user at most 20 live subscriptions on one session
+and 100 across all sessions. The cap applies when a subscription is created. Existing subscriptions
+keep receiving updates, and the new subscription is rejected with the `Too many subscriptions` error.
+Counts are kept in Redis. Each open connection refreshes its claims every 5 minutes, and claims not refreshed
+for 15 minutes are dropped, so connections that die without cleanup free their slots within minutes.
+If Redis is unavailable, the cap is not enforced.
 
 ### Missing metrics (gaps to address)
 
@@ -41,13 +62,12 @@ Internal events exist for some of them, but those feed analytics pipelines, not 
 | Vulnerability workflow triggers | `gitlab_duo_agent_platform_vulnerability_workflow_triggers_total` | Counter | `workflow_definition` |
 | GraphQL `duoWorkflowWorkflows` query calls (executor polling) | `gitlab_duo_agent_platform_graphql_workflow_queries_total` | Counter | `status` (success, error) |
 | GraphQL `toolCallApproved` field resolutions | `gitlab_duo_agent_platform_tool_call_approved_checks_total` | Counter | `approved` (true/false) |
-| GraphQL `WorkflowEventsUpdated` subscription connections | `gitlab_duo_agent_platform_graphql_subscriptions_total` | Counter | `event` (subscribe, unsubscribe) |
 | GraphQL mutations (`create`, `deleteWorkflow`, `updateAgentPrivileges`, `updateToolCallApprovals`) | `gitlab_duo_agent_platform_graphql_mutations_total` | Counter | `mutation`, `status` |
 
 ## Internal events (GitLab Analytics / Snowplow)
 
 These feed product analytics and are not suitable for alerting or service-level objectives (SLOs).
-All event definitions live under `ee/config/events/`.
+Event definitions live under `ee/config/events/`, except the MCP tool call and connection failure events, which live under `config/events/`.
 
 ### Session lifecycle
 
@@ -88,13 +108,14 @@ triggered by `UpdateWorkflowStatusEventWorker`. Also has an extra tracker
 
 ### MCP tool calls
 
-Carry `tool_name`, `request_id`, `mcp_client_name`, `mcp_client_version`. Identifiers: `user`, `namespace`.
-Also have an extra tracker (`Gitlab::Tracking::AiTracking`), which does not store the MCP client fields.
+Carry `tool_name`, `request_id`, `mcp_client_name`, `mcp_client_version`. Identifier: `user`. In EE, also `project` and `namespace` when the call targets one.
+When the call used an alias, both events also carry `canonical_tool_name`, the name the alias stands for.
+In EE, `Gitlab::Tracking::AiTracking` also records both events in `ai_usage_events`, without the MCP client fields.
 
 | Event | Additional properties | What it tracks |
 | --- | --- | --- |
 | `start_mcp_tool_call` | none | MCP tool call started |
-| `finish_mcp_tool_call` | `has_tool_call_success`, `failure_reason`, `error_status`, `dispatched_tool_name` | MCP tool call finished. `dispatched_tool_name` is set only for aggregated tools. |
+| `finish_mcp_tool_call` | `has_tool_call_success`, `failure_reason`, `error_status`, `dispatched_tool_name`, `scope`, `has_group_id`, `has_project_id` | MCP tool call finished. `dispatched_tool_name` is set only for aggregated tools. `scope`, `has_group_id`, and `has_project_id` are set only for `search` calls. Unknown scope values are recorded as `other`. |
 
 ### MCP connection failures
 
@@ -196,18 +217,21 @@ When AI audit event storage is off for the project or namespace and streaming is
 for the organization, the service does not enqueue the worker. The worker calls
 `AuditEvents::AiAuditEvents::WriteService`, which:
 
-1. Writes to ClickHouse by using the Redis write buffer (preferred path).
-1. Falls back to PostgreSQL bulk insert when ClickHouse is unavailable.
+1. Stores the events in ClickHouse when ClickHouse is enabled for analytics. With the
+   `ai_audit_events_direct_clickhouse_insert` feature flag on, the worker inserts them directly
+   through `AuditEvents::AiAuditEvents::ClickHouseIngest`. With the flag off, and for other callers
+   such as the Claude Code transcript sync, they go through the Redis write buffer.
+1. Stores the events in PostgreSQL when ClickHouse is not enabled for analytics.
 1. Streams each event to configured audit event destinations.
 1. Logs each event to `Gitlab::AuditJsonLogger`.
 
-A unique index on `(cloud_event_id, created_at)` guarantees idempotency.
+In PostgreSQL, a unique index on `(cloud_event_id, created_at)` makes retries idempotent.
 
 ## Key source files
 
 | File | Role |
 | --- | --- |
-| `ee/app/services/audit_events/ai_audit_events/write_service.rb` | Only file with Prometheus counters |
+| `ee/app/services/audit_events/ai_audit_events/write_service.rb` | AI audit event persistence counters |
 | `ee/app/services/ai/duo_workflows/concerns/workload_metrics.rb` | `duo_workflow_workload_completed` internal event |
 | `ee/app/services/ai/duo_workflows/concerns/workflow_event_tracking.rb` | Session and execution internal events |
 | `ee/app/services/ai/duo_workflows/code_review/observability.rb` | Code review error tracking and conditional logging |
@@ -215,4 +239,5 @@ A unique index on `(cloud_event_id, created_at)` guarantees idempotency.
 | `ee/lib/api/ai/duo_workflows/workflows.rb` | Public API. Rate limiting and vulnerability workflow event tracking |
 | `ee/lib/api/ai/duo_workflows/workflows_internal.rb` | Internal API consumed by GitLab Duo Workflow Service and Executor |
 | `ee/lib/ee/gitlab/application_rate_limiter.rb` | `duo_workflow_direct_access` rate limit definition (50 req/min) |
-| `ee/config/events/` | Internal event definitions (`agent_platform_session_*`, `duo_workflow_*`, `*_mcp_tool_call`) |
+| `ee/config/events/` | Internal event definitions (`agent_platform_session_*`, `duo_workflow_*`) |
+| `config/events/` | MCP internal event definitions (`*_mcp_tool_call`, `deny_mcp_server_access`, `register_oauth_dynamic_application`) |

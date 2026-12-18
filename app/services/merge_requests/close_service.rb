@@ -61,7 +61,7 @@ module MergeRequests
     end
 
     def authorized_to_close?(merge_request)
-      params[:skip_authorization].present? || can?(current_user, :update_merge_request, merge_request)
+      params[:skip_authorization].present? || Ability.allowed?(current_user, :update_merge_request, merge_request)
     end
   end
 end

@@ -16,8 +16,9 @@ module Mcp
 
         container_arguments project: :id
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
+          human_description: 'Get a CI/CD job.',
           description: 'Get a CI/CD job in a GitLab project. Add include: log to also get the ' \
             "job's trace/log, which you can page through with byte_offset and byte_limit. " \
             'Use from: end with a small byte_limit to read only the tail of the log. ' \
@@ -84,6 +85,13 @@ module Mcp
           log_forbidden? ? LOG_FORBIDDEN : NOT_FOUND
         end
 
+        def governed_containers(arguments)
+          tool_governed_containers(arguments) do |args|
+            @arguments = args || {}
+            [project]
+          end
+        end
+
         protected
 
         def auth_ability
@@ -116,9 +124,12 @@ module Mcp
 
         attr_reader :arguments
 
-        def job
-          project = find_project!(arguments[:id])
+        def project
+          find_project!(arguments[:id])
+        end
+        strong_memoize_attr :project
 
+        def job
           # The caller gives us a job ID only, so there is no partition_id to scope by. Same
           # lookup as `find_build!` in lib/api/helpers.rb, which backs GET /projects/:id/jobs/:job_id.
           # rubocop:disable Database/AvoidUnpartitionedCiRelations -- no partition key available

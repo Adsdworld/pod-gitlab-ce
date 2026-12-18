@@ -107,11 +107,11 @@ describe('GreetingHeader', () => {
   };
 
   const findAvatar = () => wrapper.findComponent(GlAvatar);
-  const findName = () => wrapper.find('[data-testid="greeting-name"]');
-  const findGreeting = () => wrapper.find('[data-testid="greeting-message"]');
-  const findStatusBadge = () => wrapper.find('[data-testid="status-emoji-badge"]');
+  const findName = () => wrapper.findByTestId('greeting-name');
+  const findGreeting = () => wrapper.findByTestId('greeting-message');
+  const findStatusBadge = () => wrapper.findByTestId('status-emoji-badge');
   const findStatusEmoji = () => wrapper.find('gl-emoji');
-  const findAvatarButton = () => wrapper.find('[data-testid="status-modal-trigger"]');
+  const findAvatarButton = () => wrapper.findByTestId('status-modal-trigger');
   const findStatusModal = () => wrapper.findComponent(SetStatusModal);
 
   describe('Name display', () => {
@@ -121,14 +121,24 @@ describe('GreetingHeader', () => {
       expect(findName().element.tagName).toBe('H2');
     });
 
-    it('falls back to username when full name is not available', () => {
-      createComponent({ gonData: { current_user_fullname: null } });
-      expect(findName().text()).toBe('johndoe');
+    describe('when full name is not available', () => {
+      beforeEach(() => {
+        createComponent({ gonData: { current_user_fullname: null } });
+      });
+
+      it('falls back to username', () => {
+        expect(findName().text()).toBe('johndoe');
+      });
     });
 
-    it('falls back to username when full name is empty', () => {
-      createComponent({ gonData: { current_user_fullname: '' } });
-      expect(findName().text()).toBe('johndoe');
+    describe('when full name is empty', () => {
+      beforeEach(() => {
+        createComponent({ gonData: { current_user_fullname: '' } });
+      });
+
+      it('falls back to username', () => {
+        expect(findName().text()).toBe('johndoe');
+      });
     });
 
     it('handles single name correctly', () => {
@@ -187,12 +197,16 @@ describe('GreetingHeader', () => {
   });
 
   describe('User Status', () => {
-    it('shows status emoji when present', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when present', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findStatusBadge().exists()).toBe(true);
-      expect(findStatusEmoji().attributes('data-name')).toBe('rocket');
+      it('shows status emoji', () => {
+        expect(findStatusBadge().exists()).toBe(true);
+        expect(findStatusEmoji().attributes('data-name')).toBe('rocket');
+      });
     });
 
     it('reads the emoji map only after it has loaded', async () => {
@@ -213,11 +227,15 @@ describe('GreetingHeader', () => {
       expect(getEmojiInfo).toHaveBeenCalledWith('rocket');
     });
 
-    it('hides status emoji when not present', async () => {
-      createComponent({ statusQueryHandler: statusQueryNoStatusHandler });
-      await waitForPromises();
+    describe('when not present', () => {
+      beforeEach(async () => {
+        createComponent({ statusQueryHandler: statusQueryNoStatusHandler });
+        await waitForPromises();
+      });
 
-      expect(findStatusBadge().exists()).toBe(false);
+      it('hides status emoji', () => {
+        expect(findStatusBadge().exists()).toBe(false);
+      });
     });
 
     describe('when query fails', () => {
@@ -271,7 +289,7 @@ describe('GreetingHeader', () => {
         return waitForPromises();
       });
 
-      it('shows "Set status" tooltip when status message is empty', () => {
+      it('shows "Set status" tooltip', () => {
         const tooltip = getBinding(findStatusBadge().element, 'gl-tooltip');
 
         expect(tooltip).toBeDefined();
@@ -285,7 +303,7 @@ describe('GreetingHeader', () => {
         return waitForPromises();
       });
 
-      it('shows "Set status" tooltip when status message is null', () => {
+      it('shows "Set status" tooltip', () => {
         expect(findStatusBadge().exists()).toBe(true);
         const tooltip = getBinding(findStatusBadge().element, 'gl-tooltip');
 
@@ -312,15 +330,19 @@ describe('GreetingHeader', () => {
         expect(findStatusModal().exists()).toBe(true);
       });
 
-      it('passes empty props when no status exists', async () => {
-        await findAvatarButton().trigger('click');
-        await nextTick();
+      describe('when no status exists', () => {
+        beforeEach(async () => {
+          await findAvatarButton().trigger('click');
+          await nextTick();
+        });
 
-        expect(findStatusModal().props()).toMatchObject({
-          currentEmoji: '',
-          currentMessage: '',
-          currentAvailability: '',
-          currentClearStatusAfter: '',
+        it('passes empty props', () => {
+          expect(findStatusModal().props()).toMatchObject({
+            currentEmoji: '',
+            currentMessage: '',
+            currentAvailability: '',
+            currentClearStatusAfter: '',
+          });
         });
       });
     });

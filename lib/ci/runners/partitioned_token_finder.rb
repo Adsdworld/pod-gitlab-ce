@@ -29,11 +29,9 @@ module Ci
       end
 
       def irrelevant_token?
-        known_non_runner_token_types.any? { |type| type.prefix?(token) }
-      end
+        token_type = ::Authn::AgnosticTokenIdentifier.token_type(token)
 
-      def known_non_runner_token_types
-        ::Authn::AgnosticTokenIdentifier.token_types - [::Authn::Tokens::RunnerAuthenticationToken]
+        token_type.present? && token_type != ::Authn::Tokens::RunnerAuthenticationToken
       end
     end
   end

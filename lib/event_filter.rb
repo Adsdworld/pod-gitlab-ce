@@ -2,8 +2,6 @@
 
 # rubocop: disable CodeReuse/ActiveRecord
 class EventFilter
-  include Gitlab::Utils::StrongMemoize
-
   attr_accessor :filter
 
   ALL = 'all'

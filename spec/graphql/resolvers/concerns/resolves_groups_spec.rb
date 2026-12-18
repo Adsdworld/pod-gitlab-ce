@@ -63,6 +63,12 @@ RSpec.describe ResolvesGroups do
     end.not_to issue_same_number_of_queries_as(single_group_query).allow_skip_cache_inconsistency
   end
 
+  describe '#resolve' do
+    it 'raises Gitlab::AbstractMethodError when resolve_groups is not implemented' do
+      expect { query_groups(limit: 1) }.to raise_error(Gitlab::AbstractMethodError)
+    end
+  end
+
   def query_groups(limit:)
     query_string = "{ groups(first: #{limit}) { nodes { id #{preloaded_fields} } } }"
 

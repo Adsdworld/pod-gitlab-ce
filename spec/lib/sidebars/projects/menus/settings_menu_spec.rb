@@ -24,6 +24,12 @@ RSpec.describe Sidebars::Projects::Menus::SettingsMenu, feature_category: :navig
     end
   end
 
+  describe '#disclosure_title' do
+    it 'names the panel for the sidebar disclosure button' do
+      expect(subject.disclosure_title).to eq _('Project settings')
+    end
+  end
+
   describe 'Menu items' do
     let(:menu) { described_class.new(context) }
 
@@ -49,6 +55,26 @@ RSpec.describe Sidebars::Projects::Menus::SettingsMenu, feature_category: :navig
       let(:item_id) { :integrations }
 
       it_behaves_like 'access rights checks'
+
+      context 'when the user cannot admin the project' do
+        let(:user) { build_stubbed(:user) }
+        let(:can_read_integration) { true }
+
+        before do
+          allow(Ability).to receive(:allowed?).and_return(false)
+          allow(Ability).to receive(:allowed?).with(user, :read_integration, project).and_return(can_read_integration)
+        end
+
+        it 'shows the menu item when the user has read_integration' do
+          is_expected.not_to be_nil
+        end
+
+        context 'without read_integration' do
+          let(:can_read_integration) { false }
+
+          it { is_expected.to be_nil }
+        end
+      end
     end
 
     describe 'Webhooks' do
@@ -81,6 +107,18 @@ RSpec.describe Sidebars::Projects::Menus::SettingsMenu, feature_category: :navig
       let(:item_id) { :access_tokens }
 
       it_behaves_like 'access rights checks'
+
+      context 'when the user does not have admin_project but can read and rotate resource access tokens' do
+        let(:user) { build_stubbed(:user) }
+
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :read_resource_access_token, project).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :rotate_resource_access_token, project).and_return(true)
+        end
+
+        it { is_expected.not_to be_nil }
+      end
     end
 
     describe 'Repository' do
@@ -88,12 +126,12 @@ RSpec.describe Sidebars::Projects::Menus::SettingsMenu, feature_category: :navig
 
       it_behaves_like 'access rights checks'
 
-      context 'when the user does not have admin_project but has manage_merge_request_settings' do
+      context 'when the user does not have admin_project but has update_merge_request_setting' do
         let(:user) { build_stubbed(:user) }
 
         before do
           allow(Ability).to receive(:allowed?).and_call_original
-          allow(Ability).to receive(:allowed?).with(user, :manage_merge_request_settings, project).and_return(true)
+          allow(Ability).to receive(:allowed?).with(user, :update_merge_request_setting, project).and_return(true)
         end
 
         it { is_expected.not_to be_nil }

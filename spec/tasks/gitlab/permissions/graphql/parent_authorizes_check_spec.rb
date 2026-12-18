@@ -90,6 +90,23 @@ RSpec.describe Tasks::Gitlab::Permissions::Graphql::ParentAuthorizesCheck, featu
       end
     end
 
+    context 'when the field that returns the type has its own directive' do
+      let(:root_fields) { { a: parent_type('ParentA', :read_project, skipped, field_permission: :read_wiki) } }
+
+      it { is_expected.to be_empty }
+
+      context 'when another type with its own check returns the type from a field without one' do
+        let(:root_fields) do
+          {
+            a: parent_type('ParentA', :read_project, skipped, field_permission: :read_wiki),
+            b: parent_type('ParentB', :read_project, skipped)
+          }
+        end
+
+        it { is_expected.to contain_exactly('Skipped') }
+      end
+    end
+
     context 'when only a root field returns the type' do
       let(:root_fields) { { skipped: [skipped, :read_project] } }
 

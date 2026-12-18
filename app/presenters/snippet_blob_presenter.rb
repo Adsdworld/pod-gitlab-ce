@@ -2,7 +2,7 @@
 
 class SnippetBlobPresenter < BlobPresenter
   include GitlabRoutingHelper
-  extend Gitlab::Cache::RequestCache
+  extend Gitlab::SafeRequestStore::RequestCache
 
   delegator_override_with Gitlab::Utils::StrongMemoize # This module inclusion is expected. See https://gitlab.com/gitlab-org/gitlab/-/issues/352884.
 
@@ -43,8 +43,7 @@ class SnippetBlobPresenter < BlobPresenter
 
   private
 
-  # Cap the data used for snippets that are backed by the database rather than gitaly.
-  # This limit is already applied when loading blobs from gitaly.
+  # @note Cap the data used for snippets that are backed by the database rather than gitaly.
   def display_data
     @display_data ||= begin
       data = blob.data

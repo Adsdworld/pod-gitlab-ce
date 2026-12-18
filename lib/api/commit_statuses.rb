@@ -61,7 +61,7 @@ module API
 
         not_found!('Commit') unless user_project.commit(params[:sha])
 
-        pipelines = user_project.ci_pipelines.where(sha: params[:sha])
+        pipelines = ::Ci::ProjectPipelines.new(user_project).ci_pipelines(sha: params[:sha])
         pipelines = pipelines.where(id: params[:pipeline_id]) if params[:pipeline_id].present?
         statuses = ::CommitStatus.where(pipeline: pipelines)
         statuses = statuses.latest unless to_boolean(params[:all])

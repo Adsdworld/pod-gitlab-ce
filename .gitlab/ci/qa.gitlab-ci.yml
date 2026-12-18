@@ -12,13 +12,6 @@
     - !reference [.default-before_script, before_script]
     - cd ${WORKING_DIR:-qa} && bundle install
 
-.qa-orchestrator-job-base:
-  extends:
-    - .qa-job-base
-    - .qa-orchestrator-cache
-  variables:
-    WORKING_DIR: qa/gems/gitlab-orchestrator
-
 .e2e-trigger-base:
   extends: .production  # this makes sure GITLAB_ALLOW_SEPARATE_CI_DATABASE is passed to the child pipeline
   stage: qa
@@ -66,12 +59,6 @@
       optional: true
   when: always  # cache jobs failing or manual should not affect ability to run a job that depends on it
 
-.needs-orchestrator-gem-cache:
-  needs:
-    - job: cache:orchestrator-gems
-      optional: true
-  when: always
-
 
 ######## Adding these jobs just for a limited time
 ##### We will merge these jobs once we rollout the changes to the "test" stage jobs
@@ -84,15 +71,6 @@
     - job: cache:e2e-ruby-gems
       optional: true
   when: always  # cache jobs failing or manual should not affect ability to run a job that depends on it
-
-.needs-orchestrator-gem-cache-lint-base:
-  extends:
-    - .lint-base
-  needs:
-    - !reference [.lint-base, needs]
-    - job: cache:orchestrator-gems
-      optional: true
-  when: always
 
 # ==========================================
 # /qa linting and unit testing
@@ -120,6 +98,7 @@ qa:metadata-lint:
       - qa/tmp/
 
 qa:selectors:
+  description: "Catches UI changes that remove views or data-testid elements used by E2E page objects. Team: Developer Experience"
   extends:
     - .qa-job-base
     - .needs-e2e-gem-cache-lint-base
@@ -128,25 +107,6 @@ qa:selectors:
   when: on_success
   script:
     - bundle exec bin/qa Test::Sanity::Selectors
-
-qa:orchestrator-lint:
-  extends:
-    - .qa-orchestrator-job-base
-    - .needs-orchestrator-gem-cache-lint-base
-    - .qa:rules:gitlab-orchestrator
-  stage: lint
-  when: on_success
-  script:
-    - bundle exec rubocop
-
-qa:orchestrator-rspec:
-  extends:
-    - .qa-orchestrator-job-base
-    - .needs-orchestrator-gem-cache
-    - .qa:rules:gitlab-orchestrator
-  stage: test
-  script:
-    - bundle exec rspec --force-color
 
 qa:rspec-internal:
   extends:
@@ -202,6 +162,7 @@ e2e:test-on-omnibus-ce:
     PIPELINE_NAME: E2E Omnibus GitLab CE
 
 e2e:test-on-cng:
+  description: "Catches cross-service regressions that show only on the real stack with production assets. Team: Developer Experience"
   extends:
     - .e2e-trigger-base
     - .qa:rules:e2e:test-on-cng

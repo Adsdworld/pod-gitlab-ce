@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Types::WorkItems::Widgets::DevelopmentType, feature_category: :team_planning do
+  include GraphqlHelpers
+
   it 'exposes the expected fields' do
     expected_fields = %i[type related_branches closing_merge_requests closing_merge_requests_count
       related_merge_requests will_auto_close_by_merge_request]
@@ -32,6 +34,19 @@ RSpec.describe Types::WorkItems::Widgets::DevelopmentType, feature_category: :te
       expect(args[:permissions]).to eq(['read_branch'])
       expect(args[:boundary_type]).to eq('project')
       expect(args[:boundary]).to eq('project')
+    end
+
+    context 'when the work item has no project' do
+      let_it_be(:work_item) { create(:work_item, :group_level) }
+
+      it 'returns no branches without asking the service', :aggregate_failures do
+        expect(::Issues::RelatedBranchesService).not_to receive(:new)
+
+        branches = resolve_field(:related_branches, WorkItems::Widgets::Development.new(work_item),
+          current_user: work_item.author)
+
+        expect(branches.items).to be_empty
+      end
     end
   end
 

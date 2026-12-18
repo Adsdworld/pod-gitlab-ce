@@ -2,7 +2,8 @@ import { print } from 'graphql';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 import SourceViewer from '~/blob/components/source_viewer/source_viewer.vue';
 import Chunk from '~/blob/components/source_viewer/components/chunk.vue';
 import {
@@ -41,6 +42,7 @@ jest.mock('~/blob/line_highlighter', () =>
   }),
 );
 jest.mock('~/blob/blob_links_tracking');
+jest.mock('~/blob/state');
 
 describe('Source Viewer component', () => {
   let wrapper;
@@ -49,6 +51,7 @@ describe('Source Viewer component', () => {
   const projectPath = 'test';
   const currentRef = 'main';
   const hash = '#L142';
+  const $router = { push: jest.fn() };
 
   const blameDataQueryHandlerSuccess = jest.fn().mockResolvedValue(BLAME_DATA_QUERY_RESPONSE_MOCK);
   const blameDataQueryHandlerError = jest.fn().mockRejectedValue(new Error('GraphQL error'));
@@ -60,15 +63,16 @@ describe('Source Viewer component', () => {
     shouldPreloadBlame = false,
     blob = {},
     blameQueryHandler = blameDataQueryHandlerSuccess,
+    chunks = CHUNKS_MOCK,
   } = {}) => {
     fakeApollo = createMockApollo([[blameDataQuery, blameQueryHandler]]);
 
     wrapper = shallowMountExtended(SourceViewer, {
       apolloProvider: fakeApollo,
-      mocks: { $route: { hash } },
+      mocks: { $route: { hash }, $router },
       propsData: {
         blob: { ...blob, ...BLOB_DATA_MOCK },
-        chunks: CHUNKS_MOCK,
+        chunks,
         projectPath,
         currentRef,
         shouldPreloadBlame,
@@ -98,12 +102,16 @@ describe('Source Viewer component', () => {
   });
 
   it('instantiates the lineHighlighter class', () => {
-    expect(LineHighlighter).toHaveBeenCalled();
+    expect(LineHighlighter).toHaveBeenCalledWith({ router: $router });
   });
 
   describe('when mounted', () => {
     it('should highlight the hash', () => {
       expect(lineHighlighter.highlightHash).toHaveBeenCalledWith(hash);
+    });
+
+    it('passes the project path to each chunk', () => {
+      expect(findChunks().at(0).props('projectPath')).toBe(projectPath);
     });
 
     it('hides the blame gutter if showBlame changes to false', async () => {
@@ -395,6 +403,116 @@ describe('Source Viewer component', () => {
           error: graphQLError,
         });
       });
+
+      describe('when many chunks need blame at once', () => {
+        const manyChunks = Array.from({ length: 10 }, (_, index) => ({
+          ...CHUNK_1,
+          isHighlighted: false,
+          startingFrom: index * 70,
+        }));
+
+        const showBlameAfterScrollingAllChunks = async (blameQueryHandler) => {
+          createComponent({ showBlame: false, chunks: manyChunks, blameQueryHandler });
+          findChunks().wrappers.forEach((chunk) => chunk.vm.$emit('appear'));
+          await waitForPromises();
+
+          await wrapper.setProps({ showBlame: true });
+          await waitForPromises();
+        };
+
+        it('keeps at most 4 blame requests in flight', async () => {
+          const resolvers = [];
+          const blameQueryHandler = jest.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                resolvers.push(resolve);
+              }),
+          );
+          await showBlameAfterScrollingAllChunks(blameQueryHandler);
+
+          expect(blameQueryHandler).toHaveBeenCalledTimes(4);
+
+          resolvers[0](BLAME_DATA_QUERY_RESPONSE_MOCK);
+          await waitForPromises();
+
+          expect(blameQueryHandler).toHaveBeenCalledTimes(5);
+        });
+
+        it('stops sending queued requests and alerts once after a failure', async () => {
+          createAlert.mockClear();
+          await showBlameAfterScrollingAllChunks(blameDataQueryHandlerError);
+
+          expect(blameDataQueryHandlerError).toHaveBeenCalledTimes(4);
+          expect(createAlert).toHaveBeenCalledTimes(1);
+          expect(findChunks().wrappers.some((chunk) => chunk.props('isBlameLoading'))).toBe(false);
+        });
+      });
+
+      describe('when a chunk leaves the view', () => {
+        it('does not fetch its blame when blame is turned on', async () => {
+          createComponent({ showBlame: false });
+          await triggerChunkAppear(0);
+          findChunks().at(0).vm.$emit('disappear');
+
+          await wrapper.setProps({ showBlame: true });
+          await waitForPromises();
+
+          expect(blameDataQueryHandlerSuccess).not.toHaveBeenCalled();
+        });
+
+        it('is not requested again as the overlap of the chunk below it', async () => {
+          createComponent({ showBlame: false });
+          await triggerChunkAppear(0);
+          findChunks().at(0).vm.$emit('disappear');
+          await triggerChunkAppear(1);
+
+          await wrapper.setProps({ showBlame: true });
+          await waitForPromises();
+
+          expect(blameDataQueryHandlerSuccess).toHaveBeenCalledTimes(1);
+          expect(blameDataQueryHandlerSuccess).toHaveBeenCalledWith(
+            expect.objectContaining({ fromLine: 71, toLine: 110 }),
+          );
+        });
+
+        it('fetches its blame when it scrolls back into view', async () => {
+          createComponent({ showBlame: false });
+          await triggerChunkAppear(0);
+          findChunks().at(0).vm.$emit('disappear');
+          await wrapper.setProps({ showBlame: true });
+
+          await triggerChunkAppear(0);
+
+          expect(blameDataQueryHandlerSuccess).toHaveBeenCalledTimes(1);
+          expect(findChunks().at(0).props('blameGroups')).toHaveLength(1);
+        });
+
+        it('does not send its queued blame request', async () => {
+          const resolvers = [];
+          const blameQueryHandler = jest.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                resolvers.push(resolve);
+              }),
+          );
+          createComponent({
+            chunks: Array.from({ length: 6 }, (_, index) => ({
+              ...CHUNK_1,
+              startingFrom: index * 70,
+            })),
+            blameQueryHandler,
+          });
+          // Each appear also requests the chunk before it, so this queues all 6 chunks.
+          [1, 3, 5].forEach((index) => findChunks().at(index).vm.$emit('appear'));
+          [4, 5].forEach((index) => findChunks().at(index).vm.$emit('disappear'));
+
+          resolvers.forEach((resolve) => resolve(BLAME_DATA_QUERY_RESPONSE_MOCK));
+          await waitForPromises();
+
+          expect(blameQueryHandler).toHaveBeenCalledTimes(4);
+          expect(findChunks().at(4).props('isBlameLoading')).toBe(false);
+        });
+      });
     });
 
     it('renders a Chunk component for each chunk', () => {
@@ -409,6 +527,80 @@ describe('Source Viewer component', () => {
       await wrapper.setProps({ chunks: [CHUNK_1, CHUNK_2, CHUNK_3] });
       await nextTick();
       expect(lineHighlighter.highlightHash).toHaveBeenCalledWith(hash);
+    });
+  });
+
+  describe('line selection after client-side navigation', () => {
+    const ActualLineHighlighter = jest.requireActual('~/blob/line_highlighter').default;
+    const ChunkStub = {
+      template: `<div>
+        <div v-for="line in 5" :key="line" class="diff-line-num">
+          <a :id="'L' + line" :href="'#L' + line" :data-line-number="line">{{ line }}</a>
+          <span :id="'LC' + line" class="line"></span>
+        </div>
+      </div>`,
+    };
+
+    let routerMock;
+
+    const clickLine = (lineNumber, eventInit = {}) => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...eventInit });
+      document.getElementById(`L${lineNumber}`).dispatchEvent(event);
+    };
+
+    const isHighlighted = (lineNumber) =>
+      document.getElementById(`LC${lineNumber}`).classList.contains('hll');
+
+    beforeEach(async () => {
+      routerMock = { currentRoute: { path: '/', query: {} }, push: jest.fn().mockResolvedValue() };
+      LineHighlighter.mockImplementationOnce((options) => new ActualLineHighlighter(options));
+      setHTMLFixture('<div id="viewer-root"></div>');
+
+      wrapper = mountExtended(
+        {
+          components: { SourceViewer },
+          data: () => ({ blob: BLOB_DATA_MOCK, chunks: [CHUNK_1], projectPath, currentRef }),
+          template: `<div class="file-holder">
+            <source-viewer :blob="blob" :chunks="chunks" :project-path="projectPath" :current-ref="currentRef" />
+          </div>`,
+        },
+        {
+          attachTo: document.getElementById('viewer-root'),
+          mocks: { $route: { hash: '' }, $router: routerMock },
+          stubs: { Chunk: ChunkStub },
+        },
+      );
+      await waitForPromises();
+    });
+
+    afterEach(() => {
+      resetHTMLFixture();
+    });
+
+    describe('when clicking a line number', () => {
+      it('selects the clicked line', () => {
+        clickLine(2);
+
+        expect(isHighlighted(2)).toBe(true);
+        expect(isHighlighted(1)).toBe(false);
+        expect(routerMock.push).toHaveBeenCalledWith(expect.objectContaining({ hash: '#L2' }));
+      });
+    });
+
+    describe('when shift-clicking a second line number', () => {
+      beforeEach(() => {
+        clickLine(2);
+      });
+
+      it('selects the expected line range', () => {
+        clickLine(4, { shiftKey: true });
+
+        [2, 3, 4].forEach((line) => expect(isHighlighted(line)).toBe(true));
+        [1, 5].forEach((line) => expect(isHighlighted(line)).toBe(false));
+        expect(routerMock.push).toHaveBeenLastCalledWith(
+          expect.objectContaining({ hash: '#L2-4' }),
+        );
+      });
     });
   });
 
@@ -472,6 +664,12 @@ describe('Source Viewer component', () => {
         'aria-label': 'File contents',
         tabindex: '0',
       });
+    });
+
+    it('scrolls horizontally without trapping vertical page scroll', () => {
+      expect(findFileContent().classes()).toContain('gl-overflow-x-auto');
+      expect(findFileContent().classes()).toContain('gl-overflow-y-hidden');
+      expect(findFileContent().classes()).not.toContain('gl-overflow-auto');
     });
 
     it('is not rendered when the content fits', () => {

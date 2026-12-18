@@ -11,7 +11,9 @@ class MergeRequestAssignee < ApplicationRecord
   scope :for_assignee, ->(user) { where(assignee: user) }
   scope :with_issuables_for_update, -> do
     preload(merge_request: {
-      target_project: [:project_namespace, { namespace: :namespace_settings_with_ancestors_inherited_settings }]
+      target_project: [
+        :project_namespace, :project_feature, { namespace: :namespace_settings_with_ancestors_inherited_settings }
+      ]
     })
   end
 

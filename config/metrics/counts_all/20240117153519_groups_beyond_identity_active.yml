@@ -1,9 +1,9 @@
 ---
 key_path: counts.groups_beyond_identity_active
 description: Count of projects with active integrations for BeyondIdentity
-product_group: source_code
+product_group: repository_services
 product_categories:
-- source_code_management
+- repository_services
 value_type: number
 status: active
 milestone: "16.9"

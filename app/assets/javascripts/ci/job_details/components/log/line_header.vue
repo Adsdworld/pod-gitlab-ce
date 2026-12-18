@@ -79,9 +79,17 @@ export default {
     <line-number :line-number="line.lineNumber" :path="path" />
     <span v-if="line.time" class="job-log-time">{{ line.time }}</span>
     <span class="job-log-line-content">
-      <span v-for="(content, i) in line.content" :key="i" :class="content.style">{{
-        content.text
-      }}</span>
+      <span v-for="(content, i) in line.content" :key="i" :class="content.style">
+        <a
+          v-if="content.url"
+          :href="content.url"
+          class="!gl-text-inherit gl-underline"
+          rel="nofollow noopener noreferrer"
+          @click.stop
+          >{{ content.text }}</a
+        >
+        <template v-else>{{ content.text }}</template>
+      </span>
     </span>
     <duration-badge v-if="duration && !hideDuration" :duration="duration" />
   </div>

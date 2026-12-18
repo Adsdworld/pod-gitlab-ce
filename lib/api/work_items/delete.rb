@@ -33,7 +33,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -43,7 +43,6 @@ module API
               'Requires administrator access or the Planner or Owner role. Authors who are members of the ' \
               'project or group can also delete their own work items. Only administrators and users with ' \
               'the Owner role can delete incidents.'
-            hidden true
             success code: 204
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -51,7 +50,7 @@ module API
           params do
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_work_item,
             boundary: -> { namespace_path_boundary },
@@ -76,7 +75,6 @@ module API
               'Requires administrator access or the Planner or Owner role. Authors who are members of the ' \
               'project or group can also delete their own work items. Only administrators and users with ' \
               'the Owner role can delete incidents.'
-            hidden true
             success code: 204
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -84,7 +82,7 @@ module API
           params do
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_work_item,
             boundary_type: :project,
@@ -107,7 +105,6 @@ module API
               'Requires administrator access or the Planner or Owner role. Authors who are members of the ' \
               'project or group can also delete their own work items. Only administrators and users with ' \
               'the Owner role can delete incidents.'
-            hidden true
             success code: 204
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -115,7 +112,7 @@ module API
           params do
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :delete_work_item,
             boundary_type: :group,

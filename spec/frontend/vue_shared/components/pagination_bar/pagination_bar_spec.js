@@ -30,25 +30,37 @@ describe('Pagination bar', () => {
       createComponent();
     });
 
-    it('emits set-page event when page is selected', () => {
+    describe('when page is selected', () => {
       const NEXT_PAGE = 3;
-      // PaginationLinks uses prop instead of event for handling page change
-      // So we go one level deep to test this
-      wrapper
-        .findComponent(PaginationLinks)
-        .findComponent(GlPagination)
-        .vm.$emit('input', NEXT_PAGE);
-      expect(wrapper.emitted('set-page')).toEqual([[NEXT_PAGE]]);
+
+      beforeEach(() => {
+        // PaginationLinks uses prop instead of event for handling page change
+        // So we go one level deep to test this
+        wrapper
+          .findComponent(PaginationLinks)
+          .findComponent(GlPagination)
+          .vm.$emit('input', NEXT_PAGE);
+      });
+
+      it('emits set-page event', () => {
+        expect(wrapper.emitted('set-page')).toEqual([[NEXT_PAGE]]);
+      });
     });
 
-    it('emits set-page-size event when page size is selected', () => {
-      const firstItemInPageSizeDropdown = wrapper.findComponent(GlDisclosureDropdownItem);
-      firstItemInPageSizeDropdown.vm.$emit('action');
+    describe('when page size is selected', () => {
+      let firstItemInPageSizeDropdown;
 
-      const [emittedPageSizeChange] = wrapper.emitted('set-page-size')[0];
-      expect(firstItemInPageSizeDropdown.text()).toMatchInterpolatedText(
-        `${emittedPageSizeChange} items per page`,
-      );
+      beforeEach(() => {
+        firstItemInPageSizeDropdown = wrapper.findComponent(GlDisclosureDropdownItem);
+        firstItemInPageSizeDropdown.vm.$emit('action');
+      });
+
+      it('emits set-page-size event', () => {
+        const [emittedPageSizeChange] = wrapper.emitted('set-page-size')[0];
+        expect(firstItemInPageSizeDropdown.text()).toMatchInterpolatedText(
+          `${emittedPageSizeChange} items per page`,
+        );
+      });
     });
   });
 
@@ -75,41 +87,59 @@ describe('Pagination bar', () => {
     );
   });
 
-  it('renders current page information when total count is over 1000', () => {
-    createComponent({
-      pageInfo: {
-        ...DEFAULT_PROPS.pageInfo,
-        total: 1200,
-        page: 2,
-      },
+  describe('when total count is over 1000', () => {
+    beforeEach(() => {
+      createComponent({
+        pageInfo: {
+          ...DEFAULT_PROPS.pageInfo,
+          total: 1200,
+          page: 2,
+        },
+      });
     });
 
-    expect(wrapper.find('[data-testid="information"]').text()).toMatchInterpolatedText(
-      'Showing 21 - 40 of 1000+',
-    );
+    it('renders current page information', () => {
+      expect(wrapper.find('[data-testid="information"]').text()).toMatchInterpolatedText(
+        'Showing 21 - 40 of 1000+',
+      );
+    });
   });
 
   describe('local storage sync', () => {
-    it('does not perform local storage sync when no storage key is provided', () => {
-      createComponent();
+    describe('when no storage key is provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(wrapper.findComponent(LocalStorageSync).exists()).toBe(false);
+      it('does not perform local storage sync', () => {
+        expect(wrapper.findComponent(LocalStorageSync).exists()).toBe(false);
+      });
     });
 
-    it('passes current page size to local storage sync when storage key is provided', () => {
+    describe('when storage key is provided', () => {
       const STORAGE_KEY = 'fakeStorageKey';
-      createComponent({ storageKey: STORAGE_KEY });
 
-      expect(wrapper.getComponent(LocalStorageSync).props('storageKey')).toBe(STORAGE_KEY);
+      beforeEach(() => {
+        createComponent({ storageKey: STORAGE_KEY });
+      });
+
+      it('passes current page size to local storage sync', () => {
+        expect(wrapper.getComponent(LocalStorageSync).props('storageKey')).toBe(STORAGE_KEY);
+      });
     });
 
-    it('emits set-page event when local storage sync provides new value', () => {
+    describe('when local storage sync provides new value', () => {
       const SAVED_SIZE = 50;
-      createComponent({ storageKey: 'some storage key' });
 
-      wrapper.getComponent(LocalStorageSync).vm.$emit('input', SAVED_SIZE);
+      beforeEach(() => {
+        createComponent({ storageKey: 'some storage key' });
 
-      expect(wrapper.emitted('set-page-size')).toEqual([[SAVED_SIZE]]);
+        wrapper.getComponent(LocalStorageSync).vm.$emit('input', SAVED_SIZE);
+      });
+
+      it('emits set-page-size event', () => {
+        expect(wrapper.emitted('set-page-size')).toEqual([[SAVED_SIZE]]);
+      });
     });
   });
 });

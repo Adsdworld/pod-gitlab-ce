@@ -81,7 +81,7 @@ export const throughputTableData = [
           avatarUrl:
             'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
           name: 'Administrator',
-          webUrl: 'http://127.0.0.1:3001/root',
+          webPath: '/root',
         },
       ],
     },

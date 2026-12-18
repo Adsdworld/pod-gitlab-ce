@@ -163,47 +163,6 @@ RSpec.describe Observability::ObservabilityPresenter, :use_clean_rails_memory_st
     end
   end
 
-  describe '#provisioning?' do
-    context 'when auth_tokens status is :provisioning' do
-      before do
-        stub_reactive_cache(presenter, { 'status' => :provisioning })
-      end
-
-      it { expect(presenter.provisioning?).to be true }
-    end
-
-    context 'when auth_tokens status is not :provisioning or missing' do
-      where(:tokens) do
-        [
-          nil,
-          {},
-          { 'status' => :ready },
-          { 'status' => 'loading' },
-          { 'token' => 'value' },
-          { 'status' => 'provisioning' } # string, not symbol
-        ]
-      end
-
-      with_them do
-        before do
-          stub_reactive_cache(presenter, tokens)
-        end
-
-        it { expect(presenter.provisioning?).to be false }
-      end
-    end
-
-    context 'when group has no observability settings' do
-      include_context 'without observability settings'
-
-      it { expect(presenter_without_settings.provisioning?).to be false }
-    end
-
-    context 'when cache is empty' do
-      it { expect(presenter.provisioning?).to be false }
-    end
-  end
-
   describe 'ReactiveCaching' do
     describe 'configuration' do
       it 'configures reactive caching correctly' do
@@ -378,6 +337,22 @@ RSpec.describe Observability::ObservabilityPresenter, :use_clean_rails_memory_st
           o11y_url: 'https://observability.example.com',
           path: 'services',
           auth_tokens: { 'status' => 'loading' },
+          title: s_('Observability|Services'),
+          query_params: {}
+        )
+      end
+    end
+
+    context 'when include_auth_tokens is false' do
+      let(:presenter) { described_class.new(group, path, include_auth_tokens: false) }
+
+      it 'omits auth_tokens without reading or populating the shared-account token cache', :aggregate_failures do
+        expect(presenter).not_to receive(:with_reactive_cache)
+        expect(Observability::O11yToken).not_to receive(:generate_tokens)
+
+        expect(presenter.to_h).to eq(
+          o11y_url: 'https://observability.example.com',
+          path: 'services',
           title: s_('Observability|Services'),
           query_params: {}
         )

@@ -28,6 +28,10 @@ module BulkImports
 
       return unless portable
 
+      offline_export = ::Import::Offline::Export.find_by_id(offline_export_id)
+      return unless offline_export
+      return if offline_export.canceled?
+
       return if user_contributions_export.completed?
 
       if job_stuck_without_exports?

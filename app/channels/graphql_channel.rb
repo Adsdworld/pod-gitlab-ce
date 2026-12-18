@@ -4,8 +4,11 @@
 # modified to work with our own ActionCableLink client
 
 class GraphqlChannel < ApplicationCable::Channel # rubocop:disable Gitlab/NamespacedClass
+  periodically :refresh_cap_claims, every: Gitlab::Graphql::Subscriptions::CapStore::REFRESH_EVERY
+
   def subscribed
     @subscription_ids = []
+    @cap_claims = []
 
     query = GraphQL::Language.escape_single_quoted_newlines(params['query'].to_s)
     variables = Gitlab::Graphql::Variables.new(params['variables']).to_h
@@ -32,11 +35,11 @@ class GraphqlChannel < ApplicationCable::Channel # rubocop:disable Gitlab/Namesp
   end
 
   def unsubscribed
-    return if @subscription_ids.blank?
-
-    @subscription_ids.each do |sid|
+    @subscription_ids.to_a.each do |sid|
       GitlabSchema.subscriptions.delete_subscription(sid)
     end
+  ensure
+    Gitlab::Graphql::Subscriptions::CapStore.release(@cap_claims.to_a)
   end
 
   rescue_from Gitlab::Graphql::Variables::Invalid do |exception|
@@ -45,13 +48,22 @@ class GraphqlChannel < ApplicationCable::Channel # rubocop:disable Gitlab/Namesp
 
   private
 
-  # Keep in sync with GraphqlController#context so subscriptions get the same context.
-  # New objects may also need reloading in `Subscriptions::BaseSubscription` so they are not stale.
+  def refresh_cap_claims
+    Gitlab::Graphql::Subscriptions::CapStore.refresh(@cap_claims.to_a)
+  end
+
+  # @note Keep in sync with {GraphqlController#context} so subscriptions get the same context.
+  #   New objects may also need reloading in {Subscriptions::BaseSubscription} so they are not stale.
   def context
     request_authenticator = Gitlab::Auth::RequestAuthenticator.new(request)
-    scope_validator = ::Gitlab::Auth::ScopeValidator.new(current_user, request_authenticator)
+    # Not request scoped: graphql-ruby keeps this context and re-executes the subscription on
+    # every trigger, so the validator must revalidate the token each time.
+    scope_validator = ::Gitlab::Auth::ScopeValidator.new(
+      current_user, request_authenticator, request_scoped: false
+    )
     {
       channel: self,
+      cap_claims: @cap_claims,
       current_user: current_user,
       current_organization: connection.current_organization,
       is_sessionless_user: false,

@@ -1093,11 +1093,7 @@ RSpec.describe API::ProjectImport, :aggregate_failures, feature_category: :impor
         project
       end
 
-      let_it_be(:user) { create(:user) }
-
-      before_all do
-        project.add_maintainer(user)
-      end
+      let_it_be(:user) { create(:user, maintainer_of: project) }
 
       it 'returns an array of import statuses' do
         get api("/projects/#{project.id}/relation-imports", user)

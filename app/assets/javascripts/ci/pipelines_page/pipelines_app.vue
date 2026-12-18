@@ -1,6 +1,7 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import { GlCollapsibleListbox, GlKeysetPagination, GlLoadingIcon } from '@gitlab/ui';
+import { removeArgumentsFromDocument } from '@apollo/client/utilities';
 import Visibility from 'visibilityjs';
 import { debounce } from 'lodash-es';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
@@ -8,6 +9,7 @@ import { createAlert, VARIANT_INFO, VARIANT_WARNING } from '~/alert';
 import { reportToSentry } from '~/ci/utils';
 import { s__, __ } from '~/locale';
 import Tracking from '~/tracking';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { fetchPolicies } from '~/lib/graphql';
 import { limitedCounterWithDelimiter } from '~/lib/utils/text_utility';
 import {
@@ -68,6 +70,14 @@ const getPaginationFromUrl = () => {
 
 const BATCH_DEBOUNCE = 3000;
 const POLL_INTERVAL = 60000;
+const getPipelinesWithoutNameQuery = removeArgumentsFromDocument(
+  [{ name: 'name' }],
+  getPipelinesQuery,
+);
+const getAllPipelinesCountWithoutNameQuery = removeArgumentsFromDocument(
+  [{ name: 'name' }],
+  getAllPipelinesCountQuery,
+);
 
 export default {
   name: 'PipelinesAppRoot',
@@ -107,7 +117,7 @@ export default {
       () => import('ee_component/vue_shared/components/pipeline_account_verification_alert.vue'),
     ),
   },
-  mixins: [Tracking.mixin()],
+  mixins: [Tracking.mixin(), glFeatureFlagsMixin()],
   inject: {
     fullPath: {
       default: '',
@@ -146,7 +156,9 @@ export default {
 
         return headers;
       },
-      query: getPipelinesQuery,
+      query() {
+        return this.pipelinesQuery;
+      },
       // we poll with eTag caching as a safety net every 60 seconds
       pollInterval: POLL_INTERVAL,
       variables() {
@@ -226,13 +238,8 @@ export default {
             // SCENARIO A: Status update for existing pipeline on view
             this.pendingIds.add(updatedId);
             this.fetchUpdatedPipelines();
-          } else if (
-            isNewPipeline &&
-            !this.pagination.after &&
-            this.scope === this.$options.scopes.all &&
-            !this.hasActiveFilters
-          ) {
-            // SCENARIO B: Brand new pipeline detected while on Page 1
+          } else if (isNewPipeline && this.canPrependNewPipeline) {
+            // SCENARIO B: Brand new pipeline detected on the unpaginated All view
             this.fetchNewPipeline(updatedId);
           }
 
@@ -243,7 +250,14 @@ export default {
       },
     },
     pipelinesCount: {
-      query: getAllPipelinesCountQuery,
+      skip() {
+        return !this.shouldFetchCount;
+      },
+      query() {
+        return this.glFeatures.pipelineNameFilter
+          ? getAllPipelinesCountQuery
+          : getAllPipelinesCountWithoutNameQuery;
+      },
       variables() {
         return {
           fullPath: this.fullPath,
@@ -276,12 +290,25 @@ export default {
       visibilityPipelineIdType: this.defaultVisibilityPipelineIdType,
       pagination: getPaginationFromUrl(),
       filterSearchKey: 0,
-      filterParams: getInitialFilterParams(this.params),
+      filterParams: getInitialFilterParams(this.params, {
+        pipelineNameFilter: this.glFeatures.pipelineNameFilter,
+      }),
       pendingIds: new Set(),
       isTabSyncing: false,
     };
   },
   computed: {
+    shouldFetchCount() {
+      return (
+        !this.filterParams.name || Object.keys(this.filterParams).every((key) => key === 'name')
+      );
+    },
+    allPipelinesCountText() {
+      return limitedCounterWithDelimiter(this.pipelinesCount);
+    },
+    pipelinesQuery() {
+      return this.glFeatures.pipelineNameFilter ? getPipelinesQuery : getPipelinesWithoutNameQuery;
+    },
     isLoading() {
       if (this.isTabSyncing) {
         return false;
@@ -290,7 +317,7 @@ export default {
       return this.$apollo.queries.pipelines.loading;
     },
     isCountLoading() {
-      if (this.isTabSyncing) {
+      if (this.isTabSyncing || !this.shouldFetchCount) {
         return false;
       }
 
@@ -322,6 +349,10 @@ export default {
       return !this.isLoading && !this.pipelinesError && this.hasPipelines;
     },
     emptyTabMessage() {
+      if (this.glFeatures.pipelineNameFilter && this.hasActiveFilters) {
+        return s__('Pipelines|No pipelines match your filters.');
+      }
+
       if (this.scope === this.$options.scopes.finished) {
         return s__('Pipelines|There are currently no finished pipelines.');
       }
@@ -338,7 +369,7 @@ export default {
         {
           name: __('All'),
           scope: scopes.all,
-          count: limitedCounterWithDelimiter(this.pipelinesCount),
+          count: this.shouldFetchCount ? this.allPipelinesCountText : undefined,
           isActive: this.scope === scopes.all,
           isLoading: this.isCountLoading,
         },
@@ -382,6 +413,14 @@ export default {
     hasActiveFilters() {
       return Object.keys(this.filterParams).length > 0;
     },
+    canPrependNewPipeline() {
+      return (
+        this.scope === this.$options.scopes.all &&
+        !this.hasActiveFilters &&
+        !this.pagination.after &&
+        !this.pagination.before
+      );
+    },
   },
   created() {
     window.addEventListener('popstate', this.restoreFromUrl);
@@ -398,7 +437,9 @@ export default {
 
         try {
           await this.$apollo.queries.pipelines.refetch();
-          await this.$apollo.queries.pipelinesCount.refetch();
+          if (this.shouldFetchCount) {
+            await this.$apollo.queries.pipelinesCount.refetch();
+          }
         } catch (error) {
           Sentry.captureException(error);
         } finally {
@@ -407,7 +448,7 @@ export default {
       }
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.restoreFromUrl);
     this.pollingVisibilityCleanup?.();
     this.cancelBatch();
@@ -419,6 +460,7 @@ export default {
       this.pagination = getPaginationFromUrl();
       this.filterParams = getInitialFilterParams(
         queryToObject(window.location.search, { preservePlusForKeys: ['ref'] }),
+        { pipelineNameFilter: this.glFeatures.pipelineNameFilter },
       );
       this.filterSearchKey += 1;
     },
@@ -567,6 +609,10 @@ export default {
       const newFilterParams = {};
 
       filters.forEach((filter) => {
+        if (filter.type === 'name' && !this.glFeatures.pipelineNameFilter) {
+          return;
+        }
+
         // do not add Any for username query param, so we
         // can fetch all trigger authors
         if (
@@ -632,7 +678,7 @@ export default {
       try {
         await this.$apollo.query({
           fetchPolicy: fetchPolicies.NETWORK_ONLY,
-          query: getPipelinesQuery,
+          query: this.pipelinesQuery,
           variables: { fullPath: this.fullPath, ids: idsToFetch, first: idsToFetch.length },
         });
       } catch (err) {
@@ -648,6 +694,9 @@ export default {
           query: getSinglePipelineQuery,
           variables: { fullPath: this.fullPath, id: newPipelineId },
         });
+
+        // The user may have changed the view while the request was in flight.
+        if (!this.canPrependNewPipeline) return;
 
         const newPipeline = data?.project?.pipeline;
         const isNotAlreadyInList = this.pipelines.list.every((p) => p.id !== newPipelineId);

@@ -83,6 +83,20 @@ describe('Project creation form fields component', () => {
     expect(findProjectSlugInput().element.value).toBe('my-awesome-project-123');
   });
 
+  it('keeps the project slug in sync with the project name when typing and deleting', async () => {
+    createComponent();
+
+    findProjectNameInputComponent().vm.$emit('input', 'test');
+    await nextTick();
+
+    expect(findProjectSlugInput().element.value).toBe('test');
+
+    findProjectNameInputComponent().vm.$emit('input', 'tes');
+    await nextTick();
+
+    expect(findProjectSlugInput().element.value).toBe('tes');
+  });
+
   it('updates ProjectNameValidator namespace when a new namespace is selected', async () => {
     createComponent();
 
@@ -105,7 +119,7 @@ describe('Project creation form fields component', () => {
       await nextTick();
 
       const formGroup = wrapper.findComponentByTestId('project-name-group');
-      expect(formGroup.vm.$attrs['invalid-feedback']).toBe('Please enter project name.');
+      expect(formGroup.props('invalidFeedback')).toBe('Please enter project name.');
     });
 
     it('shows an error message when slug is cleared', async () => {
@@ -116,7 +130,7 @@ describe('Project creation form fields component', () => {
       await nextTick();
 
       const formGroup = wrapper.findComponentByTestId('project-slug-group');
-      expect(formGroup.vm.$attrs['invalid-feedback']).toBe('Please enter project slug.');
+      expect(formGroup.props('invalidFeedback')).toBe('Please enter project slug.');
     });
 
     it('renders a project name availability alert', async () => {
@@ -154,6 +168,13 @@ describe('Project creation form fields component', () => {
       findProjectNameValidator().vm.$emit('on-validation', false);
 
       expect(wrapper.emitted('on-validate-project-fields')[0][0]).toEqual(false);
+    });
+
+    it('emits on-project-fields-loading when the project name validator is loading', () => {
+      createComponent();
+      findProjectNameValidator().vm.$emit('on-loading', true);
+
+      expect(wrapper.emitted('on-project-fields-loading')).toEqual([[true]]);
     });
   });
 

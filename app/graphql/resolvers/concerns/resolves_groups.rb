@@ -36,9 +36,8 @@ module ResolvesGroups
 
   private
 
-  # The resolver should implement this method.
-  def resolve_groups(**args)
-    raise NotImplementedError
+  def resolve_groups(**_args)
+    raise Gitlab::AbstractMethodError
   end
 
   def preloads

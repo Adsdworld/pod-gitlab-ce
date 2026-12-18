@@ -116,20 +116,17 @@ export const MOCK_NAVIGATION = {
     label: 'Projects',
     scope: 'projects',
     link: '/search?scope=projects&search=et',
-    count_link: '/search/count?scope=projects&search=et',
     count: '10,000+',
   },
   blobs: {
     label: 'Code',
     scope: 'blobs',
     link: '/search?scope=blobs&search=et&group_id=123',
-    count_link: '/search/count?scope=blobs&group_id=123&search=et',
   },
   blobs2: {
     label: 'Code2',
     scope: 'blobs',
     link: '/search?scope=blobs&search=et',
-    count_link: '/search/count?scope=blobs&search=et',
   },
   issues: {
     label: 'Issues',
@@ -147,37 +144,31 @@ export const MOCK_NAVIGATION = {
     label: 'Merge requests',
     scope: 'merge_requests',
     link: '/search?scope=merge_requests&search=et',
-    count_link: '/search/count?scope=merge_requests&search=et',
   },
   wiki_blobs: {
     label: 'Wiki',
     scope: 'wiki_blobs',
     link: '/search?scope=wiki_blobs&search=et',
-    count_link: '/search/count?scope=wiki_blobs&search=et',
   },
   commits: {
     label: 'Commits',
     scope: 'commits',
     link: '/search?scope=commits&search=et',
-    count_link: '/search/count?scope=commits&search=et',
   },
   notes: {
     label: 'Comments',
     scope: 'notes',
     link: '/search?scope=notes&search=et',
-    count_link: '/search/count?scope=notes&search=et',
   },
   milestones: {
     label: 'Milestones',
     scope: 'milestones',
     link: '/search?scope=milestones&search=et',
-    count_link: '/search/count?scope=milestones&search=et',
   },
   users: {
     label: 'Users',
     scope: 'users',
     link: '/search?scope=users&search=et',
-    count_link: '/search/count?scope=users&search=et',
   },
 };
 
@@ -186,11 +177,8 @@ export const MOCK_NAVIGATION_DATA = {
     label: 'Projects',
     scope: 'projects',
     link: '/search?scope=projects&search=et',
-    count_link: '/search/count?scope=projects&search=et',
   },
 };
-
-export const MOCK_ENDPOINT_RESPONSE = { count: '13' };
 
 export const MOCK_DATA_FOR_NAVIGATION_ACTION_MUTATION = {
   projects: {
@@ -198,7 +186,6 @@ export const MOCK_DATA_FOR_NAVIGATION_ACTION_MUTATION = {
     label: 'Projects',
     scope: 'projects',
     link: '/search?scope=projects&search=et',
-    count_link: '/search/count?scope=projects&search=et',
   },
 };
 
@@ -494,7 +481,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-blobs-1',
     link: '/search?scope=blobs&search=et&group_id=123&regex=true',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'blobs',
   },
   {
@@ -503,7 +490,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-blobs-2',
     link: '/search?scope=blobs&search=et&regex=true',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'blobs',
   },
   {
@@ -521,7 +508,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-epics-4',
     link: '/search?scope=epics&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'epics',
   },
   {
@@ -530,7 +517,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-merge_requests-5',
     link: '/search?scope=merge_requests&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'merge_requests',
   },
   {
@@ -539,7 +526,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-wiki_blobs-6',
     link: '/search?scope=wiki_blobs&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'wiki_blobs',
   },
   {
@@ -548,7 +535,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-commits-7',
     link: '/search?scope=commits&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'commits',
   },
   {
@@ -557,7 +544,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-notes-8',
     link: '/search?scope=notes&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'notes',
   },
   {
@@ -566,7 +553,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-milestones-9',
     link: '/search?scope=milestones&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'milestones',
   },
   {
@@ -575,7 +562,7 @@ export const MOCK_NAVIGATION_ITEMS = [
     id: 'menu-users-10',
     link: '/search?scope=users&search=et',
     is_active: false,
-    pill_count: '-',
+    pill_count: '',
     scope: 'users',
   },
 ];
@@ -1535,14 +1522,4 @@ export const MOCK_WORK_ITEM_TYPE_AGGREGATIONS = {
       buckets: MOCK_WORK_ITEM_TYPE_AGGREGATION_BUCKETS,
     },
   ],
-};
-
-export const mockgetBlobSearchCountQuery = {
-  data: {
-    blobSearch: {
-      fileCount: 10,
-      matchCount: 123,
-      __typename: 'BlobSearch',
-    },
-  },
 };

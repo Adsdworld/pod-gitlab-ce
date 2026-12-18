@@ -104,6 +104,7 @@ module Gitlab
         payload['job_status'] = job_status
         payload['job_deferred_by'] = job['deferred_by'] if job['deferred']
         payload['deferred_count'] = job['deferred_count'] if job['deferred']
+        payload['deferred_mailer'] = job['deferred_mailer'] if job['deferred'] && job['deferred_mailer']
 
         Gitlab::ExceptionLogFormatter.format!(job_exception, payload) if job_exception
 

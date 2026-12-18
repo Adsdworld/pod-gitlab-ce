@@ -6,7 +6,7 @@ module Gitlab
       module Bridge
         class Play < Status::Build::Play
           def has_action?
-            can?(user, :play_job, subject)
+            Ability.allowed?(user, :play_job, subject)
           end
 
           def self.matches?(bridge, user)

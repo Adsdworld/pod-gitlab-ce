@@ -13,10 +13,11 @@ title: Plan limits API
 
 {{< /details >}}
 
-Use this API to interact with the application limits for your existing subscription plan.
+Use this API to view and change the [application limits](../administration/instance_limits.md) for your instance.
 
-The existing plans depend on the GitLab edition. In the Community Edition, only the plan `default`
-is available. In the Enterprise Edition, additional plans are available as well.
+On GitLab Self-Managed and GitLab Dedicated, all limits are set on the `default` plan.
+These limits are instance settings and do not depend on your subscription tier.
+Other plans exist only for GitLab.com.
 
 Prerequisites:
 
@@ -45,6 +46,7 @@ Example response:
 ```json
 {
   "ci_instance_level_variables": 25,
+  "ci_pipeline_inputs_count": 20,
   "ci_pipeline_size": 0,
   "ci_pipeline_variables_count": 0,
   "ci_variable_value_size": 0,
@@ -54,6 +56,9 @@ Example response:
   "ci_pipeline_schedules": 10,
   "ci_needs_size_limit": 50,
   "ci_job_variables_count": 0,
+  "ci_project_variables_count": 0,
+  "ci_group_variables_count": 0,
+  "ci_pipeline_schedule_variables_count": 0,
   "ci_registered_group_runners": 1000,
   "ci_registered_project_runners": 1000,
   "dotenv_size": 5120,
@@ -63,6 +68,8 @@ Example response:
   "draft_notes_per_merge_request": 200,
   "enforcement_limit": 10000,
   "generic_packages_max_file_size": 5368709120,
+  "git_egress_bytes_per_month": 0,
+  "git_egress_limit_mode": "log",
   "helm_max_file_size": 5242880,
   "notification_limit": 10000,
   "maven_max_file_size": 3221225472,
@@ -92,6 +99,7 @@ PUT /application/plan_limits
 | --------------------------------- | ------- | -------- | ----------- |
 | `plan_name`                       | string  | yes      | Name of the plan to update. |
 | `ci_instance_level_variables`     | integer | no       | Maximum number of Instance-level CI/CD variables that can be defined. |
+| `ci_pipeline_inputs_count`        | integer | no       | Maximum number of CI/CD inputs in a single pipeline. Default: `20`. Maximum: `500`. Set to `0` to block all CI/CD inputs. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/601218) in GitLab 19.7. |
 | `ci_pipeline_size`                | integer | no       | Maximum number of jobs in a single pipeline. |
 | `ci_pipeline_variables_count`     | integer | no       | Maximum number of pipeline variables in a single pipeline. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253433) in GitLab 19.6. |
 | `ci_variable_value_size`          | integer | no       | Maximum size of a CI/CD variable value in bytes. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253433) in GitLab 19.6. |
@@ -101,23 +109,28 @@ PUT /application/plan_limits
 | `ci_pipeline_schedules`           | integer | no       | Maximum number of pipeline schedules. |
 | `ci_needs_size_limit`             | integer | no       | Maximum number of [`needs`](../ci/yaml/needs.md) dependencies that a job can have. |
 | `ci_job_variables_count`       | integer | no       | Maximum number of job variables in a single job. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254701) in GitLab 19.6. |
+| `ci_project_variables_count`      | integer | no       | Maximum number of CI/CD variables in a project. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613420) in GitLab 19.7. |
+| `ci_group_variables_count`        | integer | no       | Maximum number of CI/CD variables in a group. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613419) in GitLab 19.7. |
+| `ci_pipeline_schedule_variables_count` | integer | no  | Maximum number of variables in a single pipeline schedule. Default value: `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267557) in GitLab 19.7. |
 | `ci_registered_group_runners`     | integer | no       | Maximum number of runners created or active in a group during the past seven days. |
 | `ci_registered_project_runners`   | integer | no       | Maximum number of runners created or active in a project during the past seven days. |
 | `dotenv_size`                     | integer | no       | Maximum size of a dotenv artifact in bytes. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/432529) in GitLab 17.1. |
 | `dotenv_variables`                | integer | no       | Maximum number of variables in a dotenv artifact. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/432529) in GitLab 17.1. |
 | `cargo_max_file_size`             | integer | no       | Maximum Cargo package file size in bytes. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/33060) in GitLab 19.3. |
 | `conan_max_file_size`             | integer | no       | Maximum Conan package file size in bytes. |
-| `draft_notes_per_merge_request`   | integer | no       | Maximum number of draft notes one user can have on a merge request. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636471) in GitLab 19.6. |
+| `draft_notes_per_merge_request`   | integer | no       | Maximum number of draft notes one user can have on a merge request. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267480) in GitLab 19.6. |
 | `enforcement_limit`               | integer | no       | Maximum storage size for root namespace limit enforcement in MiB. |
 | `generic_packages_max_file_size`  | integer | no       | Maximum generic package file size in bytes. |
+| `git_egress_bytes_per_month`      | integer | no       | Maximum number of bytes a top-level group or personal namespace can fetch through Gitway each month. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/645014) in GitLab 19.7. |
+| `git_egress_limit_mode`           | string  | no       | What Gitway does with Git requests for a namespace that has reached `git_egress_bytes_per_month` this month. `log`, the default, allows them and logs them. `hard` refuses them. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/645014) in GitLab 19.7. |
 | `helm_max_file_size`              | integer | no       | Maximum Helm chart file size in bytes. |
 | `maven_max_file_size`             | integer | no       | Maximum Maven package file size in bytes. |
 | `notification_limit`              | integer | no       | Maximum storage size for root namespace limit notifications in MiB. |
 | `npm_max_file_size`               | integer | no       | Maximum NPM package file size in bytes. |
 | `nuget_max_file_size`             | integer | no       | Maximum NuGet package file size in bytes. |
 | `organization_hooks`              | integer | no       | Maximum number of system hooks per organization, for hooks managed by organization administrators. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/632599) in GitLab 19.6. |
-| `integration_executions`          | integer | no       | Maximum number of integration executions that can be enqueued per minute per top-level namespace. Datadog is counted separately. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636614) in GitLab 19.6. This attribute is in [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice. |
-| `integration_executions_datadog`  | integer | no       | Maximum number of Datadog integration executions that can be enqueued per minute per top-level namespace. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636614) in GitLab 19.6. This attribute is in [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice. |
+| `integration_executions`          | integer | no       | Maximum number of integration executions that can be enqueued per minute per top-level namespace. Datadog is counted separately. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266721) in GitLab 19.6. This attribute is in [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice. |
+| `integration_executions_datadog`  | integer | no       | Maximum number of Datadog integration executions that can be enqueued per minute per top-level namespace. Set to `0` for unlimited. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266721) in GitLab 19.6. This attribute is in [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice. |
 | `max_pipelines_per_merge_train`   | integer | no       | Maximum number of parallel pipelines per merge train. Default value: `20`. Minimum value: `1`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/374188) in GitLab 19.0. |
 | `pipeline_hierarchy_size`         | integer | no       | Maximum number of downstream pipelines in a pipeline's hierarchy tree. Default value: `1000`. Values greater than 1000 are [not recommended](../administration/cicd/limits.md#limit-pipeline-hierarchy-size). |
 | `pypi_max_file_size`              | integer | no       | Maximum PyPI package file size in bytes. |
@@ -139,6 +152,7 @@ Example response:
 ```json
 {
   "ci_instance_level_variables": 25,
+  "ci_pipeline_inputs_count": 20,
   "ci_pipeline_size": 0,
   "ci_pipeline_variables_count": 0,
   "ci_variable_value_size": 0,
@@ -148,6 +162,9 @@ Example response:
   "ci_pipeline_schedules": 10,
   "ci_needs_size_limit": 50,
   "ci_job_variables_count": 0,
+  "ci_project_variables_count": 0,
+  "ci_group_variables_count": 0,
+  "ci_pipeline_schedule_variables_count": 0,
   "ci_registered_group_runners": 1000,
   "ci_registered_project_runners": 1000,
   "cargo_max_file_size": 5368709120,
@@ -156,6 +173,8 @@ Example response:
   "dotenv_size": 5120,
   "draft_notes_per_merge_request": 200,
   "generic_packages_max_file_size": 5368709120,
+  "git_egress_bytes_per_month": 0,
+  "git_egress_limit_mode": "log",
   "helm_max_file_size": 5242880,
   "maven_max_file_size": 3221225472,
   "npm_max_file_size": 524288000,

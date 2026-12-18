@@ -53,6 +53,10 @@ This feature is based on [Webhooks](../user/project/integrations/webhooks.md),
 and only requires configuration in GitLab:
 
 1. Optional. Select **Enable Pipeline job logs collection** to enable logs collection for the output of jobs.
+1. Optional. To keep pipeline variables out of Datadog, select {{< ui text="DatadogIntegration|Exclude pipeline variables" >}}.
+   Pipeline variables include variables passed to [downstream pipelines](../ci/pipelines/downstream_pipelines.md#pass-cicd-variables-to-a-downstream-pipeline),
+   which can contain the values of masked variables.
+   This setting applies to new pipeline data only and does not remove data Datadog already received.
 1. Optional. If you use more than one GitLab instance, provide a unique **Service** name
    to differentiate between your GitLab instances.
    <!-- vale gitlab_base.Spelling = NO -->

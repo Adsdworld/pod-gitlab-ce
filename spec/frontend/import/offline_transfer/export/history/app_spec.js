@@ -8,12 +8,21 @@ import { createAlert } from '~/alert';
 import OfflineTransferExportHistoryApp from '~/import/offline_transfer/export/history/app.vue';
 import ExportStatusBadge from '~/import/offline_transfer/export/history/components/export_status_badge.vue';
 import TimeAgo from '~/vue_shared/components/time_ago_tooltip.vue';
-import { mockOfflineExports, mockPurgedExport } from '../../mock_data';
+import PaginationBar from '~/vue_shared/components/pagination_bar/pagination_bar.vue';
+import { mockOfflineExports } from '../../mock_data';
 
 jest.mock('~/alert');
 
 describe('OfflineTransferExportHistoryApp', () => {
   const API_URL = '/api/v4/offline_exports';
+  const PAGINATION_HEADERS = {
+    'x-page': '1',
+    'x-per-page': '20',
+    'x-total': '2',
+    'x-total-pages': '1',
+    'x-next-page': '',
+    'x-prev-page': '',
+  };
 
   let wrapper;
   let mock;
@@ -21,6 +30,7 @@ describe('OfflineTransferExportHistoryApp', () => {
   const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findEmptyState = () => wrapper.findComponent(GlEmptyState);
   const findTable = () => wrapper.findComponent(GlTableLite);
+  const findPaginationBar = () => wrapper.findComponent(PaginationBar);
   const findStatusBadges = () => wrapper.findAllComponents(ExportStatusBadge);
   const findRowCells = (row) => findTable().findAll('tbody tr').at(row).findAll('td');
 
@@ -47,6 +57,7 @@ describe('OfflineTransferExportHistoryApp', () => {
       expect(findLoadingIcon().exists()).toBe(true);
       expect(findEmptyState().exists()).toBe(false);
       expect(findTable().exists()).toBe(false);
+      expect(findPaginationBar().exists()).toBe(false);
     });
   });
 
@@ -63,18 +74,19 @@ describe('OfflineTransferExportHistoryApp', () => {
       expect(findEmptyState().props('description')).toBe(
         'Groups exported through offline transfer appear here.',
       );
+      expect(findPaginationBar().exists()).toBe(false);
     });
   });
 
   describe('when exports exist', () => {
     beforeEach(async () => {
-      mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports);
+      mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports, PAGINATION_HEADERS);
       createComponent({ mountFn: mountExtended });
       await waitForPromises();
     });
 
-    it('requests the maximum page size the API allows', () => {
-      expect(mock.history.get[0].params).toEqual({ per_page: 100 });
+    it('requests the first page with the default page size', () => {
+      expect(mock.history.get[0].params).toEqual({ page: 1, per_page: 20 });
     });
 
     it('does not render the empty state', () => {
@@ -111,32 +123,88 @@ describe('OfflineTransferExportHistoryApp', () => {
     });
   });
 
-  describe('when an export has no bucket or export prefix', () => {
+  describe('pagination', () => {
     beforeEach(async () => {
-      mock.onGet(API_URL).reply(HTTP_STATUS_OK, [...mockOfflineExports, mockPurgedExport]);
-      createComponent({ mountFn: mountExtended });
+      mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports, PAGINATION_HEADERS);
+      createComponent();
       await waitForPromises();
     });
 
-    it('does not render a row for it', () => {
-      expect(findTable().findAll('tbody tr')).toHaveLength(2);
-      expect(findTable().text()).not.toContain('None');
+    it('passes pagination metadata from the response headers to the pagination bar', () => {
+      expect(findPaginationBar().props('pageInfo')).toMatchObject({
+        page: 1,
+        perPage: 20,
+        total: 2,
+        totalPages: 1,
+      });
     });
-  });
 
-  describe('when every export has no bucket or export prefix', () => {
-    beforeEach(async () => {
-      mock.onGet(API_URL).reply(HTTP_STATUS_OK, [mockPurgedExport]);
-      createComponent({ mountFn: mountExtended });
+    it('loads the last page and lets users return to the first page', async () => {
+      const nextPageExports = [{ ...mockOfflineExports[0], id: 3, export_prefix: 'next-page' }];
+      mock.onGet(API_URL).reply(HTTP_STATUS_OK, nextPageExports, {
+        ...PAGINATION_HEADERS,
+        'x-page': '2',
+        'x-total': '21',
+        'x-total-pages': '2',
+        'x-prev-page': '1',
+      });
+
+      findPaginationBar().vm.$emit('set-page', 2);
       await waitForPromises();
+
+      expect(mock.history.get).toHaveLength(2);
+      expect(mock.history.get[1].params).toEqual({ page: 2, per_page: 20 });
+      expect(findTable().props('items')).toEqual(nextPageExports);
+      expect(findPaginationBar().props('pageInfo')).toMatchObject({ page: 2, previousPage: 1 });
+
+      mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports, PAGINATION_HEADERS);
+
+      findPaginationBar().vm.$emit('set-page', 1);
+      await waitForPromises();
+
+      expect(mock.history.get).toHaveLength(3);
+      expect(mock.history.get[2].params).toEqual({ page: 1, per_page: 20 });
+      expect(findTable().props('items')).toEqual(mockOfflineExports);
     });
 
-    it('renders the empty state', () => {
-      expect(findEmptyState().exists()).toBe(true);
+    describe('when the page size changes', () => {
+      beforeEach(async () => {
+        mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports, {
+          ...PAGINATION_HEADERS,
+          'x-page': '2',
+          'x-total': '21',
+          'x-total-pages': '2',
+          'x-prev-page': '1',
+        });
+        findPaginationBar().vm.$emit('set-page', 2);
+        await waitForPromises();
+        mock.resetHistory();
+        mock.onGet(API_URL).reply(HTTP_STATUS_OK, mockOfflineExports, {
+          ...PAGINATION_HEADERS,
+          'x-per-page': '50',
+        });
+
+        findPaginationBar().vm.$emit('set-page-size', 50);
+        await waitForPromises();
+      });
+
+      it('resets to the first page', () => {
+        expect(mock.history.get).toHaveLength(1);
+        expect(mock.history.get[0].params).toEqual({ page: 1, per_page: 50 });
+        expect(findPaginationBar().props('pageInfo')).toMatchObject({ page: 1, perPage: 50 });
+      });
     });
 
-    it('does not render the table', () => {
-      expect(findTable().exists()).toBe(false);
+    it('uses the selected page size for subsequent page requests', async () => {
+      findPaginationBar().vm.$emit('set-page-size', 50);
+      await waitForPromises();
+      mock.resetHistory();
+
+      findPaginationBar().vm.$emit('set-page', 2);
+      await waitForPromises();
+
+      expect(mock.history.get).toHaveLength(1);
+      expect(mock.history.get[0].params).toEqual({ page: 2, per_page: 50 });
     });
   });
 

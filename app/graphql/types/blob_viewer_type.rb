@@ -17,12 +17,10 @@ module Types
 
     field :collapsed, GraphQL::Types::Boolean,
       description: 'Shows whether the blob should be displayed collapsed.',
-      method: :collapsed?,
       null: false
 
     field :too_large, GraphQL::Types::Boolean,
       description: 'Shows whether the blob is too large to be displayed.',
-      method: :too_large?,
       null: false
 
     field :render_error, GraphQL::Types::String,

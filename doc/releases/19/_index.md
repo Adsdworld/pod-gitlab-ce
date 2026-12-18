@@ -7,6 +7,7 @@ layout: landing
 
 {{< cards >}}
 
+- [GitLab 19.7](gitlab-19-7-released/index.md)
 - [GitLab 19.6](gitlab-19-6-released/index.md)
 - [GitLab 19.5](gitlab-19-5-released/index.md)
 - [GitLab 19.4](gitlab-19-4-released/index.md)

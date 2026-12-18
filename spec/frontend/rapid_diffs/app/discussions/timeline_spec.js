@@ -49,7 +49,7 @@ describe('CommitTimeline', () => {
     useDiscussions(pinia).discussions = discussions;
 
     wrapper = shallowMount(CommitTimeline, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: { store, ...defaultProvide, ...provide },
     });
   };

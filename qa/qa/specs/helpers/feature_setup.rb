@@ -31,10 +31,6 @@ module QA
 
         FF_PATTERN = /[a-z_]+=(enabled|disabled)/
 
-        # Nothing mounts #js-repository-app yet, so enabling this flag blanks repository pages.
-        # Remove once https://gitlab.com/gitlab-org/gitlab/-/work_items/630951 lands.
-        IGNORED_ENV_FEATURE_FLAGS = %w[repository_single_vue_app].freeze
-
         private_class_method :new
 
         def initialize
@@ -90,8 +86,6 @@ module QA
             end
 
             name, value = flag.split("=")
-            next logger.warn("Ignoring '#{name}' from QA_FEATURE_FLAGS") if IGNORED_ENV_FEATURE_FLAGS.include?(name)
-
             hash[name] = value
           end
         end

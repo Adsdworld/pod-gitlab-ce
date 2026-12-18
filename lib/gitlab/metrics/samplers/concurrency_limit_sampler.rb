@@ -13,6 +13,7 @@ module Gitlab
         DEFAULT_SAMPLING_INTERVAL_SECONDS = 30
         LEASE_TIMEOUT = 300
         DURATION_BUCKETS = [0.1, 0.5, 1, 5, 15, 30, 60, 120, 300].freeze
+        READ_BATCH_SIZE = 100
 
         # One process per Redis shard and queue list reports while holding the lease.
         # The previous holder resets its metrics so scrapes use the new holder's values.
@@ -59,22 +60,82 @@ module Gitlab
         end
 
         def report_metrics
-          workers.each do |w|
-            queue_size = concurrent_limit_service.queue_size(w.name)
-            report_queue_size(w, queue_size)
+          workers.each_slice(READ_BATCH_SIZE) { |batch| report_batch(batch) }
+        end
 
-            concurrent_worker_count = concurrent_limit_service.concurrent_worker_count(w.name)
-            report_concurrent_workers(w, concurrent_worker_count)
+        def report_batch(batch)
+          services = batch.map { |w| service_for(w) }
+          max_limits = batch.map(&:get_concurrency_limit)
 
-            max_limit = w.get_concurrency_limit
-            report_max_limit(w, max_limit)
-            Gitlab::SidekiqMiddleware::ConcurrencyLimit::EnqueueLimit.publish(w, max_limit)
+          report_batch_gauges(batch, services, max_limits)
+          publish_enqueue_limits(batch, max_limits)
+        end
 
-            current_limit = concurrent_limit_service.current_limit(w.name)
-            report_current_limit(w, current_limit)
+        # One pipeline per Redis store. A pipeline error skips the batch, whose gauges keep their
+        # previous values.
+        def report_batch_gauges(batch, services, max_limits)
+          main_sizes = scope_counts = concurrent_counts = limits = nil
 
-            override_limit = concurrent_limit_service.override_status(w.name)[:limit]
-            report_override_limit(w, override_limit || 0)
+          cross_slot_pipelined(Gitlab::Redis::ConcurrencyLimit) do |pipeline|
+            main_sizes = services.map { |service| service.pipeline_main_queue_size(pipeline) }
+            scope_counts = services.map { |service| service.pipeline_scope_count(pipeline) }
+          end
+
+          cross_slot_pipelined(Gitlab::Redis::QueuesMetadata) do |pipeline|
+            concurrent_counts = services.map { |service| service.pipeline_concurrent_worker_count(pipeline) }
+            limits = services.map { |service| service.pipeline_limits(pipeline) }
+          end
+
+          batch.each_with_index do |w, i|
+            queue_size = batch_queue_size(w, services[i], main_sizes[i].value, scope_counts[i].value)
+
+            report_queue_size(w, queue_size) if queue_size
+            report_concurrent_workers(w, concurrent_counts[i].value)
+            report_max_limit(w, max_limits[i])
+            report_current_limit(w, services[i].current_limit_from(limits[i].value))
+            report_override_limit(w, limits[i].value.first.to_i)
+          end
+        rescue ::Redis::BaseError => e
+          track_batch_error(e, batch)
+        end
+
+        # The scope scan is the heaviest read left in a pass. If it fails, only this worker's queue
+        # size keeps its previous value.
+        def batch_queue_size(worker, service, main_size, scope_count)
+          return main_size if scope_count == 0
+
+          service.queue_size
+        rescue ::Redis::BaseError => e
+          Gitlab::ErrorTracking.track_exception(e, worker_class: worker.name)
+          nil
+        end
+
+        # Separate from the reads, so a rejected write doesn't cost the batch its gauges.
+        def publish_enqueue_limits(batch, max_limits)
+          cross_slot_pipelined(Gitlab::Redis::QueuesMetadata) do |pipeline|
+            batch.each_with_index do |w, i|
+              Gitlab::SidekiqMiddleware::ConcurrencyLimit::EnqueueLimit.publish(w, max_limits[i], pipeline: pipeline)
+            end
+          end
+        rescue ::Redis::BaseError => e
+          track_batch_error(e, batch)
+        end
+
+        def track_batch_error(error, batch)
+          Gitlab::ErrorTracking.track_exception(error, first_worker_class: batch.first.name, batch_size: batch.size)
+        end
+
+        # Reused across passes, like the worker list. The sampler never resumes jobs, so the services'
+        # lease state stays unused.
+        def service_for(worker)
+          (@services ||= {})[worker] ||= concurrent_limit_service.new(worker.name)
+        end
+
+        def cross_slot_pipelined(store)
+          store.with do |redis|
+            Gitlab::Instrumentation::RedisClusterValidator.allow_cross_slot_commands do
+              redis.pipelined { |pipeline| yield pipeline }
+            end
           end
         end
 

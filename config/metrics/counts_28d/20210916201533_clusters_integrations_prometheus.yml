@@ -4,7 +4,7 @@ key_path: usage_activity_by_stage_monthly.monitor.clusters_integrations_promethe
 description: Users creating clusters with Prometheus integration enabled in last 28 days.
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: removed
 time_frame: 28d

@@ -20,11 +20,11 @@ export default {
     <div
       v-for="i in rows"
       :key="i"
-      class="gl-border-b gl-flex gl-items-center gl-justify-between gl-gap-5 gl-py-4"
+      class="gl-border-b gl-flex gl-items-center gl-justify-between gl-gap-5 gl-p-5"
     >
       <div class="gl-flex gl-grow gl-flex-col gl-gap-3">
         <div class="gl-animate-skeleton-loader gl-h-4 gl-w-2/5 gl-rounded-base"></div>
-        <div class="gl-animate-skeleton-loader gl-h-3 gl-w-3/4 gl-rounded-base"></div>
+        <div class="gl-animate-skeleton-loader gl-h-3 gl-w-1/6 gl-rounded-base"></div>
       </div>
       <div class="gl-animate-skeleton-loader gl-h-4 gl-w-11 gl-shrink-0 gl-rounded-base"></div>
     </div>

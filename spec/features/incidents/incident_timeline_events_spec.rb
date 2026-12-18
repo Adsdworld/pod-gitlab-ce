@@ -88,7 +88,7 @@ RSpec.describe 'Incident timeline events', :js, feature_category: :incident_mana
     end
 
     def trigger_dropdown_action(text)
-      click_button _('More actions')
+      within_testid('timeline-group') { click_button _('More actions') }
 
       within_testid 'disclosure-content' do
         find_by_testid('disclosure-dropdown-item', text: text).click

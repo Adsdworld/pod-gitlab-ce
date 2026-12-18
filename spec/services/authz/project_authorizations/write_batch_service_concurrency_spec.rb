@@ -102,6 +102,39 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, :delete, feature
     expect(waiter.value).to eq(project.id => [Gitlab::Access::DEVELOPER])
   end
 
+  it "makes wait_for_project_writers yield, inside its last lock transaction, after the writers it waited for" do
+    stub_const("#{described_class}::BATCH_SIZE", 1)
+    writer_pid = start_writer(Gitlab::Access::DEVELOPER, project_id: project.id)
+
+    waiter = in_thread do
+      described_class.wait_for_project_writers(project.id, [other_user.id, user.id]) { stored_levels(user, project) }
+    end
+    wait_until_a_session_is_blocked_by(writer_pid)
+    release << true
+
+    expect(waiter.value).to eq(project.id => [Gitlab::Access::DEVELOPER])
+  end
+
+  it "lets a project writer queued behind wait_for_project_writers finish once the user writer it waits for does" do
+    user_writer_pid = start_writer(Gitlab::Access::DEVELOPER, user_id: user.id)
+    waiter = in_thread { described_class.wait_for_project_writers(project.id, [user.id]) }
+    wait_until_a_session_is_blocked_by(user_writer_pid)
+
+    project_writer = in_thread do
+      described_class.new(project_id: project.id).execute([user.id]) { |ids| ids.index_with(Gitlab::Access::MAINTAINER) }
+    end
+    Timeout.timeout(10) do
+      sleep 0.01 until ApplicationRecord.connection.select_value(<<~SQL) >= 2
+        SELECT count(*) FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0
+      SQL
+    end
+    release << true
+
+    expect(waiter.join(10)).to be(waiter)
+    expect(project_writer.value).to have_attributes(rows_added: 1, rows_deleted: 1)
+    expect(stored_levels(user, project)).to eq(project.id => [Gitlab::Access::MAINTAINER])
+  end
+
   it "doesn't make wait_for_project_writers wait for a writer of another project that shares its user" do
     start_writer(Gitlab::Access::DEVELOPER, project_id: other_project.id)
 

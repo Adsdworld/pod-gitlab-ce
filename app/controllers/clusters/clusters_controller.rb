@@ -31,7 +31,7 @@ class Clusters::ClustersController < ::Clusters::BaseController
     end
   end
 
-  # Overriding ActionController::Metal#status is NOT a good idea
+  # @note Not named `status`, which would override `ActionController::Metal#status`.
   def cluster_status
     respond_to do |format|
       format.json do

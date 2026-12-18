@@ -1,6 +1,8 @@
 - breadcrumb_title _('Webhook settings')
 - page_title _('Webhooks')
 
+= render 'shared/web_hooks/delivery_logging_callout', hook: @hook
+
 = render ::Layouts::SettingsSectionComponent.new(page_title) do |c|
   - c.with_description do
     = render 'shared/web_hooks/description', hook: @hook

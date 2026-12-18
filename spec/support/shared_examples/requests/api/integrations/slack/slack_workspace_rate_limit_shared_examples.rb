@@ -34,25 +34,6 @@ RSpec.shared_examples 'Slack per-workspace rate limited endpoint' do |rate_limit
         expect(json_response).to eq({})
         expect(Gitlab::AuthLogger).to have_received(:error).with(log_entry).once
       end
-
-      context 'when the slack_app_workspace_rate_limit feature flag is disabled' do
-        before do
-          stub_feature_flags(slack_app_workspace_rate_limit: false)
-        end
-
-        it 'logs the would-be throttle but still calls the service' do
-          allow(Gitlab::AuthLogger).to receive(:error)
-          expect_next_instance_of(service_class) do |service|
-            expect(service).to receive(:execute).and_return(ServiceResponse.success)
-          end
-
-          subject
-
-          expect(response).to have_gitlab_http_status(:ok)
-          expect(response.headers['RateLimit-Name']).to be_nil
-          expect(Gitlab::AuthLogger).to have_received(:error).with(log_entry).once
-        end
-      end
     end
 
     context 'when the request signature is not verified' do

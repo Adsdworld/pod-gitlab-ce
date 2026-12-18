@@ -13,9 +13,10 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
   let(:tip) { repository.commit('master') }
   let(:pre_rebase_sha) { copy_onto_parent(tip) }
 
+  # The target starts at the tip's parent, so the merge request's only commit is the pre-rebase head.
   let!(:merge_request) do
     repository.create_branch('race-src', pre_rebase_sha)
-    repository.create_branch('race-target', 'feature')
+    repository.create_branch('race-target', tip.parent_id)
 
     create(:merge_request, source_project: project, source_branch: 'race-src',
       target_project: project, target_branch: 'race-target')
@@ -33,6 +34,17 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
 
     repository.cherry_pick(user, commit, scratch_branch, commit.message,
       author_name: author_name, author_email: author_email)
+  end
+
+  # Cherry-picks the commits in order onto a new branch at `onto`, like a rebase.
+  def pick_onto(onto, *commit_shas)
+    branch = "picked-#{SecureRandom.hex(4)}"
+    repository.create_branch(branch, onto)
+
+    commit_shas.map do |commit_sha|
+      commit = repository.commit(commit_sha)
+      repository.cherry_pick(user, commit, branch, commit.message)
+    end.last
   end
 
   def move_branch(branch, sha)
@@ -106,9 +118,9 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
         end
       end
 
-      context 'when the previous head commit is not in the repository' do
+      context 'when the merge request has more commits than the check allows' do
         before do
-          previous_diff.update_column(:head_commit_sha, 'a' * 40)
+          stub_const("#{described_class}::MAX_MERGE_REQUEST_COMMITS", 0)
         end
 
         it { is_expected.to be_nil }
@@ -155,6 +167,59 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
       end
     end
 
+    context 'when the merge request has more than one commit' do
+      let(:extra_sha) { repository.commit(pre_rebase_sha).parent_id }
+
+      # An extra commit under the pre-rebase head.
+      let(:pre_rebase_sha) do
+        scratch_branch = "pre-rebase-#{SecureRandom.hex(4)}"
+        repository.create_branch(scratch_branch, tip.parent_id)
+        repository.create_file(user, 'extra.txt', 'extra', message: 'Add extra file', branch_name: scratch_branch)
+
+        repository.cherry_pick(user, tip, scratch_branch, tip.message)
+      end
+
+      # The target branch moves on, so the rebase rewrites both commits. Another author, so it
+      # can't match the extra commit.
+      let(:target_base_sha) do
+        repository.create_file(user, 'target.txt', 'target', message: 'Add target file', branch_name: 'race-target',
+          author_name: 'Target Author', author_email: 'target.author@example.com')
+      end
+
+      def land(sha)
+        move_branch('race-src', sha)
+        move_branch('race-target', sha)
+        source_refresh
+      end
+
+      it 'starts from a diff with both commits' do
+        expect(previous_diff.commits_count).to eq(2)
+      end
+
+      context 'when both commits were rebased onto the target branch' do
+        it 'returns the rebased head' do
+          rebased_head_sha = pick_onto(target_base_sha, extra_sha, pre_rebase_sha)
+
+          land(rebased_head_sha)
+
+          expect(merge_request.merge_request_diff.state).to eq('empty')
+          expect(execute).to eq(rebased_head_sha)
+        end
+      end
+
+      # The extra commit never landed.
+      context 'when only the head commit was cherry-picked onto the target branch' do
+        it 'returns nil' do
+          picked_head_sha = pick_onto(target_base_sha, pre_rebase_sha)
+
+          land(picked_head_sha)
+
+          expect(merge_request.merge_request_diff.state).to eq('empty')
+          expect(execute).to be_nil
+        end
+      end
+    end
+
     # For example, a merge request created from an issue, whose branch starts at the target.
     context 'when the previous diff was empty' do
       before do
@@ -184,7 +249,7 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
 
       it 'returns nil without loading commits' do
         expect(merge_request.merge_request_diff.state).not_to eq('empty')
-        expect(merge_request.target_project.repository).not_to receive(:commits_by)
+        expect(merge_request.target_project.repository).not_to receive(:commits)
 
         expect(execute).to be_nil
       end
@@ -192,7 +257,7 @@ RSpec.describe Gitlab::MergeRequests::EmptiedDiffMergeDetector, feature_category
 
     context 'when the diff was not reloaded' do
       it 'returns nil without loading commits' do
-        expect(merge_request.target_project.repository).not_to receive(:commits_by)
+        expect(merge_request.target_project.repository).not_to receive(:commits)
 
         expect(execute).to be_nil
       end

@@ -158,8 +158,7 @@ RSpec.describe Gitlab::BackgroundMigration::BatchedMigrationJob, feature_categor
 
     context 'when there is no additional scoping defined' do
       let(:job_class) do
-        Class.new(described_class) do
-        end
+        Class.new(described_class)
       end
 
       it 'returns provided relation as is' do
@@ -593,7 +592,8 @@ RSpec.describe Gitlab::BackgroundMigration::BatchedMigrationJob, feature_categor
             operation_name :insert
 
             def perform(*job_arguments)
-              distinct_each_batch do |sub_batch|
+              distinct_each_batch do |_sub_batch|
+                nil
               end
             end
           end

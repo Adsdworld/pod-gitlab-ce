@@ -26,7 +26,7 @@ module TwoFactor
     private
 
     def authorized?
-      can?(current_user, :disable_two_factor, user)
+      Ability.allowed?(current_user, :disable_two_factor, user)
     end
 
     def disable_two_factor_otp

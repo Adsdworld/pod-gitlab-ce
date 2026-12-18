@@ -36,8 +36,8 @@ module Authn
 
         ServiceResponse.success(payload: { redirect_to: redirect_to })
       rescue GrpcClient::RequestError => e
-        log_failure(reason: 'grpc_error')
-        ServiceResponse.error(message: e.message, reason: :service_unavailable)
+        log_failure(reason: GrpcClient.error_label(e))
+        ServiceResponse.error(message: e.message, reason: e.expected? ? :invalid_request : :service_unavailable)
       rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
         Gitlab::ErrorTracking.track_exception(e)
         log_failure(reason: 'persistence_error')

@@ -41,7 +41,7 @@ module RuboCop
         # These namespaces are considered top-level semantically.
         # Note: Nested namespace like Foo::Bar are also supported.
         PSEUDO_TOPLEVEL = %w[Gitlab]
-          .map { _1.split('::') }.freeze
+          .map { |namespace| namespace.split('::') }.freeze
 
         def on_module(node)
           add_potential_domain_namespace(node)

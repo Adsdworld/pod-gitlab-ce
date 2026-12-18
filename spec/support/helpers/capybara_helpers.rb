@@ -20,13 +20,11 @@ module CapybaraHelpers
 
       yield
     rescue Capybara::ExpectationNotMet => ex
-      if tries <= retries
-        tries += 1
-        sleep interval
-        retry
-      else
-        raise ex
-      end
+      raise ex unless tries <= retries
+
+      tries += 1
+      sleep interval
+      retry
     end
   end
 

@@ -33,6 +33,29 @@ RSpec.describe Jira::Requests::Projects::ListService, feature_category: :groups_
       end
     end
 
+    context 'when the jira_integration is inactive' do
+      let(:response_headers) { { 'content-type' => 'application/json' } }
+
+      before do
+        jira_integration.update!(active: false)
+        stub_request(:get, %r{.*jira.example.com/rest/api/2/project})
+          .to_return(status: 200, body: [].to_json, headers: response_headers)
+      end
+
+      it 'returns an error response' do
+        expect(subject.error?).to be_truthy
+        expect(subject.message).to eq('Jira service not configured.')
+      end
+
+      context 'with skip_active_check' do
+        let(:params) { { skip_active_check: true } }
+
+        it 'performs the request' do
+          expect(subject.success?).to be_truthy
+        end
+      end
+    end
+
     context 'with jira_integration' do
       context 'when validations and params are ok' do
         let(:response_headers) { { 'content-type' => 'application/json' } }

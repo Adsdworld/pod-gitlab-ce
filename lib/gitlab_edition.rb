@@ -15,7 +15,7 @@ module GitlabEdition
     path_prefixes = extensions
     return '' if path_prefixes.empty?
 
-    path_prefixes.map! { "#{_1}/" }
+    path_prefixes.map! { |prefix| "#{prefix}/" }
     path_prefixes.unshift ''
 
     # For example `{,ee/,jh/}`

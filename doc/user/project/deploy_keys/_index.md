@@ -44,6 +44,10 @@ A deploy key is given a permission level when it is created:
 - **Read-only**: A read-only deploy key can only read from the repository.
 - **Read-write**: A read-write deploy key can read from, and write to, the repository.
 
+A deploy key can also read from the project's [wiki](../wiki/_index.md) repository. This includes
+wikis with visibility set to {{< ui text="Only Project Members" >}}.
+A deploy key cannot read from a disabled wiki.
+
 You can change a deploy key's permission level after creating it. Changing a project deploy key's
 permissions only applies for the current project.
 
@@ -95,7 +99,7 @@ The deploy keys available are listed:
 - **Privately accessible deploy keys**: Project deploy keys that don't have access to the project.
 - **Public accessible deploy keys**: Public deploy keys that don't have access to the project.
 
-The [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md) provides a `glab deploy-key list` command.
+The [GitLab CLI](https://docs.gitlab.com/cli/) provides a `glab deploy-key list` command.
 
 ## Create a project deploy key
 
@@ -117,7 +121,7 @@ Prerequisites:
 A project deploy key is enabled when it is created. You can modify only a project deploy key's
 name and permissions. If the deploy key is enabled in more than one project, you can't modify the deploy key name.
 
-The [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md) provides a `glab deploy-key add` command.
+The [GitLab CLI](https://docs.gitlab.com/cli/) provides a `glab deploy-key add` command.
 
 ## Create a public deploy key
 

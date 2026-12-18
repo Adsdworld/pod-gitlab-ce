@@ -10,8 +10,10 @@ import { glEmojiTag } from '~/emoji';
 import { EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN } from '~/emoji/constants';
 import { preferredVariant } from '~/emoji/skin_tone';
 import { useLegacyDiffs } from '~/diffs/stores/legacy_diffs';
-import { useMrNotes } from '~/mr_notes/store/legacy_mr_notes';
 import { useNotes } from '~/notes/store/legacy_notes';
+import { isModifierKey } from '~/lib/utils/common_utils';
+import { parseAgentSessionUrl } from '~/blob/components/source_viewer/utils';
+import { openAgentSessionInPanel } from 'ee_else_ce/notes/utils/open_agent_session';
 import NoteAttachment from './note_attachment.vue';
 import NoteAwardsList from './note_awards_list.vue';
 import NoteEditedText from './note_edited_text.vue';
@@ -83,7 +85,6 @@ export default {
   emits: ['cancel-form', 'handle-form-update'],
   computed: {
     ...mapState(useLegacyDiffs, ['suggestionCommitMessage']),
-    ...mapState(useMrNotes, ['failedToLoadMetadata']),
     ...mapState(useNotes, [
       'batchSuggestionsInfo',
       'getDiscussion',
@@ -179,6 +180,14 @@ export default {
     renderGFM() {
       renderGFM(this.$refs['note-body']);
     },
+    onNoteTextClick(event) {
+      if (isModifierKey(event)) return;
+
+      const href = event.target.closest?.('a[href]')?.getAttribute('href');
+      const id = href && parseAgentSessionUrl(href)?.id;
+
+      if (id && openAgentSessionInPanel(Number(id))) event.preventDefault();
+    },
     // eslint-disable-next-line max-params
     handleFormUpdate(noteText, parentElement, callback, resolveDiscussion) {
       this.$emit('handle-form-update', { noteText, parentElement, callback, resolveDiscussion });
@@ -232,13 +241,17 @@ export default {
       :line-type="lineType"
       :help-page-path="helpPagePath"
       :default-commit-message="commitMessage"
-      :failed-to-load-metadata="failedToLoadMetadata"
       @apply="applySuggestion"
       @apply-batch="applySuggestionBatch"
       @add-to-batch="addSuggestionToBatch"
       @remove-from-batch="removeSuggestionFromBatch"
     />
-    <div v-else v-safe-html:[$options.safeHtmlConfig]="note.note_html" class="note-text md"></div>
+    <div
+      v-else
+      v-safe-html:[$options.safeHtmlConfig]="note.note_html"
+      class="note-text md"
+      @click="onNoteTextClick"
+    ></div>
     <user-feedback
       v-if="isDuoFirstReviewComment && !isDiffNote"
       event-name="duo_code_review"
@@ -248,6 +261,7 @@ export default {
     />
     <duo-code-review-feedback-link
       v-if="isDuoFirstReviewComment && !isDiffNote"
+      :level="note.duo_code_review_level"
       data-testid="code-review-feedback-link"
     />
     <note-form

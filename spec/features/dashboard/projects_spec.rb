@@ -227,6 +227,10 @@ RSpec.describe 'Dashboard Projects', :js, :with_current_organization, feature_ca
 
     it 'shows "Create merge request" button' do
       expect(page).to have_content 'You pushed to feature'
+      expect(page).to have_css(
+        '[data-event-tracking="click_create_merge_request_in_branch_alert"][data-event-label="last_push"]',
+        visible: :all
+      )
 
       within('#content-body') do
         find_link('Create merge request', visible: false).click

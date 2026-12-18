@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe MergeRequestMetricsService, feature_category: :code_review_workflow do
-  let(:metrics) { create(:merge_request).metrics }
+  let(:metrics) { create(:merge_request, :skip_diff_creation).metrics }
 
   describe '#merge' do
     it 'updates metrics' do

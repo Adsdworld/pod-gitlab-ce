@@ -204,7 +204,6 @@ RSpec.describe Gitlab::Utils::UsageData do
     describe 'error handling' do
       before do
         stub_const("Gitlab::Utils::UsageData::FALLBACK", 3)
-        stub_const("Gitlab::Utils::UsageData::DISTRIBUTED_HLL_FALLBACK", 4)
       end
 
       context 'when counter raises WRONG_CONFIGURATION_ERROR' do

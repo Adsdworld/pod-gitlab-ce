@@ -181,7 +181,7 @@ RSpec.describe Gitlab::Ci::Status::Build::Failed, feature_category: :continuous_
     let(:core_status) { Gitlab::Ci::Status::Failed.new(build, user) }
     let(:tooltip) { status.status_tooltip }
 
-    CommitStatus.failure_reasons.keys.each do |failure_reason|
+    CommitStatus.failure_reasons.each_key do |failure_reason|
       context failure_reason do
         before do
           build.failure_reason = failure_reason

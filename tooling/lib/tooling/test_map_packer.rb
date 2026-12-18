@@ -46,9 +46,7 @@ module Tooling
     def traverse(tree, segments = [], &block)
       return to_enum(__method__, tree, segments) unless block
 
-      if tree == MARKER
-        return yield segments.join(SEPARATOR)
-      end
+      return yield segments.join(SEPARATOR) if tree == MARKER
 
       tree.each do |key, value|
         traverse(value, segments + [key], &block)

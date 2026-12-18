@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { s__ } from '~/locale';
 import PasskeyAuthentication from './components/passkey_authentication.vue';
 import SessionExpireModal from './components/session_expire_modal.vue';
@@ -13,17 +13,14 @@ export const initPasskeyAuthentication = () => {
 
   const { path, rememberMe } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'PasskeyRoot',
-    render(createElement) {
-      return createElement(PasskeyAuthentication, {
-        props: {
-          path,
-          rememberMe,
-          webauthnParams: JSON.parse(gon.webauthn.options),
-        },
-      });
+    component: PasskeyAuthentication,
+    props: {
+      path,
+      rememberMe,
+      webauthnParams: JSON.parse(gon.webauthn.options),
     },
   });
 };
@@ -38,20 +35,18 @@ export const initExpireSessionModal = () => {
     'SessionExpire|Please, sign in again. To avoid data loss, if you have unsaved edits, dismiss the modal and copy the unsaved text before sign in again.',
   );
   const title = s__('SessionExpire|Your session has expired');
-  return new Vue({
+  return initVueApp({
     el,
     name: 'SessionExpireModalRoot',
-    render: (createElement) =>
-      createElement(SessionExpireModal, {
-        props: {
-          announceShown: true,
-          broadcastChannel: BROADCAST_CHANNEL_SESSION_EXPIRY,
-          message,
-          rememberMeExpiresAt: rememberMeExpiresAt ? parseInt(rememberMeExpiresAt, 10) : null,
-          sessionTimeout: parseInt(sessionTimeout, 10),
-          signInUrl,
-          title,
-        },
-      }),
+    component: SessionExpireModal,
+    props: {
+      announceShown: true,
+      broadcastChannel: BROADCAST_CHANNEL_SESSION_EXPIRY,
+      message,
+      rememberMeExpiresAt: rememberMeExpiresAt ? parseInt(rememberMeExpiresAt, 10) : null,
+      sessionTimeout: parseInt(sessionTimeout, 10),
+      signInUrl,
+      title,
+    },
   });
 };

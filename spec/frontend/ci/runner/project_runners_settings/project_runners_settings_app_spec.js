@@ -48,17 +48,21 @@ describe('ProjectRunnersSettingsApp', () => {
     expect(findCrudComponent().props('title')).toBe('Available Runners');
   });
 
-  it('renders new runner button when canCreateRunner is true', () => {
+  it('renders new runner button for users who can create runners', () => {
     expect(findNewRunnerButton().attributes('href')).toBe('/runners/new');
     expect(findNewRunnerButton().text()).toBe('Create project runner');
   });
 
-  it('does not render new runner button when canCreateRunner is false', () => {
-    createComponent({
-      props: { canCreateRunner: false },
+  describe('when canCreateRunner is false', () => {
+    beforeEach(() => {
+      createComponent({
+        props: { canCreateRunner: false },
+      });
     });
 
-    expect(findNewRunnerButton().exists()).toBe(false);
+    it('does not render new runner button', () => {
+      expect(findNewRunnerButton().exists()).toBe(false);
+    });
   });
 
   it('renders registration dropdown with correct props', () => {

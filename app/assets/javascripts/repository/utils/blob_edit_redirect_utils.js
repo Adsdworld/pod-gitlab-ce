@@ -1,6 +1,11 @@
 import { visitUrl, joinPaths, mergeUrlParams, removeParams } from '~/lib/utils/url_utility';
 import { VARIANT_INFO } from '~/alert';
 import { saveAlertToLocalStorage } from '~/lib/utils/local_storage_alert';
+import { projectBlobPath } from '~/lib/utils/path_helpers/repository';
+import {
+  projectMergeRequestPath,
+  projectNewMergeRequestPath,
+} from '~/lib/utils/path_helpers/merge_requests';
 
 const MR_SOURCE_BRANCH = 'merge_request[source_branch]';
 
@@ -30,13 +35,7 @@ export const saveCommitSuccessAlert = ({ message, changesLink }) => {
 export const buildBlobViewPath = (baseUrl, options) => {
   const { targetPath, branch, filePath } = options;
   const urlObj = new URL(baseUrl);
-  urlObj.pathname = joinPaths(
-    window.gon.relative_url_root || '',
-    targetPath,
-    '-/blob',
-    branch,
-    filePath,
-  );
+  urlObj.pathname = projectBlobPath(targetPath, joinPaths(branch, filePath));
   return urlObj.toString();
 };
 
@@ -49,12 +48,7 @@ export const buildBlobViewPath = (baseUrl, options) => {
  */
 export const getUrlToExistingMergeRequest = ({ url, projectPath, fromMergeRequestIid }) => {
   const urlCopy = new URL(url);
-  urlCopy.pathname = joinPaths(
-    window.gon.relative_url_root || '',
-    projectPath,
-    '/-/merge_requests/',
-    fromMergeRequestIid,
-  );
+  urlCopy.pathname = projectMergeRequestPath(projectPath, fromMergeRequestIid);
   const cleanUrl = removeParams(['from_merge_request_iid'], urlCopy.toString());
   return cleanUrl;
 };
@@ -104,11 +98,7 @@ export const redirectToForkMergeRequest = ({
   targetBranch,
 }) => {
   const urlCopy = new URL(url);
-  urlCopy.pathname = joinPaths(
-    window.gon.relative_url_root || '',
-    forkProjectPath,
-    '/-/merge_requests/new',
-  );
+  urlCopy.pathname = projectNewMergeRequestPath(forkProjectPath);
   const mrParams = {
     'merge_request[source_branch]': sourceBranch,
     'merge_request[target_project_id]': upstreamProjectId,

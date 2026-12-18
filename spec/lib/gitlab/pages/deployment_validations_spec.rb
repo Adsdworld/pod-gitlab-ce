@@ -55,6 +55,19 @@ RSpec.describe Gitlab::Pages::DeploymentValidations, :aggregate_failures, featur
     end
   end
 
+  describe "artifacts metadata reads" do
+    it "parses the publish path metadata only once across repeated validations" do
+      allow(build).to receive(:artifacts_metadata_entry).and_call_original
+      expect(build).to receive(:artifacts_metadata_entry)
+        .with("public/", recursive: true)
+        .once
+        .and_call_original
+
+      expect(validations.valid?).to be(true)
+      expect(validations.valid?).to be(true)
+    end
+  end
+
   describe 'public folder' do
     context 'when archive does not have pages directory' do
       before do

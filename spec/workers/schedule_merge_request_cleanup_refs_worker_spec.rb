@@ -19,6 +19,14 @@ RSpec.describe ScheduleMergeRequestCleanupRefsWorker, feature_category: :code_re
       worker.perform
     end
 
+    it 'retries failed cleanup schedules and logs the count' do
+      expect(MergeRequest::CleanupSchedule)
+        .to receive(:failed_retry!).and_return([true])
+      expect(worker).to receive(:log_extra_metadata_on_done).with(:failed_retried_count, 1)
+
+      worker.perform
+    end
+
     it_behaves_like 'an idempotent worker' do
       it 'schedules MergeRequestCleanupRefsWorker to be performed with capacity' do
         expect(MergeRequestCleanupRefsWorker).to receive(:perform_with_capacity).twice

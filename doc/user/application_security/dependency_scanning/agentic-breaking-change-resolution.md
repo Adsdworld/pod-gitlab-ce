@@ -10,7 +10,6 @@ description: AI-native resolution of problems with merge requests that bump depe
 
 - Tier: Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-- Status: Beta
 
 {{< /details >}}
 
@@ -18,6 +17,7 @@ description: AI-native resolution of problems with merge requests that bump depe
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/17884) in GitLab 19.2 as a [beta](../../../policy/development_stages_support.md#beta) feature with [feature flags](../../../administration/feature_flags/_index.md) named `enable_dependency_bump_breaking_changes` and `dependency_bump_web_search`.
 - Feature flag `enable_dependency_bump_breaking_changes` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/604558) in GitLab 19.4.
+- [Generally available](../../../policy/development_stages_support.md#generally-available) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -44,8 +44,9 @@ Results are based on AI analysis and should be reviewed by a developer before me
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites).
-- Turn on **Allow foundational flows** and **Resolve Dependency Bump Breaking Changes** for the
-  [top-level group and project](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|Resolve Dependency Bump Breaking Changes" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}}
+  [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on the {{< ui text="DuoAgentPlatform|Flow execution" >}} and {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} toggles for the project.
 - [Configure push rules to allow a service account](../../duo_agent_platform/troubleshooting.md#configure-push-rules-to-allow-a-service-account).
 - [Configure your own runners](../../duo_agent_platform/flows/execution/_index.md#configure-runners-to-execute-flows) or turn on
   [GitLab-hosted runners](../../../ci/runners/hosted_runners/_index.md) for your project.
@@ -82,6 +83,26 @@ with a failed pipeline:
 
 The flow runs in the background. When complete, it commits any generated fixes to the MR branch
 and re-runs the pipeline.
+
+## Known issues
+
+### Flow reports success when a push rule rejects its changes
+
+When a project has [push rules](../../project/repository/push_rules.md) for commit author emails,
+branch names, or commit messages, a push rule can reject the flow's push. The flow still reports
+that it finished, but it does not commit any fixes to the merge request.
+
+To prevent this rejection:
+
+- In {{< ui text="PushRules|Commit author's email" >}}, allow the email address of the flow's
+  service account, as described in the push rule prerequisite.
+- In {{< ui text="PushRules|Branch name" >}}, allow branches that start with `dependency-management/`.
+
+No workaround exists for commit message rules.
+A commit message rule rejects the flow's push if the flow's commit message does not follow the rule.
+
+GitLab team members can view more information in this confidential issue:
+`https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/2891`
 
 ## Provide feedback
 

@@ -1,3 +1,4 @@
+# @feature_category: infrastructure_as_code
 mutation lockState($stateID: TerraformStateID!) {
   terraformStateLock(input: { id: $stateID }) {
     errors

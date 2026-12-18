@@ -160,7 +160,15 @@ export default {
       return Boolean(this.selectedInputNames.length);
     },
     inputsToEmit() {
-      return this.emitModifiedOnly ? this.modifiedInputs : this.processedInputs;
+      if (!this.emitModifiedOnly) return this.processedInputs;
+      if (!this.savedInputs?.length) return this.modifiedInputs;
+
+      // Include resets of saved overrides even when the new value equals the default.
+      return this.processedInputs.filter(
+        (input) =>
+          !isEqual(input.value, input.default) ||
+          (input.savedValue !== undefined && !isEqual(input.savedValue, input.default)),
+      );
     },
     isLoading() {
       return this.sourceInputs === null;
@@ -325,6 +333,7 @@ export default {
       this.selectedInputNames = [];
       this.pollCount = 0;
       this.dismissErrorAlert();
+      this.emitEvents();
       this.$nextTick(() => {
         this.pollInterval = CI_FORM_POLLING_INTERVAL;
       });

@@ -11,6 +11,7 @@ import createGlApiMarkdownDeserializer from './gl_api_markdown_deserializer';
 import AssetResolver from './asset_resolver';
 import trackInputRulesAndShortcuts from './track_input_rules_and_shortcuts';
 import AutocompleteHelper from './autocomplete_helper';
+import { cacheRenderedCodeBlocks, isRougeHighlightEnabled } from './rouge_highlight_plugin';
 
 const createTiptapEditor = ({ extensions = [], ...options } = {}) =>
   new Editor({
@@ -29,7 +30,6 @@ export const createContentEditor = ({
   enableAutocomplete,
   autocompleteDataSources = {},
   threadParticipants = [],
-  sidebarMediator = {},
   codeSuggestionsConfig = {},
   collaborationProvider = null,
 } = {}) => {
@@ -43,11 +43,17 @@ export const createContentEditor = ({
 
   const autocompleteHelper = new AutocompleteHelper({
     dataSourceUrls: autocompleteDataSources,
-    sidebarMediator,
     threadParticipants,
   });
+  const rougeHighlightCache = new Map();
   const deserializer = createGlApiMarkdownDeserializer({
-    render: renderMarkdown,
+    render: isRougeHighlightEnabled()
+      ? async (markdown) => {
+          const rendered = await renderMarkdown(markdown);
+          cacheRenderedCodeBlocks(rougeHighlightCache, rendered.body);
+          return rendered;
+        }
+      : renderMarkdown,
   });
 
   const { Suggestions, DrawioDiagram, TableOfContents, History, Iframe, ...otherExtensions } =
@@ -66,6 +72,7 @@ export const createContentEditor = ({
       codeSuggestionsConfig,
       serializer,
       assetResolver,
+      rougeHighlightCache,
     }),
   );
 

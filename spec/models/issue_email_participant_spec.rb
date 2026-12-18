@@ -29,6 +29,21 @@ RSpec.describe IssueEmailParticipant, feature_category: :service_desk do
     end
   end
 
+  describe '.valid_email?' do
+    it 'accepts a well-formed email' do
+      expect(described_class.valid_email?('user@example.com')).to be(true)
+    end
+
+    it 'rejects a malformed or missing email', :aggregate_failures do
+      expect(described_class.valid_email?('not-an-email')).to be(false)
+      expect(described_class.valid_email?(nil)).to be(false)
+    end
+
+    it 'does not query the database' do
+      expect { described_class.valid_email?('user@example.com') }.not_to exceed_query_limit(0)
+    end
+  end
+
   describe 'Scopes' do
     describe '.with_emails' do
       let!(:participant) { create(:issue_email_participant, email: 'user@example.com') }

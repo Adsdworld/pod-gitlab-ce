@@ -5,8 +5,9 @@ module Ci
     class DeleteService
       include BaseServiceUtility
 
-      def initialize(build)
+      def initialize(build, current_user: nil)
         @build = build
+        @current_user = current_user
       end
 
       def execute
@@ -21,7 +22,9 @@ module Ci
           )
         end
 
-        result = Ci::JobArtifacts::DestroyBatchService.new(build.job_artifacts.erasable).execute
+        result = Ci::JobArtifacts::DestroyBatchService.new(
+          build.job_artifacts.erasable, current_user: current_user
+        ).execute
 
         if result.fetch(:status) == :success
           ServiceResponse.success(payload:
@@ -35,7 +38,7 @@ module Ci
 
       private
 
-      attr_reader :build
+      attr_reader :build, :current_user
     end
   end
 end

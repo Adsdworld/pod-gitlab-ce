@@ -7,7 +7,7 @@ module Types
       graphql_name 'MlCandidateParam'
       description 'Parameter for a candidate in the model registry'
 
-      authorize_granular_token skip_reason: :parent_authorizes
+      authorize_granular_token parent_authorizes: :read_ml_flow_run
 
       connection_type_class Types::LimitedCountableConnectionType
 

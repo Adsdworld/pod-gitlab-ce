@@ -22,7 +22,7 @@ module Gitlab
       #   - identity values (ip, requester_id/type, runner_id, aid, path, method, and
       #     the per-throttle Git override keys) are what a rule counts by, what
       #     path/method matchers compare, and the auth-state presence facts rules gate
-      #     on; never coerced.
+      #     on; never coerced, except aid (see #identity_facts).
       #   - classification facts are booleans a rule matches on (the handful of
       #     conditions that cannot be a static path matcher), coerced to strict
       #     true/false.
@@ -55,9 +55,11 @@ module Gitlab
         # Every non-git request takes this, so the common case allocates nothing.
         NO_GIT_OVERRIDES = GIT_OVERRIDE_FACTS.keys.index_with(nil).freeze
 
+        # Memoized and frozen so the request exposes one immutable set of facts.
         def labkit_facts
-          identity_facts.merge(classification_facts.transform_values { |value| !!value })
+          identity_facts.merge(classification_facts.transform_values { |value| !!value }).freeze
         end
+        strong_memoize_attr :labkit_facts
 
         private
 
@@ -80,9 +82,11 @@ module Gitlab
           end
         end
 
-        # Identity / discriminator and matcher-input values. Never coerced: a rule
-        # counts by the identity values and the path/method matchers compare them as
-        # String. `path` is the logical path (relative-URL-root prefix stripped, as
+        # Identity / discriminator and matcher-input values. Never coerced, except
+        # aid: stringified so a Hash-shaped param (?aid[x]=1) can't vary the logged
+        # shape of identifier.aid (work item 642252). A rule counts by the identity
+        # values and the path/method matchers compare them as String. `path` is the
+        # logical path (relative-URL-root prefix stripped, as
         # RequestClassification#matches? does), so the registry path regexes
         # match correctly on a self-managed install mounted under a relative URL.
         #
@@ -104,7 +108,7 @@ module Gitlab
             requester_id: requester[:id],
             requester_type: requester[:type],
             runner_id: runner_id,
-            aid: params['aid'],
+            aid: params['aid']&.to_s,
             path: logical_path,
             method: request_method
           }.merge(git_override_facts)
@@ -121,9 +125,9 @@ module Gitlab
         #
         # The id is stringified: requester.id is an Integer, but the presence gate
         # (requester_id: /./) and Labkit's redis-key encoding compare it as a
-        # String, and Regexp#match? raises a TypeError on an Integer (which the
-        # Labkit evaluator catches and then fails open), so an unstringified id would
-        # silently stop authenticated requests being throttled.
+        # String, and the user_allowlist rule's { oneOf: [...] } membership test is
+        # an exact String comparison, so an unstringified id would silently stop
+        # allowlisted users being skipped.
         #
         # The (type, id) pair is counted by as two ordered characteristics, which
         # Labkit joins into one redis key - equivalent to the old "type:id" string,
@@ -213,15 +217,15 @@ module Gitlab
 
         # The runner registration id (stringified, so a rule comparing it never trips
         # Regexp#match?'s TypeError-on-Integer and fails open), or nil when the request
-        # is not runner-authenticated. Signifies only the runner itself: a job token is
-        # deliberately not folded in, so it never enters a redis counter identifier.
-        # Used purely as a presence fact: a runner-authenticated request has no
-        # requester, so the unauthenticated rules' `runner_id: nil` guard is what keeps
-        # it out of the IP throttles (mirroring unauthenticated? accounting for runners).
+        # is not runner-authenticated: by the runner token, or by a job-scoped runner token
+        # on the job update and trace paths. A job token is deliberately not folded in.
+        # A request authenticated only as a runner has no requester, so the unauthenticated
+        # rules' `runner_id: nil` guard keeps it out of the IP throttles (mirroring
+        # unauthenticated? accounting for runners), and the cost budget charges it per runner.
         # Memoized because #runner_jobs? reads it too and the underlying runner lookup
         # is a token query the authenticator does not cache.
         def runner_id
-          request_authenticator.runner&.id&.to_s
+          (request_authenticator.runner&.id || job_scoped_runner_id)&.to_s
         end
         strong_memoize_attr :runner_id
 

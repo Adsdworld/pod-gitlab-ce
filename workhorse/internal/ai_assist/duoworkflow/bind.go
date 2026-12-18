@@ -49,6 +49,23 @@ func (b *boundTransport) ReadClientEvent() (*pb.ClientEvent, error) {
 	return b.clientTransport.ReadClientEvent()
 }
 
+func (b *boundTransport) rearmReadDeadline() error {
+	return rearmClientReadDeadline(b.clientTransport)
+}
+
+// secondsSinceLastClientFrame forwards to the underlying transport when it
+// records frame age. boundTransport embeds clientTransport, which does not
+// declare this method, so without the forwarder the runner would omit the field.
+func (b *boundTransport) secondsSinceLastClientFrame() (float64, bool) {
+	return secondsSinceLastClientFrame(b.clientTransport)
+}
+
+// closeForClientPingTimeout forwards the 1001 write. The runner's client is
+// this wrapper, and the embedded interface does not declare the method.
+func (b *boundTransport) closeForClientPingTimeout() error {
+	return closeClientForPingTimeout(b.clientTransport)
+}
+
 // waitingConnection stands in for the runner while a connection waits for its
 // StartRequest, so a server shutdown still tells the client to reconnect.
 type waitingConnection struct {

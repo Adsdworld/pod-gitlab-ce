@@ -122,7 +122,7 @@ module Gitlab
         notification.thread_id = payload.thread_id if payload.thread_id
         notification.apns_collapse_id = payload.collapse_id
         notification.mutable_content = true if payload.mutable_content?
-        notification.custom_payload = { gitlab: payload.gitlab_data }
+        notification.custom_payload = { gitlab: payload.gitlab_data_for(subscription) }
         notification
       end
 

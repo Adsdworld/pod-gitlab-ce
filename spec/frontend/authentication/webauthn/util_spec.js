@@ -23,7 +23,7 @@ describe('Webauthn utils', () => {
   });
 
   describe('base64ToBase64Url', () => {
-    it.each`
+    describe.each`
       argument               | expectedResult
       ${'asd+'}              | ${'asd-'}
       ${'asd/'}              | ${'asd_'}
@@ -32,8 +32,10 @@ describe('Webauthn utils', () => {
       ${'/asd'}              | ${'_asd'}
       ${'=asd'}              | ${'=asd'}
       ${'a+bc/def=ghigjk=='} | ${'a-bc_def=ghigjk'}
-    `('returns $expectedResult when argument is $argument', ({ argument, expectedResult }) => {
-      expect(base64ToBase64Url(argument)).toBe(expectedResult);
+    `('when argument is $argument', ({ argument, expectedResult }) => {
+      it(`returns ${expectedResult}`, () => {
+        expect(base64ToBase64Url(argument)).toBe(expectedResult);
+      });
     });
   });
 
@@ -43,7 +45,7 @@ describe('Webauthn utils', () => {
       window.PublicKeyCredential = undefined;
     });
 
-    it.each`
+    describe.each`
       credentials                    | PublicKeyCredential | expected
       ${undefined}                   | ${undefined}        | ${false}
       ${{}}                          | ${undefined}        | ${false}
@@ -51,12 +53,16 @@ describe('Webauthn utils', () => {
       ${{ create: true, get: true }} | ${undefined}        | ${false}
       ${{ create: true, get: true }} | ${true}             | ${true}
     `(
-      'returns $expected when credentials is $credentials and PublicKeyCredential is $PublicKeyCredential',
+      'when credentials is $credentials and PublicKeyCredential is $PublicKeyCredential',
       ({ credentials, PublicKeyCredential, expected }) => {
-        global.navigator.credentials = credentials;
-        window.PublicKeyCredential = PublicKeyCredential;
+        beforeEach(() => {
+          global.navigator.credentials = credentials;
+          window.PublicKeyCredential = PublicKeyCredential;
+        });
 
-        expect(supported()).toBe(expected);
+        it(`returns ${expected}`, () => {
+          expect(supported()).toBe(expected);
+        });
       },
     );
   });

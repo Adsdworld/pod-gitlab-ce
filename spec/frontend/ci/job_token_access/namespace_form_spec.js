@@ -70,18 +70,26 @@ describe('Namespace form component', () => {
         });
       });
 
-      it('updates defaultPermissions when policies selector emits an update', async () => {
-        findPoliciesSelector().vm.$emit('update:is-default-permissions-selected', false);
-        await nextTick();
+      describe('when policies selector emits an is-default-permissions-selected update', () => {
+        beforeEach(async () => {
+          findPoliciesSelector().vm.$emit('update:is-default-permissions-selected', false);
+          await nextTick();
+        });
 
-        expect(findPoliciesSelector().props('isDefaultPermissionsSelected')).toBe(false);
+        it('updates defaultPermissions', () => {
+          expect(findPoliciesSelector().props('isDefaultPermissionsSelected')).toBe(false);
+        });
       });
 
-      it('updates jobTokenPolicies when policies selector emits an update', async () => {
-        findPoliciesSelector().vm.$emit('update:job-token-policies', ['ADMIN_JOB']);
-        await nextTick();
+      describe('when policies selector emits a job-token-policies update', () => {
+        beforeEach(async () => {
+          findPoliciesSelector().vm.$emit('update:job-token-policies', ['ADMIN_JOB']);
+          await nextTick();
+        });
 
-        expect(findPoliciesSelector().props('jobTokenPolicies')).toEqual(['ADMIN_JOB']);
+        it('updates jobTokenPolicies', () => {
+          expect(findPoliciesSelector().props('jobTokenPolicies')).toEqual(['ADMIN_JOB']);
+        });
       });
     });
 
@@ -102,10 +110,14 @@ describe('Namespace form component', () => {
         expect(findCancelButton().props('disabled')).toBe(false);
       });
 
-      it('emits close event when clicked', () => {
-        findCancelButton().vm.$emit('click');
+      describe('when clicked', () => {
+        beforeEach(() => {
+          findCancelButton().vm.$emit('click');
+        });
 
-        expect(wrapper.emitted('close')).toHaveLength(1);
+        it('emits close event', () => {
+          expect(wrapper.emitted('close')).toHaveLength(1);
+        });
       });
     });
 
@@ -190,7 +202,7 @@ describe('Namespace form component', () => {
     });
 
     it('shows error message', () => {
-      expect(findFormGroup().attributes('invalid-feedback')).toBe('some error');
+      expect(findFormGroup().props('invalidFeedback')).toBe('some error');
     });
 
     it('show form input error state', () => {
@@ -210,17 +222,17 @@ describe('Namespace form component', () => {
     });
 
     describe.each`
-      phrase                                   | actionFn
+      action                                   | actionFn
       ${'when the namespace input is changed'} | ${() => findFormInput().vm.$emit('input', 'gitlab2')}
       ${'when the submit button is clicked'}   | ${() => findSubmitButton().vm.$emit('click')}
-    `('$phrase', ({ actionFn }) => {
+    `('$action', ({ actionFn }) => {
       beforeEach(() => {
         actionFn();
         return nextTick();
       });
 
       it('clears error message', () => {
-        expect(findFormGroup().attributes('invalid-feedback')).toBe('');
+        expect(findFormGroup().props('invalidFeedback')).toBe('');
       });
 
       it('clears form input error state', () => {
@@ -261,10 +273,14 @@ describe('Namespace form component', () => {
       expect(findSubmitButton().text()).toBe('Save');
     });
 
-    it('calls the edit mutation when the submit button is clicked', () => {
-      findSubmitButton().vm.$emit('click');
+    describe('when the submit button is clicked', () => {
+      beforeEach(() => {
+        findSubmitButton().vm.$emit('click');
+      });
 
-      expect(defaultEditMutationHandler).toHaveBeenCalledTimes(1);
+      it('calls the edit mutation', () => {
+        expect(defaultEditMutationHandler).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

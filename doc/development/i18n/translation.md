@@ -108,14 +108,7 @@ To find the list of technical terms:
 
 ### Formality
 
-The level of formality used in software varies by language:
-
-| Language | Formality | Example |
-| -------- | --------- | ------- |
-| French   | formal    | `vous` for `you` |
-| German   | informal  | `du` for `you` |
-| Spanish   | informal  | `tú` for `you` |
-
+The level of formality used in software varies by language.
 Refer to other translated strings and notes in the glossary to assist you in determining a suitable
 level of formality.
 
@@ -137,13 +130,3 @@ For example, in German, the word _user_ can be translated into _Benutzer_ (male)
 
 To propose additions to the glossary,
 [open an issue](https://gitlab.com/gitlab-org/gitlab/-/issues?scope=all&utf8=✓&state=all&label_name[]=Category%3AInternationalization).
-
-## French translation guidelines
-
-<!-- vale gitlab_base.Spelling = NO -->
-
-In French, the _écriture inclusive_ is now over (see on [Legifrance](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000036068906/)).
-To include both genders, write _Utilisateurs et utilisatrices_ instead of _Utilisateur·rice·s_. If
-there is not enough space, use the male gender alone.
-
-<!-- vale gitlab_base.Spelling = YES -->

@@ -1,4 +1,5 @@
 import timezoneMock from 'timezone-mock';
+import { setLanguage } from 'helpers/locale_helper';
 import { newDate } from '~/lib/utils/datetime/date_calculation_utility';
 import * as utils from '~/lib/utils/datetime/date_format_utility';
 
@@ -32,7 +33,7 @@ describe('date_format_utility.js', () => {
       ${'2021-08-16T00:00:00Z'}      | ${'2021-08-16T00:00:00'}
       ${'2021-08-16T10:30:00+02:00'} | ${'2021-08-16T10:30:00'}
       ${'2021-08-16T10:30:00-05:30'} | ${'2021-08-16T10:30:00'}
-    `('returns $expectedOutput when given $input', ({ input, expectedOutput }) => {
+    `('returns $expectedOutput for $input', ({ input, expectedOutput }) => {
       expect(utils.stripTimezoneFromISODate(input)).toBe(expectedOutput);
     });
 
@@ -162,7 +163,7 @@ describe('date_format_utility.js', () => {
       ${newDate('2021-1-1')} | ${null}                 | ${'Jan 1, 2021 – No due date'}
       ${null}                | ${newDate('2021-2-28')} | ${'No start date – Feb 28, 2021'}
     `(
-      'returns string "$returnValue" when startDate is $startDate and dueDate is $dueDate',
+      'returns string "$returnValue" for startDate $startDate and dueDate $dueDate',
       ({ startDate, dueDate, returnValue }) => {
         expect(utils.humanTimeframe(startDate, dueDate)).toBe(returnValue);
       },
@@ -191,11 +192,68 @@ describe('date_format_utility.js', () => {
     });
   });
 
-  describe('localizeTimeTrackingDuration', () => {
-    const setLanguage = (lang) => document.querySelector('html').setAttribute('lang', lang);
-
+  describe('usesTimeTrackingSyntax', () => {
     afterEach(() => {
       document.querySelector('html').removeAttribute('lang');
+    });
+
+    it.each`
+      lang       | expected
+      ${'en'}    | ${true}
+      ${'en-GB'} | ${true}
+      ${'de'}    | ${false}
+      ${'ja'}    | ${false}
+    `('returns $expected for $lang', ({ lang, expected }) => {
+      document.querySelector('html').setAttribute('lang', lang);
+
+      expect(utils.usesTimeTrackingSyntax()).toBe(expected);
+    });
+  });
+
+  describe('formatLocalizedTimeSpent', () => {
+    afterEach(() => {
+      setLanguage(null);
+    });
+
+    describe('when the language is English', () => {
+      it('formats seconds like formatTimeSpent', () => {
+        expect(utils.formatLocalizedTimeSpent(34500)).toBe('1d 1h 35m');
+        expect(utils.formatLocalizedTimeSpent(34500, true)).toBe('9h 35m');
+      });
+
+      it('keeps the minus sign for negative values', () => {
+        expect(utils.formatLocalizedTimeSpent(-34500)).toBe('- 1d 1h 35m');
+      });
+    });
+
+    describe('when the language is not English', () => {
+      const unit = (value, name) =>
+        new Intl.NumberFormat('de', { style: 'unit', unit: name, unitDisplay: 'short' }).format(
+          value,
+        );
+
+      beforeEach(() => {
+        setLanguage('de');
+      });
+
+      it('formats seconds with localized units', () => {
+        expect(utils.formatLocalizedTimeSpent(34500, true)).toBe(
+          new Intl.ListFormat('de', { type: 'unit', style: 'short' }).format([
+            unit(9, 'hour'),
+            unit(35, 'minute'),
+          ]),
+        );
+      });
+
+      it('keeps the minus sign for negative values', () => {
+        expect(utils.formatLocalizedTimeSpent(-3600)).toBe(`- ${unit(1, 'hour')}`);
+      });
+    });
+  });
+
+  describe('localizeTimeTrackingDuration', () => {
+    afterEach(() => {
+      setLanguage(null);
     });
 
     it.each([null, undefined, ''])('returns %p as is', (duration) => {
@@ -205,13 +263,23 @@ describe('date_format_utility.js', () => {
     });
 
     describe('when the language is English', () => {
-      it.each(['en', 'en-GB'])('keeps the short syntax for %s', (lang) => {
-        setLanguage(lang);
+      describe.each(['en', 'en-GB'])('for %s', (lang) => {
+        beforeEach(() => {
+          setLanguage(lang);
+        });
 
-        expect(utils.localizeTimeTrackingDuration('1mo 2d 3h 30m')).toBe('1mo 2d 3h 30m');
+        it('keeps the short syntax', () => {
+          expect(utils.localizeTimeTrackingDuration('1mo 2d 3h 30m')).toBe('1mo 2d 3h 30m');
+        });
+      });
+    });
+
+    describe('when no language is set', () => {
+      beforeEach(() => {
+        setLanguage(null);
       });
 
-      it('keeps the short syntax when no language is set', () => {
+      it('keeps the short syntax', () => {
         expect(utils.localizeTimeTrackingDuration('3h 30m')).toBe('3h 30m');
       });
     });
@@ -241,8 +309,23 @@ describe('date_format_utility.js', () => {
         expect(utils.localizeTimeTrackingDuration('3h 30m')).not.toBe('3h 30m');
       });
 
-      it('returns the duration as is when a part is not in the short syntax', () => {
+      it('returns the duration as is for a part that is not in the short syntax', () => {
         expect(utils.localizeTimeTrackingDuration('3 hours')).toBe('3 hours');
+      });
+
+      it('uses long unit names with `unitDisplay: long`', () => {
+        const unit = (value, name) =>
+          new Intl.NumberFormat('de', { style: 'unit', unit: name, unitDisplay: 'long' }).format(
+            value,
+          );
+        const expected = new Intl.ListFormat('de', { type: 'unit', style: 'long' }).format([
+          unit(3, 'hour'),
+          unit(30, 'minute'),
+        ]);
+
+        expect(utils.localizeTimeTrackingDuration('3h 30m', { unitDisplay: 'long' })).toBe(
+          expected,
+        );
       });
     });
   });
@@ -443,7 +526,7 @@ describe('date_format_utility.js', () => {
           expect(utils.humanizeTimeInterval(intervalInSeconds)).toBe(expected);
         });
 
-        it(`returns "${abbreviated}" when rendering the abbreviated`, () => {
+        it(`returns "${abbreviated}" with the abbreviated option`, () => {
           expect(utils.humanizeTimeInterval(intervalInSeconds, { abbreviated: true })).toBe(
             abbreviated,
           );
@@ -492,7 +575,7 @@ describe('date_format_utility.js', () => {
       ${-1000}                               | ${'-00:00:01'}
       ${-60 * 1000}                          | ${'-00:01:00'}
       ${-(35 * 60 * 60 + 3 * 60 + 7) * 1000} | ${'-35:03:07'}
-    `(`when negative, formats $milliseconds ms as $expected`, ({ milliseconds, expected }) => {
+    `(`formats negative $milliseconds ms as $expected`, ({ milliseconds, expected }) => {
       expect(utils.formatTime(milliseconds)).toBe(expected);
     });
   });
@@ -524,11 +607,11 @@ describe('date_format_utility.js', () => {
 
   describe('setUTCTime', () => {
     describe('when input argument is a string', () => {
-      it('returns a UTC date when input is a date without a time', () => {
+      it('returns a UTC date for a date without a time', () => {
         expect(utils.setUTCTime('2025-10-13')).toEqual(new Date('2025-10-13T00:00:00.000Z'));
       });
 
-      it('returns a UTC date when input is a date with time', () => {
+      it('returns a UTC date for a date with time', () => {
         expect(utils.setUTCTime('2025-10-13T19:56:59.460Z')).toEqual(
           new Date('2025-10-13T00:00:00.000Z'),
         );
@@ -536,13 +619,13 @@ describe('date_format_utility.js', () => {
     });
 
     describe('when input argument is a date', () => {
-      it('returns a UTC date when input is a date without a time', () => {
+      it('returns a UTC date for a date without a time', () => {
         expect(utils.setUTCTime(new Date('2025-10-13'))).toEqual(
           new Date('2025-10-13T00:00:00.000Z'),
         );
       });
 
-      it('returns a UTC date when input is a date with time', () => {
+      it('returns a UTC date for a date with time', () => {
         expect(utils.setUTCTime(new Date('2025-10-13T19:56:59.460Z'))).toEqual(
           new Date('2025-10-13T00:00:00.000Z'),
         );
@@ -635,20 +718,32 @@ describe('date_format_utility.js', () => {
         assertTimeUnits(aboveOneWeek, 26, 0, 1, 9);
       });
 
-      it('should correctly parse values when limitedToHours is true', () => {
-        const twoDays = utils.parseSeconds(173000, { limitToHours: true });
+      describe('when limitToHours is true', () => {
+        let twoDays;
 
-        assertTimeUnits(twoDays, 3, 48, 0, 0);
-      });
-
-      it('should correctly parse values when limitedToDays is true', () => {
-        const sevenDays = utils.parseSeconds(648750, {
-          hoursPerDay: 24,
-          daysPerWeek: 7,
-          limitToDays: true,
+        beforeEach(() => {
+          twoDays = utils.parseSeconds(173000, { limitToHours: true });
         });
 
-        assertTimeUnits(sevenDays, 12, 12, 7, 0);
+        it('should correctly parse values', () => {
+          assertTimeUnits(twoDays, 3, 48, 0, 0);
+        });
+      });
+
+      describe('when limitToDays is true', () => {
+        let sevenDays;
+
+        beforeEach(() => {
+          sevenDays = utils.parseSeconds(648750, {
+            hoursPerDay: 24,
+            daysPerWeek: 7,
+            limitToDays: true,
+          });
+        });
+
+        it('should correctly parse values', () => {
+          assertTimeUnits(sevenDays, 12, 12, 7, 0);
+        });
       });
     });
 
@@ -757,47 +852,74 @@ describe('date_format_utility.js', () => {
   });
 
   describe('formatDateRangeLongMonthDay', () => {
-    it('formats date range when both dates are in the same current year', () => {
-      const currentYear = new Date().getFullYear();
-      const startDate = new Date(`Jan 15, ${currentYear}`);
-      const dueDate = new Date(`Mar 20, ${currentYear}`);
+    const currentYear = new Date().getFullYear();
+    const previousYear = currentYear - 1;
 
-      expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
-        `January 15 – March 20, ${currentYear}`,
-      );
+    describe('when both dates are in the same current year', () => {
+      let startDate;
+      let dueDate;
+
+      beforeEach(() => {
+        startDate = new Date(`Jan 15, ${currentYear}`);
+        dueDate = new Date(`Mar 20, ${currentYear}`);
+      });
+
+      it('formats date range', () => {
+        expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
+          `January 15 – March 20, ${currentYear}`,
+        );
+      });
     });
 
-    it('formats date range when start date is in previous year and due date is in current year', () => {
-      const currentYear = new Date().getFullYear();
-      const previousYear = currentYear - 1;
-      const startDate = new Date(`Dec 15, ${previousYear}`);
-      const dueDate = new Date(`Feb 20, ${currentYear}`);
+    describe('when start date is in previous year and due date is in current year', () => {
+      let startDate;
+      let dueDate;
 
-      expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
-        `December 15, ${previousYear} – February 20, ${currentYear}`,
-      );
+      beforeEach(() => {
+        startDate = new Date(`Dec 15, ${previousYear}`);
+        dueDate = new Date(`Feb 20, ${currentYear}`);
+      });
+
+      it('formats date range', () => {
+        expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
+          `December 15, ${previousYear} – February 20, ${currentYear}`,
+        );
+      });
     });
 
-    it('formats date range when both dates are in different years', () => {
-      const startDate = new Date('2023-06-10');
-      const dueDate = new Date('2024-08-25');
+    describe('when both dates are in different years', () => {
+      let startDate;
+      let dueDate;
 
-      expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
-        'June 10, 2023 – August 25, 2024',
-      );
+      beforeEach(() => {
+        startDate = new Date('2023-06-10');
+        dueDate = new Date('2024-08-25');
+      });
+
+      it('formats date range', () => {
+        expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
+          'June 10, 2023 – August 25, 2024',
+        );
+      });
     });
 
-    it('formats date range when both dates are in the same non-current year', () => {
-      const currentYear = new Date().getFullYear();
-      const startDate = new Date(`${currentYear}-03-15`);
-      const dueDate = new Date(`${currentYear}-09-30`);
+    describe('when both dates are in the same non-current year', () => {
+      let startDate;
+      let dueDate;
 
-      expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
-        `March 15 – September 30, ${currentYear}`,
-      );
+      beforeEach(() => {
+        startDate = new Date(`${currentYear}-03-15`);
+        dueDate = new Date(`${currentYear}-09-30`);
+      });
+
+      it('formats date range', () => {
+        expect(utils.formatDateRangeLongMonthDay(startDate, dueDate)).toBe(
+          `March 15 – September 30, ${currentYear}`,
+        );
+      });
     });
 
-    it('throws error when startDate is invalid', () => {
+    it('throws error for an invalid startDate', () => {
       const invalidStartDate = new Date('invalid');
       const validDueDate = new Date('2023-12-31');
 
@@ -806,7 +928,7 @@ describe('date_format_utility.js', () => {
       );
     });
 
-    it('throws error when dueDate is invalid', () => {
+    it('throws error for an invalid dueDate', () => {
       const validStartDate = new Date('2023-01-01');
       const invalidDueDate = new Date('invalid');
 
@@ -815,7 +937,7 @@ describe('date_format_utility.js', () => {
       );
     });
 
-    it('throws error when both dates are invalid', () => {
+    it('throws error for two invalid dates', () => {
       const invalidStartDate = new Date('invalid start');
       const invalidDueDate = new Date('invalid due');
 
@@ -824,7 +946,7 @@ describe('date_format_utility.js', () => {
       );
     });
 
-    it('throws error when startDate is not a Date object', () => {
+    it('throws error for a startDate that is not a Date object', () => {
       const invalidStartDate = 'not a date';
       const validDueDate = new Date('2023-12-31');
 
@@ -833,7 +955,7 @@ describe('date_format_utility.js', () => {
       );
     });
 
-    it('throws error when dueDate is not a Date object', () => {
+    it('throws error for a dueDate that is not a Date object', () => {
       const validStartDate = new Date('2023-01-01');
       const invalidDueDate = 'not a date';
 

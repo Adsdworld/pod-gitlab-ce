@@ -17,9 +17,7 @@ RSpec.shared_examples 'restores project successfully' do |**results|
   it 'has label priorities' do
     label_with_priorities = results[:label_with_priorities]
 
-    if label_with_priorities
-      expect(project.labels.find_by(title: label_with_priorities).priorities).not_to be_empty
-    end
+    expect(project.labels.find_by(title: label_with_priorities).priorities).not_to be_empty if label_with_priorities
   end
 
   it 'has milestones' do

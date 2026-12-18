@@ -59,6 +59,7 @@ module Mcp
         'get_project' => ::Mcp::Tools::Projects::GetProjectService,
         'get_saved_view_work_items' => ::Mcp::Tools::WorkItems::GetSavedViewWorkItemsService,
         'get_user' => ::Mcp::Tools::Users::GetUserService,
+        'get_wiki_page' => ::Mcp::Tools::Wikis::GetWikiPageService,
         'get_work_item' => ::Mcp::Tools::WorkItems::GetWorkItemService,
         'get_workitem_notes' => ::Mcp::Tools::WorkItems::GetWorkItemNotesService,
         'get_work_item_types' => ::Mcp::Tools::WorkItems::GetWorkItemTypesService,
@@ -78,8 +79,11 @@ module Mcp
         'save_note' => ::Mcp::Tools::Notes::SaveNoteService,
         'save_pipeline' => ::Mcp::Tools::Pipelines::SavePipelineService,
         'save_pipeline_job' => ::Mcp::Tools::Jobs::SavePipelineJobService,
+        'save_todo' => ::Mcp::Tools::Todos::SaveTodoService,
         'save_work_item' => ::Mcp::Tools::WorkItems::SaveWorkItemService,
-        'search_labels' => ::Mcp::Tools::Labels::SearchService
+        'save_work_item_saved_view' => ::Mcp::Tools::WorkItems::SaveWorkItemSavedViewService,
+        'search_labels' => ::Mcp::Tools::Labels::SearchService,
+        'validate_ci_file' => ::Mcp::Tools::Pipelines::ValidateCiFileService
       }.freeze
 
       def initialize
@@ -174,7 +178,7 @@ module Mcp
 
         raise VersionNotFoundError.new(name, version, [api_tool_version]) if version && version != api_tool_version
 
-        tool
+        tool.dup
       end
 
       def get_aggregated_api_tool(name, version)

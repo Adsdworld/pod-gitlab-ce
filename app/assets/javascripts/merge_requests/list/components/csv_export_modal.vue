@@ -9,11 +9,6 @@ export default {
   actionCancel: {
     text: __('Cancel'),
   },
-  i18n: {
-    exportText: __(
-      'The CSV export will be created in the background. Once finished, it will be sent to %{email} in an attachment.',
-    ),
-  },
   components: {
     GlModal,
     GlSprintf,
@@ -74,8 +69,8 @@ export default {
     },
     issuableCountText() {
       return this.isIssue
-        ? n__('1 issue selected', '%d issues selected', this.issuableCount)
-        : n__('1 merge request selected', '%d merge requests selected', this.issuableCount);
+        ? n__('%d issue selected', '%d issues selected', this.issuableCount)
+        : n__('%d merge request selected', '%d merge requests selected', this.issuableCount);
     },
   },
   methods: {
@@ -119,7 +114,13 @@ export default {
       <strong class="gl-m-3">{{ issuableCountText }}</strong>
     </div>
     <div class="modal-text gl-px-4 gl-py-5">
-      <gl-sprintf :message="$options.i18n.exportText">
+      <gl-sprintf
+        :message="
+          __(
+            'The CSV export will be created in the background. Once finished, it will be sent to %{email} in an attachment.',
+          )
+        "
+      >
         <template #email>
           <strong>{{ email }}</strong>
         </template>

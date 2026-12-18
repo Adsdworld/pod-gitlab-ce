@@ -6,7 +6,6 @@ import { stubComponent } from 'helpers/stub_component';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import getBoardWorkItemsQuery from 'ee_else_ce/work_items/board/graphql/get_board_work_items.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
 import DraggableCompat from '~/lib/utils/vue3compat/draggable_compat.vue';
 import BoardColumn from '~/work_items/board/components/board_column.vue';
@@ -19,12 +18,7 @@ import {
   addWorkItemToColumn,
   removeWorkItemFromColumn,
 } from '~/work_items/board/graphql/cache_updates';
-import {
-  mockStatus,
-  buildWorkItemNode,
-  buildBoardRestWorkItemsResponse,
-  buildBoardWorkItemsResponse,
-} from '../mock_data';
+import { mockStatus, buildWorkItemNode, buildBoardRestWorkItemsResponse } from '../mock_data';
 
 jest.mock('~/sentry/sentry_browser_wrapper');
 
@@ -35,17 +29,8 @@ describe.each([
     label: 'REST query',
     query: getWorkItemsRestQuery,
     buildResponse: buildBoardRestWorkItemsResponse,
-    glFeatures: { workItemRestApiFrontendUsers: true },
-    useRestApi: true,
   },
-  {
-    label: 'GraphQL query',
-    query: getBoardWorkItemsQuery,
-    buildResponse: buildBoardWorkItemsResponse,
-    glFeatures: { workItemRestApiFrontendUsers: false },
-    useRestApi: false,
-  },
-])('BoardColumn with $label', ({ query, buildResponse, glFeatures, useRestApi }) => {
+])('BoardColumn with $label', ({ query, buildResponse }) => {
   let wrapper;
   let apolloProvider;
 
@@ -79,9 +64,6 @@ describe.each([
     wrapper = shallowMountExtended(BoardColumn, {
       apolloProvider,
       attachTo,
-      provide: {
-        glFeatures,
-      },
       stubs: {
         // Stubs render only the default slot, so the skeletons, empty state and
         // load-more button the column puts in header and footer would vanish. Their
@@ -1229,8 +1211,7 @@ describe.each([
     const cachedNodeIds = () => {
       const { cache } = apolloProvider.defaultClient;
       const data = cache.readQuery({ query, variables: columnVariables() });
-      const connection = useRestApi ? data.restWorkItems : data.namespace.workItems;
-      return connection.nodes.map((node) => node.id);
+      return data.restWorkItems.nodes.map((node) => node.id);
     };
 
     beforeEach(async () => {
@@ -1275,7 +1256,6 @@ describe.each([
         query,
         variables: columnVariables(),
         workItemId: 'gid://gitlab/WorkItem/3',
-        useRestApi,
       });
 
       expect(cachedNodeIds()).toEqual([
@@ -1292,7 +1272,6 @@ describe.each([
         variables: columnVariables(),
         workItem: buildWorkItemNode(5),
         index: 4,
-        useRestApi,
       });
 
       expect(cachedNodeIds()).toEqual([

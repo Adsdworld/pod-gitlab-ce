@@ -81,17 +81,13 @@ export default {
       this.$emit('remove', this.index);
     },
   },
-  i18n: {
-    keyLabel: s__('Webhooks|How it looks in the UI'),
-    valueLabel: s__('Webhooks|Sensitive portion of URL'),
-  },
 };
 </script>
 
 <template>
   <div class="gl-mb-3 gl-flex gl-items-start gl-gap-3">
     <gl-form-group
-      :label="$options.i18n.valueLabel"
+      :label="s__('Webhooks|Sensitive portion of URL')"
       :label-for="valueInputId"
       :invalid-feedback="valueInvalidFeedback"
       :state="valueState"
@@ -108,7 +104,7 @@ export default {
       />
     </gl-form-group>
     <gl-form-group
-      :label="$options.i18n.keyLabel"
+      :label="s__('Webhooks|How it looks in the UI')"
       :label-for="keyInputId"
       :invalid-feedback="keyInvalidFeedback"
       :state="keyState"

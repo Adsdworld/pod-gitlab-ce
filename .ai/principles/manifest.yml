@@ -158,13 +158,23 @@ principles:
     prerequisite: true
     file_filters:
       - 'db/docs/**/*.yml'
+      - 'ee/db/docs/**/*.yml'
       - 'db/migrate/**/*.rb'
       - 'db/post_migrate/**/*.rb'
       - 'ee/db/geo/migrate/**/*.rb'
       - 'app/models/**/*.rb'
       - 'ee/app/models/**/*.rb'
+      - 'app/workers/**/*.rb'
+      - 'ee/app/workers/**/*.rb'
+      - 'app/services/**/*.rb'
+      - 'ee/app/services/**/*.rb'
+      - 'app/controllers/**/*.rb'
+      - 'ee/app/controllers/**/*.rb'
+      - 'lib/api/**/*.rb'
+      - 'ee/lib/api/**/*.rb'
       - 'config/organizations/transfer_support.yml'
       - 'config/gitlab_loose_foreign_keys.yml'
+      - 'config/application_setting_columns/*.yml'
     baseline: .ai/principles/baselines/cells-fundamentals.md
     sources:
       - path: doc/development/cells/_index.md
@@ -396,8 +406,8 @@ principles:
       - 'lib/**/*.rb'
       - 'ee/app/**/*.rb'
       - 'ee/lib/**/*.rb'
-      - 'scripts/**/*.rb'
-      - 'tooling/**/*.rb'
+      - 'config/**/*.rb'
+      - 'ee/config/**/*.rb'
     baseline: .ai/principles/baselines/backend-ruby.md
     sources:
       - path: doc/development/backend/ruby_style_guide.md
@@ -436,9 +446,11 @@ principles:
       - 'app/services/**/*.rb'
       - 'app/finders/**/*.rb'
       - 'app/models/**/*.rb'
+      - 'lib/**/*.rb'
       - 'ee/app/services/**/*.rb'
       - 'ee/app/finders/**/*.rb'
       - 'ee/app/models/**/*.rb'
+      - 'ee/lib/**/*.rb'
     baseline: .ai/principles/baselines/backend-architecture.md
     sources:
       - path: doc/development/reusing_abstractions.md
@@ -607,6 +619,7 @@ principles:
       - 'ee/lib/gitlab/usage/metrics/instrumentations/secrets_management/**/*.rb'
       - 'ee/lib/tasks/gitlab/secrets_management/**/*.rake'
       - 'ee/config/initializers/secrets_manager.rb'
+      - 'ee/config/feature_flags/**/secrets_manager*.yml'
       - 'ee/app/validators/json_schemas/application_setting_secrets_manager_settings.json'
       - 'lib/gitlab/instrumentation/openbao.rb'
       - 'lib/gitlab/metrics/openbao_client_slis.rb'
@@ -814,7 +827,8 @@ principles:
     file_filters:
       - 'spec/controllers/sessions_controller_spec.rb'
       - 'spec/controllers/passwords_controller_spec.rb'
-      - 'spec/controllers/omniauth_callbacks_controller_spec.rb'
+      - 'spec/controllers/omniauth_callbacks_controller/**/*_spec.rb'
+      - 'spec/support/shared_examples/controllers/omniauth_callbacks_controller_shared_examples.rb'
       - 'spec/controllers/oauth/**/*_spec.rb'
       - 'spec/controllers/concerns/authenticates_with_two_factor*_spec.rb'
       - 'spec/controllers/admin/sessions_controller_spec.rb'
@@ -1107,7 +1121,8 @@ principles:
   import-fundamentals:
     description: Import/Export framework internals and general importer-design points that are NOT specific to particular import source
     group: Import
-    owner_team: '@gitlab-com/create-team/import'
+    owner_team: '@gitlab-org/import-team/dev'
+    team_slug: import
     prerequisite: true
     file_filters:
       - 'lib/import/**/*.rb'
@@ -1125,7 +1140,8 @@ principles:
   import-direct-and-offline:
     description: Bulk Import/Offline Transfer specific import/export documentation
     group: Import
-    owner_team: '@gitlab-com/create-team/import'
+    owner_team: '@gitlab-org/import-team/dev'
+    team_slug: import
     file_filters:
       # Direct transfer (bulk imports) — implementation
       - 'app/controllers/import/bulk_imports_controller.rb'
@@ -1193,7 +1209,8 @@ principles:
   webhooks:
     description: Webhook definitions, triggering, and payload building for project, group, and system webhooks
     group: Webhooks
-    owner_team: '@gitlab-com/create-team/import'
+    owner_team: '@gitlab-org/import-team/dev'
+    team_slug: import
     file_filters:
       # Models
       - 'app/models/hooks/**/*.rb'
@@ -1402,6 +1419,40 @@ principles:
         url: https://docs.gitlab.com/development/duo_agent_platform/mcp/
       - path: doc/development/duo_agent_platform/mcp/graphql_integration.md
         url: https://docs.gitlab.com/development/duo_agent_platform/mcp/graphql_integration/
+
+  # ── AI Catalog ───────────────────────────────────────────────────────────
+
+  ai-catalog:
+    description: AI Catalog items, item versions, item consumers, flow triggers, and foundational flows and agents (Ai::Catalog::Item, ItemVersion, ItemConsumer, Ai::FlowTrigger, Ai::Catalog::FoundationalFlow, Ai::FoundationalChatAgent). Load whenever code reads, creates, authorizes, or runs them, in any directory
+    group: AI Catalog
+    owner_team: '@gitlab-org/ai-powered/agent-foundations/ai-catalog/engineering'
+    team_slug: ai-catalog
+    # Agents load this principle from its description, wherever the code is.
+    # These filters only seed the Duo Code Review fence the first time it is filled.
+    # After that, the fence in .gitlab/duo/mr-review-instructions.yaml keeps its own filters.
+    file_filters:
+      # AI Catalog code
+      - 'ee/app/**/ai/catalog/**/*.rb'
+      - 'ee/lib/**/ai/catalog/**/*.rb'
+      # Flow triggers
+      - 'ee/app/models/ai/flow_trigger.rb'
+      - 'ee/app/policies/ai/flow_trigger_policy.rb'
+      - 'ee/app/graphql/**/ai/flow_triggers/**/*.rb'
+      - 'ee/app/services/ai/flow_triggers/**/*.rb'
+      # Callers that start or run items
+      - 'ee/app/services/ai/duo_workflows/**/*.rb'
+      - 'ee/app/services/ai/messaging/**/*.rb'
+      - 'ee/lib/api/ai/duo_workflows/**/*.rb'
+      - 'ee/lib/api/helpers/duo_workflow_helpers.rb'
+      - 'ee/app/workers/vulnerabilities/trigger_*_workflow_worker.rb'
+      - 'ee/app/workers/dependency_management/security_update/trigger_resolve_dependency_bump_workflow_worker.rb'
+      # Specs
+      - 'ee/spec/**/ai/catalog/**/*_spec.rb'
+      - 'ee/spec/models/ai/flow_trigger_spec.rb'
+      - 'ee/spec/services/ai/flow_triggers/**/*_spec.rb'
+    sources:
+      - path: doc/development/duo_agent_platform/ai_catalog.md
+        url: https://docs.gitlab.com/development/duo_agent_platform/ai_catalog/
 
   # ── Geo ────────────────────────────────────────────────────────────
 

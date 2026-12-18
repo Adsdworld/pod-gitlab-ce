@@ -182,7 +182,10 @@ module API
           route_setting :authorization, permissions: :upload_ruby_gem, boundary_type: :project
           post 'gems' do
             authorize_upload!(project)
-            bad_request!('File is too large') if project.actual_limits.exceeded?(:rubygems_max_file_size, params[:file].size)
+
+            if project.actual_limits.exceeded?(:rubygems_max_file_size, params[:file].size)
+              bad_request!('File is too large')
+            end
 
             track_package_event('push_package', :rubygems, project: project, namespace: project.namespace)
 
@@ -224,7 +227,6 @@ module API
               { code: 403, message: 'Forbidden' },
               { code: 404, message: 'Not Found' }
             ]
-            is_array true
             tags %w[packages_rubygem]
           end
           params do

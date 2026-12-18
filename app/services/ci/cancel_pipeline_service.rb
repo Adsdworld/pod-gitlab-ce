@@ -3,8 +3,6 @@
 module Ci
   # Cancel a pipelines cancelable jobs and optionally it's child pipelines cancelable jobs
   class CancelPipelineService
-    include Gitlab::Allowable
-
     ##
     # @cascade_to_children - if true cancels all related child pipelines for parent child pipelines
     # @auto_canceled_by_pipeline - store the pipeline_id of the pipeline that triggered cancellation
@@ -33,7 +31,7 @@ module Ci
       throttled_response = rate_limited_response
       return throttled_response if throttled_response
 
-      return permission_error_response unless can?(current_user, :cancel_pipeline, pipeline)
+      return permission_error_response unless Ability.allowed?(current_user, :cancel_pipeline, pipeline)
 
       force_execute
     end

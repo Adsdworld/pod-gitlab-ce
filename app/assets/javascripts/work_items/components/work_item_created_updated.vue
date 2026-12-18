@@ -1,10 +1,11 @@
 <script>
-import { GlAvatarLink, GlSprintf, GlLoadingIcon } from '@gitlab/ui';
+import { GlAvatarLink, GlSprintf } from '@gitlab/ui';
 import WorkItemAgentPresence from 'ee_component/work_items/components/work_item_agent_presence.vue';
+import { TYPENAME_GROUP } from '~/graphql_shared/constants';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import HiddenBadge from '~/issuable/components/hidden_badge.vue';
 import LockedBadge from '~/issuable/components/locked_badge.vue';
-import { NAMESPACE_PROJECT } from '~/issues/constants';
+import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
 import { __, s__ } from '~/locale';
 import ConfidentialityBadge from '~/vue_shared/components/confidentiality_badge.vue';
 import ImportedBadge from '~/vue_shared/components/imported_badge.vue';
@@ -26,7 +27,6 @@ export default {
     WorkItemStateBadge,
     WorkItemTypeIcon,
     ConfidentialityBadge,
-    GlLoadingIcon,
     WorkItemAgentPresence,
   },
   props: {
@@ -91,6 +91,11 @@ export default {
     isWorkItemConfidential() {
       return this.workItem?.confidential;
     },
+    workspaceType() {
+      return this.workItem?.namespace?.id?.includes(TYPENAME_GROUP)
+        ? NAMESPACE_GROUP
+        : NAMESPACE_PROJECT;
+    },
     isLoading() {
       return this.$apollo.queries.workItem.loading;
     },
@@ -102,7 +107,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -113,15 +117,11 @@ export default {
       },
     },
   },
-  NAMESPACE_PROJECT,
 };
 </script>
 
 <template>
-  <div v-if="isLoading">
-    <gl-loading-icon inline />
-  </div>
-  <div v-else class="gl-text-subtle">
+  <div v-if="!isLoading" class="gl-text-subtle">
     <work-item-state-badge
       v-if="workItemState"
       :work-item-state="workItemState"
@@ -133,7 +133,7 @@ export default {
       v-if="isWorkItemConfidential"
       class="gl-align-middle"
       :issuable-type="workItemType"
-      :workspace-type="$options.NAMESPACE_PROJECT"
+      :workspace-type="workspaceType"
       hide-text-in-small-screens
     />
     <locked-badge v-if="isDiscussionLocked" class="gl-align-middle" :issuable-type="workItemType" />
@@ -160,7 +160,7 @@ export default {
             class="js-user-link gl-font-bold gl-text-default"
             :title="author.name"
             :data-user-id="authorId"
-            :href="author.webUrl"
+            :href="author.webPath"
             data-testid="work-item-author"
           >
             {{ author.name }}

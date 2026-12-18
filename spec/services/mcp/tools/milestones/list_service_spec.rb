@@ -123,32 +123,18 @@ RSpec.describe Mcp::Tools::Milestones::ListService, feature_category: :mcp_serve
     end
   end
 
-  describe '#graphql_tool_class' do
-    it 'returns ListTool class' do
-      expect(service.send(:graphql_tool_class)).to eq(Mcp::Tools::Milestones::ListTool)
-    end
-  end
-
-  describe '#perform_v0_1_0' do
-    let(:arguments) { { project_id: project.full_path } }
-
-    it 'executes graphql tool with arguments' do
-      expect(service).to receive(:execute_graphql_tool).with(arguments)
-
-      service.send(:perform_v0_1_0, arguments)
-    end
-
-    it 'returns result from graphql tool' do
-      result = service.send(:perform_v0_1_0, arguments)
-
-      expect(result).to be_a(Hash)
-      expect(result[:isError]).to be(false)
-      expect(result[:structuredContent]).to be_present
-    end
-  end
-
   describe '#execute' do
     let(:params) { { arguments: { project_id: project.full_path } } }
+
+    context 'with version 0.1.0' do
+      let(:arguments) { { project_id: project.full_path } }
+
+      it 'executes graphql tool with arguments' do
+        expect(service).to receive(:execute_graphql_tool).with(arguments)
+
+        service.execute(params: { arguments: arguments })
+      end
+    end
 
     it 'retrieves milestones from the project' do
       result = service.execute(request: request, params: params)
@@ -199,6 +185,14 @@ RSpec.describe Mcp::Tools::Milestones::ListService, feature_category: :mcp_serve
           2.times { create(:milestone, project: create(:project, group: group)) }
         end
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the project the tool lists milestones in' do
+      arguments = { project_id: project.full_path }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

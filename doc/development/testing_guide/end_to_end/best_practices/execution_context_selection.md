@@ -59,7 +59,7 @@ RSpec.describe 'Area' do
 
   it 'runs in dev environment', only: { tld: '.org', domain: 'gitlab', subdomain: 'dev' } do; end
 
-  it 'runs in prod and staging environments', only: { subdomain: /(staging.)?/, domain: 'gitlab' } {}
+  it 'runs in prod and staging environments', only: { subdomain: /(staging.)?/, domain: 'gitlab' } do; end
 
   it 'runs only in nightly pipeline', only: { pipeline: :nightly } do; end
 

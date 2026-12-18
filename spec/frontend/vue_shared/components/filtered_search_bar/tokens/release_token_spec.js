@@ -62,16 +62,20 @@ describe('ReleaseToken', () => {
     expect(fetchReleasesSpy).toHaveBeenCalledWith(search);
   });
 
-  it('renders error message when request fails', async () => {
-    const fetchReleasesSpy = jest.fn().mockRejectedValue();
+  describe('when request fails', () => {
+    beforeEach(async () => {
+      const fetchReleasesSpy = jest.fn().mockRejectedValue();
 
-    wrapper = createComponent({
-      config: { ...mockReleaseToken, fetchReleases: fetchReleasesSpy },
+      wrapper = createComponent({
+        config: { ...mockReleaseToken, fetchReleases: fetchReleasesSpy },
+      });
+      await waitForPromises();
     });
-    await waitForPromises();
 
-    expect(createAlert).toHaveBeenCalledWith({
-      message: 'There was a problem fetching releases.',
+    it('renders error message', () => {
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'There was a problem fetching releases.',
+      });
     });
   });
 });

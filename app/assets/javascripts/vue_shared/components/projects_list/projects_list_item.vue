@@ -6,7 +6,7 @@ import ListItemInactiveBadge from '~/vue_shared/components/resource_lists/list_i
 import { PROJECT_VISIBILITY_TYPE, VISIBILITY_TYPE_ICON } from '~/visibility_level/constants';
 import { ACCESS_LEVEL_LABELS, ACCESS_LEVEL_NO_ACCESS_INTEGER } from '~/access_level/constants';
 import { FEATURABLE_ENABLED } from '~/featurable/constants';
-import { __, n__, s__, sprintf } from '~/locale';
+import { n__, s__, sprintf } from '~/locale';
 import { numberToHumanSize, numberToMetricPrefix } from '~/lib/utils/number_utils';
 import {
   TIMESTAMP_TYPE_CREATED_AT,
@@ -24,16 +24,6 @@ import { projectIssuesPath } from '~/lib/utils/path_helpers/issues';
 
 export default {
   name: 'ProjectsListItem',
-  i18n: {
-    stars: __('Stars'),
-    forks: __('Forks'),
-    issues: __('Issues'),
-    mergeRequests: __('Merge requests'),
-    topics: __('Topics'),
-    topicsPopoverTargetText: __('+ %{count} more'),
-    moreTopics: __('More topics'),
-    project: __('Project'),
-  },
   components: {
     GlIcon,
     GlBadge,
@@ -300,7 +290,7 @@ export default {
       <list-item-stat
         v-if="hasStarData"
         :href="starsHref"
-        :tooltip-text="$options.i18n.stars"
+        :tooltip-text="__('Stars')"
         :a11y-text="starA11yText"
         icon-name="star-o"
         :stat="starCountWithMetricPrefix"
@@ -311,7 +301,7 @@ export default {
       <list-item-stat
         v-if="isForkingEnabled"
         :href="forksHref"
-        :tooltip-text="$options.i18n.forks"
+        :tooltip-text="__('Forks')"
         :a11y-text="forkA11yText"
         icon-name="fork"
         :stat="forksCountWithMetricPrefix"
@@ -322,7 +312,7 @@ export default {
       <list-item-stat
         v-if="isMergeRequestsEnabled"
         :href="mergeRequestsHref"
-        :tooltip-text="$options.i18n.mergeRequests"
+        :tooltip-text="__('Merge requests')"
         :a11y-text="mrA11yText"
         icon-name="merge-request"
         :stat="openMergeRequestsCountWithMetricPrefix"
@@ -333,7 +323,7 @@ export default {
       <list-item-stat
         v-if="isIssuesEnabled"
         :href="issuesHref"
-        :tooltip-text="$options.i18n.issues"
+        :tooltip-text="__('Issues')"
         :a11y-text="openIssueA11yText"
         icon-name="work-item-issue"
         :stat="openIssuesCountWithMetricPrefix"

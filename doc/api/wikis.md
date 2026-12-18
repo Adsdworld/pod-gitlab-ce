@@ -59,21 +59,27 @@ Example response:
     "format" : "markdown",
     "slug" : "deploy",
     "title" : "deploy",
-    "encoding": "UTF-8"
+    "wiki_page_meta_id": 1,
+    "encoding": "UTF-8",
+    "front_matter": {}
   },
   {
     "content" : "Our development process is described here.",
     "format" : "markdown",
     "slug" : "development",
     "title" : "development",
-    "encoding": "UTF-8"
+    "wiki_page_meta_id": 2,
+    "encoding": "UTF-8",
+    "front_matter": {}
   },
   {
     "content" : "*  [Deploy](deploy)\n*  [Development](development)",
     "format" : "markdown",
     "slug" : "home",
     "title" : "home",
-    "encoding": "UTF-8"
+    "wiki_page_meta_id": 3,
+    "encoding": "UTF-8",
+    "front_matter": {}
   }
 ]
 ```
@@ -106,7 +112,9 @@ Example response:
   "format" : "markdown",
   "slug" : "home",
   "title" : "home",
-  "encoding": "UTF-8"
+  "wiki_page_meta_id": 3,
+  "encoding": "UTF-8",
+  "front_matter": {}
 }
 ```
 
@@ -136,10 +144,12 @@ Example response:
 ```json
 {
   "content" : "Hello world",
-  "format" : "markdown",
+  "format" : "rdoc",
   "slug" : "Hello",
   "title" : "Hello",
-  "encoding": "UTF-8"
+  "wiki_page_meta_id": 4,
+  "encoding": "UTF-8",
+  "front_matter": {}
 }
 ```
 
@@ -169,7 +179,9 @@ Example response:
 "format": "markdown",
 "slug": "Page-with-Complex-Content",
 "title": "Page with Complex Content",
-"encoding": "UTF-8"
+"wiki_page_meta_id": 5,
+"encoding": "UTF-8",
+"front_matter": {}
 }
 ```
 
@@ -202,10 +214,12 @@ Example response:
 ```json
 {
   "content" : "documentation",
-  "format" : "markdown",
+  "format" : "rdoc",
   "slug" : "Docs",
   "title" : "Docs",
-  "encoding": "UTF-8"
+  "wiki_page_meta_id": 6,
+  "encoding": "UTF-8",
+  "front_matter": {}
 }
 ```
 

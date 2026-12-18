@@ -23,10 +23,14 @@ describe('Markdown Field View component', () => {
       expect(renderGFM).not.toHaveBeenCalled();
     });
 
-    it('processes rendering with GFM when isLoading is updated to `false`', () => {
-      createComponent(false);
+    describe('when isLoading is updated to `false`', () => {
+      beforeEach(() => {
+        createComponent(false);
+      });
 
-      expect(renderGFM).toHaveBeenCalledTimes(1);
+      it('processes rendering with GFM', () => {
+        expect(renderGFM).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

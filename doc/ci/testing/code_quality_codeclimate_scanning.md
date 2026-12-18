@@ -1,11 +1,11 @@
 ---
-redirect_to: 'code_quality.md#import-code-quality-results-from-a-cicd-job'
+redirect_to: 'code_quality.md#use-the-built-in-code-quality-cicd-template-deprecated'
 remove_date: '2026-12-31'
 ---
 
 <!-- markdownlint-disable -->
 
-This document was moved to [another location](code_quality.md#import-code-quality-results-from-a-cicd-job).
+This document was moved to [another location](code_quality.md#use-the-built-in-code-quality-cicd-template-deprecated).
 
 <!-- This redirect file can be deleted after <2026-12-31>. -->
 <!-- Redirects that point to other docs in the same project expire in three months. -->

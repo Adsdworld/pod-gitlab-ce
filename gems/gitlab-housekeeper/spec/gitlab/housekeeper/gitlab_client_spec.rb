@@ -175,6 +175,9 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
           }
         )
         .to_return(status: 200, body: resource_label_events.to_json)
+
+      stub_request(:get, %r{\Ahttps://gitlab.com/api/v4/users/\d+\z})
+        .to_return(status: 200, body: { bot: false }.to_json)
     end
 
     it 'does not match irrelevant notes' do
@@ -288,6 +291,27 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
       end
     end
 
+    context 'when bots change things' do
+      let(:notes) do
+        [
+          updated_description_note.merge(author: { "id" => 1234, "username" => "gitlab-bot" }),
+          approved_note.merge(author: { "id" => 4321 }),
+          added_commit_note.merge(author: { "id" => 4321 })
+        ]
+      end
+
+      let(:resource_label_events) { [removed_label_event] }
+
+      before do
+        stub_request(:get, %r{\Ahttps://gitlab.com/api/v4/users/(4321|18645100)\z})
+          .to_return(status: 200, body: { bot: true }.to_json)
+      end
+
+      it 'treats gitlab-bot as housekeeper and ignores only approvals from other bots' do
+        expect(non_housekeeper_changes).to contain_exactly(:code, :labels)
+      end
+    end
+
     context 'when the merge request does not exist' do
       it 'returns empty array' do
         expect(non_housekeeper_changes).to eq([])
@@ -333,7 +357,7 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
 
       expect(stub).to have_been_requested
       expect(result['iid']).to eq(1234)
-      expect(result['has_conflicts']).to eq(true)
+      expect(result['has_conflicts']).to be(true)
     end
 
     context 'when no merge request exists' do
@@ -355,6 +379,58 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
       it 'returns nil' do
         expect(client.get_existing_merge_request(**params)).to be_nil
       end
+    end
+  end
+
+  describe '#approval_state' do
+    it 'returns the approval state' do
+      stub_request(:get, "https://gitlab.com/api/v4/projects/456/merge_requests/1234/approval_state")
+        .with(headers: { 'Private-Token' => 'the-api-token' })
+        .to_return(status: 200, body: { rules: [{ name: 'the-rule' }] }.to_json)
+
+      result = client.approval_state(target_project_id: 456, iid: 1234)
+
+      expect(result['rules'].pluck('name')).to eq(%w[the-rule])
+    end
+  end
+
+  describe '#update_merge_request_reviewers' do
+    it 'sets the reviewers' do
+      stub = stub_request(:put, "https://gitlab.com/api/v4/projects/456/merge_requests/1234")
+        .with(body: { reviewer_ids: [1, 2] }.to_json, headers: { 'Private-Token' => 'the-api-token' })
+        .to_return(status: 200, body: {}.to_json)
+
+      client.update_merge_request_reviewers(target_project_id: 456, iid: 1234, reviewer_ids: [1, 2])
+
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#get_user' do
+    it 'returns the user' do
+      stub_request(:get, "https://gitlab.com/api/v4/users/42")
+        .with(headers: { 'Private-Token' => 'the-api-token' })
+        .to_return(status: 200, body: { id: 42, bot: true }.to_json)
+
+      expect(client.get_user(42)).to include('bot' => true)
+    end
+  end
+
+  describe '#bot?' do
+    it 'treats gitlab-bot as a bot without asking the users API' do
+      expect(client.bot?({ 'id' => 1, 'username' => 'gitlab-bot' })).to be(true)
+    end
+
+    it 'asks the users API once per user' do
+      request = stub_request(:get, "https://gitlab.com/api/v4/users/42")
+        .to_return(status: 200, body: { id: 42, bot: true }.to_json)
+
+      2.times { expect(client.bot?({ 'id' => 42, 'username' => 'duo' })).to be(true) }
+      expect(request).to have_been_requested.once
+    end
+
+    it 'returns false for a missing user' do
+      expect(client.bot?(nil)).to be(false)
     end
   end
 
@@ -495,6 +571,43 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
           client.create_or_update_merge_request(**params)
           expect(stub).to have_been_requested
         end
+
+        context 'when the change rotates assignees and reviewers' do
+          before do
+            change.rotate_assignees_and_reviewers = true
+          end
+
+          it 'replaces the reviewers' do
+            stub = stub_request(:put, "https://gitlab.com/api/v4/projects/456/merge_requests/1234")
+              .with(
+                body: {
+                  title: "The change title",
+                  description: change.mr_description,
+                  add_labels: "some-label-1,some-label-2",
+                  assignee_ids: [assignee_id],
+                  reviewer_ids: [reviewer_id]
+                }.to_json,
+                headers: {
+                  'Content-Type' => 'application/json',
+                  'Private-Token' => 'the-api-token'
+                }
+              ).to_return(status: 200, body: '{}')
+
+            client.create_or_update_merge_request(**params)
+            expect(stub).to have_been_requested
+          end
+
+          it 'replaces the assignees and reviewers even after a human changed them' do
+            change.non_housekeeper_changes = [:assignees, :reviewers]
+
+            stub = stub_request(:put, "https://gitlab.com/api/v4/projects/456/merge_requests/1234")
+              .with(body: hash_including(assignee_ids: [assignee_id], reviewer_ids: [reviewer_id]))
+              .to_return(status: 200, body: '{}')
+
+            client.create_or_update_merge_request(**params)
+            expect(stub).to have_been_requested
+          end
+        end
       end
 
       context 'when multiple merge requests exist' do
@@ -632,6 +745,8 @@ RSpec.describe ::Gitlab::Housekeeper::GitlabClient do
 
           it 'does not make a request' do
             client.create_or_update_merge_request(**params)
+
+            expect(WebMock).not_to have_requested(:put, "https://gitlab.com/api/v4/projects/456/merge_requests/1234")
           end
         end
       end

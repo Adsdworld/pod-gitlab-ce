@@ -16,7 +16,7 @@ describe('querySelectionClosest', () => {
     window.getSelection().removeAllRanges();
   });
 
-  it('returns null when there is no selection', () => {
+  it('returns null without a selection', () => {
     const result = querySelectionClosest('.test');
     expect(result).toBeNull();
   });
@@ -59,21 +59,25 @@ describe('querySelectionClosest', () => {
     expect(result).toBe(document.querySelector('.container'));
   });
 
-  it('returns null when no matching parent exists', () => {
-    setHTMLFixture(`
-      <div class="container">
-        <span id="target">Text</span>
-      </div>
-    `);
+  describe('when no matching parent exists', () => {
+    beforeEach(() => {
+      setHTMLFixture(`
+        <div class="container">
+          <span id="target">Text</span>
+        </div>
+      `);
 
-    const textNode = document.getElementById('target').firstChild;
-    const range = document.createRange();
-    range.selectNodeContents(textNode);
+      const textNode = document.getElementById('target').firstChild;
+      const range = document.createRange();
+      range.selectNodeContents(textNode);
 
-    setSelection(range);
+      setSelection(range);
+    });
 
-    const result = querySelectionClosest('.non-existent');
-    expect(result).toBeNull();
+    it('returns null', () => {
+      const result = querySelectionClosest('.non-existent');
+      expect(result).toBeNull();
+    });
   });
 
   it('can match the element itself', () => {

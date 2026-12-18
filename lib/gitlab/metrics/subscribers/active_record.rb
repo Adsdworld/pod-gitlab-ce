@@ -21,6 +21,32 @@ module Gitlab
 
         SQL_WAL_LOCATION_REGEX = /pg_current_wal_insert_lsn\(\)::text|pg_last_wal_replay_lsn\(\)::text/
 
+        # Lookup tables for the log and Prometheus key names, otherwise rebuilt and interned on
+        # every SQL event. Bounded: metric literals x db_role (nil or a load balancing role) x
+        # database name. A plain Hash is enough: a racing fill only interns the same Symbol twice.
+        METRIC_KEY_CACHE = Hash.new do |cache, metric|
+          cache[metric] = Hash.new do |roles, db_role|
+            roles[db_role] = Hash.new do |keys, db_config_name|
+              keys[db_config_name] = [:db, db_role, db_config_name, metric].compact.join("_").to_sym
+            end
+          end
+        end
+
+        PROMETHEUS_COUNTER_KEY_CACHE = Hash.new do |cache, counter|
+          cache[counter] = Hash.new do |keys, db_role|
+            keys[db_role] =
+              if db_role
+                :"gitlab_transaction_db_#{db_role}_#{counter}_total"
+              else
+                :"gitlab_transaction_db_#{counter}_total"
+              end
+          end
+        end
+
+        PROMETHEUS_DURATION_KEY_CACHE = Hash.new do |keys, db_role|
+          keys[db_role] = :"gitlab_sql_#{db_role}_duration_seconds"
+        end
+
         # This event is published from ActiveRecordBaseTransactionMetrics and
         # used to record a database transaction duration when calling
         # ApplicationRecord.transaction {} block.
@@ -66,7 +92,11 @@ module Gitlab
 
           increment(:count, db_config_name: db_config_name)
           increment(:cached_count, db_config_name: db_config_name) if cached_query
-          increment(:write_count, db_config_name: db_config_name) unless select_sql_command
+
+          unless select_sql_command
+            increment(:write_count, db_config_name: db_config_name)
+            increment_write_payload_bytes(payload, db_config_name)
+          end
 
           observe(:gitlab_sql_duration_seconds, event) do
             buckets SQL_DURATION_BUCKET
@@ -103,6 +133,8 @@ module Gitlab
             load_balancing_metric_duration_keys.each do |duration|
               payload[duration] = ::Gitlab::SafeRequestStore[duration].to_f.round(3)
             end
+
+            payload.merge!(write_payload_fields)
           end
         end
 
@@ -119,14 +151,14 @@ module Gitlab
           increment(:cached_count, db_role: db_role, db_config_name: db_config_name) if cached_query
           increment(:write_count, db_role: db_role, db_config_name: db_config_name) unless select_sql_command
 
-          if wal_command?(payload)
-            increment(:wal_count, db_role: db_role, db_config_name: db_config_name)
-            increment(:wal_cached_count, db_role: db_role, db_config_name: db_config_name) if cached_query
-          end
+          return unless wal_command?(payload)
+
+          increment(:wal_count, db_role: db_role, db_config_name: db_config_name)
+          increment(:wal_cached_count, db_role: db_role, db_config_name: db_config_name) if cached_query
         end
 
         def observe_db_role_duration(db_role, event)
-          observe(:"gitlab_sql_#{db_role}_duration_seconds", event) do
+          observe(PROMETHEUS_DURATION_KEY_CACHE[db_role], event) do
             buckets ::Gitlab::Metrics::Subscribers::ActiveRecord::SQL_DURATION_BUCKET
           end
 
@@ -138,6 +170,37 @@ module Gitlab
           # Per database metrics
           db_config_name = db_config_name(event.payload)
           increment_duration_key(compose_metric_key(:duration_s, nil, db_config_name), duration)
+        end
+
+        # Approximates the payload sent to PostgreSQL: the SQL text plus the bind
+        # values. It shows large payloads, not write load.
+        def increment_write_payload_bytes(payload, db_config_name)
+          return unless ::Gitlab::SafeRequestStore.active?
+
+          # The payload may carry binds as a lazy callable (see
+          # ActiveRecord::LogSubscriber).
+          binds = payload[:type_casted_binds]
+          binds = binds.call if binds.respond_to?(:call)
+          bytes = statement_bytesize(payload[:sql]) + Array(binds).sum { |value| bind_bytesize(value) }
+
+          increment_log_key(compose_metric_key(:write_payload_bytes), bytes)
+          increment_log_key(compose_metric_key(:write_payload_bytes, nil, db_config_name), bytes)
+        end
+
+        # Leaves out the query log comment, which is prepended in production and
+        # appended elsewhere, without copying the statement.
+        def statement_bytesize(sql)
+          comment_end = sql.byteindex('*/ ') if sql.start_with?('/*')
+          return sql.bytesize - comment_end - 3 if comment_end
+
+          comment_start = sql.byterindex(' /*') if sql.end_with?('*/')
+          comment_start || sql.bytesize
+        end
+
+        # Binary values are type cast to a hash that holds the raw bytes.
+        def bind_bytesize(value)
+          value = value[:value] if value.is_a?(Hash)
+          value.to_s.bytesize
         end
 
         def ignored_query?(payload)
@@ -153,11 +216,7 @@ module Gitlab
         end
 
         def increment(counter, db_config_name:, db_role: nil)
-          prometheus_key = if db_role
-                             :"gitlab_transaction_db_#{db_role}_#{counter}_total"
-                           else
-                             :"gitlab_transaction_db_#{counter}_total"
-                           end
+          prometheus_key = PROMETHEUS_COUNTER_KEY_CACHE[counter][db_role]
 
           current_transaction&.increment(prometheus_key, 1, { db_config_name: db_config_name })
 
@@ -166,9 +225,9 @@ module Gitlab
           # To avoid confusing log keys we only log the db_config_name metrics
           # when we are also logging the db_role. Otherwise it will be hard to
           # tell if the log key is referring to a db_role OR a db_config_name.
-          if db_role.present? && db_config_name.present?
-            increment_log_key(compose_metric_key(counter, nil, db_config_name))
-          end
+          return unless db_role.present? && db_config_name.present?
+
+          increment_log_key(compose_metric_key(counter, nil, db_config_name))
         end
 
         def observe(histogram, event, &block)
@@ -189,6 +248,29 @@ module Gitlab
         def self.db_counter_keys
           DB_COUNTERS.map { |c| compose_metric_key(c) }
         end
+
+        def self.write_payload_keys
+          strong_memoize(:write_payload_keys) do
+            ::Gitlab::Database.database_base_models.keys.map do |name|
+              compose_metric_key(:write_payload_bytes, nil, name)
+            end
+          end
+        end
+
+        # Checks the flag only after a write, so that read-only requests and jobs
+        # do not log its state.
+        def self.write_payload_fields
+          total_key = compose_metric_key(:write_payload_bytes)
+          return {} if ::Gitlab::SafeRequestStore[total_key].to_i == 0
+          return {} unless Feature.enabled?(:log_db_write_bytes, :current_request)
+
+          keys = write_payload_keys
+          keys += [total_key] if Feature.disabled?(:omit_aggregated_db_log_fields, :current_request, type: :ops)
+
+          keys.index_with { |key| ::Gitlab::SafeRequestStore[key].to_i }.select { |_, bytes| bytes > 0 }
+        end
+
+        private_class_method :write_payload_keys, :write_payload_fields
 
         def self.load_balancing_metric_counter_keys
           strong_memoize(:load_balancing_metric_counter_keys) do
@@ -236,11 +318,11 @@ module Gitlab
           counters = []
 
           metrics.each do |metric|
-            ::Gitlab::Database.database_base_models.keys.each do |config_name|
+            ::Gitlab::Database.database_base_models.each_key do |config_name|
               counters << compose_metric_key(metric, nil, config_name) # main / ci / geo
             end
 
-            ::Gitlab::Database.database_base_models_using_load_balancing.keys.each do |config_name|
+            ::Gitlab::Database.database_base_models_using_load_balancing.each_key do |config_name|
               counters << compose_metric_key(metric, nil, config_name + ::Gitlab::Database::LoadBalancing::LoadBalancer::REPLICA_SUFFIX) # main_replica / ci_replica
             end
           end
@@ -255,11 +337,11 @@ module Gitlab
         end
 
         def self.compose_metric_key(metric, db_role = nil, db_config_name = nil)
-          [:db, db_role, db_config_name, metric].compact.join("_").to_sym
+          METRIC_KEY_CACHE[metric][db_role][db_config_name]
         end
 
-        def increment_log_key(log_key)
-          Gitlab::SafeRequestStore[log_key] = Gitlab::SafeRequestStore[log_key].to_i + 1
+        def increment_log_key(log_key, by = 1)
+          Gitlab::SafeRequestStore[log_key] = Gitlab::SafeRequestStore[log_key].to_i + by
         end
 
         def increment_duration_key(duration_key, duration)

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ProjectBadge do
+RSpec.describe ProjectBadge, feature_category: :groups_and_projects do
   let(:placeholder_url) { 'http://www.example.com/%{project_path}/%{project_id}/%{default_branch}/%{commit_sha}' }
 
   describe 'associations' do
@@ -21,7 +21,8 @@ RSpec.describe ProjectBadge do
     end
 
     def stub_project_commit_info(project)
-      allow(project).to receive_messages(commit: double('Commit', sha: 'whatever'), default_branch: 'master')
+      allow(project).to receive_messages(default_branch: 'master')
+      allow(project.repository).to receive_messages(root_ref_sha: 'whatever')
     end
   end
 

@@ -117,6 +117,30 @@ RSpec.describe ClickHouse::HttpClient, feature_category: :database do
       end
     end
 
+    describe 'user budget' do
+      subject(:call_proc) { described_class.build_post_proc.call('http://ch:8123/', {}, { 'query' => 'SELECT 1' }) }
+
+      before do
+        allow(Gitlab::HTTP).to receive(:post)
+          .and_return(instance_double(HTTParty::Response, body: '{}', code: 200, headers: {}))
+      end
+
+      it 'checks the budget before a select is sent' do
+        allow(ClickHouse::ReadOnlyMarker).to receive(:active?).and_return(true)
+        error = ClickHouse::QueryLimiting::UserBudget::ExceededError.new(key: :click_house_read_rows_by_user)
+        allow(ClickHouse::QueryLimiting::UserBudget).to receive(:check_current_user!).and_raise(error)
+
+        expect { call_proc }.to raise_error(error)
+        expect(Gitlab::HTTP).not_to have_received(:post)
+      end
+
+      it 'does not check the budget for other queries' do
+        expect(ClickHouse::QueryLimiting::UserBudget).not_to receive(:check_current_user!)
+
+        call_proc
+      end
+    end
+
     describe 'read timeout' do
       subject(:call_proc) { described_class.build_post_proc.call('http://ch:8123/', {}, { 'query' => 'SELECT 1' }) }
 

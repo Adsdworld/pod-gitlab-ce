@@ -3,20 +3,14 @@
 require 'spec_helper'
 
 RSpec.describe Authn::IamService::RejectLoginChallengeService, feature_category: :system_access do
+  using RSpec::Parameterized::TableSyntax
+
   let(:iam_service_url) { 'https://iam.example.com' }
   let(:challenge) { 'a' * 64 }
   let(:redirect_url) { "#{iam_service_url}/oauth/authorize?client_id=test-app&login_verifier=#{'b' * 64}" }
   let(:response) { ::Gitlab::Iam::Auth::V1::LoginServiceRejectResponse.new(redirect_to: redirect_url) }
 
   let(:grpc_client) { instance_double(Authn::IamService::GrpcClient) }
-
-  describe '.new' do
-    it 'keeps IAM refusals of a stale or forged challenge out of Sentry' do
-      expect(Authn::IamService::GrpcClient).to receive(:new).with(report_invalid_requests: false)
-
-      described_class.new(challenge: challenge)
-    end
-  end
 
   describe '#execute' do
     subject(:result) { described_class.new(challenge: challenge, client: grpc_client).execute }
@@ -62,17 +56,32 @@ RSpec.describe Authn::IamService::RejectLoginChallengeService, feature_category:
     end
 
     context 'when IAM refuses the challenge' do
-      let(:error) { Authn::IamService::GrpcClient::RequestError.new('IAM service request failed: 3', reason: :invalid_request) }
-
-      before do
-        allow(grpc_client).to receive(:reject_login_challenge).and_raise(error)
-        allow(Gitlab::AuthLogger).to receive(:error)
+      where(:grpc_reason, :expected_reason) do
+        :invalid_request     | :invalid_request
+        :not_found           | :invalid_request
+        :failed_precondition | :invalid_request
+        :conflict            | :service_unavailable
+        :unavailable         | :service_unavailable
+        :timeout             | :service_unavailable
+        :unknown             | :service_unavailable
       end
 
-      it 'returns a client error and logs the gRPC error reason', :aggregate_failures do
-        expect(result.reason).to eq(:invalid_request)
-        expect(Gitlab::AuthLogger).to have_received(:error)
-          .with(hash_including(Labkit::Fields::ERROR_TYPE => 'invalid_request'))
+      with_them do
+        let(:error) do
+          Authn::IamService::GrpcClient::RequestError.new(
+            'IAM service request failed', reason: grpc_reason, rpc: :reject_login_challenge)
+        end
+
+        before do
+          allow(grpc_client).to receive(:reject_login_challenge).and_raise(error)
+          allow(Gitlab::AuthLogger).to receive(:error)
+        end
+
+        it 'maps the gRPC error reason and logs it', :aggregate_failures do
+          expect(result.reason).to eq(expected_reason)
+          expect(Gitlab::AuthLogger).to have_received(:error)
+            .with(hash_including(Labkit::Fields::ERROR_TYPE => grpc_reason.to_s))
+        end
       end
     end
   end

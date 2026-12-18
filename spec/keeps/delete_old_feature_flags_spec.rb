@@ -357,6 +357,61 @@ RSpec.describe Keeps::DeleteOldFeatureFlags, feature_category: :tooling do
     end
   end
 
+  describe '#get_rollout_issue' do
+    let(:rollout_issue_url) { 'https://gitlab.com/gitlab-org/gitlab/-/issues/123' }
+    let(:api_url) { format(described_class::API_ISSUE_URL, project_path: 'gitlab-org%2Fgitlab', issue_iid: '123') }
+    let(:issue_body) { { labels: ['feature flag state::enabled'] }.to_json }
+
+    before do
+      stub_env('FEATURE_FLAG_REMOVAL_API_TOKEN', nil)
+      stub_env('HOUSEKEEPER_GITLAB_API_TOKEN', nil)
+    end
+
+    context 'when FEATURE_FLAG_REMOVAL_API_TOKEN is set' do
+      before do
+        stub_env('FEATURE_FLAG_REMOVAL_API_TOKEN', 'removal-token')
+        stub_env('HOUSEKEEPER_GITLAB_API_TOKEN', 'housekeeper-token')
+      end
+
+      it 'sends it with the request' do
+        request = stub_request(:get, api_url)
+          .with(headers: { 'PRIVATE-TOKEN' => 'removal-token' })
+          .to_return(status: 200, body: issue_body)
+
+        expect(keep.send(:get_rollout_issue, rollout_issue_url)).to eq(labels: ['feature flag state::enabled'])
+        expect(request).to have_been_requested
+      end
+    end
+
+    context 'when only HOUSEKEEPER_GITLAB_API_TOKEN is set' do
+      before do
+        stub_env('HOUSEKEEPER_GITLAB_API_TOKEN', 'housekeeper-token')
+      end
+
+      it 'falls back to the housekeeper token' do
+        request = stub_request(:get, api_url)
+          .with(headers: { 'PRIVATE-TOKEN' => 'housekeeper-token' })
+          .to_return(status: 200, body: issue_body)
+
+        keep.send(:get_rollout_issue, rollout_issue_url)
+
+        expect(request).to have_been_requested
+      end
+    end
+
+    context 'when no token is set' do
+      it 'sends the request without a token' do
+        request = stub_request(:get, api_url)
+          .with { |req| !req.headers.key?('Private-Token') }
+          .to_return(status: 200, body: issue_body)
+
+        keep.send(:get_rollout_issue, rollout_issue_url)
+
+        expect(request).to have_been_requested
+      end
+    end
+  end
+
   describe '#each_identified_change' do
     before do
       allow(keep).to receive(:can_remove_ff?).and_return(true)

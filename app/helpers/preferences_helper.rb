@@ -85,7 +85,8 @@ module PreferencesHelper
       operations: _("Operations Dashboard"),
       homepage: _("Personal homepage"),
       assigned_merge_requests: _("Assigned merge requests"),
-      review_merge_requests: _("Merge request reviews")
+      review_merge_requests: _("Merge request reviews"),
+      duo_home: _("Duo home")
     }.compact.with_indifferent_access.freeze
   end
 
@@ -127,7 +128,8 @@ module PreferencesHelper
   end
 
   def first_day_of_week_choices_with_default
-    first_day_of_week_choices.unshift([_('System default (%{default})') % { default: default_first_day_of_week }, nil])
+    first_day_of_week_choices.unshift([format(_('System default (%{default})'), default: default_first_day_of_week),
+      nil])
   end
 
   def user_application_theme
@@ -273,16 +275,16 @@ module PreferencesHelper
 
   # Ensure that anyone adding new options updates `localized_dashboard_choices` too
   def validate_dashboard_choices!(user_dashboards)
-    if user_dashboards.size != localized_dashboard_choices.size
-      raise "`User` defines #{user_dashboards.size} dashboard choices, " \
-        "but `localized_dashboard_choices` defined #{localized_dashboard_choices.size}."
-    end
+    return if user_dashboards.size == localized_dashboard_choices.size
+
+    raise "`User` defines #{user_dashboards.size} dashboard choices, " \
+      "but `localized_dashboard_choices` defined #{localized_dashboard_choices.size}."
   end
 
   # List of dashboard choice to be excluded from CE.
   # EE would override this.
   def excluded_dashboard_choices
-    ['operations']
+    %w[operations duo_home]
   end
 
   def default_first_day_of_week
@@ -292,10 +294,7 @@ module PreferencesHelper
   def selectable_locales_with_translation_level(minimum_level)
     Gitlab::I18n.selectable_locales(minimum_level).map do |code, language|
       [
-        s_("i18n|%{language} (%{percent_translated}%% translated)") % {
-          language: language,
-          percent_translated: Gitlab::I18n.percentage_translated_for(code)
-        },
+        format(s_("i18n|%{language} (%{percent_translated}%% translated)"), language: language, percent_translated: Gitlab::I18n.percentage_translated_for(code)),
         code
       ]
     end

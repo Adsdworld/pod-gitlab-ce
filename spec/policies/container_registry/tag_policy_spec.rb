@@ -13,7 +13,7 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
 
   it { is_expected.to delegate_to(ContainerRepositoryPolicy) }
 
-  describe 'destroy_container_image_tag' do
+  describe 'delete_container_repository_tag' do
     using RSpec::Parameterized::TableSyntax
 
     shared_examples 'matching expected result with protection rules' do
@@ -25,13 +25,19 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
         allow(tag).to receive(:protection_rule).and_return(protection_rule)
       end
 
-      it { is_expected.to send(expected_result, :destroy_container_image_tag) }
+      it 'matches the expected delete_container_repository_tag result' do
+        if allowed
+          expect_allowed(:delete_container_repository_tag)
+        else
+          expect_disallowed(:delete_container_repository_tag)
+        end
+      end
     end
 
     context 'for admin', :enable_admin_mode do
       let(:user) { build_stubbed(:admin) }
 
-      it { expect_allowed(:destroy_container_image_tag) }
+      it { expect_allowed(:delete_container_repository_tag) }
     end
 
     context 'for owner' do
@@ -40,14 +46,14 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
       end
 
       context 'when tag has no protection rule' do
-        it { expect_allowed(:destroy_container_image_tag) }
+        it { expect_allowed(:delete_container_repository_tag) }
       end
 
       context 'when tag has protection rule' do
-        where(:minimum_access_level, :expected_result) do
-          Gitlab::Access::ADMIN      | :be_disallowed
-          Gitlab::Access::OWNER      | :be_allowed
-          Gitlab::Access::MAINTAINER | :be_allowed
+        where(:minimum_access_level, :allowed) do
+          Gitlab::Access::ADMIN      | false
+          Gitlab::Access::OWNER      | true
+          Gitlab::Access::MAINTAINER | true
         end
 
         with_them do
@@ -62,14 +68,14 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
       end
 
       context 'when tag has no protection rule' do
-        it { expect_allowed(:destroy_container_image_tag) }
+        it { expect_allowed(:delete_container_repository_tag) }
       end
 
       context 'when tag has protection rule' do
-        where(:minimum_access_level, :expected_result) do
-          Gitlab::Access::ADMIN      | :be_disallowed
-          Gitlab::Access::OWNER      | :be_disallowed
-          Gitlab::Access::MAINTAINER | :be_allowed
+        where(:minimum_access_level, :allowed) do
+          Gitlab::Access::ADMIN      | false
+          Gitlab::Access::OWNER      | false
+          Gitlab::Access::MAINTAINER | true
         end
 
         with_them do
@@ -84,14 +90,14 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
       end
 
       context 'when tag has no protection rule' do
-        it { expect_allowed(:destroy_container_image_tag) }
+        it { expect_allowed(:delete_container_repository_tag) }
       end
 
       context 'when tag has protection rule' do
-        where(:minimum_access_level, :expected_result) do
-          Gitlab::Access::ADMIN      | :be_disallowed
-          Gitlab::Access::OWNER      | :be_disallowed
-          Gitlab::Access::MAINTAINER | :be_disallowed
+        where(:minimum_access_level, :allowed) do
+          Gitlab::Access::ADMIN      | false
+          Gitlab::Access::OWNER      | false
+          Gitlab::Access::MAINTAINER | false
         end
 
         with_them do
@@ -111,6 +117,6 @@ RSpec.describe ContainerRegistry::TagPolicy, feature_category: :container_regist
       archived_project.add_owner(user)
     end
 
-    it { expect_disallowed(:destroy_container_image_tag) }
+    it { expect_disallowed(:delete_container_repository_tag) }
   end
 end

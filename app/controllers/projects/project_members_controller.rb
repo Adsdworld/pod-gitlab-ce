@@ -7,7 +7,13 @@ class Projects::ProjectMembersController < Projects::ApplicationController
   include SortingHelper
 
   # Authorize
-  before_action :authorize_admin_project_member!, except: [:index, :leave, :request_access]
+  before_action :authorize_update_project_member!, only: :update
+  before_action :authorize_delete_project_member!, only: :destroy
+  before_action :authorize_admin_member_access_request!, only: :approve_access_request
+  before_action :authorize_create_project_member!, only: [:resend_invite, :invite_search]
+  before_action :check_member_add_update_rate_limit!, only: [:update, :approve_access_request]
+  before_action :check_member_notification_email_rate_limit!, only: :resend_invite
+  before_action :check_member_delete_rate_limit!, only: :destroy
 
   feature_category :groups_and_projects
   urgency :low
@@ -37,8 +43,9 @@ class Projects::ProjectMembersController < Projects::ApplicationController
 
     @group_member_links = group_member_links
 
-    if can?(current_user, :admin_project_member, @project)
-      @invited_members = present_members(invited_members)
+    @invited_members = present_members(invited_members) if can?(current_user, :read_project_member_invite, @project)
+
+    if can?(current_user, :read_member_access_request, @project)
       @requesters = present_members(AccessRequestsFinder.new(@project).execute(current_user))
     end
 

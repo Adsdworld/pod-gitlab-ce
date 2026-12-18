@@ -88,6 +88,15 @@ RSpec.describe GitlabSchema.types['MlModel'], feature_category: :mlops do
 
   specify { expect(described_class.description).to eq('Machine learning model in the model registry') }
 
+  it 'checks read_ml_model on the project on the _links field', :aggregate_failures do
+    directive = described_class.fields['_links'].directives.find { |d| d.is_a?(::Directives::Authz::GranularScope) }
+    args = directive.arguments.keyword_arguments
+
+    expect(args[:permissions]).to eq(%w[read_ml_model])
+    expect(args[:boundary_type]).to eq('project')
+    expect(args[:boundary]).to eq('project')
+  end
+
   subject(:data_markdown) do
     GitlabSchema.execute(query_markdown, context: { current_user: project_markdown.owner }).as_json
   end

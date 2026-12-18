@@ -1,8 +1,8 @@
 import { escape } from 'lodash-es';
 
 const defaultAttrs = {
-  td: { colspan: 1, rowspan: 1, colwidth: null, align: 'left' },
-  th: { colspan: 1, rowspan: 1, colwidth: null, align: 'left' },
+  td: { colspan: 1, rowspan: 1, colwidth: null, align: null },
+  th: { colspan: 1, rowspan: 1, colwidth: null, align: null },
 };
 
 const ignoreAttrs = {
@@ -17,24 +17,38 @@ const ignoreAttrs = {
   h6: ['level'],
 };
 
-// Buffers the output of the given action (fn) and returns the output that was written
-// to the prosemirror-markdown serializer state output.
-export function buffer(state, action = () => {}, trackOnly = true) {
-  const buf = state.out;
+export function capture(state, action) {
+  const { out, last } = state;
+  state.out = last;
   action();
-  const retval = state.out.substring(buf.length);
-  if (trackOnly) state.out = buf;
-  return retval;
+  const written = state.out.slice(last.length);
+  state.out = out + written;
+  return written;
 }
 
-export function placeholder(state) {
-  const id = Math.floor(Math.random() * Date.now() * 10e3).toString(16);
-  return {
-    replaceWith: (content) => {
-      state.out = state.out.replace(new RegExp(id, 'g'), content);
-    },
-    value: id,
-  };
+// Buffers the output of the given action (fn) and returns the output that was written
+// to the prosemirror-markdown serializer state output.
+export function buffer(state, action = () => {}) {
+  const { out, last } = state;
+  const written = capture(state, action);
+  state.out = out;
+  state.last = last;
+  return written;
+}
+
+export function placeholder() {
+  return Math.floor(Math.random() * Date.now() * 10e3).toString(16);
+}
+
+export function writeHTMLContent(state, node, content) {
+  if (content.includes('\\') && !content.includes('\n')) {
+    state.closeBlock(node);
+    state.flushClose();
+    state.write(content);
+    state.ensureNewLine();
+  } else {
+    state.append(content);
+  }
 }
 
 function containsOnlyText(node) {

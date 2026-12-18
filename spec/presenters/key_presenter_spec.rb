@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe KeyPresenter do
+RSpec.describe KeyPresenter, feature_category: :system_access do
   let(:presenter) { described_class.new(key) }
 
   describe '#humanized_error_message' do

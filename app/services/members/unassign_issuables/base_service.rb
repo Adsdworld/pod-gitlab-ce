@@ -21,26 +21,54 @@ module Members
         processed = 0
         skipped = 0
         still_assigned = 0
+        batches = 0
+        update_duration_s = 0.0
+        start_time = monotonic_time
 
         assignees.each_batch(column: id_column) do |batch|
-          batch.with_issuables_for_update.each do |assignee|
+          batches += 1
+
+          assignees_batch = batch.with_issuables_for_update.to_a
+          preload_project_policies(assignees_batch)
+
+          assignees_batch.each do |assignee|
+            update_start_time = monotonic_time
+
             if unassign(issuable_for(assignee))
               processed += 1
             else
               skipped += 1
             end
+
+            update_duration_s += monotonic_time - update_start_time
           end
 
           # An update can run and still leave the user assigned, for example without permission.
           still_assigned += batch.count
         end
 
+        # Everything outside the update services: the batch lookups, loading each batch,
+        # preloading its project policies and counting what is left.
+        lookup_duration_s = (monotonic_time - start_time - update_duration_s).round(6)
+        update_duration_s = update_duration_s.round(6)
+
         user.invalidate_cache_counts
 
-        ServiceResponse.success(payload: payload(processed:, skipped:, still_assigned:))
+        ServiceResponse.success(
+          payload: payload(processed:, skipped:, still_assigned:, batches:, lookup_duration_s:, update_duration_s:)
+        )
       end
 
       private
+
+      # Loads the permission data that the update services check with `can?`, once per batch instead of per project.
+      #
+      # @param [Array<IssueAssignee, MergeRequestAssignee>] assignees_batch one batch, with issuables preloaded
+      def preload_project_policies(assignees_batch)
+        projects = assignees_batch.filter_map { |assignee| issuable_for(assignee)&.project }.uniq
+
+        ::Preloaders::ProjectPolicyPreloader.new(projects, requesting_user).execute
+      end
 
       # @return [Boolean] false when the issuable is gone, or was removed before the update saved
       def unassign(issuable)
@@ -66,6 +94,10 @@ module Members
         @project_ids ||= entity.is_a?(Group) ? entity.all_projects.select(:id) : [entity.id]
       end
 
+      def monotonic_time
+        ::Gitlab::Metrics::System.monotonic_time
+      end
+
       def assignee_class
         raise NotImplementedError
       end
@@ -74,7 +106,7 @@ module Members
         raise NotImplementedError
       end
 
-      def payload(processed:, skipped:, still_assigned:)
+      def payload(processed:, skipped:, still_assigned:, batches:, lookup_duration_s:, update_duration_s:)
         raise NotImplementedError
       end
 

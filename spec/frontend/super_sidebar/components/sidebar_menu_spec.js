@@ -5,11 +5,14 @@ import { Portal } from 'portal-vue';
 import { createWrapper as createRootWrapper } from '@vue/test-utils';
 // eslint-disable-next-line no-restricted-syntax -- test mocks viewport breakpoints used by the source component
 import { GlBreakpointInstance } from '@gitlab/ui/src/utils';
+import { GlCollapse } from '@gitlab/ui';
+import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import superSidebarDataQuery from '~/super_sidebar/graphql/queries/super_sidebar.query.graphql';
 import dismissUserCalloutMutation from '~/graphql_shared/mutations/dismiss_user_callout.mutation.graphql';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { useMockIntersectionObserver } from 'helpers/mock_dom_observer';
+import { stubComponent } from 'helpers/stub_component';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import SidebarMenu from '~/super_sidebar/components/sidebar_menu.vue';
 import PinnedSection from '~/super_sidebar/components/pinned_section.vue';
@@ -21,7 +24,7 @@ import { MODAL_ID } from '~/super_sidebar/components/feature_library/constants';
 import NavItem from '~/super_sidebar/components/nav_item.vue';
 import MenuSection from '~/super_sidebar/components/menu_section.vue';
 import TailoredNavigationOnboardingPopover from '~/super_sidebar/components/tailored_navigation_onboarding_popover/tailored_navigation_onboarding_popover.vue';
-import { sidebarState } from '~/super_sidebar/state';
+import { sidebarState, sidebarMenuState } from '~/super_sidebar/state';
 import {
   HIDDEN_NAV_ITEM_CLASS,
   PANELS_WITH_PINS,
@@ -32,7 +35,11 @@ import {
 } from '~/super_sidebar/constants';
 import { sidebarData, sidebarDataCountResponse } from 'ee_else_ce_jest/super_sidebar/mock_data';
 import { userCounts } from '~/super_sidebar/user_counts_manager';
-import { isPinnedGroupExpanded, setPinnedGroupExpanded } from '~/super_sidebar/utils';
+import {
+  isPinnedGroupExpanded,
+  setPinnedGroupExpanded,
+  setActiveNavItem,
+} from '~/super_sidebar/utils';
 
 const menuItems = [
   { id: 1, title: 'No subitems' },
@@ -48,9 +55,29 @@ const menuItems = [
 
 Vue.use(VueApollo);
 
+let mockFeatureLibraryModalError = null;
+let mockFeatureLibraryModalComponent = null;
+jest.mock('~/super_sidebar/components/feature_library/feature_library_modal.vue', () => {
+  if (mockFeatureLibraryModalError) {
+    throw mockFeatureLibraryModalError;
+  }
+  return {
+    __esModule: true,
+    default: mockFeatureLibraryModalComponent,
+  };
+});
+
 describe('Sidebar Menu', () => {
   let wrapper;
   let handler;
+
+  const FeatureLibraryModalStub = stubComponent(
+    jest.requireActual('~/super_sidebar/components/feature_library/feature_library_modal.vue')
+      .default,
+  );
+  const TailoredNavigationOnboardingPopoverStub = stubComponent(
+    TailoredNavigationOnboardingPopover,
+  );
 
   const createWrapper = ({
     queryHandler = handler,
@@ -62,7 +89,11 @@ describe('Sidebar Menu', () => {
   }) => {
     wrapper = shallowMountExtended(SidebarMenu, {
       attachTo,
-      stubs,
+      stubs: {
+        FeatureLibraryModal: FeatureLibraryModalStub,
+        TailoredNavigationOnboardingPopover: TailoredNavigationOnboardingPopoverStub,
+        ...stubs,
+      },
       apolloProvider: createMockApollo([[superSidebarDataQuery, queryHandler], ...apolloHandlers]),
       propsData: {
         items: sidebarData.current_menu_items,
@@ -285,6 +316,52 @@ describe('Sidebar Menu', () => {
       });
     });
 
+    describe('when a client-side route change moves the current page to a pinned item', () => {
+      const findSection = () => findNonStaticSectionItems().at(0);
+      const findSectionCollapse = () => findSection().findComponent(GlCollapse);
+
+      beforeEach(async () => {
+        sidebarMenuState.items = [
+          { id: 'project_overview', title: 'Project', is_active: true, items: [] },
+          {
+            id: 'code_menu',
+            title: 'Code',
+            is_active: false,
+            items: [{ id: 'files', title: 'Repository', is_active: false }],
+          },
+        ];
+        createWrapper({
+          items: sidebarMenuState.items,
+          panelType: PANELS_WITH_PINS[0],
+          pinnedItemIds: ['files'],
+          stubs: { MenuSection },
+        });
+
+        setActiveNavItem('files');
+        await nextTick();
+      });
+
+      afterEach(() => {
+        sidebarMenuState.items = [];
+      });
+
+      it('keeps the section collapsed, as the pinned section shows the page', () => {
+        expect(findSection().props('collapseActive')).toBe(true);
+        expect(findSectionCollapse().props('visible')).toBe(false);
+      });
+
+      describe('and back out of the section', () => {
+        beforeEach(async () => {
+          setActiveNavItem('project_overview');
+          await nextTick();
+        });
+
+        it('stops collapsing the section', () => {
+          expect(findSection().props('collapseActive')).toBe(false);
+        });
+      });
+    });
+
     describe('when the sidebar does not support pins', () => {
       beforeEach(() => {
         createWrapper({
@@ -359,6 +436,21 @@ describe('Sidebar Menu', () => {
           expect(settingsSection.props('disclosure')).toBe(false);
           expect(settingsSection.props('hasFlyout')).toBe(true);
         });
+
+        it('shows saved settings pins in the pinned section', () => {
+          createWrapper({
+            items: menuItems,
+            panelType: 'project',
+            isLoggedIn: true,
+            pinnedItemIds: [21, 'settings_general'],
+          });
+
+          expect(
+            findPinnedSection()
+              .props('items')
+              .map(({ id }) => id),
+          ).toEqual([21, 'settings_general']);
+        });
       });
 
       describe('when hideUnpinnedSidebarItems is enabled', () => {
@@ -387,31 +479,119 @@ describe('Sidebar Menu', () => {
           expect(settingsSection.props('hasFlyout')).toBe(false);
         });
 
-        it('passes the pin context to the portalled section', () => {
-          const settingsSection = findSettingsSection();
+        it('passes the panel type to the portalled section', () => {
+          expect(findSettingsSection().props('panelType')).toBe('project');
+        });
 
-          expect(settingsSection.props('pinContext')).toMatchObject({
-            panelSupportsPins: true,
-            panelType: 'project',
+        describe('with a saved settings pin', () => {
+          const createWithSettingsPin = (props = {}) =>
+            createWrapper({
+              items: menuItems,
+              panelType: 'project',
+              isLoggedIn: true,
+              pinnedItemIds: [21, 'settings_general'],
+              provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
+              ...props,
+            });
+
+          beforeEach(() => {
+            createWithSettingsPin();
+          });
+
+          it('hides it in Full mode too', () => {
+            createWithSettingsPin({ showOldCategories: true });
+
+            expect(
+              findPinnedSection()
+                .props('items')
+                .map(({ id }) => id),
+            ).toEqual([21]);
+          });
+
+          it('keeps its saved position when a pin is moved across it', async () => {
+            createWithSettingsPin({ pinnedItemIds: [21, 'settings_general', 41] });
+
+            findPinnedSection().vm.$emit('pin-reorder', 21, 41, true);
+            await waitForPromises();
+
+            expect(JSON.parse(axiosMock.history.put.at(-1).data).menu_item_ids).toEqual([
+              'settings_general',
+              41,
+              21,
+            ]);
+          });
+
+          it('shows the empty pins hint when it is the only saved pin', () => {
+            createWithSettingsPin({ pinnedItemIds: ['settings_general'] });
+
+            expect(wrapper.findByTestId('empty-pins-hint').exists()).toBe(true);
+          });
+
+          it('hides it from the pinned section', () => {
+            expect(
+              findPinnedSection()
+                .props('items')
+                .map(({ id }) => id),
+            ).toEqual([21]);
+          });
+
+          it('keeps it saved when other pins change', async () => {
+            findPinnedSection().vm.$emit('pin-remove', 21, 'Pinned subitem');
+            await waitForPromises();
+
+            expect(JSON.parse(axiosMock.history.put.at(-1).data).menu_item_ids).toEqual([
+              'settings_general',
+            ]);
+          });
+        });
+      });
+    });
+
+    describe.each`
+      panelType               | settingsId
+      ${'admin'}              | ${'admin_settings_menu'}
+      ${'organization_admin'} | ${'settings_menu'}
+      ${'profile'}            | ${'settings_menu'}
+      ${'user_profile'}       | ${'settings_menu'}
+    `('$panelType settings section', ({ panelType, settingsId }) => {
+      const panelMenuItems = [
+        { id: 'overview_menu', title: 'Overview', items: [{ id: 'users', title: 'Users' }] },
+        {
+          id: settingsId,
+          title: 'Settings',
+          items: [{ id: 'general_settings', title: 'General' }],
+        },
+      ];
+      const findSection = (id) =>
+        findNonStaticSectionItems().wrappers.find((w) => w.props('item').id === id);
+
+      describe('when hideUnpinnedSidebarItems is disabled', () => {
+        beforeEach(() => {
+          createWrapper({ items: panelMenuItems, panelType });
+        });
+
+        it('renders the settings section in place', () => {
+          expect(findSection(settingsId).props('disclosure')).toBe(false);
+          expect(findSettingsPortal().exists()).toBe(false);
+        });
+      });
+
+      describe('when hideUnpinnedSidebarItems is enabled', () => {
+        beforeEach(() => {
+          createWrapper({
+            items: panelMenuItems,
+            panelType,
+            provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
           });
         });
 
-        it('relays pin-add from the settings section to persist the pin', async () => {
-          findSettingsSection().vm.$emit('pin-add', 'settings_general', 'General');
-          await waitForPromises();
-
-          expect(JSON.parse(axiosMock.history.put[0].data).menu_item_ids).toContain(
-            'settings_general',
-          );
+        it('portals the settings section to the disclosure target', () => {
+          expect(findSettingsPortal().props('to')).toBe('super-sidebar-settings-disclosure');
+          expect(findSection(settingsId).props('disclosure')).toBe(true);
         });
 
-        it('relays pin-remove from the settings section to persist the unpin', async () => {
-          findSettingsSection().vm.$emit('pin-add', 'settings_general', 'General');
-          findSettingsSection().vm.$emit('pin-remove', 'settings_general', 'General');
-          await waitForPromises();
-
-          const lastPut = axiosMock.history.put.at(-1);
-          expect(JSON.parse(lastPut.data).menu_item_ids).not.toContain('settings_general');
+        it('keeps the other sections in place', () => {
+          expect(findSection('overview_menu').props('disclosure')).toBe(false);
         });
       });
     });
@@ -777,7 +957,7 @@ describe('Sidebar Menu', () => {
   });
 
   describe('Feature catalog modal', () => {
-    const findFeatureLibraryModal = () => wrapper.findComponent({ name: 'FeatureLibraryModal' });
+    const findFeatureLibraryModal = () => wrapper.findComponent(FeatureLibraryModalStub);
     const findTrigger = () => wrapper.findComponentByTestId('feature-library-trigger');
 
     describe('when the panel supports pins', () => {
@@ -804,24 +984,98 @@ describe('Sidebar Menu', () => {
         expect(findTrigger().classes()).not.toContain('feature-library-shimmer');
       });
 
-      it('renders the modal', () => {
+      it('does not mount the modal until the user opens it', () => {
+        expect(findFeatureLibraryModal().exists()).toBe(false);
+      });
+
+      it('mounts the modal when the trigger is clicked', async () => {
+        findTrigger().vm.$emit('click');
+        await nextTick();
+
         expect(findFeatureLibraryModal().exists()).toBe(true);
       });
 
-      it('passes supportsPins=true so pin actions are interactive', () => {
+      it('passes supportsPins=true so pin actions are interactive', async () => {
+        findTrigger().vm.$emit('click');
+        await nextTick();
+
         expect(findFeatureLibraryModal().props('supportsPins')).toBe(true);
       });
 
-      it('passes the section nav items (those with subitems) to the modal', () => {
+      it('passes the section nav items (those with subitems) to the modal', async () => {
         createWrapper({
           items: menuItems,
           panelType: PANELS_WITH_PINS[0],
         });
+
+        findTrigger().vm.$emit('click');
+        await nextTick();
+
         expect(
           findFeatureLibraryModal()
             .props('sections')
             .map((s) => s.id),
         ).toEqual([2, 4, 'settings_menu']);
+      });
+    });
+
+    describe('when loading the feature catalog chunk fails', () => {
+      let captureSpy;
+
+      beforeEach(() => {
+        captureSpy = jest.spyOn(Sentry, 'captureException').mockImplementation(() => {});
+        mockFeatureLibraryModalComponent = {
+          name: 'FeatureLibraryModal',
+          render(h) {
+            return h('div', { attrs: { 'data-testid': 'loaded-feature-library-modal' } });
+          },
+        };
+      });
+
+      afterEach(() => {
+        mockFeatureLibraryModalError = null;
+        mockFeatureLibraryModalComponent = null;
+        captureSpy.mockRestore();
+      });
+
+      it('reports to Sentry and retries on the next click', async () => {
+        const chunkError = new Error('Loading chunk feature_library_modal failed');
+        mockFeatureLibraryModalError = chunkError;
+
+        wrapper = mountExtended(SidebarMenu, {
+          stubs: {
+            MenuSection: true,
+            NavItem: true,
+            PinnedSection: true,
+            GlNavItem: true,
+            Portal: true,
+            TailoredNavigationOnboardingPopover: TailoredNavigationOnboardingPopoverStub,
+          },
+          apolloProvider: createMockApollo([[superSidebarDataQuery, handler]]),
+          propsData: {
+            items: sidebarData.current_menu_items,
+            isLoggedIn: sidebarData.is_logged_in,
+            pinnedItemIds: sidebarData.pinned_items,
+            panelType: PANELS_WITH_PINS[0],
+          },
+          provide: {
+            currentPath: 'group',
+          },
+        });
+
+        findTrigger().vm.$emit('click');
+        await waitForPromises();
+
+        expect(captureSpy).toHaveBeenCalledWith(chunkError, {
+          tags: { feature_category: 'navigation' },
+        });
+        expect(wrapper.findByTestId('loaded-feature-library-modal').exists()).toBe(false);
+
+        mockFeatureLibraryModalError = null;
+        findTrigger().vm.$emit('click');
+        await waitForPromises();
+
+        expect(wrapper.findByTestId('loaded-feature-library-modal').exists()).toBe(true);
       });
     });
 
@@ -839,14 +1093,17 @@ describe('Sidebar Menu', () => {
     });
 
     describe('when logged out on a pin-supporting panel', () => {
-      beforeEach(() => {
+      beforeEach(async () => {
         createWrapper({
           panelType: PANELS_WITH_PINS[0],
           isLoggedIn: false,
         });
+
+        findTrigger().vm.$emit('click');
+        await nextTick();
       });
 
-      it('renders the modal', () => {
+      it('renders the modal after trigger click', () => {
         expect(findFeatureLibraryModal().exists()).toBe(true);
       });
 
@@ -882,9 +1139,11 @@ describe('Sidebar Menu', () => {
           });
         });
 
-        it('opens the modal on \\', () => {
+        it('mounts and opens the modal on \\', async () => {
           Mousetrap.trigger('\\');
+          await nextTick();
 
+          expect(findFeatureLibraryModal().exists()).toBe(true);
           expect(emittedShowModal()[0]).toContain(MODAL_ID);
         });
 
@@ -1279,21 +1538,6 @@ describe('Sidebar Menu', () => {
         expect(findSettingsPortal().props('to')).toBe('super-sidebar-settings-disclosure');
       });
 
-      it('renders a labelled settings toggle when settingsInHeader is false', () => {
-        expect(findNonStaticSectionItems().at(0).props('iconOnlyToggle')).toBe(false);
-      });
-
-      it('renders an icon-only settings toggle when settingsInHeader is true', () => {
-        createWrapper({
-          items: menuItems,
-          panelType,
-          settingsInHeader: true,
-          provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
-        });
-
-        expect(findNonStaticSectionItems().at(0).props('iconOnlyToggle')).toBe(true);
-      });
-
       it('does not render non-settings sections', () => {
         const sectionTitles = findNonStaticSectionItems().wrappers.map(
           (w) => w.props('item').title,
@@ -1555,6 +1799,34 @@ describe('Sidebar Menu', () => {
         });
       });
 
+      describe('when several categories are grouped', () => {
+        const createGroupedWrapper = () =>
+          createCompactWrapper({
+            items: [
+              pinnedMenuItems[0],
+              {
+                ...pinnedMenuItems[1],
+                items: [...pinnedMenuItems[1].items, { id: 'feature_flags', title: 'Flags' }],
+              },
+            ],
+            pinnedItemIds: [
+              'files',
+              'commits',
+              'branches',
+              'environments',
+              'releases',
+              'feature_flags',
+            ],
+          });
+
+        it('adds a gap below every group but the last', () => {
+          createGroupedWrapper();
+
+          expect(findPinnedSections().at(0).props('gapBelow')).toBe(true);
+          expect(findPinnedSections().at(1).props('gapBelow')).toBe(false);
+        });
+      });
+
       describe('when no category has 3 or more pins', () => {
         beforeEach(() => {
           createCompactWrapper({ pinnedItemIds: ['files', 'commits', 'environments'] });
@@ -1606,10 +1878,12 @@ describe('Sidebar Menu', () => {
 
       describe('when pinning forms a category group', () => {
         // Pins branches and replies with the resulting pin list, as the server does.
-        const pinBranches = (pinnedItemIds) => {
+        const pinBranches = async (pinnedItemIds) => {
           axiosMock.onPut().reply(HTTP_STATUS_OK, [...pinnedItemIds, 'branches']);
+          wrapper.findComponentByTestId('feature-library-trigger').vm.$emit('click');
+          await nextTick();
           wrapper
-            .findComponent({ name: 'FeatureLibraryModal' })
+            .findComponent(FeatureLibraryModalStub)
             .vm.$emit('pin-toggle', 'branches', true, 'Branches');
         };
 
@@ -1630,7 +1904,7 @@ describe('Sidebar Menu', () => {
           });
 
           it('moves the category pins out of the flat list into a group', async () => {
-            pinBranches(pinnedItemIds);
+            await pinBranches(pinnedItemIds);
             await waitForPromises();
 
             const sections = findPinnedSections();
@@ -1643,8 +1917,8 @@ describe('Sidebar Menu', () => {
 
           // Checked synchronously: the group mounts on the next render and reads
           // the stored state then, before the pins request resolves.
-          it('stores the new group as expanded before it renders', () => {
-            pinBranches(pinnedItemIds);
+          it('stores the new group as expanded before it renders', async () => {
+            await pinBranches(pinnedItemIds);
 
             expect(isPinnedGroupExpanded('project-code')).toBe(true);
           });
@@ -1654,7 +1928,7 @@ describe('Sidebar Menu', () => {
           beforeEach(async () => {
             const pinnedItemIds = ['files', 'commits', 'tags'];
             createCompactWrapper({ pinnedItemIds });
-            pinBranches(pinnedItemIds);
+            await pinBranches(pinnedItemIds);
             await waitForPromises();
           });
 
@@ -1667,7 +1941,7 @@ describe('Sidebar Menu', () => {
           beforeEach(async () => {
             const pinnedItemIds = ['files', 'commits', 'environments'];
             createCompactWrapper({ pinnedItemIds, showOldCategories: true });
-            pinBranches(pinnedItemIds);
+            await pinBranches(pinnedItemIds);
             await waitForPromises();
           });
 
@@ -2021,7 +2295,7 @@ describe('Sidebar Menu', () => {
   describe('Tailored navigation onboarding', () => {
     let dismiss;
 
-    const findOnboarding = () => wrapper.findComponent(TailoredNavigationOnboardingPopover);
+    const findOnboarding = () => wrapper.findComponent(TailoredNavigationOnboardingPopoverStub);
     const findTrigger = () => wrapper.findComponentByTestId('feature-library-trigger');
 
     const createOnboardingWrapper = ({ provide = {}, ...props } = {}) => {
@@ -2316,7 +2590,17 @@ describe('Sidebar Menu', () => {
         beforeEach(async () => {
           axiosMock = new MockAdapter(axios);
           axiosMock.onPut().reply(HTTP_STATUS_OK, [21]);
-          createOnboardingWrapper({ pinnedItemIds: [] });
+          createOnboardingWrapper({
+            pinnedItemIds: [],
+            items: [
+              {
+                id: 2,
+                title: 'With subitems',
+                items: [{ id: 21, title: 'Pinned subitem', is_active: true }],
+              },
+              ...menuItems.filter(({ id }) => id !== 2),
+            ],
+          });
           await finishSidebarTransition();
           await enterCatalogStep();
         });
@@ -2330,8 +2614,9 @@ describe('Sidebar Menu', () => {
           expect(wrapper.findByTestId('empty-pins-hint').exists()).toBe(true);
 
           wrapper
-            .findComponent({ name: 'FeatureLibraryModal' })
-            .vm.$emit('pin-toggle', 21, true, 'Pinned subitem');
+            .findByTestId('current-page-section')
+            .findComponent(NavItem)
+            .vm.$emit('pin-add', 21, 'Pinned subitem');
           await waitForPromises();
 
           expect(wrapper.findByTestId('empty-pins-hint').exists()).toBe(false);

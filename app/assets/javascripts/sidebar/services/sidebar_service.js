@@ -63,14 +63,14 @@ export default class SidebarService {
     });
   }
 
-  requestReview(userId, duoCodeReviewDepth) {
+  requestReview(userId, duoCodeReviewLevel) {
     return gqClient.mutate({
       mutation: reviewerRereviewMutation,
       variables: {
         userId: convertToGraphQLId(TYPENAME_USER, `${userId}`),
         projectPath: this.fullPath,
         iid: this.iid.toString(),
-        duoCodeReviewDepth,
+        duoCodeReviewLevel,
       },
     });
   }

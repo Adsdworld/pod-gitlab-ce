@@ -9,6 +9,10 @@ Gitlab::Seeder.quiet do
   Project.not_mass_generated.find_each do |project|
     # Create as the project's creator
     user = project.creator
+    # handle_with_lock refuses unless the user can create terraform state,
+    # and the creator does not always have that access.
+    next unless Ability.allowed?(user, :create_terraform_state, project)
+
     # Set a build job source, if one exists for the project
     build = project.builds.last
 

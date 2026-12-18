@@ -2,8 +2,6 @@
 
 module Namespaces
   class UpdateDenormalizedDescendantsService
-    include Gitlab::Utils::StrongMemoize
-
     NAMESPACE_TYPE_MAPPING = {
       'Project' => :project_namespace_ids,
       'Group' => :group_ids

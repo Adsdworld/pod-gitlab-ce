@@ -37,12 +37,18 @@ describe('contribution music utils', () => {
       expect(weeks.at(-1).slice(2)).toEqual(Array(5).fill(empty));
     });
 
-    it('leaves the days before the 12 months empty when the week starts earlier', () => {
-      const weeks = buildWeeks({ timestamps: {}, utcOffset: 0, firstDayOfWeek: 1 });
+    describe('when the week starts earlier', () => {
+      let weeks;
 
-      expect(weeks[0].slice(0, 6)).toEqual(Array(6).fill(empty));
-      expect(weeks[0][6].date).toEqual(new Date(2025, 8, 28));
-      expect(weeks.at(-1)[0].date).toEqual(new Date(2026, 8, 28));
+      beforeEach(() => {
+        weeks = buildWeeks({ timestamps: {}, utcOffset: 0, firstDayOfWeek: 1 });
+      });
+
+      it('leaves the days before the 12 months empty', () => {
+        expect(weeks[0].slice(0, 6)).toEqual(Array(6).fill(empty));
+        expect(weeks[0][6].date).toEqual(new Date(2025, 8, 28));
+        expect(weeks.at(-1)[0].date).toEqual(new Date(2026, 8, 28));
+      });
     });
 
     it('reads counts and levels from the timestamps', () => {
@@ -142,7 +148,7 @@ describe('contribution music utils', () => {
     const columns = () =>
       toColumns({ weeks: [light, quiet, busy], intervals: MAJOR_PENTATONIC, keyOffset: 0 });
 
-    it('plays nothing for a week without contributions', () => {
+    it('does not play a note for a week without contributions', () => {
       expect(columns()[1]).toEqual([]);
     });
 

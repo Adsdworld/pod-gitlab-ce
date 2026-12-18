@@ -71,12 +71,41 @@ To open a file by name in the Web IDE:
 1. Press <kbd>Command</kbd>+<kbd>P</kbd>.
 1. In the search box, enter the filename.
 
-### Search open files
+### Search files
 
-To search across open files in the Web IDE:
+{{< history >}}
 
-1. Press <kbd>Shift</kbd>+<kbd>Command</kbd>+<kbd>F</kbd>.
-1. In the search box, enter your search term.
+- Search across all project files [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268604) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `web_ide_project_wide_text_search`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Search for text in all files of the branch or commit you opened, including your uncommitted changes.
+
+To search files:
+
+1. On the left side of the Web IDE, select {{< external-ui text="Search" >}}
+   ({{< icon name="search" >}}), or press <kbd>Shift</kbd>+<kbd>Command</kbd>+<kbd>F</kbd>.
+1. In the search box, enter your search term, then press <kbd>Enter</kbd>.
+
+To change how the search term matches, select {{< external-ui text="Match Case" >}},
+{{< external-ui text="Match Whole Word" >}}, or {{< external-ui text="Use Regular Expression" >}}.
+To search only some files, select {{< external-ui text="Toggle Search Details" >}}
+({{< icon name="ellipsis_h" >}}), then enter patterns in {{< external-ui text="files to include" >}}
+or {{< external-ui text="files to exclude" >}}.
+
+Search has these limitations:
+
+- Search terms must have at least two characters.
+  A regular expression must contain at least three literal characters in a row outside any group,
+  and must not use `|` outside a group.
+  Otherwise, the Web IDE searches only your uncommitted changes.
+- Multiline search is not supported.
+- When a search term matches many lines in the repository, some results might be missing,
+  even if you use the search options or {{< external-ui text="files to include" >}}.
 
 ### Upload a file
 
@@ -299,7 +328,7 @@ To view any notification you might have missed:
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/151352) as a [beta](../../../policy/development_stages_support.md#beta) in GitLab 17.0 [with feature flags](../../../administration/feature_flags/_index.md) named `web_ide_oauth` and `web_ide_extensions_marketplace`. Disabled by default.
 - `web_ide_oauth` [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/163181) in GitLab 17.4.
 - `web_ide_extensions_marketplace` [enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/459028) in GitLab 17.4.
-- `web_ide_oauth` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/167464) in GitLab 17.5.
+- Feature flag `web_ide_oauth` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/433324) in GitLab 17.5.
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/508996) the `vscode_extension_marketplace_settings` [feature flag](../../../administration/feature_flags/_index.md) in GitLab 17.10. Disabled by default.
 - `web_ide_extensions_marketplace` [enabled on GitLab Self-Managed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/184662), and `vscode_extension_marketplace_settings` [enabled on GitLab.com and GitLab Self-Managed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/184662) in GitLab 17.11.
 - [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/192659) in GitLab 18.1. Feature flags `web_ide_extensions_marketplace` and `vscode_extension_marketplace_settings` removed.
@@ -456,7 +485,7 @@ GitLab API endpoints (`/api/*`) must include the following HTTP response headers
 | `Access-Control-Allow-Headers` | `Authorization` | Permits the Authorization header in cross-origin requests. |
 | `Access-Control-Allow-Methods` | `GET, POST, PUT, DELETE, OPTIONS` | Specifies allowed HTTP methods (recommended). |
 | `Access-Control-Allow-Credentials` | `false` | The Web IDE does not need to include credentials controlled by this [header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials) in HTTP requests. |
-| `Access-Control-Expose-Headers` | `Link, X-Total, X-Total-Pages, X-Per-Page, X-Page, X-Next-Page, X-Prev-Page, X-Gitlab-Blob-Id, X-Gitlab-Commit-Id, X-Gitlab-Content-Sha256, X-Gitlab-Encoding, X-Gitlab-File-Name, X-Gitlab-File-Path, X-Gitlab-Last-Commit-Id X-Gitlab-Ref, X-Gitlab-Size, X-Request-Id, ETag, X-Streaming-Format` | Headers used by GitLab Rest and GraphQL APIs. |
+| `Access-Control-Expose-Headers` | `Link, X-Total, X-Total-Pages, X-Per-Page, X-Page, X-Next-Page, X-Next-Page-Token, X-Prev-Page, X-Gitlab-Blob-Id, X-Gitlab-Commit-Id, X-Gitlab-Content-Sha256, X-Gitlab-Encoding, X-Gitlab-File-Name, X-Gitlab-File-Path, X-Gitlab-Last-Commit-Id, X-Gitlab-Ref, X-Gitlab-Size, X-Request-Id, ETag, X-Streaming-Format` | Headers used by GitLab Rest and GraphQL APIs. |
 | `Vary` | `Origin` | Ensures proper caching behavior for CORS responses. |
 
 The Web IDE dynamically generates the subdomain portion of the extension host domain. Ensure that

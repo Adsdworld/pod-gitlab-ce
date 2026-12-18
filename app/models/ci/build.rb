@@ -57,16 +57,31 @@ module Ci
       Integrations::DiffblueCover
     ].freeze
 
-    has_one :pending_state, class_name: 'Ci::BuildPendingState', foreign_key: :build_id, inverse_of: :build
-    has_one :queuing_entry, class_name: 'Ci::PendingBuild', foreign_key: :build_id, inverse_of: :build
-    has_one :runtime_metadata, class_name: 'Ci::RunningBuild', foreign_key: :build_id, inverse_of: :build
+    has_one :pending_state,
+      class_name: 'Ci::BuildPendingState',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
+    has_one :queuing_entry,
+      class_name: 'Ci::PendingBuild',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
+    has_one :runtime_metadata,
+      class_name: 'Ci::RunningBuild',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
     has_many :trace_chunks,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::BuildTraceChunk',
-      foreign_key: :build_id,
-      inverse_of: :build,
-      partition_foreign_key: :partition_id
-    has_many :report_results, class_name: 'Ci::BuildReportResult', foreign_key: :build_id, inverse_of: :build
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
+    has_many :report_results,
+      class_name: 'Ci::BuildReportResult',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
     has_one :namespace, through: :project
 
     # Projects::DestroyService destroys Ci::Pipelines, which use_fast_destroy on :job_artifacts
@@ -75,57 +90,69 @@ module Ci
     # Details: https://gitlab.com/gitlab-org/gitlab/-/issues/24644#note_689472685
     # rubocop:disable Cop/ActiveRecordDependent -- See above
     has_many :job_artifacts,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::JobArtifact',
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       dependent: :destroy,
       inverse_of: :job
     # rubocop:enable Cop/ActiveRecordDependent
 
     has_many :inputs,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::JobInput',
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job
 
-    has_many :job_variables, class_name: 'Ci::JobVariable', foreign_key: :job_id, inverse_of: :job
+    has_many :job_variables,
+      class_name: 'Ci::JobVariable',
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :job
 
     has_many :job_annotations,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::JobAnnotation',
-      foreign_key: :job_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job
     has_many :sourced_pipelines, class_name: 'Ci::Sources::Pipeline', foreign_key: :source_job_id, inverse_of: :build
 
     has_many :pages_deployments, foreign_key: :ci_build_id, inverse_of: :ci_build
 
     Ci::JobArtifact.file_types.each_key do |key|
-      has_one :"job_artifacts_#{key}", ->(build) { in_partition(build).with_file_types([key]) },
+      has_one :"job_artifacts_#{key}", -> { with_file_types([key]) },
         class_name: 'Ci::JobArtifact',
-        foreign_key: :job_id,
-        partition_foreign_key: :partition_id,
+        foreign_key: [:job_id, :partition_id],
+        primary_key: [:id, :partition_id],
         inverse_of: :job
     end
 
     has_one :runner_manager_build,
-      ->(build) { in_partition(build) },
       class_name: 'Ci::RunnerManagerBuild',
-      foreign_key: :build_id,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :build,
-      partition_foreign_key: :partition_id,
       autosave: true
-    has_one :runner_manager, foreign_key: :runner_machine_id, through: :runner_manager_build, class_name: 'Ci::RunnerManager'
+    has_one :runner_manager, through: :runner_manager_build, class_name: 'Ci::RunnerManager'
     has_one :job_runtime_environment,
       class_name: 'Ci::JobRuntimeEnvironment',
       foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :build
 
-    has_one :runner_session, class_name: 'Ci::BuildRunnerSession', validate: true, foreign_key: :build_id, inverse_of: :build
-    has_one :trace_metadata, class_name: 'Ci::BuildTraceMetadata', foreign_key: :build_id, inverse_of: :build
-
+    has_one :runner_session,
+      class_name: 'Ci::BuildRunnerSession',
+      validate: true,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
+    has_one :trace_metadata,
+      class_name: 'Ci::BuildTraceMetadata',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :build
+    has_one :intervention, ->(build) { in_partition(build) },
+      class_name: 'Ci::JobIntervention', foreign_key: :job_id,
+      partition_foreign_key: :partition_id, inverse_of: :build
     has_many :terraform_state_versions, class_name: 'Terraform::StateVersion', foreign_key: :ci_build_id, inverse_of: :build
 
     accepts_nested_attributes_for :runner_session, update_only: true
@@ -285,12 +312,14 @@ module Ci
         preload(:job_artifacts_archive, :job_artifacts, :job_definition, project: [:namespace])
       end
 
+      # `partition_id` must come first: nested attributes that follow it take their
+      # composite keys from the new, unsaved build.
       def clone_accessors
-        %i[pipeline project ref tag name allow_failure stage_idx when
+        %i[partition_id pipeline project ref tag name allow_failure stage_idx when
           environment coverage_regex description protected
           needs_attributes job_variables_attributes resource_group
           scheduling_type timeout timeout_source debug_trace_enabled
-          ci_stage partition_id inputs_attributes].freeze
+          ci_stage inputs_attributes].freeze
       end
 
       def supported_keyset_orderings
@@ -361,6 +390,12 @@ module Ci
         !build.any_unmet_prerequisites? # If false is returned, it stops the transition
       end
 
+      # A stopped build's token is never accepted again and may be encrypted with a retired
+      # db_key_base key, so drop it unread and let `ensure_token` write a fresh one.
+      before_transition [:skipped, :manual, :scheduled] => any do |build|
+        build.token_encrypted = nil
+      end
+
       before_transition any => [:pending] do |build|
         build.ensure_token
         true
@@ -422,8 +457,6 @@ module Ci
           build.ensure_persistent_ref
 
           build.execute_hooks
-
-          build.protect_pipeline_from_auto_cancellation
         end
       end
 
@@ -450,7 +483,7 @@ module Ci
           if build.auto_retry_allowed?
             begin
               # rubocop: disable CodeReuse/ServiceClass -- https://gitlab.com/gitlab-org/gitlab/-/issues/494865
-              Ci::RetryJobService.new(build.project, build.user, rate_limit: false).execute(build)
+              Ci::RetryJobService.new(build.project, build.user, rate_limit: false, auto_retry: true).execute(build)
               # rubocop: enable CodeReuse/ServiceClass
             rescue Gitlab::Access::AccessDeniedError => e
               Gitlab::AppLogger.error "Unable to auto-retry job #{build.id}: #{e}"
@@ -523,7 +556,7 @@ module Ci
 
     def self.keep_artifacts!
       update_all(artifacts_expire_at: nil)
-      Ci::JobArtifact.where(job: self.select(:id)).update_all(expire_at: nil)
+      Ci::JobArtifact.where(job_id: select(:id)).update_all(expire_at: nil)
     end
 
     def self.any_stuck?(pending_builds)
@@ -654,17 +687,10 @@ module Ci
       super && run_steps.blank?
     end
 
-    # The cache answers now and the column outlives it, so both must miss this
-    # before a pipeline loses its protection.
-    def protect_pipeline_from_auto_cancellation
-      return unless Feature.enabled?(:ci_redundant_pipeline_candidates_cache, Project.actor_from_id(project_id))
-      return if interruptible
+    def start!(...)
+      protection = Gitlab::Ci::RedundantPipelines::PipelineProtection.new(self).protect
 
-      Gitlab::Ci::RedundantPipelines::CandidateCache
-        .for(project_id: project_id, ref: ref)
-        .protect(Gitlab::Ci::RedundantPipelines::PipelineKey.new(pipeline_id, partition_id)) do
-          Ci::RedundantPipelines::ProtectPipelineWorker.perform_async(pipeline_id, partition_id)
-        end
+      run!(...).tap { protection.persist }
     end
 
     def playable?
@@ -842,8 +868,8 @@ module Ci
       }
     end
 
-    def merge_request
-      strong_memoize(:merge_request) do
+    def oldest_merge_request_for_commit
+      strong_memoize(:oldest_merge_request_for_commit) do
         pipeline.all_merge_requests.order(iid: :asc).first
       end
     end
@@ -1177,6 +1203,17 @@ module Ci
       options[:inputs].present?
     end
 
+    # `options[:inputs]` is stored in a jsonb column, which reorders object keys by length, so the
+    # declared order is read from `inputs_order`. It is absent for jobs created before it was
+    # introduced, which keep the length order. Unknown names are ignored and unlisted inputs appended.
+    def ordered_inputs_spec
+      inputs_spec = options[:inputs]
+      order = options[:inputs_order]
+      return inputs_spec unless inputs_spec.present? && order.is_a?(Array)
+
+      inputs_spec.slice(*order.map(&:to_sym), *inputs_spec.keys)
+    end
+
     def hide_secrets(data, metrics = ::Gitlab::Ci::Trace::Metrics.new)
       return unless trace
 
@@ -1189,7 +1226,7 @@ module Ci
     end
 
     def serializable_hash(options = {})
-      super(options).merge(when: read_attribute(:when))
+      super.merge(when: read_attribute(:when))
     end
 
     def has_terminal?
@@ -1411,8 +1448,18 @@ module Ci
 
     def token
       return encoded_jwt if user&.composite_identity_enforced? || use_jwt_for_ci_cd_job_token?
+      # Not decrypted: it is no longer accepted, and the db_key_base re-encryption skips it.
+      return if Ci::HasStatus::ALIVE_STATUSES.exclude?(status)
 
-      super
+      begin
+        super
+      rescue OpenSSL::Cipher::CipherError => e
+        # Encrypted with a db_key_base key that has since been removed. New tokens use the
+        # current key, so only a build that can no longer run, like a `running` build whose
+        # runner is gone, still holds one. Tracked because a misconfigured key also lands here.
+        Gitlab::ErrorTracking.track_exception(e, build_id: id, build_status: status)
+        nil
+      end
     end
 
     # Protection is stored when the job is created, but the ref can be protected or
@@ -1455,6 +1502,17 @@ module Ci
 
     def node_total
       Gitlab::Utils::Job.node_total(options)
+    end
+
+    # Only the token exchange may receive `target_audience`: any other service that trusts
+    # the claim would mint for whatever service the job names.
+    def id_token_target_audience_not_allowed?
+      return false unless id_tokens?
+
+      id_tokens.any? do |_, token|
+        !token['target_audience'].nil? &&
+          Array.wrap(expanded_id_token_aud(token['aud'])) != [token_exchange_audience]
+      end
     end
 
     protected
@@ -1575,7 +1633,7 @@ module Ci
 
         id_tokens.each do |var_name, token_data|
           token = Gitlab::Ci::JwtV2.for_build(self, aud: expanded_id_token_aud(token_data['aud']),
-            sub_components: sub_components)
+            sub_components: sub_components, target_audience: token_data['target_audience'])
 
           variables.append(key: var_name, value: token, public: false, masked: true)
         end
@@ -1595,6 +1653,10 @@ module Ci
           ExpandVariables.expand(aud, -> { scoped_variables.sort_and_expand_all })
         end
       end
+    end
+
+    def token_exchange_audience
+      "#{Gitlab.config.gitlab.url}/api/#{::API::API.version}/token_exchange"
     end
 
     def cache_for_online_runners(&block)

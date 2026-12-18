@@ -83,7 +83,7 @@ module Gitlab
 
       def initialize(options)
         %w[id name path flat_path type mode commit_id].each do |key|
-          self.send("#{key}=", options[key.to_sym]) # rubocop:disable GitlabSecurity/PublicSend
+          send("#{key}=", options[key.to_sym]) # rubocop:disable GitlabSecurity/PublicSend -- keys are a fixed literal list of writers
         end
       end
 

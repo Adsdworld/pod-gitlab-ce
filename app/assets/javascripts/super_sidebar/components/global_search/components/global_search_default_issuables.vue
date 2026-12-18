@@ -22,11 +22,6 @@ export default {
   i18n: {
     ALL_GITLAB,
     OVERLAY_GOTO,
-    ISSUES_ASSIGNED_TO_ME_TITLE: s__('GlobalSearch|Issues assigned to me'),
-    ISSUES_I_HAVE_CREATED_TITLE: s__("GlobalSearch|Issues I've created"),
-    MERGE_REQUESTS_THAT_I_AM_A_REVIEWER: s__("GlobalSearch|Merge requests that I'm a reviewer"),
-    MERGE_REQUESTS_I_HAVE_CREATED_TITLE: s__("GlobalSearch|Merge requests I've created"),
-    MERGE_REQUESTS_ASSIGNED_TO_ME_TITLE: s__('GlobalSearch|Merge requests assigned to me'),
   },
   components: {
     GlDisclosureDropdownGroup,
@@ -68,23 +63,23 @@ export default {
   methods: {
     trackingTypes({ text }) {
       switch (text) {
-        case this.$options.i18n.ISSUES_ASSIGNED_TO_ME_TITLE: {
+        case s__('GlobalSearch|Issues assigned to me'): {
           this.trackEvent(EVENT_CLICK_ISSUES_ASSIGNED_TO_ME_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.ISSUES_I_HAVE_CREATED_TITLE: {
+        case s__("GlobalSearch|Issues I've created"): {
           this.trackEvent(EVENT_CLICK_ISSUES_I_CREATED_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.MERGE_REQUESTS_ASSIGNED_TO_ME_TITLE: {
+        case s__('GlobalSearch|Merge requests assigned to me'): {
           this.trackEvent(EVENT_CLICK_MERGE_REQUESTS_ASSIGNED_TO_ME_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.MERGE_REQUESTS_THAT_I_AM_A_REVIEWER: {
+        case s__("GlobalSearch|Merge requests that I'm a reviewer"): {
           this.trackEvent(EVENT_CLICK_MERGE_REQUESTS_THAT_IM_A_REVIEWER_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.MERGE_REQUESTS_I_HAVE_CREATED_TITLE: {
+        case s__("GlobalSearch|Merge requests I've created"): {
           this.trackEvent(EVENT_CLICK_MERGE_REQUESTS_I_CREATED_IN_COMMAND_PALETTE);
           break;
         }

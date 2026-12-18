@@ -46,13 +46,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#no_one_can_push?' do
     it 'when push access level is NO_ACCESS' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::NO_ACCESS] }).no_one_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::NO_ACCESS }] }).no_one_can_push?
       ).to be_truthy
     end
 
     it 'when push access level is not NO_ACCESS' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::MAINTAINER] }).no_one_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::MAINTAINER }] }).no_one_can_push?
       ).to be_falsey
     end
   end
@@ -60,13 +60,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#no_one_can_merge?' do
     it 'when merge access level is NO_ACCESS' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::NO_ACCESS] }).no_one_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::NO_ACCESS }] }).no_one_can_merge?
       ).to be_truthy
     end
 
     it 'when merge access level is not NO_ACCESS' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::MAINTAINER] }).no_one_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::MAINTAINER }] }).no_one_can_merge?
       ).to be_falsey
     end
   end
@@ -74,13 +74,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#maintainer_can_push?' do
     it 'when push access level is MAINTAINER' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::MAINTAINER] }).maintainer_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::MAINTAINER }] }).maintainer_can_push?
       ).to be_truthy
     end
 
     it 'when push access level is not MAINTAINER' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::NO_ACCESS] }).maintainer_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::NO_ACCESS }] }).maintainer_can_push?
       ).to be_falsey
     end
   end
@@ -88,13 +88,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#maintainer_can_merge?' do
     it 'when merge access level is MAINTAINER' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::MAINTAINER] }).maintainer_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::MAINTAINER }] }).maintainer_can_merge?
       ).to be_truthy
     end
 
     it 'when merge access level is not MAINTAINER' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::NO_ACCESS] }).maintainer_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::NO_ACCESS }] }).maintainer_can_merge?
       ).to be_falsey
     end
   end
@@ -102,13 +102,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#developer_can_push?' do
     it 'when developer can push' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::DEVELOPER] }).developer_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::DEVELOPER }] }).developer_can_push?
       ).to be_truthy
     end
 
     it 'when developer cannot push' do
       expect(
-        described_class.new({ allowed_to_push: [access_level: Gitlab::Access::MAINTAINER] }).developer_can_push?
+        described_class.new({ allowed_to_push: [{ access_level: Gitlab::Access::MAINTAINER }] }).developer_can_push?
       ).to be_falsey
     end
   end
@@ -116,13 +116,13 @@ RSpec.describe Gitlab::Access::DefaultBranchProtection, feature_category: :sourc
   describe '#developer_can_merge?' do
     it 'when developer can merge' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::DEVELOPER] }).developer_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::DEVELOPER }] }).developer_can_merge?
       ).to be_truthy
     end
 
     it 'when developer cannot merge' do
       expect(
-        described_class.new({ allowed_to_merge: [access_level: Gitlab::Access::MAINTAINER] }).developer_can_merge?
+        described_class.new({ allowed_to_merge: [{ access_level: Gitlab::Access::MAINTAINER }] }).developer_can_merge?
       ).to be_falsey
     end
   end

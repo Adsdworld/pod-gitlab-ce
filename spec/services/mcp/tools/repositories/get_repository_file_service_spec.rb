@@ -14,6 +14,12 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
     end
   end
 
+  describe 'class configuration' do
+    it 'keeps the tools it replaces working through aliases' do
+      expect(described_class.tool_aliases).to contain_exactly('get_file_contents', 'get_file')
+    end
+  end
+
   describe 'input schema' do
     it 'locks the full input schema for version 0.1.0' do
       expect(service.input_schema).to eq({
@@ -198,11 +204,10 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
     end
 
     context 'when the window exceeds the byte cap' do
-      let(:tool) { ::Mcp::Tools::Repositories::GetRepositoryFileTool }
       let(:content) { "aaaa\nbbbb\ncccc\n" } # 15 bytes across 3 lines
 
       before do
-        stub_const("#{tool}::MAX_WINDOW_BYTES", 8)
+        stub_const('Mcp::Tools::Concerns::LineWindow::MAX_WINDOW_BYTES', 8)
         allow(GitlabSchema).to receive(:execute).and_return(
           'data' => {
             'project' => { 'repository' => { 'blobs' => { 'nodes' => [
@@ -224,7 +229,6 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
     end
 
     context 'with long lines' do
-      let(:tool) { ::Mcp::Tools::Repositories::GetRepositoryFileTool }
       let(:content) { "#{'a' * 20}\n" }
 
       before do
@@ -252,7 +256,7 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
 
       context 'with a small byte cap' do
         before do
-          stub_const("#{tool}::MAX_WINDOW_BYTES", 8)
+          stub_const('Mcp::Tools::Concerns::LineWindow::MAX_WINDOW_BYTES', 8)
         end
 
         it 'reassembles a long line byte for byte by following each hint' do
@@ -448,6 +452,13 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
         expect(payload[:ref]).to eq(ref)
       end
 
+      it 'governs by the project without reading its refs' do
+        expect(::ExtractsRef::RefExtractor).not_to receive(:new)
+
+        expect(service.governed_containers({ url: blob_url }.with_indifferent_access).containers)
+          .to contain_exactly(project)
+      end
+
       it 'passes a url ref_type through to the blobs query so Gitaly can disambiguate' do
         captured = nil
         allow(GitlabSchema).to receive(:execute).and_wrap_original do |original, *args, **kwargs|
@@ -588,6 +599,12 @@ RSpec.describe Mcp::Tools::Repositories::GetRepositoryFileService, feature_categ
 
       before do
         service.set_cred(current_user: guest)
+      end
+
+      it 'governs by nothing, so the tool reports the denial itself' do
+        arguments = { project_id: guest_project.full_path, file_path: 'README.md', ref: 'master' }
+
+        expect(service.governed_containers(arguments.with_indifferent_access).containers).to be_empty
       end
 
       it 'reports a denial without reaching error tracking', :aggregate_failures do

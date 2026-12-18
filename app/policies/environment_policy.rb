@@ -18,7 +18,7 @@ class EnvironmentPolicy < BasePolicy
 
   rule { stop_with_deployment_allowed | stop_with_update_allowed }.enable :stop_environment
 
-  rule { ~stopped }.prevent(:destroy_environment)
+  rule { ~stopped }.prevent(:delete_environment)
 end
 
 EnvironmentPolicy.prepend_mod_with('EnvironmentPolicy')

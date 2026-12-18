@@ -7,10 +7,10 @@
 
     .form-group
       = f.label :default_projects_limit, _('Default projects limit'), class: 'label-bold'
-      = f.number_field :default_projects_limit, class: 'form-control gl-form-input', title: _('Maximum number of projects.'), data: { toggle: 'tooltip', container: 'body' }
+      = f.number_field :default_projects_limit, class: 'form-control gl-form-input', title: _('Maximum number of projects.'), data: { toggle: 'tooltip' }
     .form-group
       = f.label :max_attachment_size, _('Maximum attachment size (MiB)'), class: 'label-bold'
-      = f.number_field :max_attachment_size, class: 'form-control gl-form-input', title: _('Maximum size of individual attachments in comments.'), data: { toggle: 'tooltip', container: 'body' }
+      = f.number_field :max_attachment_size, class: 'form-control gl-form-input', title: _('Maximum size of individual attachments in comments.'), data: { toggle: 'tooltip' }
     .form-group
       = f.label :description_and_note_max_size, _('Maximum description or comment content size (bytes)'), class: 'label-bold'
       = f.number_field :description_and_note_max_size, class: 'form-control gl-form-input'
@@ -22,10 +22,10 @@
 
     .form-group
       = f.label :receive_max_input_size, _('Maximum push size (MiB)'), class: 'label-light'
-      = f.number_field :receive_max_input_size, class: 'form-control gl-form-input', title: _('Maximum size limit for a single commit.'), data: { toggle: 'tooltip', container: 'body', testid: 'receive-max-input-size-field' }
+      = f.number_field :receive_max_input_size, class: 'form-control gl-form-input', title: _('Maximum size limit for a single commit.'), data: { toggle: 'tooltip', testid: 'receive-max-input-size-field' }
     .form-group
       = f.label :session_expire_delay, s_('Settings|Session timeout duration'), class: 'label-light'
-      = f.number_field :session_expire_delay, class: 'form-control gl-form-input', title: _('Maximum duration of a session. Restart GitLab to apply changes.'), data: { toggle: 'tooltip', container: 'body' }
+      = f.number_field :session_expire_delay, class: 'form-control gl-form-input', title: _('Maximum duration of a session. Restart GitLab to apply changes.'), data: { toggle: 'tooltip' }
       .form-text.gl-text-subtle= s_('Settings|Session duration, in minutes. Restart GitLab to apply changes.')
     .form-group
       = f.label :session_expire_from_init, s_('Settings|Session settings')

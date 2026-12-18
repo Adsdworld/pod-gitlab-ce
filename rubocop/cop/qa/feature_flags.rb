@@ -5,7 +5,7 @@ require_relative '../../qa_helpers'
 module RuboCop
   module Cop
     module QA
-      # This cop checks for the usages of Runtime::Feature in QA specs and enforces
+      # Checks for the usages of Runtime::Feature in QA specs and enforces
       # the presence and format of the `feature_flag` metadata.
       # @example
       #   # good

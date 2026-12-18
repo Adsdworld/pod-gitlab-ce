@@ -46,7 +46,8 @@ describe('AgentTable', () => {
   const findProject = (at) => wrapper.findAllByTestId('cluster-agent-project-link').at(at);
   const findDeleteAgentButtons = () => wrapper.findAllComponents(DeleteAgentButton);
   const findTableRow = (at) => wrapper.findComponent(GlTable).find('tbody').findAll('tr').at(at);
-  const findTableHeaders = () => wrapper.findAll('thead th').wrappers.map(getTableHeaderLabel);
+  const findTableHeaders = () =>
+    wrapper.findAll('thead th').wrappers.map((header) => getTableHeaderLabel(header));
   const findSharedBadgeByRow = (at) => findTableRow(at).findComponent(GlBadge);
   const findDeleteAgentButtonByRow = (at) => findTableRow(at).findComponent(DeleteAgentButton);
   const findPagination = () => wrapper.findComponent(GlKeysetPagination);
@@ -183,17 +184,24 @@ describe('AgentTable', () => {
           expect(binding.value).toBe(CONNECT_MODAL_ID);
         });
 
-        it('renders connect to agent modal when the agent is selected', async () => {
+        it('does not render connect to agent modal before an agent is selected', () => {
           expect(findConnectModal().exists()).toBe(false);
-          findDisclosureDropdownItem().vm.$emit('action');
-          findDisclosureDropdownItem().vm.$emit('click');
+        });
 
-          await nextTick();
+        describe('when the agent is selected', () => {
+          beforeEach(async () => {
+            findDisclosureDropdownItem().vm.$emit('action');
+            findDisclosureDropdownItem().vm.$emit('click');
 
-          expect(findConnectModal().props()).toEqual({
-            agentId: 'gid://gitlab/Clusters::Agent/1',
-            projectPath: 'path/to/project',
-            isConfigured: true,
+            await nextTick();
+          });
+
+          it('renders connect to agent modal', () => {
+            expect(findConnectModal().props()).toEqual({
+              agentId: 'gid://gitlab/Clusters::Agent/1',
+              projectPath: 'path/to/project',
+              isConfigured: true,
+            });
           });
         });
 
@@ -330,20 +338,28 @@ describe('AgentTable', () => {
         expect(findRowNames()).toEqual(['a-agent', 'b-agent', 'c-agent']);
       });
 
-      it('keeps agents that never connected last when ordering by last contact', async () => {
-        await sortBy('lastContact', false);
+      describe('when ordering by last contact', () => {
+        beforeEach(async () => {
+          await sortBy('lastContact', false);
+        });
 
-        expect(findRowNames()).toEqual(['a-agent', 'b-agent', 'c-agent']);
+        it('keeps agents that never connected last', async () => {
+          expect(findRowNames()).toEqual(['a-agent', 'b-agent', 'c-agent']);
 
-        await sortBy('lastContact', true);
+          await sortBy('lastContact', true);
 
-        expect(findRowNames()).toEqual(['b-agent', 'a-agent', 'c-agent']);
+          expect(findRowNames()).toEqual(['b-agent', 'a-agent', 'c-agent']);
+        });
       });
 
-      it('sorts when a column header is clicked', async () => {
-        await wrapper.findAll('thead th').at(0).trigger('click');
+      describe('when a column header is clicked', () => {
+        beforeEach(async () => {
+          await wrapper.findAll('thead th').at(0).trigger('click');
+        });
 
-        expect(findRowNames()).toEqual(['a-agent', 'b-agent', 'c-agent']);
+        it('sorts the rows by that column', () => {
+          expect(findRowNames()).toEqual(['a-agent', 'b-agent', 'c-agent']);
+        });
       });
 
       it('does not offer sorting on columns without a comparator', () => {
@@ -464,102 +480,141 @@ describe('AgentTable', () => {
         expect(ariaSortOf('Last contact')).toBe('none');
       });
 
-      it('toggles the sort indicator when the same column is clicked again', async () => {
-        await clickHeader('Name');
-        await clickHeader('Name');
-
-        expect(ariaSortOf('Name')).toBe('descending');
-        expect(findRowNames()).toEqual(['c-agent', 'b-agent', 'a-agent']);
-      });
-
-      it('returns to the first page when the order changes', async () => {
-        createWrapper({
-          propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+      describe('when the same column is clicked again', () => {
+        beforeEach(async () => {
+          await clickHeader('Name');
+          await clickHeader('Name');
         });
 
-        findPagination().vm.$emit('next');
-        await nextTick();
-        expect(findPagination().props('hasPreviousPage')).toBe(true);
+        it('toggles the sort indicator', () => {
+          expect(ariaSortOf('Name')).toBe('descending');
+          expect(findRowNames()).toEqual(['c-agent', 'b-agent', 'a-agent']);
+        });
+      });
 
-        await sortBy('name', true);
+      describe('when on the second page', () => {
+        beforeEach(async () => {
+          createWrapper({
+            propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+          });
 
-        expect(findPagination().props('hasPreviousPage')).toBe(false);
+          findPagination().vm.$emit('next');
+          await nextTick();
+        });
+
+        it('has a previous page', () => {
+          expect(findPagination().props('hasPreviousPage')).toBe(true);
+        });
+
+        describe('when the order changes', () => {
+          beforeEach(async () => {
+            await sortBy('name', true);
+          });
+
+          it('returns to the first page', () => {
+            expect(findPagination().props('hasPreviousPage')).toBe(false);
+          });
+        });
       });
     });
 
     describe('pagination', () => {
-      it('should not render pagination buttons when there are no additional pages', () => {
-        createWrapper();
-
-        expect(findPagination().exists()).toBe(false);
-      });
-
-      it('should render pagination buttons when there are additional pages', () => {
-        createWrapper({
-          propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+      describe('when there are no additional pages', () => {
+        beforeEach(() => {
+          createWrapper();
         });
 
-        expect(findPagination().exists()).toBe(true);
-      });
-
-      it('should not render pagination buttons when maxAgents is passed from the parent component', () => {
-        createWrapper({
-          propsData: {
-            agents: [...clusterAgents, ...clusterAgents, ...clusterAgents],
-            maxAgents: 6,
-          },
-        });
-
-        expect(findPagination().exists()).toBe(false);
-      });
-
-      it('should have correct pagination props when on first page', () => {
-        createWrapper({
-          propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
-        });
-
-        expect(findPagination().props()).toMatchObject({
-          hasPreviousPage: false,
-          hasNextPage: true,
+        it('should not render pagination buttons', () => {
+          expect(findPagination().exists()).toBe(false);
         });
       });
 
-      it('should navigate to next page when next button is clicked', async () => {
-        // Create 50 agents (5 x 10) to ensure we have at least 3 pages (20 per page)
-        const manyAgents = [
-          ...clusterAgents,
-          ...clusterAgents,
-          ...clusterAgents,
-          ...clusterAgents,
-          ...clusterAgents,
-        ];
-        createWrapper({ propsData: { agents: manyAgents } });
+      describe('when there are additional pages', () => {
+        beforeEach(() => {
+          createWrapper({
+            propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+          });
+        });
 
-        findPagination().vm.$emit('next');
-        await nextTick();
-
-        expect(findPagination().props()).toMatchObject({
-          hasPreviousPage: true,
-          hasNextPage: true,
+        it('should render pagination buttons', () => {
+          expect(findPagination().exists()).toBe(true);
         });
       });
 
-      it('should navigate to previous page when prev button is clicked', async () => {
-        createWrapper({
-          propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+      describe('when maxAgents is passed from the parent component', () => {
+        beforeEach(() => {
+          createWrapper({
+            propsData: {
+              agents: [...clusterAgents, ...clusterAgents, ...clusterAgents],
+              maxAgents: 6,
+            },
+          });
         });
 
-        // Go to next page first
-        findPagination().vm.$emit('next');
-        await nextTick();
+        it('should not render pagination buttons', () => {
+          expect(findPagination().exists()).toBe(false);
+        });
+      });
 
-        // Then go back
-        findPagination().vm.$emit('prev');
-        await nextTick();
+      describe('when on first page', () => {
+        beforeEach(() => {
+          createWrapper({
+            propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+          });
+        });
 
-        expect(findPagination().props()).toMatchObject({
-          hasPreviousPage: false,
-          hasNextPage: true,
+        it('should have correct pagination props', () => {
+          expect(findPagination().props()).toMatchObject({
+            hasPreviousPage: false,
+            hasNextPage: true,
+          });
+        });
+      });
+
+      describe('when next button is clicked', () => {
+        beforeEach(async () => {
+          // Create 50 agents (5 x 10) to ensure we have at least 3 pages (20 per page)
+          const manyAgents = [
+            ...clusterAgents,
+            ...clusterAgents,
+            ...clusterAgents,
+            ...clusterAgents,
+            ...clusterAgents,
+          ];
+          createWrapper({ propsData: { agents: manyAgents } });
+
+          findPagination().vm.$emit('next');
+          await nextTick();
+        });
+
+        it('should navigate to next page', () => {
+          expect(findPagination().props()).toMatchObject({
+            hasPreviousPage: true,
+            hasNextPage: true,
+          });
+        });
+      });
+
+      describe('when prev button is clicked', () => {
+        beforeEach(async () => {
+          createWrapper({
+            propsData: { agents: [...clusterAgents, ...clusterAgents, ...clusterAgents] },
+          });
+
+          // Go to next page first
+          findPagination().vm.$emit('next');
+          await nextTick();
+
+          // Then go back
+          findPagination().vm.$emit('prev');
+          await nextTick();
+        });
+
+        it('should navigate to previous page', () => {
+          expect(findPagination().props()).toMatchObject({
+            hasPreviousPage: false,
+            hasNextPage: true,
+          });
         });
       });
     });

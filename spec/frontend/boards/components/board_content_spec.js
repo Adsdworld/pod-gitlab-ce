@@ -42,6 +42,7 @@ describe('BoardContent', () => {
   const errorMessage = 'Failed to update list';
   const updateListHandlerFailure = jest.fn().mockResolvedValue(updateBoardListResponse);
   const mockUpdateCache = jest.fn();
+  const onStateUpdated = jest.fn();
 
   const createComponent = ({
     props = {},
@@ -50,6 +51,7 @@ describe('BoardContent', () => {
     isIssueBoard = true,
     isEpicBoard = false,
     handler = updateListHandler,
+    activeIssuable = { listId: 1 },
   } = {}) => {
     ({
       apolloProvider: mockApollo,
@@ -88,14 +90,15 @@ describe('BoardContent', () => {
       },
       stubs: {
         BoardDrawerWrapper: stubComponent(BoardDrawerWrapper, {
+          data: () => ({ activeItem: activeIssuable, stateUpdatedHandler: onStateUpdated }),
           template: `
             <div>
               <slot
-                :active-issuable="{ listId: 1 }"
+                :active-issuable="activeItem"
                 :onDrawerClosed="() => {}"
                 :onIssuableDeleted="() => {}"
                 :onAttributeUpdated="() => {}"
-                :onStateUpdated="() => {}"/>
+                :onStateUpdated="stateUpdatedHandler"/>
             </div>`,
         }),
         EpicsSwimlanes: stubComponent(EpicsSwimlanes, {
@@ -205,6 +208,44 @@ describe('BoardContent', () => {
     it('renders BoardAddNewColumnTrigger component', () => {
       expect(wrapper.findComponent(BoardAddNewColumnTrigger).exists()).toBe(true);
     });
+
+    const columnDragStates = () =>
+      findBoardColumns().wrappers.map((column) => column.props('listDragDisabled'));
+
+    it('pauses list dragging while the form at the end of the board is open', async () => {
+      const isDraggingDisabled = () => findDraggable().vm.$attrs.disabled;
+      expect(isDraggingDisabled()).toBe(false);
+      expect(columnDragStates()).toEqual([false, false]);
+
+      await wrapper.setProps({ addColumnFormVisible: true });
+      expect(isDraggingDisabled()).toBe(true);
+      expect(columnDragStates()).toEqual([true, true]);
+
+      await wrapper.setProps({ addColumnFormVisible: false });
+      expect(isDraggingDisabled()).toBe(false);
+      expect(columnDragStates()).toEqual([false, false]);
+    });
+
+    it('pauses list dragging until all forms between columns close', async () => {
+      const isDraggingDisabled = () => findDraggable().vm.$attrs.disabled;
+      const firstColumn = () => findBoardColumns().at(0);
+      const secondColumn = () => findBoardColumns().at(1);
+
+      firstColumn().vm.$emit('set-add-column-form-visibility', true);
+      secondColumn().vm.$emit('set-add-column-form-visibility', true);
+      await nextTick();
+      expect(isDraggingDisabled()).toBe(true);
+
+      firstColumn().vm.$emit('set-add-column-form-visibility', false);
+      await nextTick();
+      expect(isDraggingDisabled()).toBe(true);
+      expect(columnDragStates()).toEqual([true, true]);
+
+      secondColumn().vm.$emit('set-add-column-form-visibility', false);
+      await nextTick();
+      expect(isDraggingDisabled()).toBe(false);
+      expect(columnDragStates()).toEqual([false, false]);
+    });
   });
 
   describe('can not admin list', () => {
@@ -258,17 +299,84 @@ describe('BoardContent', () => {
           block: 'nearest',
         });
       });
+    });
+  });
 
-      it('scrolls the form into view via watcher', async () => {
-        createComponent({
-          props: { addColumnFormVisible: false, isSwimlanesOn: true },
-        });
+  (IS_EE ? describe : describe.skip)('with epic swimlanes', () => {
+    const findSwimlanes = () => wrapper.findComponent(EpicsSwimlanes);
+    const findTrigger = () => findSwimlanes().findComponent(BoardAddNewColumnTrigger);
+    const findForm = () => findSwimlanes().findComponent(BoardAddNewColumn);
+
+    describe('when the form is hidden', () => {
+      beforeEach(async () => {
+        createComponent({ props: { isSwimlanesOn: true } });
         await waitForPromises();
+      });
 
-        await wrapper.setProps({ addColumnFormVisible: true });
-        await nextTick();
+      it('shows the trigger and not the form', () => {
+        expect(findTrigger().exists()).toBe(true);
+        expect(findForm().exists()).toBe(false);
+      });
+    });
 
-        expect(scrollIntoViewMock).toHaveBeenCalled();
+    describe('when the form is visible', () => {
+      beforeEach(async () => {
+        createComponent({ props: { isSwimlanesOn: true, addColumnFormVisible: true } });
+        await waitForPromises();
+      });
+
+      it('shows the form and not the trigger', () => {
+        expect(findForm().exists()).toBe(true);
+        expect(findTrigger().exists()).toBe(false);
+      });
+
+      it('asks the parent to close the form when the form cancels', () => {
+        findForm().vm.$emit('set-add-column-form-visibility', false);
+
+        expect(wrapper.emitted('set-add-column-form-visibility')).toEqual([[false]]);
+      });
+
+      describe('when the form finishes entering', () => {
+        let scrollIntoViewMock;
+
+        beforeEach(() => {
+          scrollIntoViewMock = jest.fn();
+          Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+          findSwimlanes().findComponent({ name: 'transition' }).vm.$emit('after-enter');
+        });
+
+        afterEach(() => {
+          delete Element.prototype.scrollIntoView;
+        });
+
+        it('scrolls the form into view', () => {
+          expect(scrollIntoViewMock).toHaveBeenCalledWith({
+            behavior: 'smooth',
+            inline: 'end',
+            block: 'nearest',
+          });
+        });
+      });
+
+      describe('when the form closes', () => {
+        beforeEach(() => wrapper.setProps({ addColumnFormVisible: false }));
+
+        it('restores the trigger', () => {
+          expect(findTrigger().exists()).toBe(true);
+          expect(findForm().exists()).toBe(false);
+        });
+      });
+
+      (IS_EE ? describe : describe.skip)('with epic swimlanes', () => {
+        it('passes the add column form visibility to the swimlanes', async () => {
+          createComponent({ props: { isSwimlanesOn: true } });
+          await waitForPromises();
+
+          await wrapper.setProps({ addColumnFormVisible: true });
+
+          expect(wrapper.findComponent(EpicsSwimlanes).props('addColumnFormVisible')).toBe(true);
+        });
       });
     });
   });
@@ -286,6 +394,48 @@ describe('BoardContent', () => {
       findWorkItemDetailPanel().vm.$emit('work-item-updated', { iid: '1' });
 
       expect(mockUpdateCache).toHaveBeenCalled();
+    });
+  });
+
+  describe('work item drawer state changes', () => {
+    describe('when the work item state changes from the card state', () => {
+      it.each`
+        cardClosedAt              | state
+        ${null}                   | ${'CLOSED'}
+        ${'2026-12-01T00:00:00Z'} | ${'OPEN'}
+      `('records a state update for a $state work item', ({ cardClosedAt, state }) => {
+        createComponent({ activeIssuable: { listId: 1, closedAt: cardClosedAt } });
+
+        findWorkItemDetailPanel().vm.$emit('work-item-updated', { iid: '1', state });
+
+        expect(onStateUpdated).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('when the work item state matches the card state', () => {
+      it.each`
+        cardClosedAt              | state
+        ${null}                   | ${'OPEN'}
+        ${'2026-12-01T00:00:00Z'} | ${'CLOSED'}
+      `('does not record a state update for a $state work item', ({ cardClosedAt, state }) => {
+        createComponent({ activeIssuable: { listId: 1, closedAt: cardClosedAt } });
+
+        findWorkItemDetailPanel().vm.$emit('work-item-updated', { iid: '1', state });
+
+        expect(mockUpdateCache).toHaveBeenCalled();
+        expect(onStateUpdated).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when the work item has no state', () => {
+      it('does not record a state update for a closed card', () => {
+        createComponent({ activeIssuable: { listId: 1, closedAt: '2026-12-01T00:00:00Z' } });
+
+        findWorkItemDetailPanel().vm.$emit('work-item-updated', {});
+
+        expect(mockUpdateCache).toHaveBeenCalled();
+        expect(onStateUpdated).not.toHaveBeenCalled();
+      });
     });
   });
 

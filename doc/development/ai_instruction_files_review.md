@@ -31,17 +31,16 @@ own merge request. This keeps a team's distilled merge request and the fence
 update independently mergeable, so neither waits on the other to pass CI.
 
 Changes to `.ai/` files require approval from an AI harness directly
-responsible individual (DRI). This convention is encoded in
-[`.gitlab/CODEOWNERS`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/CODEOWNERS)
-under the "Monolith AI harness files" block: these files do not need the
-broad `*` rule approval, but each requires approval from a named DRI. The
-review convention is tracked in
+responsible individual (DRI). The review convention is tracked in
 [work item 20880](https://gitlab.com/groups/gitlab-org/-/work_items/20880).
 
-Distilled principle files carry an additional layer of routing: each is
-also owned by the team that owns its single source of truth (SSOT)
-documentation, so distillation changes are approved by the relevant
-domain team. See [Reviewing auto-generated sync merge requests](#reviewing-auto-generated-sync-merge-requests).
+The "Monolith AI harness files" block in
+[`.gitlab/CODEOWNERS`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/CODEOWNERS)
+routes `.ai/` changes to the AI harness group by default.
+The generated rules for distilled files take precedence and route each file to the team
+that owns its single source of truth (SSOT) documentation.
+If the generated rule does not require AI harness approval, request that approval separately.
+See [Reviewing auto-generated sync merge requests](#reviewing-auto-generated-sync-merge-requests).
 
 ## What the `.ai/` files are
 
@@ -55,7 +54,7 @@ differently:
 - Distilled principles: `.ai/principles/distilled/*.md`.
   Auto-generated from SSOT documentation on `docs.gitlab.com` by the
   [AI principles distiller](https://gitlab.com/gitlab-org/gitlab/-/blob/master/gems/gitlab-ai-principles-distiller/README.md).
-  These files must not be edited by hand.
+  Do not edit these files by hand except as described in [Distilled principles](#distilled-principles).
 - Baselines: `.ai/principles/baselines/*.md`. Hand-curated review
   rules that are not yet covered by `docs.gitlab.com` and are merged into
   the distilled output during a sync.
@@ -116,14 +115,13 @@ For `.ai/README.md`, `.ai/ci-cd.md`, `.ai/git.md`,
 
 For `.ai/principles/distilled/*.md`:
 
-- Never edit these files by hand. They are regenerated from SSOT
-  documentation and carry a
-  `<!-- Auto-generated ... do not edit manually -->` marker. A deliberate
-  hand-fix is acceptable only on a distiller service-account branch as a
-  stopgap, and must be called out explicitly in the merge request.
-- To change a distilled principle's content, change its SSOT
-  documentation (or the matching `baselines/<name>.md`) and re-run the
-  sync, rather than editing the distilled file.
+- To change what a principle teaches, update the source documentation or the matching baseline, then rerun the sync.
+  Edit a distilled file directly only to correct a localized mismatch with a source that is already correct,
+  and only through one of the workflows below.
+- If the source is already correct, make a targeted correction on the distiller service-account branch
+  for the owning team's open sync merge request.
+  If that team has no open sync merge request, see [Correct a merged principle](#correct-a-merged-principle).
+  In either case, disclose the hand-edit in the merge request description.
 - Verify the distilled changes faithfully reflect the source-doc updates
   and do not introduce, drop, or contradict rules that the source does not
   support.
@@ -138,6 +136,23 @@ For `.ai/principles/distilled/*.md`:
   re-distillation incorrectly.
 - Confirm the change is routed to the correct SSOT-owning team through the
   generated CODEOWNERS block.
+
+#### Correct a merged principle
+
+For a localized correction to an already merged principle, use a branch you create as a project maintainer.
+The source must already support the correction, and the owning team must have no open sync merge request.
+Obtain approval from the AI harness DRI before you edit the distilled file.
+
+1. Branch from the default branch and change only the affected rule.
+   Leave the generated front matter unchanged.
+1. In the merge request description, link to the source passage and the DRI's approval of the exception.
+   Explain why you used a maintainer branch.
+1. Add the AI harness DRI as a reviewer and wait for their approval as well as the source-owning team's approval.
+   The generated CODEOWNERS rule might require only the source-owning team's approval.
+1. Before merging, check again for an open sync merge request for the owning team.
+   If one has opened, move the correction to the sync branch and close the one-off merge request.
+1. If the distiller caused the mismatch, follow the same [distiller follow-up steps](#report-distiller-defects)
+   as for a sync-branch correction.
 
 ### Baselines
 
@@ -274,8 +289,9 @@ selective code owner removals, pushing a file revokes that file's code owner
 approval, so an unbatched sequence of pushes can repeatedly invalidate a review
 that is already underway.
 
-Close the loop on any finding whose root cause is the tooling, because it
-otherwise recurs every week:
+#### Report distiller defects
+
+When the distiller causes a finding:
 
 - Open an issue against the distiller describing the mechanism, not only the
   symptom: which component produced the wrong output, and for what input.
@@ -283,6 +299,8 @@ otherwise recurs every week:
   [issue 604659](https://gitlab.com/gitlab-org/gitlab/-/issues/604659), which
   tracks distillation content loss, so the failure rate is measurable rather
   than anecdotal.
+
+### Review fence reconciliation
 
 The fence-reconcile job opens a separate merge request that changes only
 `.gitlab/duo/mr-review-instructions.yaml`. When reviewing one, confirm the

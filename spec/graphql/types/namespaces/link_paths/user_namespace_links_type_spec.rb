@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe Types::Namespaces::LinkPaths::UserNamespaceLinksType, feature_category: :shared do
+RSpec.describe Types::Namespaces::LinkPaths::UserNamespaceLinksType, feature_category: :team_planning do
   include GraphqlHelpers
   using RSpec::Parameterized::TableSyntax
 

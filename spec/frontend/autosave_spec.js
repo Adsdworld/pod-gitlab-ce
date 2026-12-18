@@ -173,18 +173,28 @@ describe('Autosave', () => {
         };
       });
 
-      it('should save true when checkbox on', () => {
-        checkbox.checked = true;
-        Autosave.prototype.save.call(autosave);
-        expect(window.localStorage.setItem).toHaveBeenCalledWith(key, true);
+      describe('when checkbox on', () => {
+        beforeEach(() => {
+          checkbox.checked = true;
+          Autosave.prototype.save.call(autosave);
+        });
+
+        it('should save true', () => {
+          expect(window.localStorage.setItem).toHaveBeenCalledWith(key, true);
+        });
       });
 
-      it('should call reset when checkbox off', () => {
-        autosave.reset = jest.fn();
-        checkbox.checked = false;
-        Autosave.prototype.save.call(autosave);
-        expect(autosave.reset).toHaveBeenCalled();
-        expect(window.localStorage.setItem).not.toHaveBeenCalled();
+      describe('when checkbox off', () => {
+        beforeEach(() => {
+          autosave.reset = jest.fn();
+          checkbox.checked = false;
+          Autosave.prototype.save.call(autosave);
+        });
+
+        it('should call reset', () => {
+          expect(autosave.reset).toHaveBeenCalled();
+          expect(window.localStorage.setItem).not.toHaveBeenCalled();
+        });
       });
     });
   });
@@ -206,13 +216,18 @@ describe('Autosave', () => {
         expect(window.localStorage.setItem).toHaveBeenCalledWith(lockVersionKey, lockVersion);
       });
 
-      it('should call .setItem when version is 0', () => {
-        autosave.lockVersion = 0;
-        Autosave.prototype.save.call(autosave);
-        expect(window.localStorage.setItem).toHaveBeenCalledWith(
-          lockVersionKey,
-          autosave.lockVersion,
-        );
+      describe('when version is 0', () => {
+        beforeEach(() => {
+          autosave.lockVersion = 0;
+          Autosave.prototype.save.call(autosave);
+        });
+
+        it('should call .setItem', () => {
+          expect(window.localStorage.setItem).toHaveBeenCalledWith(
+            lockVersionKey,
+            autosave.lockVersion,
+          );
+        });
       });
     });
 

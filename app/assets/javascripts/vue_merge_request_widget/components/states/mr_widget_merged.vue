@@ -3,7 +3,6 @@ import { GlLink, GlSprintf } from '@gitlab/ui';
 import api from '~/api';
 import { s__ } from '~/locale';
 import { truncateSha } from '~/lib/utils/text_utility';
-import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { OPEN_REVERT_MODAL, OPEN_CHERRY_PICK_MODAL } from '~/projects/commit/constants';
 import modalEventHub from '~/projects/commit/event_hub';
 import mergeSourceQuery from '../../queries/states/merge_source.query.graphql';
@@ -21,14 +20,11 @@ export default {
     MrWidgetAuthorTime,
     StateContainer,
   },
-  mixins: [sourceBranchRemovalMixin, glFeatureFlagsMixin()],
+  mixins: [sourceBranchRemovalMixin],
   apollo: {
     mergeSource: {
       query: mergeSourceQuery,
       context: { batchKey: 'MRWidgetData' },
-      skip() {
-        return !this.glFeatures.mergeRequestWidgetMergeSource;
-      },
       variables() {
         return { projectPath: this.mr.targetProjectFullPath, iid: `${this.mr.iid}` };
       },

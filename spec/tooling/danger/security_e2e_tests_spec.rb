@@ -67,6 +67,19 @@ RSpec.describe Tooling::Danger::SecurityE2eTests, feature_category: :tooling do
         end
       end
 
+      context 'when there are only qa/ and domain spec changes' do
+        before do
+          allow(fake_helper).to receive(:all_changed_files)
+            .and_return(%w[qa/specs/features/login_spec.rb domains/cd/spec/a_spec.rb domains/cd/ee/spec/b_spec.rb])
+        end
+
+        it 'does not warn' do
+          expect(security_e2e_tests).not_to receive(:warn)
+
+          security_e2e_tests.check!
+        end
+      end
+
       context 'when there are qa/ changes and non-test changes' do
         before do
           allow(fake_helper).to receive(:all_changed_files)

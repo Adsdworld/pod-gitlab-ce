@@ -47,6 +47,23 @@ module SeedAdminToken
   end
 end
 
+# Seeds the same token on the OIDC consumer for the Coverband formatter
+module SeedConsumerAdminToken
+  module_function
+
+  def release
+    'gitlab-consumer'
+  end
+
+  def description
+    "the OIDC consumer's admin personal access token"
+  end
+
+  def program_from_env
+    SeedAdminToken.program_from_env
+  end
+end
+
 if __FILE__ == $PROGRAM_NAME
   # Here, not at the top: seed.rb loads this file, and must not load itself again
   require_relative 'seed'

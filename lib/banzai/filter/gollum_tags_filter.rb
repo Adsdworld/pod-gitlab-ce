@@ -69,9 +69,7 @@ module Banzai
           name, reference = *parts.compact.map(&:strip)
         end
 
-        if reference
-          sanitized_content_tag(:a, name || reference, href: reference, data: { wikilink: true })
-        end
+        sanitized_content_tag(:a, name || reference, href: reference, data: { wikilink: true }) if reference
       end
 
       def sanitized_content_tag(name, content, options = {})

@@ -99,6 +99,7 @@ To view daily usage by capability:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/customers-gitlab-com/-/work_items/18963) in GitLab 19.4.
+- Non-billable usage [added](https://gitlab.com/gitlab-org/customers-gitlab-com/-/work_items/19770) to usage data export files in GitLab 19.7.
 
 {{< /history >}}
 
@@ -107,11 +108,16 @@ You can export the credit usage data for a subscription for the current or a pas
 The export runs in the background, and GitLab emails you a link to download the result.
 The download link expires after seven days.
 
-The download is a ZIP file that contains two CSV files:
+The download is a ZIP file that contains:
 
-- A daily summary file that lists the usage events and credits used on each day of the selected month.
-- A per-event file with one row for each billable event, including the product, flow type, session, user ID,
-  namespace, project, credits used, and token counts.
+- `usage_daily_rollup.csv`: A daily summary with one row for each day and namespace in the selected month.
+  Billed credits are broken down by source, and non-billable credits are listed by reason.
+- `usage_events.csv`: A per-event file with one row for each billable and non-billable event.
+  Each row includes the product, flow type, Flex capability, session, user ID, namespace, project, credits used, and token counts.
+- `manifest.json`: The export parameters, the row count of each file, and a note on how the files reconcile.
+
+The files are the same as the GitLab Credits dashboard export.
+For the full list of columns, see [Export usage data](gitlab_credits_dashboard.md#export-usage-data).
 
 To export usage data:
 
@@ -148,7 +154,7 @@ The reservation page shows your average usage for each capability (when availabl
 
 After you save, a success message confirms the update. The Flex dashboard shows the new reserved amounts, which apply from that month onward until you change them again.
 
-You can update your reservation as many times as you want before its **Reserve by** date. Only the most recent saved value takes effect. After a month begins, its reservation is locked.
+You can update your reservation as many times as you want before its **Reserve by** date. Only the most recent saved value takes effect. After the **Reserve by** date, the reservation for that month is locked.
 
 ## Spend management
 
@@ -167,6 +173,14 @@ You can set:
 By default, the **Spend control** dropdown list for a capability is set to **Unlimited**.
 
 When a capability reaches its limit, usage of that capability stops. Everything else keeps running. For example, you can cap GitLab Duo Agent Platform and leave other capabilities unlimited.
+
+Artifact Central works differently when it reaches its limit:
+
+- Pushes stop, but pulls continue.
+- Stored artifacts and pulls continue to use credits.
+  To reduce that usage, delete the artifacts you no longer need.
+- Spend controls for Artifact Central are available on GitLab.com only.
+  On GitLab Self-Managed and GitLab Dedicated, the **Spend control** column shows **Unlimited** for Artifact Central.
 
 Because spend controls limit on-demand usage, they also slow how quickly you draw down your commitment. Use them for capabilities you want to contain, such as non-critical or experimental features.
 

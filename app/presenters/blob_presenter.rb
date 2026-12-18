@@ -86,7 +86,9 @@ class BlobPresenter < Gitlab::View::Presenter::Delegated
   end
 
   def pipeline_editor_path
-    project_ci_pipeline_editor_path(project, branch_name: commit_id) if can_collaborate_with_project?(project) && blob.path == project.ci_config_path_or_default
+    return unless can_collaborate_with_project?(project) && blob.path == project.ci_config_path_or_default
+
+    project_ci_pipeline_editor_path(project, branch_name: commit_id)
   end
 
   def gitpod_blob_url
@@ -127,7 +129,6 @@ class BlobPresenter < Gitlab::View::Presenter::Delegated
     environment.external_url_for(blob.path, blob.commit_id)
   end
 
-  # Will be overridden in EE
   def code_owners
     []
   end
@@ -249,7 +250,7 @@ class BlobPresenter < Gitlab::View::Presenter::Delegated
     # viewing the middle part of a file), they still need to be highlighted
     # to ensure that the succeeding lines can be formatted correctly (e.g.
     # multi-line comments).
-    all_lines[0..to - 1].join
+    all_lines[0..(to - 1)].join
   end
 
   def all_lines

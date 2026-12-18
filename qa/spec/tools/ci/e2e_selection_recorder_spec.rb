@@ -8,6 +8,7 @@ RSpec.describe QA::Tools::Ci::E2eSelectionRecorder, feature_category: :tooling d
       pipeline_tier: "pipeline::tier-3",
       changed_files: ["lib/model.rb"],
       selected_specs: ["qa/specs/features/api/test_spec.rb"],
+      decision_reason: :selective,
       clickhouse_client: clickhouse_client
     )
   end
@@ -39,7 +40,8 @@ RSpec.describe QA::Tools::Ci::E2eSelectionRecorder, feature_category: :tooling d
         base_sha: "base-sha",
         pipeline_tier: "pipeline::tier-3",
         changed_files: ["lib/model.rb"],
-        selected_specs: ["qa/qa/specs/features/api/test_spec.rb"]
+        selected_specs: ["qa/qa/specs/features/api/test_spec.rb"],
+        decision_reason: "selective"
       )]
     )
   end

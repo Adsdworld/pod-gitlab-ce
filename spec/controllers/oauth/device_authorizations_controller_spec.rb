@@ -88,6 +88,26 @@ RSpec.describe Oauth::DeviceAuthorizationsController, feature_category: :system_
       end
     end
 
+    context 'with a granular application' do
+      let(:application) { instance_double(Authn::OauthApplication, granular?: true) }
+
+      it 'assigns the granular scope' do
+        post :confirm, params: { user_code: user_code }, format: :html
+        expect(assigns(:scopes)).to eq('granular')
+      end
+
+      context 'when the granular_oauth_tokens feature flag is disabled' do
+        before do
+          stub_feature_flags(granular_oauth_tokens: false)
+        end
+
+        it 'assigns the requested scopes' do
+          post :confirm, params: { user_code: user_code }, format: :html
+          expect(assigns(:scopes)).to eq('read write')
+        end
+      end
+    end
+
     context 'with invalid user_code' do
       before do
         allow(Doorkeeper::DeviceAuthorizationGrant::DeviceGrant).to receive(:find_by)

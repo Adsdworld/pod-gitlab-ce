@@ -56,9 +56,7 @@ module API
 
         Gitlab::Auth::CurrentUserMode.bypass_session!(user.id) if bypass_session_for_admin_mode?(user)
 
-        unless api_access_allowed?(user)
-          forbidden!(api_access_denied_message(user))
-        end
+        forbidden!(api_access_denied_message(user)) unless api_access_allowed?(user)
 
         check_language_server_client!(user)
         check_dpop!(user)
@@ -140,7 +138,7 @@ module API
         return unless Feature.enabled?(:dpop_authentication, user)
 
         token = extract_personal_access_token
-        return unless PersonalAccessToken.find_by_token(token.to_s) # The token is not PAT, exit early
+        return unless personal_access_token_for(token.to_s) # The token is not PAT, exit early
 
         ::Auth::DpopAuthenticationService.new(current_user: user,
           personal_access_token_plaintext: token,
@@ -219,6 +217,15 @@ module API
           Gitlab::Auth::GranularPermissionsError]
 
         base.__send__(:rescue_from, *error_classes, oauth2_bearer_token_error_handler) # rubocop:disable GitlabSecurity/PublicSend
+
+        # No WWW-Authenticate challenge: the credentials were not rejected.
+        base.__send__(:rescue_from, Gitlab::Auth::RevocationCheckUnavailableError) do # rubocop:disable GitlabSecurity/PublicSend -- rescue_from is private on the API class and the method name is a literal
+          error!(
+            { 'message' => 'Authentication is temporarily unavailable. Try again later.' },
+            503,
+            { 'Retry-After' => ::Authn::Tokens::IamOauthToken::REVOCATION_CHECK_RETRY_AFTER_SECONDS.to_s }
+          )
+        end
       end
 
       def oauth2_bearer_token_error_handler
@@ -251,7 +258,7 @@ module API
             when Gitlab::Auth::InsufficientScopeError
               InsufficientScopeForbidden.new(
                 :insufficient_scope,
-                Rack::OAuth2::Server::Resource::ErrorMethods::DEFAULT_DESCRIPTION[:insufficient_scope],
+                e.description || Rack::OAuth2::Server::Resource::ErrorMethods::DEFAULT_DESCRIPTION[:insufficient_scope],
                 { scope: bearer_challenge_scopes(e.scopes) })
 
             when Gitlab::Auth::DpopValidationError
@@ -304,7 +311,7 @@ module API
     # 3. Flag a test and development error.
     class ResponseCoercerMiddleware < ::Grape::Middleware::Base
       def call(env)
-        response = super(env)
+        response = super
 
         status = response[0]
         body = response[2]

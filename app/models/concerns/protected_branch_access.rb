@@ -14,7 +14,7 @@ module ProtectedBranchAccess
     # like above because it results in
     # 'undefined method `project_group_links' for nil:NilClass' errors.
     def protected_branch_group
-      protected_branch.group
+      protected_branch&.group
     end
   end
 end

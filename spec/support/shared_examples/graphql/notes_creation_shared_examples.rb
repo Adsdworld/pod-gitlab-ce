@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.shared_examples 'a Note mutation that does not create a Note' do
-  it do
+  it 'does not create a Note' do
     expect do
       post_graphql_mutation(mutation, current_user: current_user)
     end.not_to change { Note.count }
@@ -9,7 +9,7 @@ RSpec.shared_examples 'a Note mutation that does not create a Note' do
 end
 
 RSpec.shared_examples 'a Note mutation that creates a Note' do
-  it do
+  it 'creates a Note' do
     expect do
       post_graphql_mutation(mutation, current_user: current_user)
     end.to change { Note.count }.by(1)

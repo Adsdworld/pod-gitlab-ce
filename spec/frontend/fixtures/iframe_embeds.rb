@@ -56,7 +56,6 @@ RSpec.describe 'Iframe embeds (JavaScript fixtures)', feature_category: :markdow
 
   before do
     stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[youtube figma])
-    stub_feature_flags(allow_iframes_in_markdown: project)
   end
 
   def iframe_markdown(url)

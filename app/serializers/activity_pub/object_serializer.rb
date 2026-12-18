@@ -8,7 +8,7 @@ module ActivityPub
     MissingTypeError = Class.new(StandardError)
 
     def represent(resource, opts = {}, entity_class = nil)
-      serialized = super(resource, opts, entity_class)
+      serialized = super
       response = wrap(serialized, opts)
 
       validate_response(HashWithIndifferentAccess.new(response), opts)

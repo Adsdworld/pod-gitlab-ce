@@ -89,7 +89,7 @@ RSpec.shared_examples_for 'a service that can create a merge request' do
 end
 
 RSpec.shared_examples_for 'a service that does not create a merge request' do
-  it do
+  it 'does not create a merge request' do
     expect { service.execute }.not_to change { MergeRequest.count }
   end
 end

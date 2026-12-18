@@ -3,7 +3,7 @@ export default {
   name: 'ParentWithAsyncCustomVModel',
   components: {
     // Reproduces the @vue/compat bug, see the skipped spec in hybrid_mode_spec.js
-    // eslint-disable-next-line local-rules/no-async-component-with-model
+    // eslint-disable-next-line local-rules/no-async-component-with-model, local-rules/vue-require-define-async-component
     AsyncInputCustom: () => import('./async_input_custom.vue'),
   },
   data() {

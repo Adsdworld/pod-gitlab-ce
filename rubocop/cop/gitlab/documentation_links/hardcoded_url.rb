@@ -6,7 +6,7 @@ module RuboCop
   module Cop
     module Gitlab
       module DocumentationLinks
-        # This cop encourages using helper to link to documentation
+        # Encourages using helper to link to documentation
         # in string literals.
         #
         # @example

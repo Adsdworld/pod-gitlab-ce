@@ -4,8 +4,12 @@ module BranchRules
   class UpdateService < BaseService
     private
 
+    def access_denied_message
+      _('Failed to update branch rule')
+    end
+
     def authorized?
-      can?(current_user, :update_branch_rule, branch_rule)
+      Ability.allowed?(current_user, :update_branch_rule, branch_rule)
     end
 
     def execute_on_branch_rule
@@ -19,7 +23,7 @@ module BranchRules
     end
 
     def execute_on_all_branches_rule
-      ServiceResponse.error(message: 'All branches rules cannot be updated.')
+      ServiceResponse.error(message: _('All branches rules cannot be updated.'))
     end
 
     def update_params

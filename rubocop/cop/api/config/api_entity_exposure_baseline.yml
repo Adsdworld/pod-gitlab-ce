@@ -1127,7 +1127,6 @@ lib/api/entities/work_items/label.rb:
 lib/api/entities/work_items/permissions.rb:
   usage_radius: 18
   fields:
-  - admin_parent_link
   - admin_work_item
   - admin_work_item_link
   - clone_work_item
@@ -1140,6 +1139,7 @@ lib/api/entities/work_items/permissions.rb:
   - set_work_item_metadata
   - summarize_comments
   - update_work_item
+  - update_work_item_hierarchy
 lib/api/entities/work_items/type.rb:
   usage_radius: 18
   fields:

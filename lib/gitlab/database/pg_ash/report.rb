@@ -7,8 +7,11 @@ module Gitlab
       # behind the connection. pg_ash samples every database on the server,
       # so each read filters on current_database().
       class Report
+        include Gitlab::Utils::StrongMemoize
+
         InvalidWindowError = Class.new(StandardError)
         QueryDetailsUnavailableError = Class.new(StandardError)
+        TransactionOpenError = Class.new(StandardError)
 
         # pg_ash reads its minute rollups only for windows longer than an hour,
         # and reading raw samples for an hour takes seconds on a busy primary.
@@ -96,10 +99,13 @@ module Gitlab
         #
         # @param window [Range<Time>] from {.window}
         # @param connection [ActiveRecord::ConnectionAdapters::AbstractAdapter]
-        def initialize(window, connection = ApplicationRecord.connection)
+        # @param with_query_text [Boolean] false skips the read of query text
+        def initialize(window, connection = ApplicationRecord.connection, with_query_text: true)
           @window = window
           @connection = connection
           @budget_ends_at = Gitlab::Metrics::System.monotonic_time + (READ_BUDGET_MS / 1000.0)
+          @with_query_text = with_query_text
+          @query_text_failed = false
         end
 
         # @return [Hash] coverage: the period and source pg_ash actually read,
@@ -212,9 +218,24 @@ module Gitlab
           SQL
         end
 
+        # @return [Hash{String => String}] what pg_ash reports about itself, as the status Rake task prints it
+        def status
+          read("SELECT metric, value FROM #{SCHEMA_NAME}.status()").to_h { |row| row.values_at('metric', 'value') }
+        end
+
+        # @return [Boolean] whether pg_stat_statements is installed, which query text comes from
+        def query_text_available?
+          pg_stat_statements_schema.present?
+        end
+
+        # @return [Boolean] whether a read of query text failed, so that queries came back without text
+        def query_text_failed?
+          @query_text_failed
+        end
+
         private
 
-        attr_reader :window, :connection
+        attr_reader :window, :connection, :with_query_text
 
         def window_arguments
           "since => #{quote_time(window.begin)}, until => #{quote_time(window.end)}"
@@ -226,6 +247,9 @@ module Gitlab
 
         def read(sql)
           Gitlab::Database::LoadBalancing::SessionMap.current(connection.load_balancer).use_primary do
+            # SET LOCAL lasts until the outermost transaction ends, so inside one the timeout would outlive the read.
+            raise TransactionOpenError, 'pg_ash reads cannot run inside a transaction' if connection.transaction_open?
+
             connection.transaction(requires_new: false) do
               PgAsh.execute(connection, format("SET LOCAL statement_timeout TO '%dms'", remaining_budget_ms))
               PgAsh.execute(connection, sql).to_a
@@ -245,7 +269,7 @@ module Gitlab
         end
 
         def query_rows(rows)
-          texts = query_texts(rows.filter_map { |row| row['key'] })
+          texts = with_query_text ? query_texts(rows.filter_map { |row| row['key'] }) : {}
 
           rows.map do |row|
             { query_id: row['key'], query_text: texts[row['key']], **aas_values(row, TOP_COLUMNS) }
@@ -255,18 +279,13 @@ module Gitlab
         # pg_ash returns only the first 100 characters of each query, so read
         # the full text from pg_stat_statements on the primary. pg_ash treats
         # pg_stat_statements as optional, so a failed read only drops the text,
-        # and is tracked.
+        # is tracked, and is reported by {#query_text_failed?}.
         #
         # @return [Hash{String => String}] query text without values or comments, by query ID
         def query_texts(query_ids)
           return {} if query_ids.empty?
 
-          schema = read(<<~SQL.squish).first&.fetch('schema')
-            SELECT namespace.nspname AS schema
-            FROM pg_extension extension
-            JOIN pg_namespace namespace ON namespace.oid = extension.extnamespace
-            WHERE extension.extname = 'pg_stat_statements'
-          SQL
+          schema = pg_stat_statements_schema
           return {} unless schema
 
           ids = query_ids.map { |id| Integer(id, 10) }.join(',')
@@ -285,8 +304,19 @@ module Gitlab
           end
         rescue ActiveRecord::StatementInvalid => e
           Gitlab::ErrorTracking.track_exception(e)
+          @query_text_failed = true
           {}
         end
+
+        def pg_stat_statements_schema
+          read(<<~SQL.squish).first&.fetch('schema')
+            SELECT namespace.nspname AS schema
+            FROM pg_extension extension
+            JOIN pg_namespace namespace ON namespace.oid = extension.extnamespace
+            WHERE extension.extname = 'pg_stat_statements'
+          SQL
+        end
+        strong_memoize_attr :pg_stat_statements_schema
 
         # pg_ash leaves peak and p99 empty when the source it reads is coarser
         # than a minute, so every value can be nil.

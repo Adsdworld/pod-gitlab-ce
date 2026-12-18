@@ -14,6 +14,13 @@ title: Control GitLab Duo availability
 
 {{< /details >}}
 
+{{< history >}}
+
+- Group settings layout and options [changed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default.
+  - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
+
+{{< /history >}}
+
 GitLab Duo is on by default.
 GitLab Duo includes a [set of features](feature_summary.md).
 
@@ -21,7 +28,8 @@ You can turn GitLab Duo on or off:
 
 - On GitLab.com: For top-level groups, other groups or subgroups, and projects.
 - On GitLab Self-Managed: For instances, groups or subgroups, and projects.
-- On GitLab Dedicated: Administrators can also lock specific subgroups to **Always off**
+- On GitLab Self-Managed and GitLab Dedicated: Administrators can also
+  lock specific subgroups to **Always off**
   so that users with the Owner role cannot enable GitLab Duo in those subgroups.
 
 ## Lock GitLab Duo on
@@ -52,7 +60,7 @@ To lock GitLab Duo on for a top-level group:
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. In the left sidebar, select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **GitLab Duo availability**, select **Always on**.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, from the {{< ui text="DuoAgentPlatform|GitLab Duo" >}} dropdown list, select {{< ui text="AiPowered|Always on" >}}.
 1. Select **Save changes**.
 
 GitLab Duo is locked on for all subgroups and projects.
@@ -66,7 +74,7 @@ Prerequisites:
 
 - Administrator access.
 - An instance with one of the following:
-  - An active GitLab Duo Pro, Enterprise, or Self-Hosted add-on with a paid license.
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
   - Active GitLab Credits.
 
 To lock GitLab Duo on for an instance:
@@ -88,18 +96,19 @@ Users with the Owner role for a group, subgroup, or project cannot turn GitLab D
 
 {{< details >}}
 
-- Tier: Ultimate
-- Offering: GitLab Dedicated, GitLab Dedicated for Government
+- Tier: Premium, Ultimate
+- Offering: GitLab Self-Managed, GitLab Dedicated, GitLab Dedicated for Government
 
 {{< /details >}}
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/22389) in GitLab 19.2.
+- [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/22389) in GitLab 19.2 [with a flag](../../administration/feature_flags/_index.md) named `admin_duo_availability_namespace_overrides`. Enabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/246193) in GitLab 19.3. Feature flag `admin_duo_availability_namespace_overrides` removed.
 
 {{< /history >}}
 
-As a GitLab Dedicated administrator, you can lock specific subgroups to
+As an administrator, you can lock specific subgroups to
 **Always off** for GitLab Duo and GitLab Duo Agent Platform.
 Users with the Owner role in those subgroups cannot enable GitLab Duo,
 while other subgroups remain under owner control.
@@ -121,13 +130,16 @@ When you lock a subgroup:
 
 Prerequisites:
 
-- Administrator access on a GitLab Dedicated instance.
+- Administrator access.
+- An instance with one of the following:
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
+  - Active GitLab Credits.
 
 To lock GitLab Duo off for a subgroup:
 
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **GitLab Duo**.
-1. In the **GitLab Duo Core** section, select **Change configuration**.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
 1. In the **Group Duo availability** section, select **Show groups**, then find the subgroup.
 1. In the row for the subgroup, under **GitLab Duo availability**, select **Always off**.
 
@@ -135,13 +147,16 @@ To lock GitLab Duo off for a subgroup:
 
 Prerequisites:
 
-- Administrator access on a GitLab Dedicated instance.
+- Administrator access.
+- An instance with one of the following:
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
+  - Active GitLab Credits.
 
 To clear the admin lock for a subgroup:
 
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **GitLab Duo**.
-1. In the **GitLab Duo Core** section, select **Change configuration**.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
 1. In the **Group Duo availability** section, find the subgroup.
 1. In the row for the subgroup, select **Reset override**.
 
@@ -173,7 +188,7 @@ To change GitLab Duo availability for a top-level group:
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. Select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **GitLab Duo availability**, select an option.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, from the {{< ui text="DuoAgentPlatform|GitLab Duo" >}} dropdown list, select an option.
 1. Select **Save changes**.
 
 GitLab Duo availability changes for all subgroups and projects.
@@ -189,7 +204,7 @@ To change GitLab Duo availability for a group or subgroup:
 1. In the top bar, select **Search or go to** and find your group or subgroup.
 1. Select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
-1. Under **GitLab Duo availability**, select an option.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, from the {{< ui text="DuoAgentPlatform|GitLab Duo" >}} dropdown list, select an option.
 1. Select **Save changes**.
 
 GitLab Duo availability changes for all subgroups and projects.
@@ -216,7 +231,7 @@ Prerequisites:
 
 - Administrator access.
 - An instance with one of the following:
-  - An active GitLab Duo Pro, Enterprise, or Self-Hosted add-on with a paid license.
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
   - Active GitLab Credits.
 
 To change GitLab Duo availability for an instance:
@@ -238,7 +253,7 @@ To change GitLab Duo availability for a group or subgroup:
 1. In the top bar, select **Search or go to** and find your group or subgroup.
 1. Select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
-1. Under **GitLab Duo availability**, select an option.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, from the {{< ui text="DuoAgentPlatform|GitLab Duo" >}} dropdown list, select an option.
 1. Select **Save changes**.
 
 GitLab Duo availability changes for all subgroups and projects.
@@ -262,6 +277,88 @@ To change GitLab Duo availability for a project:
 For information on how to turn GitLab Duo on or off in earlier GitLab versions, see
 [control GitLab Duo availability for earlier GitLab versions](turn_on_off_earlier.md).
 
+## Turn Code Suggestions on or off
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/638481) in GitLab 19.7.
+
+{{< /history >}}
+
+You can turn off Code Suggestions while the rest of GitLab Duo stays on.
+When you turn off Code Suggestions, code completion and code generation stop working in the IDE,
+and subgroups and projects cannot turn the setting back on.
+GitLab Duo Chat, agents, and flows keep working.
+If GitLab Duo availability is **Always off**, you cannot change this setting.
+
+### On GitLab.com
+
+#### For a top-level group
+
+Prerequisites:
+
+- The Owner role for the top-level group.
+
+To turn Code Suggestions on or off for a top-level group:
+
+1. In the top bar, select **Search or go to** and find your top-level group.
+1. In the left sidebar, select **Settings** > **GitLab Duo**.
+1. Select **Change configuration**.
+1. Under {{< ui text="AiPowered|Code Suggestions" >}}, turn the {{< ui text="AiPowered|Allow Code Suggestions" >}} toggle on or off.
+1. Select **Save changes**.
+
+#### For a subgroup
+
+Prerequisites:
+
+- The Owner role for the subgroup.
+
+To turn Code Suggestions on or off for a subgroup:
+
+1. In the top bar, select **Search or go to** and find your subgroup.
+1. In the left sidebar, select **Settings** > **General**.
+1. Expand **GitLab Duo features**.
+1. Under {{< ui text="AiPowered|Code Suggestions" >}}, turn the {{< ui text="AiPowered|Allow Code Suggestions" >}} toggle on or off.
+1. Select **Save changes**.
+
+If a parent group turned off Code Suggestions, you cannot change this setting.
+
+### On GitLab Self-Managed
+
+#### For an instance
+
+Prerequisites:
+
+- Administrator access.
+
+To turn Code Suggestions on or off for an instance:
+
+1. In the upper-right corner, select **Admin**.
+1. In the left sidebar, select **GitLab Duo**.
+1. Select **Change configuration**.
+1. Under **Code Suggestions**, select or clear the **Allow Code Suggestions** checkbox.
+1. Select **Save changes**.
+
+#### For a group or subgroup
+
+Prerequisites:
+
+- The Owner role for the group or subgroup.
+
+To turn Code Suggestions on or off for a group or subgroup:
+
+1. In the top bar, select **Search or go to** and find your group or subgroup.
+1. In the left sidebar, select **Settings** > **General**.
+1. Expand **GitLab Duo features**.
+1. Under {{< ui text="AiPowered|Code Suggestions" >}}, turn the {{< ui text="AiPowered|Allow Code Suggestions" >}} toggle on or off.
+1. Select **Save changes**.
+
+If the instance or a parent group turned off Code Suggestions, you cannot change this setting.
+
+On GitLab Self-Managed, the API does not check the group setting.
+Only IDE extensions that check the project setting apply it.
+To block all Code Suggestions requests, turn off the setting for the instance.
+
 ## Turn GitLab Duo Core on or off
 
 {{< history >}}
@@ -269,6 +366,8 @@ For information on how to turn GitLab Duo on or off in earlier GitLab versions, 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/538857) in GitLab 18.0.
 - GitLab Duo availability settings and group, subgroup, and project controls [added](https://gitlab.com/gitlab-org/gitlab/-/issues/551895) in GitLab 18.2.
 - GitLab Duo Non-Agentic Chat [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/201721) to GitLab Duo Core in GitLab 18.3.
+- For top-level groups, the {{< ui text="AiPowered|Turn on GitLab Duo Agent Platform access" >}} checkbox [renamed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) to {{< ui text="DuoAgentPlatform|Seatless access" >}} in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default.
+  - [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -291,10 +390,8 @@ To change GitLab Duo Core availability for a top-level group:
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. Select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **GitLab Duo availability**, select an option.
-1. Under **GitLab Duo Core**, select or clear the **Turn on features for GitLab Duo Core** checkbox.
-   If you selected **Always off** for GitLab Duo availability, you cannot access
-   this setting.
+1. Under {{< ui text="DuoAgentPlatform|Agent Platform" >}}, turn the {{< ui text="DuoAgentPlatform|Seatless access" >}} toggle on or off.
+   If Agent Platform is off, you cannot change this setting.
 1. Select **Save changes**.
 
 It might take up to 10 minutes for the change to take effect.
@@ -305,7 +402,7 @@ Prerequisites:
 
 - Administrator access.
 - An instance with one of the following:
-  - An active GitLab Duo Pro, Enterprise, or Self-Hosted add-on with a paid license.
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
   - Active GitLab Credits.
 
 To change GitLab Duo Core availability for an instance:
@@ -314,7 +411,7 @@ To change GitLab Duo Core availability for an instance:
 1. In the left sidebar, select **GitLab Duo**.
 1. Select **Change configuration**.
 1. Under **GitLab Duo availability**, select an option.
-1. Under **GitLab Duo Core**, select or clear the **Turn on features for GitLab Duo Core** checkbox.
+1. Under **GitLab Duo Core**, select or clear the {{< ui text="AiPowered|Turn on GitLab Duo Agent Platform access" >}} checkbox.
    If you selected **Always off** for GitLab Duo availability, you cannot access
    this setting.
 1. Select **Save changes**.
@@ -335,7 +432,7 @@ To turn on GitLab Duo experiment and beta features for a top-level group:
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **Feature preview**, select **Turn on experiment and beta GitLab Duo features**.
+1. Under {{< ui text="DuoAgentPlatform|Other GitLab Duo settings" >}}, in the {{< ui text="DuoAgentPlatform|Experimental and beta features" >}} section, select {{< ui text="AiPowered|Turn on experiment and beta GitLab Duo features" >}}.
 1. Select **Save changes**.
 
 This setting [cascades to all projects](../project/merge_requests/approvals/settings.md#cascade-settings-from-the-instance-or-top-level-group)
@@ -354,7 +451,7 @@ Prerequisites:
 
 - Administrator access.
 - An instance with one of the following:
-  - An active GitLab Duo Pro, Enterprise, or Self-Hosted add-on with a paid license.
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
   - Active GitLab Credits.
 
 To turn on GitLab Duo experiment and beta features for an instance:
@@ -373,7 +470,7 @@ Prerequisites:
 
 - Administrator access.
 - An instance with one of the following:
-  - An active GitLab Duo Pro, Enterprise, or Self-Hosted add-on with a paid license.
+  - An active GitLab Duo Pro, Enterprise, or GitLab Duo Agent Platform Self-Hosted add-on with a paid license.
   - Active GitLab Credits.
 - [Network connectivity](../../administration/gitlab_duo/configure/_index.md) enabled.
 - [Silent Mode](../../administration/silent_mode/_index.md) turned off.

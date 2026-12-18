@@ -33,7 +33,7 @@ module RapidDiffs
       # Ignored
     rescue StandardError => e
       Gitlab::AppLogger.error("Error streaming diffs: #{e.message}")
-      error_component = ::RapidDiffs::StreamingErrorComponent.new(message: e.message)
+      error_component = ::RapidDiffs::StreamingErrorComponent.new(message: e.class.name)
       response.stream.write error_component.render_in(context)
     ensure
       response.stream.close unless response.stream.closed?
@@ -159,31 +159,30 @@ module RapidDiffs
     end
 
     def stream_diff_blobs(options, view_context)
-      count = server_timings.measure(:rpc) do
-        rapid_diffs_presenter.diff_files_for_streaming(options).count
-      end
-
-      if count == 0
-        render_empty_state unless streaming_continuation?(options)
-        return
-      end
+      streamed = false
 
       rapid_diffs_presenter.diff_files_for_streaming_by_changed_paths(options) do |diff_files_batch|
-        highlight_diff_files(diff_files_batch)
-        server_timings.measure(:rendering) do
-          response.stream.write(diff_files_collection(diff_files_batch).render_in(view_context))
+        # Highlight each file just before writing it, so the first file is not held back by the rest of the batch.
+        diff_files_batch.each do |diff_file|
+          streamed = true
+          highlight_diff_file(diff_file)
+          server_timings.measure(:rendering) do
+            response.stream.write(diff_file_component(diff_file).render_in(view_context))
+          end
         end
       end
+
+      render_empty_state unless streamed || streaming_continuation?(options)
     end
 
     def highlight_diff_file(diff_file)
-      return if diff_file.no_preview? || !diff_file.diffable_text?
+      # no_preview? loads the blobs of the file's whole batch from Gitaly, so it is not highlighting time.
+      return if server_timings.measure(:rpc) { diff_file.no_preview? }
 
-      server_timings.measure(:highlighting) { diff_file.highlighted_diff_lines }
-    end
-
-    def highlight_diff_files(diff_files)
-      diff_files.each { |diff_file| highlight_diff_file(diff_file) }
+      # diffable_text? highlights the file itself (through whitespace_only?), so it is timed too.
+      server_timings.measure(:highlighting) do
+        diff_file.highlighted_diff_lines if diff_file.diffable_text?
+      end
     end
 
     def streaming_continuation?(options)

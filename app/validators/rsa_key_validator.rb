@@ -10,9 +10,7 @@
 #
 class RsaKeyValidator < ActiveModel::EachValidator
   def validate_each(record, attribute, value)
-    unless valid_rsa_key?(value)
-      record.errors.add(attribute, "is not a valid RSA key")
-    end
+    record.errors.add(attribute, "is not a valid RSA key") unless valid_rsa_key?(value)
   end
 
   private

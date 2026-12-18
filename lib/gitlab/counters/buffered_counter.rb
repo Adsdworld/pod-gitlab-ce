@@ -42,7 +42,7 @@ module Gitlab
         end
       end
 
-      LUA_INCREMENT_WITH_DEDUPLICATION_SCRIPT = <<~LUA
+      LUA_INCREMENT_WITH_DEDUPLICATION_SCRIPT = <<~LUA.freeze
         local counter_key, refresh_key, refresh_indicator_key = KEYS[1], KEYS[2], KEYS[3]
         local tracking_shard_key, opposing_tracking_shard_key, shards_key = KEYS[4], KEYS[5], KEYS[6]
 
@@ -102,7 +102,7 @@ module Gitlab
         result.last.to_i
       end
 
-      LUA_INITIATE_REFRESH_SCRIPT = <<~LUA
+      LUA_INITIATE_REFRESH_SCRIPT = <<~LUA.freeze
         local counter_key, refresh_indicator_key = KEYS[1], KEYS[2]
         redis.call("del", counter_key)
         redis.call("set", refresh_indicator_key, 1, "ex", #{REFRESH_KEYS_TTL.seconds})

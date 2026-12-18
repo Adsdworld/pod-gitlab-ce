@@ -111,7 +111,9 @@ module API
 
     resource :glql do
       desc 'Execute a GLQL query' do
-        detail 'Executes a GLQL query to search and filter GitLab resources.'
+        detail 'Executes a GLQL query to search and filter GitLab resources. Queries are rate limited by the ' \
+          'SHA-256 hash of the query. Queries that time out are tracked, and a query that times out too often is ' \
+          'temporarily blocked. This feature was introduced in GitLab 18.7.'
         success code: 200, model: ::API::Entities::Glql::Result
         failure [
           { code: 400, message: 'Bad request' },
@@ -127,12 +129,21 @@ module API
         requires :glql_yaml, type: String, desc: 'GLQL query that may include YAML configuration. Maximum size is ' \
                                              '10,000 bytes. See [query ' \
                                              'formats](https://docs.gitlab.com/api/glql/#query-formats) for ' \
-                                             'details.',
+                                             'details. Pass a plain GLQL query, or YAML with the query in the ' \
+                                             '`query` key and the configuration options as other top-level keys. ' \
+                                             'The YAML configuration accepts these options: `fields`, a ' \
+                                             'comma-separated list of GLQL fields to return, default `title`; ' \
+                                             '`group`, the group to scope the query to, which cannot be used ' \
+                                             'with `project`; `project`, the project to scope the query to, in ' \
+                                             'the format `group/project`; `limit`, the maximum number of results ' \
+                                             'from 1 to 100, default `100`; and `sort`, the sort order in the ' \
+                                             'format `field direction`, such as `created desc`. A `group` or ' \
+                                             '`project` set in the query takes precedence over the option.',
           allow_blank: false
 
         optional :after, type: String,
           desc: 'Cursor for pagination. Use the `data.pageInfo.endCursor` value from a previous query to fetch the ' \
-            'next page of results.'
+            'next page of results. Only forward pagination is supported.'
       end
       route_setting :authorization, permissions: :read_glql, boundary_type: :user
       post urgency: :low do
@@ -166,7 +177,16 @@ module API
       desc 'Retrieve the GLQL schema' do
         detail 'Retrieves the GLQL schema: data sources with their filter, display and sort ' \
           'fields, the operator, value kind and reference type vocabularies, the available ' \
-          'functions, and the display types a query can be rendered as.'
+          'functions, and the display types a query can be rendered as. The document describes the query ' \
+          'language. A query against a data source that is not available to the user fails at `POST /glql`. ' \
+          'The document changes only when GitLab is upgraded. It is served with an `ETag`, so clients can send ' \
+          '`If-None-Match` to revalidate and receive `304 Not Modified` instead of the full document. The ' \
+          'endpoint takes no parameters and returns the same document for every user. Analytics modes list the ' \
+          'arguments their dimensions and metrics accept in `parameterized_fields`, so a query can set them ' \
+          'explicitly rather than relying on the default. Each entry has a `name` and a `parameters` array. Each ' \
+          'parameter has a `name` and a `kind`, and can have `values`, `min`, `max`, `min_days`, `max_days`, ' \
+          '`default`, `optional`, `required`, `requires`, `items`, `min_length`, `max_length`, and ' \
+          '`strictly_ascending`. This feature was introduced in GitLab 19.3.'
         success code: 200
         failure [
           { code: 500, message: 'Internal server error' }

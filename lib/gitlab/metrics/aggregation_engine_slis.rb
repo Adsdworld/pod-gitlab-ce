@@ -26,7 +26,7 @@ module Gitlab
 
         # Times one aggregation query and records it against the engine's SLI.
         #
-        # @param engine [Gitlab::Database::Aggregation::Engine] the engine that built the query
+        # @param engine [Gitlab::Analytics::Aggregation::Engine] the engine that built the query
         # @param query_type [Symbol] :data for the page of rows, :count for the total count
         # @return [Object] the block's return value
         def measure(engine:, query_type:)

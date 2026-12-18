@@ -289,11 +289,7 @@ module MigrationsHelpers
 
     return unless matches[:name]
 
-    begin
-      matches[:name].classify.constantize
-    rescue NameError
-      nil
-    end
+    matches[:name].camelize.safe_constantize
   end
 end
 

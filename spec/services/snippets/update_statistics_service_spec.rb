@@ -57,7 +57,7 @@ RSpec.describe Snippets::UpdateStatisticsService, feature_category: :source_code
 
       it 'schedules a namespace storage statistics update' do
         expect(Namespaces::ScheduleAggregationWorker)
-            .to receive(:perform_async).once
+            .to receive(:schedule_for).once
 
         subject
       end

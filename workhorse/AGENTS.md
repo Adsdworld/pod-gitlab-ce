@@ -12,6 +12,7 @@ This document provides guidance for AI agents working with the GitLab Workhorse 
 workhorse/
 ├── cmd/                          # Executable commands
 │   ├── gitlab-workhorse/        # Main reverse proxy server
+│   ├── gitlab-exif-strip/       # JPEG and TIFF metadata stripping utility
 │   ├── gitlab-resize-image/     # Image resizing utility
 │   ├── gitlab-zip-cat/          # ZIP file concatenation utility
 │   └── gitlab-zip-metadata/     # ZIP file metadata extraction utility
@@ -30,6 +31,7 @@ workhorse/
 │   ├── lsif_transformer/        # LSIF (Language Server Index Format) transformation
 │   ├── zipartifacts/            # ZIP artifact operations
 │   ├── imageresizer/            # Image resizing operations
+│   ├── exifstrip/               # Image metadata stripping
 │   ├── redis/                   # Redis integration
 │   ├── channel/                 # Channel operations
 │   ├── circuitbreaker/          # Circuit breaker pattern implementation
@@ -141,7 +143,7 @@ func TestFeature(t *testing.T) {
 - **Linting**: Must pass `golangci-lint` checks, while `_support/lint_last_known_acceptable.txt` contains the exceptions.
 - **Naming**: Follow Go conventions (CamelCase for exported, camelCase for unexported)
 - **Error Handling**: Explicit error returns, no panic in production code
-- **Comments**: Exported functions must have doc comments
+- **Comments**: Exported functions outside `_test.go` files must have doc comments
 - **Testing**: Aim for >80% coverage on critical paths
 
 ## Important Files to Know

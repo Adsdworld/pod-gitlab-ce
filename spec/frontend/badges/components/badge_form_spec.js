@@ -25,7 +25,7 @@ describe('BadgeForm', () => {
     store.$patch(state);
 
     wrapper = mountExtended(BadgeForm, {
-      pinia,
+      global: { plugins: [pinia] },
       attachTo: document.body,
       propsData: {
         ...defaultPropsData,

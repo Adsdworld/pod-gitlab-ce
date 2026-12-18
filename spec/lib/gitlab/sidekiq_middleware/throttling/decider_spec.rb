@@ -25,6 +25,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::Decider, feature_category:
 
         expect(decision.needs_throttle).to be false
         expect(decision.strategy).to eq(Gitlab::SidekiqMiddleware::Throttling::Strategy::None)
+        expect(decision.reason).to eq('no_throttle_signal')
       end
     end
 
@@ -53,6 +54,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::Decider, feature_category:
 
           expect(decision.needs_throttle).to be true
           expect(decision.strategy).to eq(Gitlab::SidekiqMiddleware::Throttling::Strategy::HardThrottle)
+          expect(decision.reason).to eq('db_duration_quota_exceeded')
         end
       end
 
@@ -76,6 +78,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::Decider, feature_category:
 
           expect(decision.needs_throttle).to be true
           expect(decision.strategy).to eq(Gitlab::SidekiqMiddleware::Throttling::Strategy::SoftThrottle)
+          expect(decision.reason).to eq('db_duration_quota_exceeded')
         end
       end
 
@@ -92,6 +95,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::Throttling::Decider, feature_category:
 
           expect(decision.needs_throttle).to be true
           expect(decision.strategy).to eq(Gitlab::SidekiqMiddleware::Throttling::Strategy::SoftThrottle)
+          expect(decision.reason).to eq('db_duration_quota_exceeded')
         end
       end
     end

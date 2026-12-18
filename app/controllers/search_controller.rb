@@ -8,7 +8,7 @@ class SearchController < ApplicationController
   include Gitlab::InternalEventsTracking
   include SearchRateLimitable
 
-  RESCUE_FROM_TIMEOUT_ACTIONS = [:count, :show, :autocomplete, :aggregations].freeze
+  RESCUE_FROM_TIMEOUT_ACTIONS = [:show, :autocomplete, :aggregations].freeze
 
   track_event :show,
     name: 'i_search_total',
@@ -16,14 +16,8 @@ class SearchController < ApplicationController
     action: 'executed',
     destinations: [:redis_hll, :snowplow]
 
-  track_event :autocomplete,
-    name: 'i_search_total',
-    label: 'redis_hll_counters.search.search_total_unique_counts_monthly',
-    action: 'autocomplete',
-    destinations: [:redis_hll, :snowplow]
-
   def self.search_rate_limited_endpoints
-    %i[show count autocomplete]
+    %i[show autocomplete]
   end
 
   around_action :allow_gitaly_ref_name_caching
@@ -76,42 +70,6 @@ class SearchController < ApplicationController
 
     # separate following lines to method that is conditionally triggered when not zoekt multi-result search
     haml_search_results unless multi_match?(scope: @scope, search_type: search_type)
-  end
-
-  def count
-    params.require([:search, :scope])
-
-    # JSON body, not `head`, to match the timeout handler for this same action:
-    # the sidebar count fetcher parses every response as JSON.
-    unless search_service.valid_date_params? && search_service.valid_assignee_ids?
-      return render(json: {}, status: :bad_request)
-    end
-
-    @scope = search_service.scope
-    @search_level = search_service.level
-    @search_type = search_type
-
-    count = 0
-    @search_attempted = true
-    @global_search_duration_s = Benchmark.realtime do
-      count = if @search_type == 'basic'
-                ApplicationRecord.with_fast_read_statement_timeout do
-                  search_service.search_results.formatted_count(@scope)
-                end
-              else
-                search_service.search_results.formatted_count(@scope)
-              end
-    end
-
-    # Short cache: tab switches re-fetch the same counts, and a briefly
-    # stale count is an acceptable tradeoff.
-    expires_in 1.minute
-
-    render json: { count: count }
-
-    record_search_apdex(observe_duration: false)
-  ensure
-    record_search_error
   end
 
   def settings
@@ -317,17 +275,10 @@ class SearchController < ApplicationController
   end
 
   def increment_search_counters
-    if search_relevancy_join_key_enabled?
-      @search_request_id = SecureRandom.uuid
+    @search_request_id = SecureRandom.uuid
 
-      track_internal_event('perform_search', user: current_user,
-        additional_properties: search_event_properties.merge(property: @search_request_id))
-    else
-      # Only the join key is flag-gated, so a rollback keeps the segmentation.
-      # `property` is optional in the event definition.
-      track_internal_event('perform_search', user: current_user,
-        additional_properties: search_event_properties)
-    end
+    track_internal_event('perform_search', user: current_user,
+      additional_properties: search_event_properties.merge(property: @search_request_id))
 
     return if search_params[:nav_source] != 'navbar'
 
@@ -338,14 +289,12 @@ class SearchController < ApplicationController
     {
       label: @scope,
       search_type: @search_type,
-      search_level: @search_level
-    }
-  end
-
-  # The actor is the request, not current_user: anonymous search is supported, and a nil
-  # actor never matches a percentage-of-actors gate.
-  def search_relevancy_join_key_enabled?
-    Feature.enabled?(:search_relevancy_join_key, Feature.current_request)
+      search_level: @search_level,
+      value: search_service.page,
+      **search_service.event_properties
+    }.merge(::Search::ZeroResultSignal.properties(
+      @search_objects, page: search_params[:page], abuse_detected: search_service.abuse_detected?
+    ))
   end
 
   def append_info_to_payload(payload)
@@ -361,7 +310,7 @@ class SearchController < ApplicationController
 
   def payload_metadata
     case action_name.to_sym
-    when :show, :count, :aggregations
+    when :show, :aggregations
       search_payload_metadata
     when :autocomplete
       autocomplete_payload_metadata
@@ -430,8 +379,6 @@ class SearchController < ApplicationController
     @timeout = true
 
     case action_name.to_sym
-    when :count
-      render json: {}, status: :request_timeout
     when :autocomplete, :aggregations
       render json: [], status: :request_timeout
     else

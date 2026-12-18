@@ -27,6 +27,7 @@
 #   Unlabeled MR Changing Dangerfile, .gitlab/ci/frontend.gitlab-ci.yml
 #   Unlabeled MR targeting stable branch Changing app/model/user.rb
 #   Unlabeled MR Changing package.json
+#   Unlabeled MR Changing config/routing/gitlab_routes.json
 #
 #   MR Labeled with pipeline:run-all-rspec Changing app/models/user.rb
 #   MR Labeled with pipeline:expedite pipeline::expedited Changing app/models/user.rb
@@ -36,6 +37,8 @@
 #   MR Labeled with pipeline::tier-2 Changing app/models/user.rb
 #   MR Labeled with pipeline::tier-3 Changing app/models/user.rb
 #   MR Labeled with pipeline::tier-3 Changing spec/models/user_spec.rb
+#   MR Labeled with pipeline::tier-1 Changing a Vue component or storybook/config/main.js
+#   MR Labeled with pipeline::tier-3 Changing a Vue component
 #   MR Labeled with pipeline:run-as-if-foss Changing app/models/user.rb
 #   MR Labeled with pipeline:force-run-as-if-jh Changing app/models/user.rb
 #   MR Labeled with pipeline:run-as-if-jh and pipeline::tier-2 Changing app/models/user.rb

@@ -315,5 +315,41 @@ RSpec.describe AutoMerge::MergeWhenChecksPassService, feature_category: :code_re
 
   describe '#abort' do
     it_behaves_like 'auto_merge service #abort'
+
+    it 'returns the abort system note in the payload' do
+      response = service.abort(mr_merge_if_green_enabled, 'an error')
+
+      expect(response).to include(status: :success, payload: { note: mr_merge_if_green_enabled.notes.last })
+    end
+
+    it 'creates the abort system note with the generic merge action' do
+      service.abort(mr_merge_if_green_enabled, 'an error')
+
+      expect(mr_merge_if_green_enabled.notes.last.system_note_metadata.action).to eq('merge')
+    end
+
+    context 'with a note action' do
+      let(:service) { described_class.new(project, user, note_action: 'auto_merge_aborted_target_branch_updated') }
+
+      it 'creates the abort system note with that action' do
+        service.abort(mr_merge_if_green_enabled, 'an error')
+
+        expect(mr_merge_if_green_enabled.notes.last.system_note_metadata.action)
+          .to eq('auto_merge_aborted_target_branch_updated')
+      end
+    end
+
+    context 'when the abort fails' do
+      before do
+        allow(mr_merge_if_green_enabled).to receive(:save!).and_raise(ActiveRecord::RecordInvalid)
+      end
+
+      it 'returns an error without a note' do
+        response = service.abort(mr_merge_if_green_enabled, 'an error')
+
+        expect(response).to include(status: :error)
+        expect(response).not_to have_key(:payload)
+      end
+    end
   end
 end

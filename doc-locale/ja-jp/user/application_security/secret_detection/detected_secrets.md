@@ -22,7 +22,7 @@ title: 検出されたシークレット
 
 新しいシークレット検出ルールを追加する場合は、すべてのGitLabユーザーに対して[新しい検出ルールを提案](pipeline/configure.md#propose-new-detection-rules)するか、特定のプロジェクトに対して[ルールセットをカスタマイズ](pipeline/configure.md#customize-analyzer-rulesets)します。
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 <!-- vale gitlab_base.Spelling = NO -->
 <!-- vale gitlab_base.SentenceSpacing = NO -->
 
@@ -244,4 +244,4 @@ title: 検出されたシークレット
 
 <!-- vale gitlab_base.SentenceSpacing = YES -->
 <!-- vale gitlab_base.Spelling = YES -->
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->

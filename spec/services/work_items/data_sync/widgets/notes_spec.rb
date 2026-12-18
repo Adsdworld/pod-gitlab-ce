@@ -122,6 +122,19 @@ RSpec.describe WorkItems::DataSync::Widgets::Notes, feature_category: :team_plan
           # but discussion_ids would not
           expect(notes_details.map(&:last)).not_to match_array(expected_notes_details.map(&:last))
         end
+
+        context 'when callbacks share copied notes' do
+          let(:params) { super().merge(copied_notes: {}) }
+
+          it 'records the copied note and discussion IDs', :aggregate_failures do
+            callback.after_create
+
+            expect(callback.copied_notes[:note_ids].keys).to match_array(work_item.notes.ids)
+            expect(callback.copied_notes[:note_ids].values).to match_array(target_work_item.notes.ids)
+            expect(callback.copied_notes[:discussion_ids].keys)
+              .to match_array(work_item.notes.distinct.pluck(:discussion_id))
+          end
+        end
       end
 
       context 'when cloning work item without notes option' do

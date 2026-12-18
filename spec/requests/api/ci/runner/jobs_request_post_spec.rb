@@ -61,8 +61,8 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
     end
 
     describe 'POST /api/v4/jobs/request' do
-      let!(:last_update) {}
-      let!(:new_update) {}
+      let!(:last_update) { nil }
+      let!(:new_update) { nil }
       let(:user_agent) { 'gitlab-runner 9.0.0 (9-0-stable; go1.7.4; linux/amd64)' }
 
       before do
@@ -234,7 +234,7 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
           context 'when ci_runner_machines with same system_xid already exists', :freeze_time do
             let(:args) { { system_id: 's_existing_system_id' } }
             let!(:runner_manager) do
-              create(:ci_runner_machine, runner: runner, system_xid: args[:system_id], contacted_at: 1.hour.ago)
+              create(:ci_runner_manager, runner: runner, system_xid: args[:system_id], contacted_at: 1.hour.ago)
             end
 
             it 'does not create new ci_runner_machines record' do
@@ -682,6 +682,8 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
           end
 
           describe 'updates runner info' do
+            let(:project_traits) { :repository }
+
             it { expect { request_job }.to change { runner.reload.contacted_at } }
 
             %w[version revision platform architecture].each do |param|
@@ -805,6 +807,16 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
               it 'queries the ci_builds table five times' do
                 expect { request_job }.not_to exceed_all_query_limit(6).for_model(::Ci::Build)
               end
+            end
+          end
+
+          describe 'sharing the project instance between the job and its pipeline' do
+            it 'loads the project features once' do
+              expect { request_job }.not_to exceed_all_query_limit(1).for_model(::ProjectFeature)
+            end
+
+            it 'loads the project and namespace routes once each' do
+              expect { request_job }.not_to exceed_all_query_limit(3).for_model(::Route)
             end
           end
 
@@ -1375,6 +1387,61 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
           end
         end
 
+        describe 'job-scoped runner token' do
+          context 'when the runner supports job-scoped runner tokens' do
+            it 'issues a token for the job', :aggregate_failures do
+              request_job info: { features: { job_scoped_runner_token: true } }
+
+              expect(response).to have_gitlab_http_status(:created)
+              expect(::Ci::JobScopedRunnerToken.decode(json_response['job_scoped_runner_token']).job).to eq(job)
+            end
+
+            it_behaves_like 'storing arguments in the application context for the API' do
+              subject { request_job info: { features: { job_scoped_runner_token: true } } }
+
+              let(:expected_params) { { job_id: job.id, job_scoped_runner_token_issued: true } }
+            end
+
+            context 'when ci_job_scoped_runner_token is disabled' do
+              before do
+                stub_feature_flags(ci_job_scoped_runner_token: false)
+              end
+
+              it 'issues no token' do
+                request_job info: { features: { job_scoped_runner_token: true } }
+
+                expect(json_response).not_to have_key('job_scoped_runner_token')
+              end
+
+              it 'does not log a token as issued' do
+                expect_no_token_issued_logged
+
+                request_job info: { features: { job_scoped_runner_token: true } }
+              end
+            end
+          end
+
+          context 'when the runner does not support job-scoped runner tokens' do
+            it 'issues no token' do
+              request_job
+
+              expect(json_response).not_to have_key('job_scoped_runner_token')
+            end
+
+            it 'does not log a token as issued' do
+              expect_no_token_issued_logged
+
+              request_job
+            end
+          end
+
+          def expect_no_token_issued_logged
+            expect(::API::API::LOG_FORMATTER).to receive(:call) do
+              expect(Gitlab::ApplicationContext.current).not_to have_key('meta.job_scoped_runner_token_issued')
+            end
+          end
+        end
+
         describe 'setting the application context' do
           subject { request_job }
 
@@ -1511,8 +1578,8 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
         let(:system_xid) { 's_testmachine01' }
         let(:env_key)    { "#{correct_runner.id}/#{system_xid}/executor-specific-data" }
 
-        let!(:correct_runner_machine) { create(:ci_runner_machine, runner: correct_runner, system_xid: system_xid) }
-        let!(:wrong_runner_machine) { create(:ci_runner_machine, runner: wrong_runner, system_xid: 's_othermachine') }
+        let!(:correct_runner_machine) { create(:ci_runner_manager, runner: correct_runner, system_xid: system_xid) }
+        let!(:wrong_runner_machine) { create(:ci_runner_manager, runner: wrong_runner, system_xid: 's_othermachine') }
 
         let!(:suspending_job_runtime_environment) do
           suspending_build = create(:ci_build, pipeline: resume_pipeline)

@@ -10,9 +10,15 @@ import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import SignatureBadge from '~/commit/components/signature_badge.vue';
 import { setupQueryPollingByVisibility } from '~/graphql_shared/utils';
+import {
+  REPO_LAST_COMMIT_RENDERED,
+  REPO_TREE_LAST_COMMIT,
+  REPO_BLOB_LAST_COMMIT,
+} from '~/performance/constants';
 import pipelineStatusUpdatedSubscription from '../subscriptions/pipeline_status_updated.subscription.graphql';
 import getRefMixin from '../mixins/get_ref';
 import { getRefType } from '../utils/ref_type';
+import { markRepositoryContent } from '../utils/performance';
 import projectPathQuery from '../queries/project_path.query.graphql';
 import eventHub from '../event_hub';
 import { FORK_UPDATED_EVENT } from '../constants';
@@ -60,6 +66,8 @@ export default {
         };
       },
       result() {
+        this.recordCommitRendered();
+
         // Pipeline ID has possiblity of changing every 30 seconds
         const currentPipelineId = this.commit?.pipeline?.id;
 
@@ -140,6 +148,7 @@ export default {
       isSubscribed: false,
       subscribedPipelineId: null,
       pipelineSubscription: null,
+      commitRecorded: false,
     };
   },
   computed: {
@@ -153,6 +162,7 @@ export default {
   watch: {
     currentPath() {
       this.commit = null;
+      this.commitRecorded = false;
     },
   },
   mounted() {
@@ -163,7 +173,7 @@ export default {
       POLL_INTERVAL,
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
     eventHub.$off(FORK_UPDATED_EVENT, this.refetchLastCommit);
     if (this.pipelineSubscription?.unsubscribe) {
@@ -171,6 +181,19 @@ export default {
     }
   },
   methods: {
+    recordCommitRendered() {
+      // Polling refreshes the commit every 30 seconds, so only the first result of a visit counts.
+      if (this.commitRecorded || this.isLoading || !this.commit?.sha) return;
+      this.commitRecorded = true;
+
+      this.$nextTick(() => {
+        markRepositoryContent(this.$route, {
+          mark: REPO_LAST_COMMIT_RENDERED,
+          treeMeasure: REPO_TREE_LAST_COMMIT,
+          blobMeasure: REPO_BLOB_LAST_COMMIT,
+        });
+      });
+    },
     refetchLastCommit() {
       this.$apollo.queries.commit.refetch();
     },

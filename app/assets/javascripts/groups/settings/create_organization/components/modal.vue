@@ -1,5 +1,6 @@
 <script>
 import { GlModal, GlSprintf } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { PortalTarget } from 'portal-vue';
 import { s__ } from '~/locale';
 import { createAlert } from '~/alert';
@@ -8,7 +9,6 @@ import { isDefaultOrganization } from '~/organizations/shared/utils';
 import axios from '~/lib/utils/axios_utils';
 import { createOrganizationFromGroupPath } from '~/lib/utils/path_helpers/group';
 import { rootPath } from '~/lib/utils/path_helpers/routes';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { TYPE_ORGANIZATION } from '~/graphql_shared/constants';
 import { InternalEvents } from '~/tracking';
@@ -25,10 +25,6 @@ const FIRST_ORGANIZATION_INDEX = 0;
 
 export default {
   name: 'OrganizationReconciliationModal',
-  i18n: {
-    stepProgress: s__('Organization|Step %{currentStep} / %{totalSteps}'),
-    errorMessage: s__('Organization|An error occurred fetching organizations. Please try again.'),
-  },
   alertContainerSelector: 'js-organization-reconciliation-modal-alert-container',
   MODAL_FOOTER_PORTAL_NAME,
   components: {
@@ -112,7 +108,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.errorMessage,
+          message: s__('Organization|An error occurred fetching organizations. Please try again.'),
           error,
           captureError: true,
           containerSelector: `.${this.$options.alertContainerSelector}`,
@@ -288,7 +284,7 @@ export default {
     <skeleton-loader v-if="loading" />
     <template v-if="!loading && organization">
       <div class="gl-text-center gl-font-bold">
-        <gl-sprintf :message="$options.i18n.stepProgress">
+        <gl-sprintf :message="s__('Organization|Step %{currentStep} / %{totalSteps}')">
           <template #currentStep>{{ currentStep }}</template>
           <template #totalSteps>{{ totalSteps }}</template>
         </gl-sprintf>

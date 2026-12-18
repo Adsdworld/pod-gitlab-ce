@@ -296,6 +296,12 @@ RSpec.describe Projects::IssuesController, :request_store, feature_category: :te
 
         expect(response).to redirect_to new_project_work_item_url(project)
       end
+
+      it 'keeps add_related_issue when redirecting to new work item' do
+        get :new, params: { namespace_id: project.namespace, project_id: project, add_related_issue: 1 }
+
+        expect(response).to redirect_to new_project_work_item_url(project, add_related_issue: 1)
+      end
     end
 
     context 'on external issue tracker' do
@@ -597,7 +603,7 @@ RSpec.describe Projects::IssuesController, :request_store, feature_category: :te
         let(:issue_params) { { label_ids: create_list(:label, 2, project: project).map(&:id) } }
 
         before do
-          stub_const('Issue::MAX_NUMBER_OF_LABELS', 1)
+          stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
         end
 
         it 'responds with the error as JSON', :aggregate_failures do
@@ -1841,7 +1847,7 @@ RSpec.describe Projects::IssuesController, :request_store, feature_category: :te
         private_group.add_guest(user)
         sign_in(user)
 
-        expect(milestone_notes.map { |note| note['note'] }).to contain_exactly(a_string_including(private_group.full_path))
+        expect(milestone_notes.pluck('note')).to contain_exactly(a_string_including(private_group.full_path))
       end
     end
   end

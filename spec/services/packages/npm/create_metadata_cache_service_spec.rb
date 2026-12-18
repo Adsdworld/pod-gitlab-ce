@@ -15,12 +15,12 @@ RSpec.describe Packages::Npm::CreateMetadataCacheService, :clean_gitlab_redis_sh
   describe '#execute' do
     let(:npm_metadata_cache) { Packages::Npm::MetadataCache.last }
 
-    subject { service.execute }
+    subject(:execute) { service.execute }
 
     it 'creates a new metadata cache', :aggregate_failures do
-      expect { subject }.to change { Packages::Npm::MetadataCache.count }.by(1)
+      expect { execute }.to change { Packages::Npm::MetadataCache.count }.by(1)
 
-      metadata = Gitlab::Json.parse(npm_metadata_cache.file.read)
+      metadata = Gitlab::Json::SafeParser.parse(npm_metadata_cache.file.read)
 
       expect(npm_metadata_cache.package_name).to eq(package_name)
       expect(npm_metadata_cache.project_id).to eq(project.id)
@@ -28,7 +28,7 @@ RSpec.describe Packages::Npm::CreateMetadataCacheService, :clean_gitlab_redis_sh
       expect(metadata['name']).to eq(package_name)
       expect(metadata['versions'].keys).to contain_exactly('1.0.0')
       expect(metadata['time'].keys).to contain_exactly('created', 'modified', '1.0.0')
-      expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME)
+      expect(npm_metadata_cache.metadata_version).to eq(4)
     end
 
     context 'when the npm_metadata_time feature flag is disabled' do
@@ -37,10 +37,60 @@ RSpec.describe Packages::Npm::CreateMetadataCacheService, :clean_gitlab_redis_sh
       end
 
       it 'creates a metadata cache without time', :aggregate_failures do
-        subject
+        execute
 
-        expect(Gitlab::Json.parse(npm_metadata_cache.file.read)).not_to have_key('time')
-        expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITHOUT_TIME)
+        expect(Gitlab::Json::SafeParser.parse(npm_metadata_cache.file.read)).not_to have_key('time')
+        expect(npm_metadata_cache.metadata_version).to eq(3)
+      end
+    end
+
+    context 'when the npm_metadata_dist_integrity feature flag is disabled' do
+      before do
+        stub_feature_flags(npm_metadata_dist_integrity: false)
+      end
+
+      it 'creates a metadata cache with the version without integrity' do
+        execute
+
+        expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME)
+      end
+
+      context 'when the flag is enabled while the metadata is generated' do
+        before do
+          create(:npm_metadatum, package: package, package_json: {
+            name: package.name,
+            version: package.version,
+            dist: { tarball: 'http://localhost/tarball.tgz', shasum: '1234567890', integrity: 'sha512-abc' }
+          })
+
+          allow_next_instance_of(Packages::Npm::GenerateMetadataService) do |instance|
+            allow(instance).to receive(:execute).and_wrap_original do |original|
+              stub_feature_flags(npm_metadata_dist_integrity: true)
+              original.call
+            end
+          end
+        end
+
+        it 'stores the version that matches the generated content', :aggregate_failures do
+          execute
+
+          metadata = Gitlab::Json::SafeParser.parse(npm_metadata_cache.file.read)
+
+          expect(metadata.dig('versions', package.version, 'dist')).not_to have_key('integrity')
+          expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME)
+        end
+      end
+    end
+
+    context 'when the npm_metadata_dist_integrity feature flag is enabled for another root namespace' do
+      before do
+        stub_feature_flags(npm_metadata_dist_integrity: create(:group))
+      end
+
+      it 'creates a metadata cache with the version without integrity' do
+        execute
+
+        expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME)
       end
     end
 
@@ -50,31 +100,31 @@ RSpec.describe Packages::Npm::CreateMetadataCacheService, :clean_gitlab_redis_sh
           metadata_version: Packages::Npm::MetadataCache::METADATA_VERSION_WITHOUT_TIME)
       end
 
-      let_it_be(:metadata) { Gitlab::Json.parse(npm_metadata_cache.file.read) }
+      let_it_be(:metadata) { Gitlab::Json::SafeParser.parse(npm_metadata_cache.file.read) }
       let_it_be(:metadata_size) { npm_metadata_cache.size }
       let_it_be(:tag_name) { 'new-tag' }
       let_it_be(:tag) { create(:packages_tag, package: package, name: tag_name) }
 
       it 'does not create a new metadata cache' do
-        expect { subject }.to not_change { Packages::Npm::MetadataCache.count }
+        expect { execute }.to not_change { Packages::Npm::MetadataCache.count }
       end
 
       it 'updates the metadata cache', :aggregate_failures do
-        subject
+        execute
 
-        new_metadata = Gitlab::Json.parse(npm_metadata_cache.file.read)
+        new_metadata = Gitlab::Json::SafeParser.parse(npm_metadata_cache.file.read)
 
         expect(new_metadata).not_to eq(metadata)
         expect(new_metadata['dist-tags'].keys).to include(tag_name)
         expect(npm_metadata_cache.reload.size).not_to eq(metadata_size)
-        expect(npm_metadata_cache.metadata_version).to eq(Packages::Npm::MetadataCache::METADATA_VERSION_WITH_TIME)
+        expect(npm_metadata_cache.metadata_version).to eq(4)
       end
     end
 
     it 'obtains a lease to create a new metadata cache' do
       expect_to_obtain_exclusive_lease(lease_key, timeout: described_class::DEFAULT_LEASE_TIMEOUT)
 
-      subject
+      execute
     end
 
     context 'when the lease is already taken' do
@@ -83,11 +133,11 @@ RSpec.describe Packages::Npm::CreateMetadataCacheService, :clean_gitlab_redis_sh
       end
 
       it 'does not create a new metadata cache' do
-        expect { subject }.to not_change { Packages::Npm::MetadataCache.count }
+        expect { execute }.to not_change { Packages::Npm::MetadataCache.count }
       end
 
       it 'returns nil' do
-        expect(subject).to be_nil
+        expect(execute).to be_nil
       end
     end
   end

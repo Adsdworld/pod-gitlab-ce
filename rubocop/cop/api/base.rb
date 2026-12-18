@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module API
-      # This cop checks that APIs subclass API::Base.
+      # Checks that APIs subclass API::Base.
       #
       # @example
       #

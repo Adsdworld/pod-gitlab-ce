@@ -160,9 +160,6 @@ export default {
     DELETE_IMAGE_TEXT,
     MORE_ACTIONS_TEXT,
     LIST_DELETE_BUTTON_DISABLED_FOR_ARCHIVED,
-    BADGE_PROTECTED_TOOLTIP_TEXT: s__(
-      'ContainerRegistry|A protection rule exists for this container repository.',
-    ),
   },
 };
 </script>
@@ -226,7 +223,9 @@ export default {
     <template #metadata-protection-rule-exists>
       <protected-badge
         v-if="showBadgeProtected"
-        :tooltip-text="$options.i18n.BADGE_PROTECTED_TOOLTIP_TEXT"
+        :tooltip-text="
+          s__('ContainerRegistry|A protection rule exists for this container repository.')
+        "
       />
     </template>
 

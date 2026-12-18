@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['X509Issuer'] do
+RSpec.describe GitlabSchema.types['X509Issuer'], feature_category: :source_code_management do
   specify { expect(described_class.graphql_name).to eq('X509Issuer') }
 
   it 'contains attributes for X.509 issuers' do

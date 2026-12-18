@@ -30,7 +30,7 @@ describe('IntegrationSectionConnection', () => {
     });
     wrapper = shallowMount(IntegrationSectionConnection, {
       propsData: { ...props },
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         JiraAuthFields: JiraAuthFieldsStub,
       },

@@ -110,8 +110,9 @@ module Tooling
       "#{base_sha}..#{source_sha}"
     end
 
+    # Only trees: the diffs fetch the blobs of changed files on demand, in one batch.
     def fetch_base_sha
-      out, status = Open3.capture2e("git", "fetch", "origin", base_sha, "--depth=1")
+      out, status = Open3.capture2e("git", "fetch", "origin", base_sha, "--depth=1", "--filter=blob:none")
       raise "git fetch failed: #{out}" unless status.success?
     end
 

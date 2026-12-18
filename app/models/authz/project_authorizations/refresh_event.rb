@@ -12,6 +12,10 @@ module Authz
       # Keeps every lease's statements bounded, for example a deleted user's event per membership. The rest
       # lease on the next round.
       MERGE_LIMIT = 1_000
+      # How many targets of one scope (target type and scope_id) may be leased at once, so a bulk change in one
+      # group, such as a nightly bot cleanup, leaves the other slots to everyone else. Unscoped events aren't capped.
+      # Only first attempts count: a retry waiting out its backoff looks leased, and mustn't hold a slot.
+      SCOPE_SLOTS = 4
       # Events that failed this often are reported, and don't hold up the verifier.
       POISON_ATTEMPTS = 5
 
@@ -54,8 +58,6 @@ module Authz
 
       # Types that ExpandService turns into other events, rather than recalculating directly.
       EXPANSION_TYPES = %i[namespace_subtree namespace_project_group_links group_group_link].freeze
-      # The types recalculated under each compute flag: project changes, and membership changes.
-      COMPUTED_TYPES = { projects: %i[project user_in_project], memberships: %i[user_in_group user] }.freeze
 
       validates :target_type, :target_id, presence: true
 
@@ -70,52 +72,13 @@ module Authz
         def scope_id
           group_ids.first
         end
-
-        # The compute flag's actor: the project for the projects flag, the user for memberships.
-        def actor_id
-          target_type == :user_in_project ? scope_id : target_id
-        end
       end
 
       class << self
-        # Whether events of this type are recalculated, rather than dropped. Without an actor, whether they are
-        # for every target. Memberships computes only once projects does for every target.
+        # Whether the group's Sidekiq flag is off, so its producers skip their refresh and leave it to the queue.
         #
-        # @param target_type [Symbol] one of COMPUTED_TYPES
-        # @param actor_id [Integer, nil] the project or user ID, as Lease#actor_id
-        def computed?(target_type, actor_id = nil)
-          # Recalculations only lock the rows they write, so every other writer must take the same locks first.
-          return false unless Feature.enabled?(:authz_refresh_write_path) # rubocop:disable Gitlab/FeatureFlagWithoutActor -- must be on for every user
-          return false unless Feature.enabled?(:authz_project_refresh_write_path) # rubocop:disable Gitlab/FeatureFlagWithoutActor -- must be on for every project
-
-          if COMPUTED_TYPES[:projects].include?(target_type)
-            Feature.enabled?(:authz_refresh_compute_projects, actor_id && ::Project.actor_from_id(actor_id))
-          else
-            Feature.enabled?(:authz_refresh_compute_projects) && # rubocop:disable Gitlab/FeatureFlagWithoutActor -- must be on for every project
-              Feature.enabled?(:authz_refresh_compute_memberships, actor_id && ::User.actor_from_id(actor_id))
-          end
-        end
-
-        # @param target_type [Symbol]
-        # @return [Symbol, nil] the COMPUTED_TYPES group the type belongs to
-        def group_of(target_type)
-          COMPUTED_TYPES.find { |_group, types| types.include?(target_type) }&.first
-        end
-
-        # Whether the group's Sidekiq producers skip their refresh, leaving it to the queue: only while its Sidekiq
-        # flag is off and it computes for every target, so the flag can't turn them off early.
-        #
-        # @param group [Symbol] a key of COMPUTED_TYPES
+        # @param group [Symbol] :projects or :memberships
         def replaces_sidekiq?(group)
-          computed?(COMPUTED_TYPES.fetch(group).first) && sidekiq_switched_off?(group)
-        end
-
-        # Whether the group's Sidekiq flag is off. Its producers only skip Sidekiq while it also computes for every
-        # target, but its events that aren't computed go to the old workers whenever the flag is off, so turning
-        # computing off before enabling the flag again never drops a change only the queue knows about.
-        #
-        # @param group [Symbol] a key of COMPUTED_TYPES
-        def sidekiq_switched_off?(group)
           case group
           when :projects then Feature.disabled?(:authz_refresh_sidekiq_projects, :instance, type: :ops)
           when :memberships then Feature.disabled?(:authz_refresh_sidekiq_memberships, :instance, type: :ops)
@@ -129,16 +92,14 @@ module Authz
         #
         # @param duration [ActiveSupport::Duration] how long the events stay hidden from other workers
         # @param debounce [ActiveSupport::Duration]
+        # @param idle_scopes_only [Boolean] skips scopes other leases hold
+        # @param queued_within [ActiveSupport::Duration, nil] only recent events, in scopes with nothing older
+        # @param on_lock_wait [#call, nil] called with the seconds this lease waited when another held the leasing lock
         # @return [Lease, nil]
-        def lease(duration:, debounce: DEBOUNCE)
-          # The transaction keeps the statement on the primary, since the load balancer treats it as a read.
-          # Uncached: the query cache would return an earlier lease's rows for the same SQL text.
-          events = uncached do
-            transaction do
-              find_by_sql([LEASE_SQL, { duration: duration.to_i, debounce: debounce.to_i,
-                                        user_in_group: target_types[:user_in_group], merge_limit: MERGE_LIMIT }])
-            end
-          end
+        def lease(duration:, debounce: DEBOUNCE, idle_scopes_only: false, queued_within: nil, on_lock_wait: nil)
+          params = { duration: duration.to_i, debounce: debounce.to_i, user_in_group: target_types[:user_in_group],
+                     merge_limit: MERGE_LIMIT, queued_within: queued_within&.to_i }
+          events = lease_events(params, idle_scopes_only ? [1] : [1, SCOPE_SLOTS], on_lock_wait)
           return if events.empty?
 
           first = events.min_by(&:id)
@@ -164,6 +125,20 @@ module Authz
             end
             raise LeaseLostError if finished < lease.event_ids.size
           end
+        end
+
+        # How many workers the queue could keep busy: the targets leased now, plus the targets that have
+        # waited longer than `waited` and could be leased, up to SCOPE_SLOTS per scope, with user_in_group
+        # counted per user. Zero when nothing has waited, so a queue that keeps up starts no workers.
+        #
+        # @param waited [ActiveSupport::Duration]
+        # @param up_to [Integer] the most workers the caller can start, so counting users can stop there
+        # @return [Integer]
+        def workers_wanted(waited:, up_to:)
+          counts = connection.select_one(sanitize_sql_array([WORKERS_WANTED_SQL,
+            { waited: waited.to_i, scope_slots: SCOPE_SLOTS, user_in_group: target_types[:user_in_group],
+              up_to: up_to }]))
+          counts['waiting'] > 0 ? counts['leased'] + counts['waiting'] : 0
         end
 
         # Makes the events visible again straight away, for a worker that is stopping.
@@ -240,6 +215,31 @@ module Authz
 
         private
 
+        # Tries each scope lease limit in turn. Scopes nobody is working on come first, so a scope with a backlog
+        # can't take a slot back from the others as soon as one of its leases ends.
+        def lease_events(params, scope_lease_limits, on_lock_wait)
+          # The transaction keeps the statement on the primary, since the load balancer treats it as a read.
+          # Uncached: the query cache would return an earlier lease's rows for the same SQL text.
+          uncached do
+            transaction do
+              lock_leasing(on_lock_wait)
+              scope_lease_limits.lazy.map do |limit|
+                find_by_sql([LEASE_SQL, params.merge(scope_leases: limit)])
+              end.find(&:any?) || []
+            end
+          end
+        end
+
+        # Serializes leasing, so each lease sees the ones before it and the cap is exact. Only a wait behind another
+        # lease is timed, so the reported waits measure contention, not round trips.
+        def lock_leasing(on_lock_wait)
+          return if connection.select_value("SELECT pg_try_advisory_xact_lock(#{LEASE_LOCK_KEY})")
+
+          started_at = ::Gitlab::Metrics::System.monotonic_time
+          connection.select_value("SELECT 1 FROM pg_advisory_xact_lock(#{LEASE_LOCK_KEY})")
+          on_lock_wait&.call(::Gitlab::Metrics::System.monotonic_time - started_at)
+        end
+
         # One transaction, so the leased events are never left half replaced. By default the new events keep the
         # leased events' own cursor, since an expansion advances it during the lease. Finishing first locks it.
         def replace(lease, attempts:, cursor: :leased, visible_at: nil)
@@ -276,13 +276,29 @@ module Authz
         end
       end
 
-      # The head is the oldest ready event no other lease holds; merged rows are locked with SKIP LOCKED too.
-      # The gates are scalar subqueries, so one merge branch runs per statement and its scan follows
-      # pending_on_target: user_in_group and unscoped events in scope_id order, or the head's own scope.
+      # The pg_advisory_xact_lock key that serializes leasing.
+      LEASE_LOCK_KEY = Zlib.crc32('authz_refresh_events_lease')
+      # The head is the oldest ready event outside full_scopes no lease holds; merged rows use SKIP LOCKED too, and a
+      # user_in_group lease can exceed other scopes' caps. The gates are scalar subqueries, so one merge branch runs per
+      # statement and scans in pending_on_target order: by scope_id for user_in_group and unscoped, or the head's scope.
       LEASE_SQL = <<~SQL.squish
-        WITH head AS (
+        WITH full_scopes AS (
+          SELECT target_type, scope_id FROM authz_refresh_events
+          WHERE status = 1 AND visible_at > now() AND attempts = 0 AND scope_id IS NOT NULL
+          GROUP BY target_type, scope_id
+          HAVING count(DISTINCT target_id) >= :scope_leases
+          UNION
+          SELECT target_type, scope_id FROM authz_refresh_events
+          WHERE status = 1 AND (visible_at IS NULL OR visible_at <= now()) AND scope_id IS NOT NULL
+            AND CAST(:queued_within AS integer) IS NOT NULL
+            AND first_queued_at <= now() - make_interval(secs => CAST(:queued_within AS integer))
+          GROUP BY target_type, scope_id
+        ), head AS (
           SELECT id, partition, target_type, target_id, scope_id, attempts, cursor FROM authz_refresh_events
           WHERE status = 1 AND (visible_at IS NULL OR visible_at <= now())
+            AND (scope_id IS NULL OR (target_type, scope_id) NOT IN (SELECT target_type, scope_id FROM full_scopes))
+            AND (CAST(:queued_within AS integer) IS NULL
+              OR first_queued_at > now() - make_interval(secs => CAST(:queued_within AS integer)))
           ORDER BY id LIMIT 1
           FOR UPDATE SKIP LOCKED
         ), merged_any AS (
@@ -318,6 +334,45 @@ module Authz
         )
         RETURNING events.id, events.partition AS event_partition, events.target_type, events.target_id,
           events.scope_id, events.attempts, events.cursor, events.first_queued_at
+      SQL
+
+      # Leased targets by scope, and the ready ones that waited, capped by each scope's free slots. A user_in_group
+      # lease merges the user's events in every group, so those count once per user, not once per group. A user
+      # whose events differ in attempts or cursor needs one lease for each, so this can undercount them.
+      WORKERS_WANTED_SQL = <<~SQL.squish
+        WITH leased_events AS MATERIALIZED (
+          SELECT target_type, scope_id, target_id FROM authz_refresh_events
+          WHERE status = 1 AND visible_at > now() AND attempts = 0
+        ), leased AS (
+          SELECT target_type, scope_id, count(DISTINCT target_id) AS targets FROM leased_events
+          GROUP BY target_type, scope_id
+        ), full_scopes AS (
+          SELECT target_type, scope_id FROM leased WHERE scope_id IS NOT NULL AND targets >= :scope_slots
+        ), waiting AS (
+          SELECT target_type, scope_id, count(DISTINCT target_id) AS targets FROM authz_refresh_events
+          WHERE status = 1 AND (visible_at IS NULL OR visible_at <= now())
+            AND first_queued_at <= now() - make_interval(secs => :waited)
+            AND (scope_id IS NULL OR (target_type, scope_id) NOT IN (SELECT target_type, scope_id FROM full_scopes))
+          GROUP BY target_type, scope_id
+        ), waiting_slots AS (
+          SELECT w.target_type, CASE WHEN w.scope_id IS NULL THEN w.targets
+                                     ELSE LEAST(w.targets, :scope_slots - coalesce(l.targets, 0)) END AS slots
+          FROM waiting w LEFT JOIN leased l ON l.target_type = w.target_type AND l.scope_id = w.scope_id
+        )
+        SELECT
+          ((SELECT coalesce(sum(targets), 0) FROM leased WHERE target_type <> :user_in_group)
+            + (SELECT count(DISTINCT target_id) FROM leased_events WHERE target_type = :user_in_group))::integer
+            AS leased,
+          ((SELECT coalesce(sum(slots), 0) FROM waiting_slots WHERE target_type <> :user_in_group)
+            + LEAST(
+              (SELECT coalesce(sum(slots), 0) FROM waiting_slots WHERE target_type = :user_in_group),
+              (SELECT count(*) FROM (
+                SELECT DISTINCT target_id FROM authz_refresh_events
+                WHERE status = 1 AND target_type = :user_in_group AND (visible_at IS NULL OR visible_at <= now())
+                  AND first_queued_at <= now() - make_interval(secs => :waited)
+                  AND (target_type, scope_id) NOT IN (SELECT target_type, scope_id FROM full_scopes)
+                LIMIT :up_to) AS users)))::integer
+            AS waiting
       SQL
     end
   end

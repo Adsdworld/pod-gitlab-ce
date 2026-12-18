@@ -6,6 +6,8 @@ module Types
     class SentryErrorFrequencyType < ::Types::BaseObject
       graphql_name 'SentryErrorFrequency'
 
+      authorize_granular_token parent_authorizes: :read_sentry_issue
+
       field :count, GraphQL::Types::Int,
         null: false,
         description: "Count of errors received since the previously recorded time."

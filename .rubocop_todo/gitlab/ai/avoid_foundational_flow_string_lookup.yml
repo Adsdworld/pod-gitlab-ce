@@ -19,7 +19,5 @@ Gitlab/Ai/AvoidFoundationalFlowStringLookup:
     - 'ee/lib/ai/duo_workflows/foundational_flow_start_params_resolver.rb'
     - 'ee/lib/api/ai/duo_workflows/workflows.rb'
     - 'ee/lib/api/ai_suggested_reviewers.rb'
-    - 'ee/lib/gitlab/duo/developments/swe_bench_seeder.rb'
     - 'ee/spec/factories/ai/catalog/foundational_flows.rb'
     - 'ee/spec/models/ai/catalog/item_spec.rb'
-    - 'ee/spec/models/ai/duo_workflows/workflow_spec.rb'

@@ -118,6 +118,33 @@ RSpec.describe 'groups/edit.html.haml', feature_category: :groups_and_projects d
     end
   end
 
+  describe 'AI context settings' do
+    let_it_be(:group) { create(:group, owners: user) }
+
+    before do
+      assign(:group, group)
+      allow(view).to receive(:current_user) { user }
+    end
+
+    it 'renders the AI context section' do
+      render
+
+      expect(rendered).to have_testid('ai-context-settings')
+    end
+
+    context 'when the ai_context_block feature flag is disabled' do
+      before do
+        stub_feature_flags(ai_context_block: false)
+      end
+
+      it 'does not render the AI context section' do
+        render
+
+        expect(rendered).to have_no_testid('ai-context-settings')
+      end
+    end
+  end
+
   context 'when restoring a group' do
     let_it_be_with_reload(:group) { create(:group, owners: user) }
 
@@ -172,7 +199,7 @@ RSpec.describe 'groups/edit.html.haml', feature_category: :groups_and_projects d
           render
 
           expect(rendered).to have_field(:group_disabled_ip_restriction_ranges, disabled: true)
-          expect(rendered).to have_content(s_("RegistrationFeatures|Want to %{feature_title} for free?") % { feature_title: s_('RegistrationFeatures|use this feature') })
+          expect(rendered).to have_content(format(s_("RegistrationFeatures|Want to %{feature_title} for free?"), feature_title: s_('RegistrationFeatures|use this feature')))
           expect(rendered).to have_link(s_('RegistrationFeatures|Registration Features Program'))
         end
       end
@@ -186,7 +213,7 @@ RSpec.describe 'groups/edit.html.haml', feature_category: :groups_and_projects d
           render
 
           expect(rendered).not_to have_field(:group_disabled_ip_restriction_ranges, disabled: true)
-          expect(rendered).not_to have_content(s_("RegistrationFeatures|Want to %{feature_title} for free?") % { feature_title: s_('RegistrationFeatures|use this feature') })
+          expect(rendered).not_to have_content(format(s_("RegistrationFeatures|Want to %{feature_title} for free?"), feature_title: s_('RegistrationFeatures|use this feature')))
           expect(rendered).not_to have_link(s_('RegistrationFeatures|Registration Features Program'))
         end
       end

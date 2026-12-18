@@ -8,7 +8,7 @@ RSpec.describe RuboCop::Cop::FileDecompression, feature_category: :vulnerability
     expect_no_offenses('system("ls")')
   end
 
-  described_class::FORBIDDEN_COMMANDS.map { [_1, '^' * _1.length] }.each do |cmd, len|
+  described_class::FORBIDDEN_COMMANDS.map { |command| [command, '^' * command.length] }.each do |cmd, len|
     it "flags the when using '#{cmd}' system command" do
       expect_offense(<<~RUBY)
       system('#{cmd}')

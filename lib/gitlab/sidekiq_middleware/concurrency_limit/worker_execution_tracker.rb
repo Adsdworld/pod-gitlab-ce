@@ -232,6 +232,12 @@ module Gitlab
           with_redis { |r| r.hlen(worker_executing_hash_key).to_i }
         end
 
+        # @param pipeline [Redis::PipelinedConnection]
+        # @return [Redis::Future] the number of executing jobs
+        def pipeline_concurrent_worker_count(pipeline)
+          pipeline.hlen(worker_executing_hash_key)
+        end
+
         # @return [Hash{String => Integer}] executing and reserved job count per scope key
         def concurrent_counts_by_scope
           with_redis { |r| r.hgetall(scope_counts_key) }.transform_values(&:to_i)
@@ -276,7 +282,7 @@ module Gitlab
         end
 
         def lease_key
-          "#{@prefix}:{#{worker_name.underscore}}"
+          @lease_key ||= "#{@prefix}:{#{worker_name.underscore}}"
         end
 
         def lease_release?
@@ -292,12 +298,12 @@ module Gitlab
         end
 
         def worker_executing_hash_key
-          "#{@prefix}:{#{worker_name.underscore}}:executing"
+          @worker_executing_hash_key ||= "#{@prefix}:{#{worker_name.underscore}}:executing"
         end
 
         # Shares the executing hash's hash tag, so one script can change both.
         def scope_counts_key
-          "#{@prefix}:{#{worker_name.underscore}}:scope_counts"
+          @scope_counts_key ||= "#{@prefix}:{#{worker_name.underscore}}:scope_counts"
         end
 
         def tracker_keys
@@ -309,7 +315,7 @@ module Gitlab
         end
 
         def pending_resumed_jobs_key
-          "#{@prefix}:{#{worker_name.underscore}}:pending_resumed"
+          @pending_resumed_jobs_key ||= "#{@prefix}:{#{worker_name.underscore}}:pending_resumed"
         end
 
         def reservation_field(jid)

@@ -33,7 +33,14 @@ RSpec.describe Authn::DataRetention::OauthAccessTokenArchiveWorker, feature_cate
       stub_application_setting(authn_data_retention_cleanup_enabled: true)
     end
 
-    it_behaves_like 'an idempotent worker'
+    it_behaves_like 'an idempotent worker' do
+      # Sidekiq runs inline here, so the drain calls IAM.
+      before do
+        allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+        allow(Authn::IamService::GrpcClient).to receive(:new)
+          .and_return(instance_double(Authn::IamService::GrpcClient, bulk_delete_oauth_refresh_tokens: nil))
+      end
+    end
 
     context 'when application setting is disabled' do
       before do
@@ -110,13 +117,48 @@ RSpec.describe Authn::DataRetention::OauthAccessTokenArchiveWorker, feature_cate
             expect(OauthAccessToken.exists?(old_token_without_refresh_token.id)).to be(false)
           end
 
-          it 'schedules a delete drain per recorded token after commit' do
-            drain_args = [very_old_revoked_token, old_revoked_token].map { |t| ['oauth_access_token', t.id, 'delete'] }
+          it 'schedules one bulk drain for the sub-batch after commit' do
+            worker.perform
 
-            expect(Authn::IamReplication::DrainWorker).to receive(:bulk_perform_in)
-              .with(Authn::IamReplication::DrainWorker::SCHEDULE_DELAY, match_array(drain_args))
+            expect(Authn::IamReplication::BulkDrainWorker.jobs.pluck('args'))
+              .to contain_exactly(['oauth_access_token', match_array(delete_rows.ids)])
+          end
+
+          it 'sends the ids of the deleted tokens to IAM in one call', :sidekiq_inline do
+            client = instance_double(Authn::IamService::GrpcClient)
+            allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+            allow(Authn::IamService::GrpcClient).to receive(:new).and_return(client)
+            cell_id = Gitlab.config.cell.id.to_i
+
+            expect(client).to receive(:bulk_delete_oauth_refresh_tokens).once.with(token_ids: match_array(
+              [very_old_revoked_token, old_revoked_token].map { |t| { owning_cell_id: cell_id, source_id: t.id } }
+            ))
 
             worker.perform
+          end
+
+          context 'with old revoked tokens in two organizations' do
+            let_it_be(:other_organization) { create(:organization, :isolated) }
+
+            let_it_be_with_reload(:other_organization_token) do
+              create(:oauth_access_token, organization: other_organization,
+                created_at: 3.months.ago, revoked_at: 2.months.ago)
+            end
+
+            it 'sends one IAM call per organization with its ids', :sidekiq_inline do
+              client = instance_double(Authn::IamService::GrpcClient)
+              allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+              allow(Authn::IamService::GrpcClient).to receive(:new).and_return(client)
+              cell_id = Gitlab.config.cell.id.to_i
+
+              expect(client).to receive(:bulk_delete_oauth_refresh_tokens).with(token_ids: match_array(
+                [very_old_revoked_token, old_revoked_token].map { |t| { owning_cell_id: cell_id, source_id: t.id } }
+              ))
+              expect(client).to receive(:bulk_delete_oauth_refresh_tokens)
+                .with(token_ids: [{ owning_cell_id: cell_id, source_id: other_organization_token.id }])
+
+              worker.perform
+            end
           end
         end
 

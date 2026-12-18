@@ -14,7 +14,6 @@ module Gitlab
 
         ERROR_SCOPE = 'table partitioning'
 
-        MIGRATION_CLASS_NAME = "::#{module_parent_name}::BackfillPartitionedTable"
         MIGRATION = "BackfillPartitionedTable"
         BATCH_INTERVAL = 2.minutes.freeze
         BATCH_SIZE = 50_000
@@ -272,7 +271,7 @@ module Gitlab
 
         def create_hash_partitions(table_name, number_of_partitions)
           transaction do
-            (0..number_of_partitions - 1).each do |partition|
+            (0..(number_of_partitions - 1)).each do |partition|
               decimals = Math.log10(number_of_partitions).ceil
               suffix = "%0#{decimals}d" % partition
               partition_name = "#{table_name}_#{suffix}"

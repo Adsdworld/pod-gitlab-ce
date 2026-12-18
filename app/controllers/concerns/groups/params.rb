@@ -64,7 +64,7 @@ module Groups
         :enforce_granular_tokens,
         :granular_tokens_enforced_after,
         :ai_custom_instructions
-      ] + [group_feature_attributes: group_feature_attributes]
+      ] + [{ group_feature_attributes: group_feature_attributes }]
     end
 
     def group_feature_attributes

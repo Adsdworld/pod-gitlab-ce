@@ -6,6 +6,11 @@ ignored_columns:
 replication_targets:
   - name: clickhouse_main
     target: siphon_namespace_details
+    consistency_checks:
+      - identifier: namespace_details
+        columns:
+          - creator_id
+          - namespace_id
     dedup_by:
       - namespace_id
     reconcile:

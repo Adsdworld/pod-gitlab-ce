@@ -106,35 +106,15 @@ export const artifacts = [
   },
 ];
 
-export default {
+const mockData = {
   id: 132,
   iid: 22,
-  assignee_id: null,
-  author_id: 1,
   description: '',
-  lock_version: null,
-  milestone_id: null,
-  position: 0,
   state: 'merged',
   title: 'Update README.md',
-  updated_by_id: null,
-  created_at: '2017-04-07T12:27:26.718Z',
-  updated_at: '2017-04-07T15:39:25.852Z',
-  time_estimate: 0,
-  total_time_spent: 0,
-  human_time_estimate: null,
-  human_total_time_spent: null,
-  in_progress_merge_commit_sha: null,
-  merge_commit_sha: '53027d060246c8f47e4a9310fb332aa52f221775',
-  short_merge_commit_sha: '53027d06',
-  merge_error: null,
-  merge_params: {
-    force_remove_source_branch: null,
-  },
   merge_status: 'can_be_merged',
   merge_user_id: null,
   source_branch: 'daaaa',
-  source_branch_link: 'daaaa',
   source_project_id: 19,
   source_project_full_path: '/group1/project1',
   target_branch: 'main',
@@ -158,17 +138,8 @@ export default {
     closed_by: null,
     closed_at: null,
   },
-  author: {
-    name: 'Administrator',
-    username: 'root',
-    id: 1,
-    state: 'active',
-    avatar_url: 'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
-    web_url: 'http://localhost:3000/root',
-  },
   merge_user: null,
   diff_head_sha: '104096c51715e12e7ae41f9333e9fa35b73f385d',
-  diff_head_commit_short_id: '104096c5',
   default_merge_commit_message:
     "Merge branch 'daaaa' into 'main'\n\nUpdate README.md\n\nSee merge request !22",
   pipeline: {
@@ -302,22 +273,9 @@ export default {
     updated_at: '2017-04-07T15:28:44.800Z',
     triggered: mockDownstreamPipelinesRest(),
   },
-  pipelineCoverageDelta: '15.25',
-  buildsWithCoverage: [
-    { name: 'karma', coverage: '40.2' },
-    { name: 'rspec', coverage: '80.4' },
-  ],
-  work_in_progress: false,
   source_branch_exists: false,
-  mergeable_discussions_state: true,
-  conflicts_can_be_resolved_in_ui: false,
-  branch_missing: true,
-  commits_count: 1,
-  has_conflicts: false,
-  can_be_merged: true,
   has_ci: true,
   ci_status: 'success',
-  pipeline_status_path: '/root/acets-app/-/merge_requests/22/pipeline_status',
   issues_links: {
     closing: '',
     mentioned_but_not_closing: '',
@@ -334,13 +292,9 @@ export default {
   },
   codequality_reports_path: '',
   codequality_help_path: 'code_quality.html',
-  target_branch_path: '/root/acets-app/branches/main',
   source_branch_path: '/root/acets-app/branches/daaaa',
-  conflict_resolution_ui_path: '/root/acets-app/-/merge_requests/22/conflicts',
   remove_wip_path: '/root/acets-app/-/merge_requests/22/remove_wip',
   cancel_auto_merge_path: '/root/acets-app/-/merge_requests/22/cancel_auto_merge',
-  create_issue_to_resolve_discussions_path:
-    '/root/acets-app/-/issues/new?merge_request_to_resolve_discussions_of=22',
   merge_path: '/root/acets-app/-/merge_requests/22/merge',
   cherry_pick_in_fork_path:
     '/root/acets-app/forks?continue%5Bnotice%5D=You%27re+not+allowed+to+make+changes+to+this+project+directly.+A+fork+of+this+project+has+been+created+that+you+can+make+changes+in%2C+so+you+can+submit+a+merge+request.+Try+to+revert+this+commit+again.&continue%5Bnotice_now%5D=You%27re+not+allowed+to+make+changes+to+this+project+directly.+A+fork+of+this+project+is+being+created+that+you+can+make+changes+in%2C+so+you+can+submit+a+merge+request.&continue%5Bto%5D=%2Froot%2Facets-app%2Fmerge_requests%2F22&namespace_key=1',
@@ -351,24 +305,17 @@ export default {
   merge_request_basic_path: '/root/acets-app/-/merge_requests/22.json?serializer=basic',
   merge_request_widget_path: '/root/acets-app/-/merge_requests/22/widget.json',
   merge_request_cached_widget_path: '/cached.json',
-  merge_check_path: '/root/acets-app/-/merge_requests/22/merge_check',
   ci_environments_status_path: '/root/acets-app/-/merge_requests/22/ci_environments_status',
-  project_archived: false,
   default_merge_commit_message_with_description:
     "Merge branch 'daaaa' into 'main'\n\nUpdate README.md\n\nSee merge request !22",
   default_squash_commit_message: 'Test squash commit message',
   diverged_commits_count: 0,
   only_allow_merge_if_pipeline_succeeds: false,
   commit_change_content_path: '/root/acets-app/-/merge_requests/22/commit_change_content',
-  merge_commit_path:
-    'http://localhost:3000/root/acets-app/commit/53027d060246c8f47e4a9310fb332aa52f221775',
   mr_troubleshooting_docs_path: 'help',
   ci_troubleshooting_docs_path: 'help2',
   merge_request_pipelines_docs_path: '/help/ci/pipelines/merge_request_pipelines.md',
   squash: true,
-  merge_trains_enabled: true,
-  merge_trains_count: 3,
-  merge_train_index: 1,
   security_reports_docs_path: 'security-reports-docs-path',
   gitpod_enabled: true,
   show_gitpod_button: true,
@@ -376,6 +323,49 @@ export default {
   user_preferences_gitpod_path: '/-/profile/preferences#user_gitpod_enabled',
   user_profile_enable_gitpod_path: '/-/user_settings/profile?user%5Bgitpod_enabled%5D=true',
 };
+
+export default mockData;
+
+// Page data keys that specs set on top of `mockData`. The store contract spec checks that
+// the server sends each one.
+export const MR_WIDGET_DATA_EXTRA_KEYS = [
+  'allow_collaboration',
+  'api_approval_settings_path',
+  'api_approvals_path',
+  'api_approve_path',
+  'api_unapprove_path',
+  'can_create_pipeline_in_target_project',
+  'defaultAvatarUrl',
+  'favicon_overlay_path',
+  'gitlabLogo',
+  'merge_pipeline',
+  'merge_request_path',
+  'target_branch_sha',
+];
+
+/**
+ * Returns `data` unchanged, and throws when it has a key outside `mockData` and `extraKeys`.
+ * Use it for every `window.gl.mrWidgetData` that a spec writes, so the store contract spec
+ * can check those keys too.
+ */
+export const checkMrWidgetData = (
+  data,
+  { base = mockData, extraKeys = MR_WIDGET_DATA_EXTRA_KEYS } = {},
+) => {
+  const allowed = new Set([...Object.keys(base), ...extraKeys]);
+  const unknown = Object.keys(data).filter((key) => !allowed.has(key));
+
+  if (unknown.length) {
+    throw new Error(
+      `Unknown MR widget data keys: ${unknown.join(', ')}. If the server sends them, add them to the extra keys list (MR_WIDGET_DATA_EXTRA_KEYS, or EE_MR_WIDGET_DATA_EXTRA_KEYS for EE-only keys).`,
+    );
+  }
+
+  return data;
+};
+
+export const mockMrWidgetData = (overrides = {}) =>
+  checkMrWidgetData({ ...mockData, ...overrides });
 
 export const mockStore = {
   pipeline: {
@@ -418,7 +408,6 @@ export const mockStore = {
     flags: {},
     ref: { branch: '1' },
   },
-  pipelineEtag: '/etag',
   pipelineIid: '12',
   pipelineProjectPath: '/full/path',
   targetBranch: 'target-branch',
@@ -563,22 +552,6 @@ export const mockMergePipeline = {
     commit_path: '/root/ci-web-terminal/commit/aa1939133d373c94879becb79d91828a892ee319',
   },
   cancel_path: '/root/ci-web-terminal/pipelines/127/cancel',
-};
-
-export const mockMergePipelineQueryResponse = {
-  data: {
-    project: {
-      id: 'gid://gitlab/Project/20',
-      pipeline: {
-        id: 'gid://gitlab/Ci::Pipeline/315',
-        iid: '14',
-        project: {
-          id: 'gid://gitlab/Ci::Pipeline/1866',
-          fullPath: 'flightjs/Flight',
-        },
-      },
-    },
-  },
 };
 
 export const mockPostMergeDeployments = [

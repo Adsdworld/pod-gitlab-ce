@@ -25,7 +25,7 @@ class TagsFinder < GitRefsFinder
            end
 
     by_search(tags).tap do |records|
-      set_next_cursor(records) if gitaly_pagination
+      set_next_cursor(records) if gitaly_pagination && search.blank?
     end
   rescue ArgumentError => e
     raise Gitlab::Git::InvalidPageToken, "Invalid page token: #{page_token}" if e.message.include?('page token')

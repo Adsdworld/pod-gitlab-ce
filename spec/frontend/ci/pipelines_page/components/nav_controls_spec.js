@@ -42,10 +42,14 @@ describe('Pipelines Nav Controls', () => {
       });
     });
 
-    it('does not render when no path is provided', () => {
-      createComponent({ resetCachePath: 'foo' });
+    describe('when no path is provided', () => {
+      beforeEach(() => {
+        createComponent({ resetCachePath: 'foo' });
+      });
 
-      expect(findRunPipelineButton().exists()).toBe(false);
+      it('does not render the new pipeline button', () => {
+        expect(findRunPipelineButton().exists()).toBe(false);
+      });
     });
   });
 
@@ -68,10 +72,14 @@ describe('Pipelines Nav Controls', () => {
       expect(getBinding(button.element, 'gl-tooltip').modifiers).toEqual({ bottom: true });
     });
 
-    it('does not render when no path is provided', () => {
-      createComponent({}, { pipelinesAnalyticsPath: '' });
+    describe('when no path is provided', () => {
+      beforeEach(() => {
+        createComponent({}, { pipelinesAnalyticsPath: '' });
+      });
 
-      expect(findViewAnalyticsButton().exists()).toBe(false);
+      it('does not render the view analytics button', () => {
+        expect(findViewAnalyticsButton().exists()).toBe(false);
+      });
     });
   });
 
@@ -101,10 +109,14 @@ describe('Pipelines Nav Controls', () => {
       expect(getBinding(findMoreActionsDropdown().element, 'gl-tooltip').value).toBe('');
     });
 
-    it('does not render when no reset cache path is provided', () => {
-      createComponent({ newPipelinePath: 'foo' });
+    describe('when no reset cache path is provided', () => {
+      beforeEach(() => {
+        createComponent({ newPipelinePath: 'foo' });
+      });
 
-      expect(findMoreActionsDropdown().exists()).toBe(false);
+      it('does not render the more actions dropdown', () => {
+        expect(findMoreActionsDropdown().exists()).toBe(false);
+      });
     });
 
     describe('Reset Runners Cache', () => {
@@ -116,10 +128,14 @@ describe('Pipelines Nav Controls', () => {
         expect(findClearCacheItem().text).toBe('Clear runner caches');
       });
 
-      it('emits reset-runners-cache when the item is clicked', () => {
-        findClearCacheItem().action();
+      describe('when the item is clicked', () => {
+        beforeEach(() => {
+          findClearCacheItem().action();
+        });
 
-        expect(wrapper.emitted('reset-runners-cache')).toEqual([['foo']]);
+        it('emits reset-runners-cache', () => {
+          expect(wrapper.emitted('reset-runners-cache')).toEqual([['foo']]);
+        });
       });
 
       it('shows the dropdown as loading while the cache resets', () => {

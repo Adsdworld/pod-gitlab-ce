@@ -90,8 +90,8 @@ RSpec.describe ProjectCacheWorker, feature_category: :source_code_management do
           .with(lease_timeout + margin, lease_key, project.id, statistics)
 
         expect(Namespaces::ScheduleAggregationWorker)
-          .not_to receive(:perform_async)
-          .with(project.namespace_id)
+          .not_to receive(:schedule_for)
+          .with(project.namespace)
 
         worker.update_statistics(project, statistics)
       end
@@ -122,8 +122,8 @@ RSpec.describe ProjectCacheWorker, feature_category: :source_code_management do
           .and_call_original
 
         expect(Namespaces::ScheduleAggregationWorker)
-          .to receive(:perform_async)
-          .with(project.namespace_id)
+          .to receive(:schedule_for)
+          .with(project.namespace)
           .twice
 
         worker.update_statistics(project, statistics)
@@ -171,33 +171,6 @@ RSpec.describe ProjectCacheWorker, feature_category: :source_code_management do
 
         expect(Gitlab::ExclusiveLease).to receive(:new)
           .with("#{lease_key}:trailing", timeout: 1).and_call_original
-
-        worker.update_statistics(project, statistics)
-      end
-    end
-
-    context 'when project_statistics_trailing_refresh is disabled' do
-      before do
-        stub_feature_flags(project_statistics_trailing_refresh: false)
-      end
-
-      it 'does not schedule an update when a lease could not be obtained' do
-        stub_exclusive_lease_taken(lease_key, timeout: lease_timeout)
-
-        expect(Projects::UpdateStatisticsService).not_to receive(:new)
-        expect(UpdateProjectStatisticsWorker).not_to receive(:perform_in)
-
-        worker.update_statistics(project, statistics)
-      end
-
-      it 'schedules an update after LEASE_TIMEOUT when a lease could be obtained' do
-        stub_exclusive_lease(lease_key, timeout: lease_timeout)
-
-        expect(Projects::UpdateStatisticsService).to receive(:new)
-          .with(project, nil, statistics: statistics)
-          .and_return(instance_double(Projects::UpdateStatisticsService, execute: nil))
-        expect(UpdateProjectStatisticsWorker).to receive(:perform_in)
-          .with(lease_timeout, lease_key, project.id, statistics)
 
         worker.update_statistics(project, statistics)
       end

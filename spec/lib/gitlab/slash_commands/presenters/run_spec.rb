@@ -36,6 +36,16 @@ RSpec.describe Gitlab::SlashCommands::Presenters::Run do
 
         presenter.present(pipeline)
       end
+
+      it 'keeps an ephemeral response from the responder' do
+        responder = double(:responder, scheduled_output: { response_type: :ephemeral, text: 'Running' })
+        build = double(:build)
+        pipeline = double(:pipeline, builds: double(:builds, take: build))
+
+        allow(Gitlab::Chat::Responder).to receive(:responder_for).with(build).and_return(responder)
+
+        expect(presenter.present(pipeline)).to include(response_type: :ephemeral, text: 'Running')
+      end
     end
 
     context 'when a responder could not be found' do

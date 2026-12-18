@@ -47,6 +47,45 @@ RSpec.describe Gitlab::Instrumentation::RedisClusterValidator, feature_category:
       end
     end
 
+    context 'with a single command with one argument' do
+      where(:name, :argument, :output) do
+        :exists | 'k' | { valid: true, key_count: 1, command_name: 'EXISTS', allowed: false }
+        'del' | 'k' | { valid: true, key_count: 1, command_name: 'DEL', allowed: false }
+        'MGET' | '{k}:1' | { valid: true, key_count: 1, command_name: 'MGET', allowed: false }
+        :sunion | 'k' | { valid: true, key_count: 1, command_name: 'SUNION', allowed: false }
+        :mset | 'k' | { valid: true, key_count: 1, command_name: 'MSET', allowed: false }
+        :blpop | 'k' | { valid: true, key_count: 0, command_name: 'BLPOP', allowed: false }
+        :bitop | 'and' | { valid: true, key_count: 0, command_name: 'BITOP', allowed: false }
+        :unknowncmd | 'k' | { valid: true, key_count: 0, command_name: 'UNKNOWNCMD', allowed: false }
+        :eval | 'script' | { valid: true, key_count: 0, command_name: 'EVAL', allowed: false }
+        :get | 'k' | nil
+      end
+
+      with_them do
+        it 'returns the same result as the multi-key path without extracting keys' do
+          expect(described_class).not_to receive(:extract_keys)
+
+          expect(described_class.validate([[name, argument]])).to eq(output)
+        end
+      end
+
+      it 'matches the multi-key path for every multi-key command' do
+        described_class::REDIS_COMMANDS.each do |name, positions|
+          next if positions[:single_key]
+
+          keys = described_class.send(:extract_keys, [name, 'k'])
+
+          expect(described_class.validate([[name, 'k']]))
+            .to eq({ valid: true, key_count: keys.size, command_name: name, allowed: false })
+        end
+      end
+
+      it 'reports allowed cross-slot commands' do
+        expect(described_class.allow_cross_slot_commands { described_class.validate([%w[del k]]) })
+          .to eq({ valid: true, key_count: 1, command_name: 'DEL', allowed: true })
+      end
+    end
+
     where(:arguments, :should_raise, :output) do
       [
         [

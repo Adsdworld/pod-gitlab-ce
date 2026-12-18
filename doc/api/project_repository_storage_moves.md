@@ -64,6 +64,7 @@ Example response:
     "state": "scheduled",
     "source_storage_name": "default",
     "destination_storage_name": "storage2",
+    "error_message": null,
     "project": {
       "id": 1,
       "description": null,
@@ -110,6 +111,7 @@ Example response:
     "state": "scheduled",
     "source_storage_name": "default",
     "destination_storage_name": "storage2",
+    "error_message": null,
     "project": {
       "id": 1,
       "description": null,
@@ -152,6 +154,7 @@ Example response:
   "state": "scheduled",
   "source_storage_name": "default",
   "destination_storage_name": "storage2",
+  "error_message": null,
   "project": {
     "id": 1,
     "description": null,
@@ -194,6 +197,7 @@ Example response:
   "state": "scheduled",
   "source_storage_name": "default",
   "destination_storage_name": "storage2",
+  "error_message": null,
   "project": {
     "id": 1,
     "description": null,
@@ -238,6 +242,7 @@ Example response:
   "state": "scheduled",
   "source_storage_name": "default",
   "destination_storage_name": "storage2",
+  "error_message": null,
   "project": {
     "id": 1,
     "description": null,

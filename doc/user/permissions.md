@@ -126,7 +126,8 @@ Group permissions for [group features](group/_index.md):
     or [for the group](group/_index.md#specify-who-can-add-projects-to-a-group).
     <br>Developers: Developers can push commits to the default branch of a new project only
     if the [default branch protection](group/manage.md#change-the-default-branch-protection-of-a-group)
-    is set to "Partially protected" or "Not protected".
+    is set to {{< ui text="DefaultBranchProtection|Not protected" >}}, or set to
+    {{< ui text="DefaultBranchProtection|Protected" >}} with developers allowed to push or to push the initial commit.
 [^maintainers-users-maintainer]: Maintainers: Only if users with the Maintainer role [can create subgroups](group/subgroups/_index.md#change-who-can-create-subgroups).
 [^does-apply-subgroups]: Does not apply to subgroups.
 
@@ -283,10 +284,12 @@ Group permissions for [GitLab Secrets Manager](../ci/secrets/secrets_manager/_in
 | Action                                                           | Guest | Planner | Reporter | Security Manager | Developer | Maintainer | Owner |
 |------------------------------------------------------------------|:-----:|:-------:|:--------:|:----------------:|:---------:|:----------:|:-----:|
 | Enable GitLab Secrets Manager[^com-top-level]                    |       |         |          |                  |           |            |   ✓   |
+| Open Secrets Manager settings from the secrets list              |       |         |          |                  |           |            |   ✓   |
 | Manage permissions for secrets                                   |       |         |          |                  |           |            |   ✓   |
 | Read secret metadata                                             |       |         |          |                  |           |            |   ✓   |
 | Create, update, and delete secrets[^owners-grant-action]         |       |         |          |                  |           |            |   ✓   |
 | Create secrets (without update permission)[^owners-grant-action] |       |         |          |                  |           |            |   ✓   |
+| Update secrets (without create permission)[^owners-grant-action] |       |         |          |                  |           |            |   ✓   |
 | Read secret value[^secret-values]                                |       |         |          |                  |           |            |       |
 
 [^com-top-level]: On GitLab.com, only a top-level group Owner can enable Secrets Manager for subgroups and projects. On GitLab Self-Managed, an administrator must enable it for the instance.
@@ -418,7 +421,7 @@ Project permissions for [analytics](analytics/_index.md) features including valu
 | View [DORA metrics](analytics/ci_cd_analytics.md)                                          |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
 | View [merge request analytics](analytics/merge_request_analytics.md)                       |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
 | View [repository analytics](analytics/repository_analytics.md)                             |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
-| View [Value Streams Dashboard](analytics/value_streams_dashboard.md)                       |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
+| View [Value stream dashboard](analytics/value_streams_dashboard.md)                        |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
 | View [GitLab Duo and SDLC trends](analytics/duo_and_sdlc_trends.md)                        |       |         |    ✓     |        ✓         |     ✓     |     ✓      |   ✓   |
 
 ### Project application security
@@ -692,6 +695,7 @@ Project permissions for [container registry](packages/_index.md):
 | Push container registry images                                                                   |       |         |          |                  |     ✓     |     ✓      |   ✓   |
 | Delete container registry images                                                                 |       |         |          |                  |     ✓     |     ✓      |   ✓   |
 | Manage cleanup policies                                                                          |       |         |          |                  |           |     ✓      |   ✓   |
+| View [repository](packages/container_registry/container_repository_protection_rules.md) and [tag](packages/container_registry/protected_container_tags.md) protection rules |       |         |          |        ✓         |           |     ✓      |   ✓   |
 | Create [tag protection](packages/container_registry/protected_container_tags.md) rules           |       |         |          |                  |           |     ✓      |   ✓   |
 | Create [immutable tag protection](packages/container_registry/immutable_container_tags.md) rules |       |         |          |                  |           |            |   ✓   |
 
@@ -705,6 +709,7 @@ Project permissions for [package registry](packages/_index.md):
 | Publish packages                        |       |         |          |                  |     ✓     |     ✓      |   ✓   |
 | Delete packages                         |       |         |          |                  |           |     ✓      |   ✓   |
 | Delete files associated with a package  |       |         |          |                  |           |     ✓      |   ✓   |
+| View [package protection rules](packages/package_registry/package_protection_rules.md) |       |         |          |        ✓         |           |     ✓      |   ✓   |
 
 [^project-packages-guest-role-limited]: On GitLab Self-Managed, users with the Guest role are able to perform this action only on public
     and internal projects (not on private projects). [External users](../administration/external_users.md)
@@ -856,10 +861,12 @@ Project permissions for [GitLab Secrets Manager](../ci/secrets/secrets_manager/_
 | Action                                                                                      | Guest | Planner | Reporter | Security Manager | Developer | Maintainer | Owner |
 |---------------------------------------------------------------------------------------------|:-----:|:-------:|:--------:|:----------------:|:---------:|:----------:|:-----:|
 | View Secrets Manager user permissions                                                       |       |         |          |                  |           | ✓          |   ✓   |
+| Open Secrets Manager settings from the secrets list                                         |       |         |          |                  |           |            |   ✓   |
 | Manage permissions for secrets                                                              |       |         |          |                  |           |            |   ✓   |
 | Read secrets metadata[^users-owner-role], [^users-maintainer-role], [^users-developer-role] |       |         |          |                  | ✓         | ✓          |   ✓   |
 | Create and update secrets[^users-owner-role], [^users-maintainer-role]                      |       |         |          |                  |           | ✓          |   ✓   |
 | Create secrets (without update permission)[^users-owner-role], [^users-developer-role]      |       |         |          |                  | ✓         |            |   ✓   |
+| Update secrets (without create permission)[^users-owner-role]                               |       |         |          |                  |           |            |   ✓   |
 | Delete secrets[^users-owner-role]                                                           |       |         |          |                  |           |            |   ✓   |
 | Read secret value[^project-secrets-secret-values]                                           |       |         |          |                  |           |            |       |
 

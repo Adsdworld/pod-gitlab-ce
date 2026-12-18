@@ -11,7 +11,26 @@ RSpec.describe GpgKey, feature_category: :source_code_management do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::USER,
     subject_key: :user_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_GPG_KEYS,
-    claiming_attributes: [:fingerprint]
+    claiming_attributes: [:fingerprint],
+    organization_key: Proc
+
+  describe '#cells_claims_organization_id' do
+    it "returns the user's organization_id" do
+      gpg_key = build(:gpg_key)
+
+      expect(gpg_key.send(:cells_claims_organization_id)).to eq(gpg_key.user.organization_id)
+    end
+
+    it 'reports an error and returns nil when the user is missing' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
+    end
+  end
 
   describe "associations" do
     it { is_expected.to belong_to(:user) }
@@ -191,12 +210,113 @@ RSpec.describe GpgKey, feature_category: :source_code_management do
       end
     end
 
+    describe 'extract_fingerprint and extract_primary_keyid on a stored key' do
+      # Read back from the database, where both are stored as bytea and read as lowercase hex.
+      let(:gpg_key) { described_class.find(create(:gpg_key, key: GpgHelpers::User1.public_key).id) }
+
+      it 'leaves both unchanged when a new version of the key is stored', :aggregate_failures do
+        gpg_key.update!(key: GpgHelpers::User1.public_key_with_extra_uid)
+
+        expect(gpg_key.saved_change_to_key?).to be(true)
+        expect(gpg_key.saved_change_to_fingerprint?).to be(false)
+        expect(gpg_key.saved_change_to_primary_keyid?).to be(false)
+      end
+
+      it 'changes both when another key is stored', :aggregate_failures do
+        gpg_key.update!(key: GpgHelpers::User2.public_key)
+
+        expect(gpg_key.reload.fingerprint).to eq(GpgHelpers::User2.fingerprint)
+        expect(gpg_key.primary_keyid).to eq(GpgHelpers::User2.primary_keyid)
+      end
+    end
+
     describe 'generate_subkeys' do
       it 'extracts the subkeys from the gpg key' do
         gpg_key = create(:gpg_key, key: GpgHelpers::User1.public_key_with_extra_signing_key)
 
         expect(gpg_key.subkeys.count).to eq(2)
       end
+    end
+  end
+
+  describe '#generate_subkeys' do
+    let(:gpg_key) { create(:gpg_key, key: GpgHelpers::User1.public_key) }
+
+    it 'creates only the subkeys the key has no row for yet', :aggregate_failures do
+      existing_subkey = gpg_key.subkeys.sole
+      gpg_key.key = GpgHelpers::User1.public_key_with_extra_signing_key
+
+      added_subkeys = gpg_key.generate_subkeys
+
+      expect(added_subkeys.map(&:fingerprint)).to eq(['B549163445E929C75BE33C7EE481AAC4D2E3AE11'])
+      expect(gpg_key.subkeys.reload).to contain_exactly(existing_subkey, *added_subkeys)
+    end
+
+    it 'creates nothing when every subkey of the key has a row', :aggregate_failures do
+      gpg_key
+
+      expect { expect(gpg_key.generate_subkeys).to be_empty }.not_to change { GpgKeySubkey.count }
+    end
+
+    it 'creates the rows of the subkeys it is given without reading the key', :aggregate_failures do
+      existing_subkey = gpg_key.subkeys.sole
+      gpg_subkeys = Gitlab::Gpg.subkeys_from_key(GpgHelpers::User1.public_key_with_extra_signing_key)
+        .fetch(GpgHelpers::User1.primary_keyid)
+
+      expect(Gitlab::Gpg).not_to receive(:subkeys_from_key)
+
+      added_subkeys = gpg_key.generate_subkeys(gpg_subkeys)
+
+      expect(added_subkeys.map { |subkey| [subkey.keyid, subkey.fingerprint] })
+        .to eq([%w[E481AAC4D2E3AE11 B549163445E929C75BE33C7EE481AAC4D2E3AE11]])
+      expect(gpg_key.subkeys.reload).to contain_exactly(existing_subkey, *added_subkeys)
+    end
+  end
+
+  describe '#stored_duplicate' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:stored_key) { create(:gpg_key, user: user, key: GpgHelpers::User1.public_key) }
+
+    def validated_key(key, owner: user)
+      described_class.new(user: owner, key: key).tap(&:validate)
+    end
+
+    it 'returns the stored key of the user that a new version of it duplicates' do
+      expect(validated_key(GpgHelpers::User1.public_key_with_extra_signing_key).stored_duplicate).to eq(stored_key)
+    end
+
+    it 'returns the stored key when the same text is added again' do
+      expect(validated_key(GpgHelpers::User1.public_key).stored_duplicate).to eq(stored_key)
+    end
+
+    it 'returns the stored key when the new version is revoked' do
+      expect(validated_key(GpgHelpers::User1.revoked_public_key).stored_duplicate).to eq(stored_key)
+    end
+
+    it 'returns the stored key when it has expired and the new version extends it' do
+      # A key cannot be added once it has expired, so the stored text is set
+      # as it reads when the key expires after it was added.
+      described_class.find(stored_key.id).update_column(:key, GpgHelpers::User1.expired_public_key)
+
+      expect(validated_key(GpgHelpers::User1.public_key_with_extended_expiration).stored_duplicate)
+        .to eq(stored_key)
+    end
+
+    it 'returns nothing when another user has the key' do
+      expect(validated_key(GpgHelpers::User1.public_key_with_extra_signing_key, owner: create(:user)).stored_duplicate)
+        .to be_nil
+    end
+
+    it 'returns nothing when the text is not a public key block' do
+      expect(validated_key(GpgHelpers::User1.secret_key).stored_duplicate).to be_nil
+    end
+
+    it 'returns nothing for a key nobody has' do
+      expect(validated_key(GpgHelpers::User2.public_key).stored_duplicate).to be_nil
+    end
+
+    it 'returns nothing for a stored key' do
+      expect(stored_key.stored_duplicate).to be_nil
     end
   end
 
@@ -242,6 +362,16 @@ RSpec.describe GpgKey, feature_category: :source_code_management do
       expect(Gitlab::Gpg).to receive(:user_infos_from_key).with(gpg_key.key)
 
       gpg_key.user_infos
+    end
+
+    it 'reads the user infos again when the key changes', :aggregate_failures do
+      gpg_key = build(:gpg_key, key: GpgHelpers::User1.public_key)
+
+      expect(gpg_key.user_infos.pluck(:email)).not_to include('nannie.bernhard@example.org')
+
+      gpg_key.key = GpgHelpers::User1.public_key_with_extra_uid
+
+      expect(gpg_key.user_infos.pluck(:email)).to include('nannie.bernhard@example.org')
     end
   end
 

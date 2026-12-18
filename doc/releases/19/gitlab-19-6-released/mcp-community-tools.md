@@ -11,7 +11,7 @@ level: secondary
 weight: 90
 ---
 
-Community contributors added 10 new capabilities to the GitLab MCP server for 19.6:
+Community contributors added 11 new capabilities to the GitLab MCP server for 19.6:
 
 - Create a new project. ([Tanvir Singh](https://gitlab.com/tanvir.singh), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/259294))
 - Start a pipeline linked to a merge request. ([Pavan Kumar Sadashiv](https://gitlab.com/hrlpavan), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264858))
@@ -23,3 +23,4 @@ Community contributors added 10 new capabilities to the GitLab MCP server for 19
 - Read a project's work item types. ([Aditya Parida](https://gitlab.com/adityaswarupparida), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267404))
 - Read from the end of a job log. ([Deepak Reddy Gathpa](https://gitlab.com/DeepakReddyG), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264446))
 - Read the rest of a very long line in a repository file after a response cuts it short. ([Deepak Reddy Gathpa](https://gitlab.com/DeepakReddyG), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266802))
+- Play a manual CI/CD job, optionally with CI/CD variables. ([Dhairya Majmudar](https://gitlab.com/DhairyaMajmudar), [MR](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264879))

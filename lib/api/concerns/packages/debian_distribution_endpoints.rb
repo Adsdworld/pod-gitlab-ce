@@ -223,7 +223,7 @@ module API
             end
             route_setting :authorization, permissions: :delete_debian_distribution, boundary_type: resource_type
             delete '/:codename' do
-              authorize_destroy_package!(project_or_group(:read_project))
+              authorize_delete_package!(project_or_group(:read_project))
 
               accepted! if distribution.destroy
 

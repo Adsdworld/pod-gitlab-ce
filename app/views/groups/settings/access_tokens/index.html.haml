@@ -5,7 +5,7 @@
 = render ::Layouts::SettingsSectionComponent.new(page_title) do |c|
   - c.with_description do
     - help_link_start = '<a href="%{url}" target="_blank" rel="noopener noreferrer">'.html_safe % { url: help_page_path('user/group/settings/group_access_tokens.md') }
-    - if can?(current_user, :create_resource_access_tokens, @group)
+    - if can?(current_user, :create_resource_access_token, @group)
       = _('Generate group access tokens scoped to this group for your applications that need access to the GitLab API.')
       = html_escape(_('You can also use group access tokens with Git to authenticate over HTTP(S). %{link_start}Learn more.%{link_end}')) % { link_start: help_link_start, link_end: '</a>'.html_safe }
     - elsif !show_group_access_tokens_premium_offer?(@group)
@@ -29,12 +29,12 @@
       form_options: { class: 'gl-hidden js-toggle-content js-add-new-token-form' },
       options: { class: 'js-toggle-container js-token-card' }) do |c|
       - c.with_actions do
-        - if can?(current_user, :create_resource_access_tokens, @group)
+        - if can?(current_user, :create_resource_access_token, @group)
           = render Pajamas::ButtonComponent.new(size: :small, button_options: { class: 'js-toggle-button js-toggle-content', data: { testid: 'add-new-token-button' } }) do
             = _('Add new token')
 
       - c.with_form do
-        - if can?(current_user, :create_resource_access_tokens, @group)
+        - if can?(current_user, :create_resource_access_token, @group)
           = render 'shared/access_tokens/form',
             ajax: true,
             type: type,

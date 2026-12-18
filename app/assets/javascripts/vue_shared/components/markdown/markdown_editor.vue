@@ -151,6 +151,11 @@ export default {
       required: false,
       default: false,
     },
+    readableWidth: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
     fillContainer: {
       type: Boolean,
       required: false,
@@ -227,6 +232,7 @@ export default {
       return {
         variant: this.activeAlert.variant,
         primaryButtonText: this.activeAlert.primaryButtonText,
+        primaryButtonLink: this.activeAlert.primaryButtonLink,
         secondaryButtonText: this.activeAlert.secondaryButtonText,
         dismissible: Boolean(this.activeAlert.dismiss),
       };
@@ -264,7 +270,7 @@ export default {
 
     eventHub.$on(CLEAR_AUTOSAVE_ENTRY_EVENT, this.clearDraft);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off(CLEAR_AUTOSAVE_ENTRY_EVENT, this.clearDraft);
   },
   methods: {
@@ -320,6 +326,9 @@ export default {
 
       this.saveDraft();
     },
+    getMarkdown() {
+      return this.$refs.contentEditor?.getSerializedContent?.() ?? this.markdown;
+    },
     updateMarkdownFromMarkdownField({ target }) {
       this.markdown = target.value;
       this.$emit('input', target.value);
@@ -342,6 +351,9 @@ export default {
         }));
     },
     async onEditingModeChange(editingMode) {
+      if (this.collaborationProvider && editingMode === EDITING_MODE_MARKDOWN_FIELD) {
+        this.updateMarkdownFromContentEditor({ markdown: this.getMarkdown() });
+      }
       if (
         editingMode === EDITING_MODE_CONTENT_EDITOR &&
         this.beforeContentEditor &&
@@ -482,17 +494,18 @@ export default {
       :show-content-editor-switcher="enableContentEditor && !hideModeSwitcher"
       :drawio-enabled="drawioEnabled"
       :immersive="immersive"
+      :readable-width="readableWidth"
       :restricted-tool-bar-items="markdownFieldRestrictedToolBarItems"
       @enable-content-editor="onEditingModeChange('contentEditor')"
       @handle-suggest-dismissed="() => $emit('handle-suggest-dismissed')"
     >
-      <template v-if="glSlots().header" #header><slot name="header"></slot></template>
+      <template v-if="glSlots().header" #header><slot name="header" /></template>
       <template #header-buttons>
         <div>
-          <slot name="header-buttons"></slot>
+          <slot name="header-buttons" />
         </div>
       </template>
-      <template v-if="glSlots().toolbar" #toolbar><slot name="toolbar"></slot></template>
+      <template v-if="glSlots().toolbar" #toolbar><slot name="toolbar" /></template>
       <template v-if="activeAlert && immersive" #before-content>
         <gl-alert class="gl-my-4" v-bind="alertProps" v-on="alertListeners">
           {{ activeAlert.message }}
@@ -504,11 +517,17 @@ export default {
           ref="textarea"
           :value="markdown"
           class="note-textarea js-gfm-input markdown-area"
-          :class="[{ 'focus-visible:gl-outline-none': immersive }, formFieldProps.class || '']"
+          :class="[
+            {
+              'focus-visible:gl-outline-none': immersive,
+              'md-readable-width-column': readableWidth,
+            },
+            formFieldProps.class || '',
+          ]"
           dir="auto"
-          :data-can-suggest="codeSuggestionsConfig.canSuggest"
+          :data-can-suggest="String(codeSuggestionsConfig.canSuggest)"
           :data-noteable-type="noteableType"
-          :data-supports-quick-actions="supportsQuickActions"
+          :data-supports-quick-actions="String(supportsQuickActions)"
           :data-thread-participants="threadParticipantsData"
           :data-testid="formFieldProps['data-testid'] || 'markdown-editor-form-field'"
           :disabled="disabled"
@@ -542,6 +561,7 @@ export default {
         :disable-attachments="disableAttachments"
         :code-suggestions-config="codeSuggestionsConfig"
         :immersive="immersive"
+        :readable-width="readableWidth"
         :hide-mode-switcher="hideModeSwitcher"
         :collaboration-provider="collaborationProvider"
         :data-testid="formFieldProps['data-testid'] || 'markdown-editor-form-field'"
@@ -552,12 +572,12 @@ export default {
         @focus="$emit('focus')"
         @blur="$emit('blur')"
       >
-        <template v-if="glSlots().header" #header><slot name="header"></slot></template>
+        <template v-if="glSlots().header" #header><slot name="header" /></template>
         <template v-if="glSlots()['header-buttons']" #header-buttons
-          ><slot name="header-buttons"></slot
-        ></template>
+          ><slot name="header-buttons"
+        /></template>
         <template v-if="glSlots().toolbar" #toolbar>
-          <slot name="toolbar"></slot>
+          <slot name="toolbar" />
         </template>
         <template v-if="activeAlert && immersive" #before-content>
           <gl-alert class="gl-my-4" v-bind="alertProps" v-on="alertListeners">

@@ -24,13 +24,9 @@ module Gitlab
       def validate!
         file_count = repository.ls_files(newrev).size
 
-        if file_count > limit
-          raise ::Gitlab::GitAccess::ForbiddenError, ERROR_MESSAGES[:upper_limit] % { limit: limit }
-        end
+        raise ::Gitlab::GitAccess::ForbiddenError, format(ERROR_MESSAGES[:upper_limit], limit:) if file_count > limit
 
-        if file_count == 0
-          raise ::Gitlab::GitAccess::ForbiddenError, ERROR_MESSAGES[:lower_limit]
-        end
+        raise ::Gitlab::GitAccess::ForbiddenError, ERROR_MESSAGES[:lower_limit] if file_count == 0
       end
     end
   end

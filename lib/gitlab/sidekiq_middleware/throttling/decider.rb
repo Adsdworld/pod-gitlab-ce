@@ -4,8 +4,10 @@ module Gitlab
   module SidekiqMiddleware
     module Throttling
       class Decider
-        Decision = Struct.new(:needs_throttle, :strategy)
+        Decision = Struct.new(:needs_throttle, :strategy, :reason)
         MIN_STAT_ACTIVITY_SAMPLES = 4
+        REASON_NO_THROTTLE_SIGNAL = 'no_throttle_signal'
+        REASON_DB_DURATION_QUOTA_EXCEEDED = 'db_duration_quota_exceeded'
 
         def initialize(worker_name)
           @worker_name = worker_name
@@ -15,11 +17,13 @@ module Gitlab
         #
         # @return Decision
         def execute
-          return Decision.new(false, Strategy::None) unless db_duration_exceeded_quota?
+          return Decision.new(false, Strategy::None, REASON_NO_THROTTLE_SIGNAL) unless db_duration_exceeded_quota?
 
-          return Decision.new(true, Strategy::HardThrottle) if dominant_in_pg_stat_activity?
+          if dominant_in_pg_stat_activity?
+            return Decision.new(true, Strategy::HardThrottle, REASON_DB_DURATION_QUOTA_EXCEEDED)
+          end
 
-          Decision.new(true, Strategy::SoftThrottle)
+          Decision.new(true, Strategy::SoftThrottle, REASON_DB_DURATION_QUOTA_EXCEEDED)
         end
 
         private

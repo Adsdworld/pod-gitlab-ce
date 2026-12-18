@@ -2,7 +2,6 @@
 
 module DesignManagement
   class DesignsFinder
-    include Gitlab::Allowable
     include FinderMethods
 
     # Params:
@@ -30,7 +29,7 @@ module DesignManagement
     attr_reader :issue, :current_user, :params
 
     def init_collection
-      return DesignManagement::Design.none unless can?(current_user, :read_design, issue)
+      return DesignManagement::Design.none unless Ability.allowed?(current_user, :read_design, issue)
 
       issue.designs
     end

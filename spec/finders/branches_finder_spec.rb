@@ -11,6 +11,22 @@ RSpec.describe BranchesFinder, feature_category: :source_code_management do
   let(:branch_finder) { described_class.new(repository, params) }
   let(:params) { {} }
 
+  describe '#per_page' do
+    let(:params) { { per_page: 150 } }
+
+    it 'caps at the maximum page size' do
+      expect(branch_finder.per_page).to eq(Kaminari.config.max_per_page)
+    end
+
+    context 'when per_page is blank' do
+      let(:params) { { per_page: '' } }
+
+      it 'returns nil' do
+        expect(branch_finder.per_page).to be_nil
+      end
+    end
+  end
+
   describe '#execute' do
     subject { branch_finder.execute }
 

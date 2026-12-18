@@ -34,6 +34,9 @@ When you turn off a feature, the following additional features are also unavaila
 - If you turn off the **Work items** feature, project users cannot use:
   - **Issue Boards**
   - **Service Desk**
+  - **Test cases**
+  - **Incidents**
+  - **Issue analytics**
   - Project users can still access **Milestones** from merge requests.
 - If you turn off **Work items** and **Merge Requests**, project users cannot use:
   - **Labels**
@@ -85,14 +88,14 @@ To turn this feature off and remove the **Analyze** item from the left sidebar:
 
 This feature is available only for public projects on GitLab.com.
 
-In some environments, users can submit a [CVE identifier request](../../application_security/cve_id_request.md) in an issue.
+Users can submit a [CVE identifier request](../../application_security/cve_id_request.md) from an incident.
 
-To turn off the CVE identifier request option in issues in your project:
+To turn off CVE identifier requests in your project:
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand **Visibility, project features, permissions**.
-1. Under **Work items**, turn off the **CVE ID requests in the issue sidebar** toggle.
+1. Under **Work items**, turn off the {{< ui text="CVE|Enable CVE ID requests in the issue sidebar" >}} toggle.
 1. Select **Save changes**.
 
 ## Turn off project email notifications

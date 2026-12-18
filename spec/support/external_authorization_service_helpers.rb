@@ -15,9 +15,7 @@ module ExternalAuthorizationServiceHelpers
                              .external_authorization_service_default_label
 
     # Reload the project so cached licensed features are reloaded
-    if project
-      classification_label = Project.find(project.id).external_authorization_classification_label
-    end
+    classification_label = Project.find(project.id).external_authorization_classification_label if project
 
     allow(::Gitlab::ExternalAuthorization)
       .to receive(:access_allowed?)

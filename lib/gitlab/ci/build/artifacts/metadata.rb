@@ -90,13 +90,9 @@ module Gitlab
             gzip do |gz|
               version_string = read_string(gz)
 
-              unless version_string
-                raise ParserError, 'Artifacts metadata file empty!'
-              end
+              raise ParserError, 'Artifacts metadata file empty!' unless version_string
 
-              unless VERSION_PATTERN.match?(version_string)
-                raise ParserError, 'Invalid version!'
-              end
+              raise ParserError, 'Invalid version!' unless VERSION_PATTERN.match?(version_string)
 
               version_string.chomp
             end

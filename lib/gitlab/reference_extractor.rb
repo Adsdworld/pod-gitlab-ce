@@ -35,7 +35,7 @@ module Gitlab
 
     def reset_memoized_values
       @references = {}
-      super()
+      super
     end
 
     REFERABLES.each do |type|

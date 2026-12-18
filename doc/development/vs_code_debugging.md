@@ -27,7 +27,7 @@ The examples below contain launch configurations for `rails-web` and `rails-back
          "problemMatcher": {
            "owner": "rails",
            "pattern": {
-             "regexp": "^.*$",
+             "regexp": "^.*$"
            },
            "background": {
              "activeOnStart": false,

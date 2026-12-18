@@ -30,6 +30,53 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
       allow(helper).to receive(:can_edit_tree?).and_return(true)
       expect(helper.tree_edit_branch(project, ref)).to eq('patch-1')
     end
+
+    it 'names the patch branch after the short SHA at a commit' do
+      allow(helper).to receive(:can_edit_tree?).and_return(true)
+      expect(helper).to receive(:patch_branch_name).with(Commit.truncate_sha(sha))
+
+      helper.tree_edit_branch(project, sha)
+    end
+  end
+
+  describe '#can_edit_tree?' do
+    let(:commit_sha) { project.repository.commit.id }
+
+    before do
+      allow(helper).to receive(:current_user).and_return(user)
+    end
+
+    context 'when the user can push code' do
+      before_all do
+        project.add_developer(user)
+      end
+
+      it 'returns true on a branch' do
+        expect(helper.can_edit_tree?(project, project.default_branch)).to be(true)
+      end
+
+      it 'returns true at a commit SHA' do
+        expect(helper.can_edit_tree?(project, commit_sha)).to be(true)
+      end
+
+      it 'returns false at a short commit SHA' do
+        expect(helper.can_edit_tree?(project, Commit.truncate_sha(commit_sha))).to be(false)
+      end
+
+      it 'returns false at a SHA that is not in the repository' do
+        expect(helper.can_edit_tree?(project, 'a' * 40)).to be(false)
+      end
+    end
+
+    context 'when the user cannot push code' do
+      before_all do
+        project.add_reporter(user)
+      end
+
+      it 'returns false at a commit SHA' do
+        expect(helper.can_edit_tree?(project, commit_sha)).to be(false)
+      end
+    end
   end
 
   describe '#breadcrumb_data_attributes' do
@@ -71,6 +118,22 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
       helper.instance_variable_set(:@ref, 'other-ref')
 
       expect(helper.breadcrumb_data_attributes(project, ref)).to eq(base_attributes)
+    end
+
+    context 'when the user can push to the ref' do
+      before do
+        allow(helper).to receive(:user_access)
+          .and_return(instance_double(Gitlab::UserAccess, can_push_to_branch?: true))
+      end
+
+      it 'returns can_push_to_branch true on a branch' do
+        expect(helper.breadcrumb_data_attributes(project, project.default_branch))
+          .to include(can_push_to_branch: 'true')
+      end
+
+      it 'returns can_push_to_branch false at a commit SHA' do
+        expect(helper.breadcrumb_data_attributes(project, sha)).to include(can_push_to_branch: 'false')
+      end
     end
   end
 
@@ -175,7 +238,6 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
     end
 
     it 'includes the custom Code dropdown clients' do
-      stub_feature_flags(custom_code_dropdown_clients: true)
       stub_application_setting(code_dropdown_custom_clients: [
         { 'name' => 'VSCodium', 'http_url_template' => 'vscodium://vscode.git/clone?url={url}' }
       ])
@@ -195,7 +257,7 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
     end
 
     context 'when there is no ignore revs file' do
-      let(:repo_double) { instance_double(Repository, ignore_revs_file_blob: nil) }
+      let(:repo_double) { instance_double(Repository, ignore_revs_file?: false) }
 
       before do
         allow(project).to receive(:repository).and_return(repo_double)
@@ -209,8 +271,7 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
     end
 
     context 'when there is an ignore revs file' do
-      let(:ignore_revs_blob) { instance_double(Gitlab::Git::Blob) }
-      let(:repo_double) { instance_double(Repository, ignore_revs_file_blob: ignore_revs_blob) }
+      let(:repo_double) { instance_double(Repository, ignore_revs_file?: true) }
 
       before do
         allow(project).to receive(:repository).and_return(repo_double)
@@ -237,8 +298,7 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
 
     context 'when a user can download code' do
       before do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(user, :download_code, project).and_return(true)
+        stub_ability(user, project, download_code: true)
       end
 
       it 'returns true for `can_download_code` value' do
@@ -250,16 +310,26 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
   end
 
   describe '#repository_single_vue_app_enabled?' do
-    it 'returns true when the flag is enabled for the project' do
-      stub_feature_flags(repository_single_vue_app: project)
+    before do
+      allow(helper).to receive(:current_user).and_return(user)
+    end
 
-      expect(helper.repository_single_vue_app_enabled?(project)).to be(true)
+    it 'returns true when the flag is enabled for the current user' do
+      stub_feature_flags(repository_single_vue_app: user)
+
+      expect(helper.repository_single_vue_app_enabled?).to be(true)
+    end
+
+    it 'returns false when the flag is enabled for another user' do
+      stub_feature_flags(repository_single_vue_app: create(:user))
+
+      expect(helper.repository_single_vue_app_enabled?).to be(false)
     end
 
     it 'returns false when the flag is disabled' do
       stub_feature_flags(repository_single_vue_app: false)
 
-      expect(helper.repository_single_vue_app_enabled?(project)).to be(false)
+      expect(helper.repository_single_vue_app_enabled?).to be(false)
     end
   end
 
@@ -298,6 +368,7 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
         ref: ref,
         escaped_ref: ref,
         ref_type: 'heads',
+        ambiguous_ref: 'false',
         root_ref: repository.root_ref,
         history_link: project_commits_path(project, ref),
         can_download_code: 'false',
@@ -312,6 +383,16 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
         branch_rules_path: project_settings_repository_path(project, anchor: 'branch-rules'),
         forked: 'false'
       )
+    end
+
+    context 'when the ref is ambiguous' do
+      before do
+        helper.instance_variable_set(:@is_ambiguous_ref, true)
+      end
+
+      it 'flags the ambiguous ref' do
+        expect(data[:ambiguous_ref]).to eq('true')
+      end
     end
 
     it 'does not emit duplicated ref keys' do
@@ -568,17 +649,13 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
     end
 
     describe ':custom_code_dropdown_clients' do
-      context 'when the feature flag is disabled' do
-        before do
-          stub_feature_flags(custom_code_dropdown_clients: false)
-        end
-
+      context 'when no custom clients are configured' do
         it 'is an empty JSON array' do
           expect(subject[:custom_code_dropdown_clients]).to eq('[]')
         end
       end
 
-      context 'when the feature flag is enabled' do
+      context 'when custom clients are configured' do
         let(:vscodium_entry) do
           {
             'name' => 'VSCodium',
@@ -588,7 +665,6 @@ RSpec.describe TreeHelper, feature_category: :source_code_management do
         end
 
         before do
-          stub_feature_flags(custom_code_dropdown_clients: true)
           stub_application_setting(code_dropdown_custom_clients: [vscodium_entry])
         end
 

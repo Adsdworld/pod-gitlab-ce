@@ -221,7 +221,7 @@ describe('IssuableItem', () => {
           });
         });
 
-        it('returns features.assignees over widgets[].assignees', () => {
+        it('returns `features.assignees`', () => {
           expect(wrapper.findComponent(IssuableAssignees).props('assignees')).toEqual(
             expect.arrayContaining(mockAssignees),
           );
@@ -732,7 +732,10 @@ describe('IssuableItem', () => {
     });
 
     it('renders relationship icons if linked item widget is available', async () => {
-      const issuableWithLinkedItems = { ...mockIssuable, widgets: [mockLinkedItems] };
+      const issuableWithLinkedItems = {
+        ...mockIssuable,
+        features: { linkedItems: mockLinkedItems },
+      };
       wrapper = createComponent({ issuable: issuableWithLinkedItems });
       await waitForPromises();
 
@@ -855,7 +858,7 @@ describe('IssuableItem', () => {
         it('shows relationship icons when not in hiddenMetadataKeys and conditions are met', async () => {
           const issuableWithLinkedItems = {
             ...mockIssuable,
-            widgets: [mockLinkedItems],
+            features: { linkedItems: mockLinkedItems },
             isOpen: true,
             hasBlockingRelationships: true,
           };
@@ -871,7 +874,7 @@ describe('IssuableItem', () => {
         it('hides relationship icons when "blocked" is in hiddenMetadataKeys', async () => {
           const issuableWithLinkedItems = {
             ...mockIssuable,
-            widgets: [mockLinkedItems],
+            features: { linkedItems: mockLinkedItems },
             isOpen: true,
             hasBlockingRelationships: true,
           };

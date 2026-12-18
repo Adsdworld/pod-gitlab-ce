@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['MeasurementIdentifier'] do
+RSpec.describe GitlabSchema.types['MeasurementIdentifier'], feature_category: :devops_reports do
   specify { expect(described_class.graphql_name).to eq('MeasurementIdentifier') }
 
   it 'exposes all the existing identifier values' do

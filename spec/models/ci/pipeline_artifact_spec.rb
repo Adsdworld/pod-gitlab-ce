@@ -6,7 +6,12 @@ RSpec.describe Ci::PipelineArtifact, feature_category: :job_artifacts do
   let(:coverage_report) { build(:ci_pipeline_artifact, :with_coverage_report) }
 
   describe 'associations' do
-    it { is_expected.to belong_to(:pipeline) }
+    it 'belongs to a pipeline through composite keys, as the inverse of its pipeline_artifacts' do
+      is_expected.to belong_to(:pipeline).class_name('Ci::Pipeline')
+        .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:pipeline_artifacts)
+    end
+
     it { is_expected.to belong_to(:project) }
   end
 
@@ -403,21 +408,6 @@ RSpec.describe Ci::PipelineArtifact, feature_category: :job_artifacts do
     it_behaves_like 'cleanup by a loose foreign key' do
       let!(:parent) { create(:project) }
       let!(:model) { create(:ci_pipeline_artifact, project: parent) }
-    end
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let(:pipeline) { build_stubbed(:ci_pipeline) }
-    let(:pipeline_artifact) { build_stubbed(:ci_pipeline_artifact, pipeline: pipeline) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that pipeline has' do
-      expect(pipeline_artifact.partition_id).to eq(ci_testing_partition_id)
     end
   end
 end

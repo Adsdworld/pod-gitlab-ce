@@ -53,9 +53,16 @@ For tier, choose one:
 > [!note]
 > GitLab Dedicated and GitLab Dedicated for Government always include an Ultimate subscription.
 
-For GitLab Agent Platform features available on the Free tier, link to the [GitLab Credits](../../../subscriptions/gitlab_credits.md#for-the-free-tier) page:
+When a tier does not include a feature, because the feature requires GitLab Credits
+or a separate purchase, link the tier to the section that explains how to get it:
 
-- `[Free](../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate`
+- For GitLab Duo Agent Platform features available on the Free tier, link to the
+  [GitLab Credits](../../../subscriptions/gitlab_credits.md#for-the-free-tier) page:
+  `[Free](../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate`
+- For GitLab Orbit, link to the
+  [GitLab Orbit credit usage](../../../subscriptions/gitlab_orbit_credit_usage.md#trials-and-purchases) page.
+  GitLab Orbit docs are in another project, so link `Premium, Ultimate` to the full URL:
+  `https://docs.gitlab.com/subscriptions/gitlab_orbit_credit_usage/#trials-and-purchases`
 
 ### Add-ons
 
@@ -183,6 +190,21 @@ Or:
 ```markdown
 - [Introduced](https://work-item-link) in GitLab 13.1.
 - Notifications for expiring tokens [introduced](https://work-item-link) in GitLab 14.3.
+```
+
+#### Backported features
+
+For features backported to earlier versions, list each version in one history item,
+from oldest to newest.
+Do not use `backported` or `and later`.
+
+Use the same history item on the default branch and on every stable branch that you
+[backport the documentation](../backporting.md) to.
+
+For example:
+
+```markdown
+- [Changed](https://work-item-link) in GitLab 19.5.9, 19.6.2, and 19.7.
 ```
 
 #### Moved subscription tiers

@@ -37,8 +37,6 @@ module Authz
   #   #      'merge_request' => { 789 => true }
   #   #    }
   class RedactionService
-    include Gitlab::Allowable
-
     UnsupportedResourceTypeError = Class.new(StandardError)
 
     RESOURCE_CLASSES = {

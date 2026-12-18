@@ -8,7 +8,7 @@ module ServiceDesk
       attr_reader :settings
 
       def initialize(project:, current_user: nil, params: {})
-        super(project: project, current_user: current_user, params: params)
+        super
 
         @settings = project.service_desk_setting
       end

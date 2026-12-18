@@ -57,7 +57,7 @@ export default {
     placement="bottom-end"
     text-sr-only
     :items="items"
-    data-testid="artifacts-dropdown"
+    data-testid="pipeline-artifacts-dropdown"
   />
 </template>
 

@@ -1,3 +1,4 @@
+# @feature_category: global_search
 query getBlobSearchQuery(
   $search: String!
   $groupId: GroupID

@@ -99,9 +99,9 @@ module Issues
 
     def can_change_link?
       if @issue.persisted?
-        can?(current_user, :update_issue, @project)
+        Ability.allowed?(current_user, :update_issue, @project)
       else
-        can?(current_user, :create_issue, @project)
+        Ability.allowed?(current_user, :create_issue, @project)
       end
     end
   end

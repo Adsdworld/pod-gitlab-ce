@@ -96,7 +96,7 @@ describe('PipelinesStats', () => {
       expect(findStatById('failure-ratio').props()).toMatchObject({ value: '25', unit: '%' });
     });
 
-    it('renders the failed pipelines link when failed count is greater than zero', () => {
+    it('renders the failed pipelines link', () => {
       expect(findFailedPipelinesLink().attributes()).toMatchObject({
         href: mockFailedPipelinesPath,
         'data-event-tracking': 'click_view_all_link_in_pipeline_analytics',

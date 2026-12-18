@@ -25,7 +25,7 @@ module Namespaces
       UpdateError = Class.new(Error)
 
       def execute
-        return NotAuthorizedError unless can?(current_user, :archive_group, group)
+        return NotAuthorizedError unless Ability.allowed?(current_user, :archive_group, group)
         return AlreadyArchivedError if group.self_archived?
         return AncestorAlreadyArchivedError if group.ancestors_archived?
         return DeletionInProgressError if group.self_deletion_in_progress?
@@ -33,8 +33,7 @@ module Namespaces
 
         group.transaction do
           archive_group
-          group.unarchive_descendants!
-          group.unarchive_all_projects!
+          UnarchiveDescendantsService.new(group).execute
         end
 
         after_archive
@@ -55,7 +54,7 @@ module Namespaces
 
       def after_archive
         system_hook_service.execute_hooks_for(group, :update)
-        publish_events
+        publish_events unless group.state_propagation_queued?
         unlink_project_forks
       end
 

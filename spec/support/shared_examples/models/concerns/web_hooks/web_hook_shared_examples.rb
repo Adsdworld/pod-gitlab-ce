@@ -667,4 +667,48 @@ RSpec.shared_examples 'a webhook' do |factory:|
       end
     end
   end
+
+  describe '#log_delivery?' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:category, :attribute, :other_attribute, :hook_value, :expected) do
+      :ok    | :log_successful_deliveries | :log_failed_deliveries     | nil   | true
+      :ok    | :log_successful_deliveries | :log_failed_deliveries     | true  | true
+      :ok    | :log_successful_deliveries | :log_failed_deliveries     | false | false
+      :error | :log_failed_deliveries     | :log_successful_deliveries | nil   | true
+      :error | :log_failed_deliveries     | :log_successful_deliveries | true  | true
+      :error | :log_failed_deliveries     | :log_successful_deliveries | false | false
+    end
+
+    with_them do
+      before do
+        hook[attribute] = hook_value
+        hook[other_attribute] = !expected
+      end
+
+      it { expect(hook.log_delivery?(category)).to eq(expected) }
+    end
+  end
+
+  describe 'delivery logging setting readers' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:attribute, :stored, :expected) do
+      :log_successful_deliveries | nil   | true
+      :log_successful_deliveries | false | false
+      :log_failed_deliveries     | nil   | true
+      :log_failed_deliveries     | false | false
+    end
+
+    with_them do
+      before do
+        hook[attribute] = stored
+      end
+
+      it 'returns the stored value, or the default when none is stored', :aggregate_failures do
+        expect(hook.public_send(attribute)).to eq(expected)
+        expect(hook.read_attribute(attribute)).to eq(stored)
+      end
+    end
+  end
 end

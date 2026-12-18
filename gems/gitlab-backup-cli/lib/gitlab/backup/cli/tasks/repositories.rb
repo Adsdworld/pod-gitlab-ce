@@ -5,13 +5,21 @@ module Gitlab
     module Cli
       module Tasks
         class Repositories < Task
-          def self.id = 'repositories'
+          def self.id
+            'repositories'
+          end
 
-          def human_name = 'Repositories'
+          def human_name
+            'Repositories'
+          end
 
-          def destination_path = 'repositories'
+          def destination_path
+            'repositories'
+          end
 
-          def destination_optional = true
+          def destination_optional
+            true
+          end
 
           private
 

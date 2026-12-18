@@ -269,13 +269,5 @@ RSpec.describe 'get board lists', feature_category: :planning_views do
     end
 
     it_behaves_like 'loads access for all projects at once'
-
-    context 'when resolve_project_access_from_memberships is disabled' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it_behaves_like 'loads access for all projects at once'
-    end
   end
 end

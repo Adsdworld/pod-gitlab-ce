@@ -1,4 +1,11 @@
+import { xor } from 'lodash-es';
 import { queryToObject } from '~/lib/utils/url_utility';
+import { dasherize } from '~/lib/utils/text_utility';
+import { OPERATORS_IS_NOT } from '~/vue_shared/components/filtered_search_bar/constants';
+import {
+  filterToQueryObject,
+  urlQueryToFilter,
+} from '~/vue_shared/components/filtered_search_bar/filtered_search_utils';
 import {
   DATE_ONLY_REGEX,
   getStartOfDay,
@@ -20,6 +27,11 @@ import {
   DEFAULT_DATE_RANGE_OPTIONS,
   DEFAULT_SELECTED_DATE_RANGE_OPTION,
   END_DATE_QUERY_NAME,
+  FILTERED_SEARCH_OPERATORS,
+  FILTERED_SEARCH_PROJECT_ONLY_TOKENS,
+  FILTERED_SEARCH_SUPPORTED_TOKENS,
+  FILTERED_SEARCH_TOKEN_OPERATORS,
+  SELECTED_ITEM_SUFFIX,
   START_DATE_QUERY_NAME,
   TODAY,
 } from './constants';
@@ -127,6 +139,56 @@ export const dateRangeFilterToQueryParams = ({ dateRangeOption, startDate, endDa
   };
 };
 
+// Mirrors the tokens the filtered search bar offers for these options: without options, the
+// bar offers every token but the branch ones.
+const offeredSearchTokenOperators = (options) => {
+  const offered = options.length
+    ? options.map(({ token, operator }) => [dasherize(token), FILTERED_SEARCH_OPERATORS[operator]])
+    : FILTERED_SEARCH_SUPPORTED_TOKENS.filter(
+        (type) => !FILTERED_SEARCH_PROJECT_ONLY_TOKENS.includes(type),
+      ).map((type) => [type]);
+
+  return Object.fromEntries(
+    offered
+      .filter(([type]) => FILTERED_SEARCH_SUPPORTED_TOKENS.includes(type))
+      .map(([type, operators]) => [
+        type,
+        (operators ?? FILTERED_SEARCH_TOKEN_OPERATORS[type] ?? OPERATORS_IS_NOT).map(
+          ({ value }) => value,
+        ),
+      ]),
+  );
+};
+
+// Restores only what the bar offers: it can't show or remove any other token, which would
+// still filter the panels. A param written without `[]` reads as one token, not a list.
+export const searchFiltersFromQuery = (search, options = []) => {
+  const operatorsByToken = offeredSearchTokenOperators(options);
+  const filters = urlQueryToFilter(search, { filterNamesAllowList: Object.keys(operatorsByToken) });
+
+  return Object.fromEntries(
+    Object.entries(filters)
+      .map(([token, values]) => [
+        token,
+        [values].flat().filter(({ operator }) => operatorsByToken[token].includes(operator)),
+      ])
+      .filter(([, values]) => values.length),
+  );
+};
+
+const SEARCH_FILTER_QUERY_KEYS = FILTERED_SEARCH_SUPPORTED_TOKENS.flatMap((token) => [
+  token,
+  `not[${token}]`,
+]);
+
+// Every supported token is listed, so a token the user removed is cleared from the URL too.
+// Written with `setUrlParams(params, { railsArraySyntax: true })`, where an empty list deletes.
+export const searchFiltersToQueryParams = (searchFilters = {}) => {
+  const values = filterToQueryObject(searchFilters);
+
+  return Object.fromEntries(SEARCH_FILTER_QUERY_KEYS.map((key) => [key, values[key] ?? []]));
+};
+
 // Keeps the day and drops the time, so a local midnight becomes the same calendar day at UTC
 // midnight rather than the day either side of it.
 const toUtcDay = (date) => (date ? setUTCTime(toISODateFormat(date)) : null);
@@ -151,3 +213,13 @@ const SCOPE_PICKER_INDENT_CLASSES = ['', 'gl-pl-5', 'gl-pl-7'];
 // when the row sits under an expandable group.
 export const scopePickerIndentClass = ({ level = 0, nested = false } = {}) =>
   SCOPE_PICKER_INDENT_CLASSES[level + (nested ? 1 : 0)] ?? '';
+
+// A pinned row shares its option with the same item listed in the tree, so it carries a suffix.
+export const stripSelectedItemSuffix = (value) =>
+  value.endsWith(SELECTED_ITEM_SUFFIX) ? value.slice(0, -SELECTED_ITEM_SUFFIX.length) : value;
+
+// The listbox reports the whole selection, but a click changes one value.
+export const getToggledValue = (nextValues, currentValues) => xor(nextValues, currentValues)[0];
+
+export const hasSelectionChanged = (nextValues, committedValues) =>
+  xor(nextValues, committedValues).length > 0;

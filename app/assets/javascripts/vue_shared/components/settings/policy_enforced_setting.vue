@@ -33,7 +33,6 @@ export default {
   },
   mixins: [glFeatureFlagsMixin()],
   i18n: {
-    popoverTitle: s__('PolicyEnforcedSetting|Setting managed by policy'),
     managedByPolicy: s__(
       'PolicyEnforcedSetting|This setting is managed by the policy %{policyName} and cannot be changed here.',
     ),
@@ -131,7 +130,7 @@ export default {
           <gl-popover
             triggers="hover focus"
             :target="triggerId"
-            :title="$options.i18n.popoverTitle"
+            :title="s__('PolicyEnforcedSetting|Setting managed by policy')"
           >
             <gl-sprintf :message="$options.i18n.managedByPolicy">
               <template #policyName>

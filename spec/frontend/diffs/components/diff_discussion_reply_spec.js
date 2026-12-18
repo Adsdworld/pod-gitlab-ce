@@ -18,7 +18,7 @@ describe('DiffDiscussionReply', () => {
 
   const createComponent = (props = {}, slots = {}) => {
     wrapper = shallowMount(DiffDiscussionReply, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         renderReplyPlaceholder: true,
         ...props,

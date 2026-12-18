@@ -9,6 +9,8 @@ module Types
           graphql_name 'WorkItemWidgetTimeTrackingHumanReadableAttributes'
           description 'Represents a time tracking human readable attributes'
 
+          authorize_granular_token parent_authorizes: :read_work_item
+
           field :time_estimate, GraphQL::Types::String,
             null: true, method: :human_time_estimate,
             description: 'Human-readable time estimate of the work item.'

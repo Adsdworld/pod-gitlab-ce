@@ -49,6 +49,12 @@ To view a list of releases:
   - On private projects, this number is visible to users with at least the Reporter
     [role](../../permissions.md#project-permissions).
 
+### Download release assets
+
+Open the release and scroll to {{< ui text="Assets" >}}.
+When the release has notes, this section appears below {{< ui text="Release notes" >}}.
+If {{< ui text="Assets" >}} is collapsed, expand it to see the download links.
+
 ### Sort releases
 
 To sort releases by **Released date** or **Created date**, select from the sort order dropdown list. To
@@ -451,7 +457,7 @@ These metrics include:
 The Guided Exploration project [Utterly Automated Software and Artifact Versioning with GitVersion](https://gitlab.com/guided-explorations/devops-patterns/utterly-automated-versioning) demonstrates:
 
 - Using GitLab releases.
-- Using the [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md).
+- Using the [GitLab CLI](https://docs.gitlab.com/cli/).
 - Creating a generic package.
 - Linking the package to the release.
 - Using a tool called [GitVersion](https://gitversion.net/) to automatically determine and increment versions for complex repositories.
@@ -486,7 +492,7 @@ You must use GitLab CLI tool `v1.58.0` or higher, or you could receive one of th
 
 - `Error: glab command not found. Please install glab v1.58.0 or higher.`
 - `Error: Please use glab v1.58.0 or higher.`
-- `Warning: release-cli will not be supported after 20.0. Please use glab version >= 1.58.0.`
+- `Warning: release-cli may be removed in the future. Please use glab version >= 1.58.0.`
 
 There are two ways to have the GitLab CLI tool:
 

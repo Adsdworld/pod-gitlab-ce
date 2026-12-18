@@ -282,11 +282,20 @@ It exchanges your license key for a token that is valid for three days.
 The machine with internet access needs a copy of your license file, but does not need access to the offline
 instance.
 
+> [!note]
+> The script on this page sends the `X-Pmdb-Client: download-script/2` header.
+> With this header, the service reports when a registry is too far behind for
+> deltas. The script then downloads a fresh snapshot instead.
+> Earlier copies of the script do not send the header, so they make up to
+> `MAX_DELTAS` more requests before they reach the snapshot.
+> To check your copy, run `grep PMDB_CLIENT= download_pmdb_data.sh`.
+> If it does not print `PMDB_CLIENT="download-script/2"` or later, save the script again.
+
 Prerequisites:
 
 - Administrator access.
 - An offline license. A legacy license file does not work: the token request fails with `Invalid cloud license` and the script stops. The **Admin** area dashboard shows your license type under **License overview**.
-- On the machine with internet access, cURL, jq 1.6 or later, and outbound access to `customers.gitlab.com`, `pmdb-dist-svc.runway.gitlab.net`, and `storage.googleapis.com`. The distribution service is on the `gitlab.net` domain, so an allowlist limited to `gitlab.com` cannot reach it.
+- On the machine with internet access, cURL, jq 1.6 or later, and outbound access to `customers.gitlab.com`, `pmdb-dist-svc.runway.gitlab.net`, `storage.googleapis.com`, and `852e9d53d0f8adbd9205389356f2303d.r2.cloudflarestorage.com`. The distribution service is on the `gitlab.net` domain, so an allowlist limited to `gitlab.com` cannot reach it.
 - On the offline instance, rsync.
 
 To get an offline license, you must receive an [opt-out exemption of cloud licensing](https://about.gitlab.com/pricing/licensing-faq/cloud-licensing/#offline-cloud-licensing), which requires approval.
@@ -323,6 +332,11 @@ PDS_URL="${PDS_URL:-https://pmdb-dist-svc.runway.gitlab.net}"
 # A registry far enough behind is cheaper to replace with a fresh snapshot than
 # to catch up one delta at a time. Set to 0 to never download a delta.
 MAX_DELTAS="${MAX_DELTAS:-100}"
+
+# Sent to the distribution service on every request. With download-script/2
+# or later, the service lists a registry that is too far behind for deltas in
+# use_all, and the script downloads the snapshot itself.
+PMDB_CLIENT="download-script/2"
 
 if [ $# -lt 5 ]; then
   echo "Usage: download_pmdb_data.sh <license_file> <gitlab_version> <dataset> <output_dir> <registry>"
@@ -440,11 +454,12 @@ if [ -z "$INSTANCE_ID" ] || [ -z "$REALM" ]; then
 fi
 
 # Pass the headers through a file so the token never appears in a process
-# list. It is readable there by any local user for the download's duration.
+# list. Any local user can read a process list while the download runs.
 {
   printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
   printf 'header = "X-Gitlab-Instance-Id: %s"\n' "$INSTANCE_ID"
   printf 'header = "X-Gitlab-Realm: %s"\n' "$REALM"
+  printf 'header = "X-Pmdb-Client: %s"\n' "$PMDB_CLIENT"
 } >"$HEADER_FILE"
 
 # Writes the response body to $2 and returns the HTTP status.
@@ -598,7 +613,7 @@ for REGISTRY in $REGISTRIES; do
   # received walks the whole backlog without gaps.
   : >"$DELTAS_FILE"
   DELTA_TOTAL=0
-  CAPPED=""
+  REPLACE_REASON=""
 
   while :; do
     HTTP_STATUS="$(pds_request "$PDS_URL/v1/$DATASET_PATH/delta?since=$REGISTRY:$SINCE" "$RESPONSE_FILE")"
@@ -609,11 +624,24 @@ for REGISTRY in $REGISTRIES; do
       exit 1
     fi
 
+    # A registry too far behind for deltas is listed in use_all instead.
+    if jq --exit-status --arg r "$REGISTRY" 'any(.use_all[]?; . == $r)' "$RESPONSE_FILE" >/dev/null; then
+      REPLACE_REASON="the service asked for a full snapshot"
+      break
+    fi
+
     # Registries are keyed by the identifier /supported gave us, and one that is
     # up to date comes back as an empty array rather than being left out.
     PAGE_COUNT="$(jq --arg r "$REGISTRY" '.purl_types[$r] // [] | length' "$RESPONSE_FILE")"
 
     if [ "$PAGE_COUNT" -eq 0 ]; then
+      break
+    fi
+
+    # A registry that is far behind and not listed in use_all can return a single
+    # reset entry (delta 0000000000) instead of deltas.
+    if jq --exit-status --arg r "$REGISTRY" 'any(.purl_types[$r][]; .delta | tonumber == 0)' "$RESPONSE_FILE" >/dev/null; then
+      REPLACE_REASON="the service sent a reset entry"
       break
     fi
 
@@ -626,13 +654,13 @@ for REGISTRY in $REGISTRIES; do
 
     # Past the ceiling, one snapshot is fewer bytes than the rest of the backlog.
     if [ "$DELTA_TOTAL" -gt "$MAX_DELTAS" ]; then
-      CAPPED=yes
+      REPLACE_REASON="it is more than $MAX_DELTAS deltas behind"
       break
     fi
   done
 
-  if [ -n "$CAPPED" ]; then
-    echo "Replacing $REGISTRY, it is more than $MAX_DELTAS deltas behind"
+  if [ -n "$REPLACE_REASON" ]; then
+    echo "Replacing $REGISTRY, $REPLACE_REASON"
     download_snapshot "$REGISTRY" "$UNTIL"
     continue
   fi
@@ -713,6 +741,7 @@ after the newest archive already in the output directory.
 
 The script replaces the snapshot, and removes the `deltas/` folder beside it, when the registry is more than
 `MAX_DELTAS` archives behind.
+It also replaces the snapshot when the service reports that the registry is too far behind for deltas.
 A snapshot that is newer than the deltas beside it is expected, because the service rebuilds it on its own
 schedule, and the script keeps reading deltas rather than downloading that snapshot again.
 `MAX_DELTAS` defaults to 100, and the service serves at most 20 delta archives per request.
@@ -787,15 +816,9 @@ Reuse the same output directory on every run: `rsync --delete` removes any regis
 {{< history >}}
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/epics/22880) in GitLab 19.4 with a flag named `sync_v3_license_expressions`. Enabled by default.
+- [Generally available](https://gitlab.com/groups/gitlab-org/-/epics/22880) in GitLab 19.7. Feature flag `sync_v3_license_expressions` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
->
-> If you turn the flag off, the instance falls back to the v2 layout and drops its v3 checkpoints.
-> If you turn the flag back on, the instance re-imports v3 data from the beginning instead of resuming from the last synchronized snapshot.
 
 The v3 license data layout carries Software Package Data Exchange (SPDX) license expressions instead of single license identifiers. For example, `MIT OR Apache-2.0`.
 
@@ -865,9 +888,9 @@ include it in a run.
 You do not choose the format version, GitLab does.
 An instance can hold both folders, but GitLab reads only one.
 
-In GitLab 19.4 and later, GitLab reads v3 when the `sync_v3_license_expressions` flag is enabled and a `v3/` folder
+In GitLab 19.4 and later, GitLab reads v3 when a `v3/` folder
 exists under `vendor/package_metadata/licenses`. When both folders are present, v3 takes precedence and `v2/` is ignored.
-Turn the flag off to read v2 instead.
+If no `v3/` folder exists, it falls back to `v2/`.
 Earlier versions always read v2.
 
 About the v3 folder structure:
@@ -902,8 +925,8 @@ About the v3 folder structure:
   A snapshot resumes shard by shard, on every sync rather than only the first one, so an interrupted run
   re-reads at most one shard.
   A delta archive resumes as a whole, so an interrupted one is re-read from its start on the next run.
-  Sharding large deltas the way snapshots are sharded is tracked in
-  [issue 608196](https://gitlab.com/gitlab-org/gitlab/-/issues/608196).
+  Large delta exports are split into several consecutive delta archives of about 20 MB of uncompressed
+  data each, so that re-read stays small.
 
 ## Download v3 security advisory data
 
@@ -916,6 +939,8 @@ About the v3 folder structure:
 {{< history >}}
 
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/epics/23045) in GitLab 19.6 with a flag named `sync_v3_advisories`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/631392) in GitLab 19.6.
+- [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273408) in GitLab 19.7.
 
 {{< /history >}}
 

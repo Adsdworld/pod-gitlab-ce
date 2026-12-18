@@ -2,15 +2,16 @@
 
 require 'spec_helper'
 
+# rubocop:disable RSpec/BeforeAllRoleAssignment -- many contexts override project, and add_guest in the top-level before would downgrade a role set in before_all
 RSpec.describe MergeRequests::BuildService, feature_category: :code_review_workflow do
   using RSpec::Parameterized::TableSyntax
   include RepoHelpers
   include ProjectForksHelper
 
-  let(:project) { create(:project, :repository) }
+  let_it_be_with_refind(:project) { create(:project, :repository) }
   let(:source_project) { nil }
   let(:target_project) { nil }
-  let(:user) { create(:user, name: "John Doe", email: "jdoe@gitlab.com") }
+  let_it_be_with_refind(:user) { create(:user, name: "John Doe", email: "jdoe@gitlab.com") }
   let(:issue_confidential) { false }
   let(:issue) { create(:issue, project: project, title: 'A bug', confidential: issue_confidential) }
   let(:description) { nil }
@@ -1201,6 +1202,14 @@ RSpec.describe MergeRequests::BuildService, feature_category: :code_review_workf
       expect(build_merge_request.description).to eq("## From the template\n")
     end
 
+    it 'falls back to the template when the user cannot read the picked merge request' do
+      hidden_merge_request = create(:merge_request, :merged, description: 'Hidden description')
+
+      built = build_merge_request(cherry_picked_merge_request_id: hidden_merge_request.id)
+
+      expect(built.description).to eq("## From the template\n")
+    end
+
     it 'falls back to the template when the picked merge request has no description' do
       picked_merge_request.update!(description: nil)
 
@@ -1238,3 +1247,4 @@ RSpec.describe MergeRequests::BuildService, feature_category: :code_review_workf
     end
   end
 end
+# rubocop:enable RSpec/BeforeAllRoleAssignment

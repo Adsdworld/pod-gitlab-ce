@@ -13,11 +13,11 @@ module Gitlab
       validates :page, numericality: { greater_than: 0, integer: true }, allow_blank: true
       validates :limit, numericality: { greater_than: 0, less_than_or_equal_to: 25, integer: true }, allow_blank: true
       validates :repository_id, format: {
-        with: /\A[a-zA-Z0-9\_\.\-$]+\z/,
+        with: /\A[a-zA-Z0-9_.\-$]+\z/,
         message: 'Id invalid'
       }, allow_blank: true
       validates :artifact_id, format: {
-        with: /\A[a-zA-Z0-9\_\.\-$:]+\z/,
+        with: /\A[a-zA-Z0-9_.\-$:]+\z/,
         message: 'Id invalid'
       }, allow_blank: true
       validates :sort, format: {

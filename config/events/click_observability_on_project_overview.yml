@@ -9,7 +9,7 @@ identifiers:
 additional_properties:
   label:
     description: Whether the user clicked to enable observability ("add") or to view the existing configuration ("view").
-product_group: platform_insights
+product_group: embody_team
 product_categories:
 - observability
 milestone: '19.2'

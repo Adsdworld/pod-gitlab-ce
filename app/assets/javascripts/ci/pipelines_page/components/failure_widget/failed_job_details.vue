@@ -61,14 +61,14 @@ export default {
       }
 
       if (!this.job.retryable) {
-        return this.$options.i18n.cannotRetryJob;
+        return s__('Job|This job cannot be retried.');
       }
 
       if (this.isBridgeJob) {
-        return this.$options.i18n.cannotRetryTrigger;
+        return s__('Job|You cannot rerun trigger jobs from this list.');
       }
 
-      return this.$options.i18n.retryNotPermitted;
+      return s__('Job|You do not have permission to run this job again.');
     },
     isBuildJob() {
       return this.job.kind === BUILD_KIND;
@@ -94,7 +94,9 @@ export default {
 
         this.$emit('job-retried', this.job.name);
       } catch (error) {
-        createAlert({ message: error?.message || this.$options.i18n.retryError });
+        createAlert({
+          message: error?.message || __('There was an error while running this job again'),
+        });
         reportToSentry(this.$options.name, error);
       } finally {
         this.isLoadingAction = false;
@@ -102,12 +104,7 @@ export default {
     },
   },
   i18n: {
-    cannotReadBuild: s__("Job|You do not have permission to read this job's log."),
-    cannotRetryJob: s__('Job|This job cannot be retried.'),
-    cannotRetryTrigger: s__('Job|You cannot rerun trigger jobs from this list.'),
     retry: __('Run again'),
-    retryError: __('There was an error while running this job again'),
-    retryNotPermitted: s__('Job|You do not have permission to run this job again.'),
   },
 };
 </script>

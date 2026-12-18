@@ -12,7 +12,10 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
   let_it_be_with_reload(:group) { create(:group) }
   let_it_be_with_reload(:project) { create(:project, :public, group: group) }
   let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
-  let_it_be(:deploy_token) { create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project]) }
+  let_it_be(:deploy_token) do
+    create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [project])
+  end
+
   let_it_be(:job) { create(:ci_build, :running, user: user, project: project) }
 
   let(:snowplow_gitlab_standard_context) { snowplow_context }
@@ -26,20 +29,20 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
   end
 
-  shared_context 'setup auth headers' do
+  shared_context 'with auth headers' do
     let(:token) { personal_access_token.token }
     let(:user_headers) { basic_auth_header(user.username, token) }
     let(:headers) { user_headers.merge(workhorse_headers) }
   end
 
-  shared_context 'add to project and group' do |user_type|
+  shared_context 'with user added to project and group' do |user_type|
     before do
       project.send("add_#{user_type}", user)
       group.send("add_#{user_type}", user)
     end
   end
 
-  shared_context 'PEP 691 Accept negotiation' do |shared_example_name|
+  shared_context 'with PEP 691 Accept negotiation' do |shared_example_name|
     where(pep_691_accept: %w[
       application/vnd.pypi.simple.v1+json
       application/vnd.pypi.simple.latest+json
@@ -145,7 +148,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
   end
 
-  context 'simple index API endpoint' do
+  context 'with simple index API endpoint' do
     let_it_be(:package) { create(:pypi_package, project: project) }
     let_it_be(:package2) { create(:pypi_package, project: project) }
 
@@ -158,7 +161,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
       it_behaves_like 'rejects PyPI access with unknown group id'
       it_behaves_like 'returns HTML by default'
 
-      context 'deploy tokens' do
+      context 'with deploy tokens' do
         let_it_be(:group_deploy_token) { create(:group_deploy_token, deploy_token: deploy_token, group: group) }
 
         before do
@@ -175,7 +178,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         end
       end
 
-      context 'job token' do
+      context 'with job token' do
         before do
           project.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
           group.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
@@ -200,8 +203,8 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         let(:request) { get api(url), headers: basic_auth_header(user.username, pat.token) }
       end
 
-      context 'PEP 691 Accept negotiation' do
-        include_context 'PEP 691 Accept negotiation', 'PEP 691 JSON simple index response'
+      context 'with PEP 691 Accept negotiation' do
+        include_context 'with PEP 691 Accept negotiation', 'PEP 691 JSON simple index response'
 
         it_behaves_like 'PEP 691 Accept header format selection'
       end
@@ -239,15 +242,15 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         let(:request) { get api(url), headers: basic_auth_header(user.username, pat.token) }
       end
 
-      context 'PEP 691 Accept negotiation' do
-        include_context 'PEP 691 Accept negotiation', 'PEP 691 JSON simple index response'
+      context 'with PEP 691 Accept negotiation' do
+        include_context 'with PEP 691 Accept negotiation', 'PEP 691 JSON simple index response'
 
         it_behaves_like 'PEP 691 Accept header format selection'
       end
     end
   end
 
-  context 'simple package API endpoint' do
+  context 'with simple package API endpoint' do
     let_it_be(:package) { create(:pypi_package, project: project) }
     let_it_be(:package_file) { create(:package_file, package: package) }
 
@@ -262,7 +265,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
       it_behaves_like 'rejects PyPI access with unknown group id'
       it_behaves_like 'returns HTML by default'
 
-      context 'deploy tokens' do
+      context 'with deploy tokens' do
         let_it_be(:group_deploy_token) { create(:group_deploy_token, deploy_token: deploy_token, group: group) }
 
         before do
@@ -279,7 +282,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         end
       end
 
-      context 'job token' do
+      context 'with job token' do
         before do
           project.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
           group.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
@@ -304,8 +307,8 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         let(:request) { get api(url), headers: basic_auth_header(user.username, pat.token) }
       end
 
-      context 'PEP 691 Accept negotiation' do
-        include_context 'PEP 691 Accept negotiation', 'PEP 691 JSON simple package response'
+      context 'with PEP 691 Accept negotiation' do
+        include_context 'with PEP 691 Accept negotiation', 'PEP 691 JSON simple package response'
 
         it_behaves_like 'PEP 691 Accept header format selection'
       end
@@ -343,8 +346,8 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         let(:request) { get api(url), headers: basic_auth_header(user.username, pat.token) }
       end
 
-      context 'PEP 691 Accept negotiation' do
-        include_context 'PEP 691 Accept negotiation', 'PEP 691 JSON simple package response'
+      context 'with PEP 691 Accept negotiation' do
+        include_context 'with PEP 691 Accept negotiation', 'PEP 691 JSON simple package response'
 
         it_behaves_like 'PEP 691 Accept header format selection'
       end
@@ -445,7 +448,9 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
 
     let(:params) { base_params.merge(content: temp_file(file_name)) }
     let(:send_rewritten_field) { true }
-    let(:snowplow_gitlab_standard_context) { { project: project, namespace: project.namespace, user: user, property: 'i_package_pypi_user' } }
+    let(:snowplow_gitlab_standard_context) do
+      { project: project, namespace: project.namespace, user: user, property: 'i_package_pypi_user' }
+    end
 
     subject(:request) do
       workhorse_finalize(
@@ -537,7 +542,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
           end
 
           it 'returns 422 and does not create a package' do
-            expect { subject }.not_to change { Packages::Pypi::Package.for_projects(project).count }
+            expect { request }.not_to change { Packages::Pypi::Package.for_projects(project).count }
 
             expect(response).to have_gitlab_http_status(:unprocessable_entity)
           end
@@ -557,8 +562,8 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
       end
 
       with_them do
-        include_context 'setup auth headers'
-        include_context 'add to project and group', 'developer'
+        include_context 'with auth headers'
+        include_context 'with user added to project and group', 'developer'
 
         let(:truncated_field) { ('x' * (max_length + 1)).truncate(max_length) }
 
@@ -573,7 +578,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         it_behaves_like 'returning response status', :created
 
         it 'truncates the field' do
-          subject
+          request
 
           created_package = ::Packages::Package.pypi.last
 
@@ -583,7 +588,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
 
     context 'with an invalid package' do
-      include_context 'setup auth headers'
+      include_context 'with auth headers'
 
       before do
         params[:name] = '.$/@!^*'
@@ -594,10 +599,10 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
 
     context 'with an invalid sha256' do
-      include_context 'setup auth headers'
+      include_context 'with auth headers'
 
       before do
-        params[:sha256_digest] = ('a' * 63) + '%'
+        params[:sha256_digest] = "#{'a' * 63}%"
         project.add_developer(user)
       end
 
@@ -610,7 +615,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
 
     it_behaves_like 'rejects PyPI access with unknown project id'
 
-    context 'file size above maximum limit' do
+    context 'with file size above maximum limit' do
       let(:headers) { basic_auth_header(deploy_token.username, deploy_token.token).merge(workhorse_headers) }
 
       before do
@@ -623,7 +628,9 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
 
     context 'with existing package' do
-      let_it_be_with_reload(:existing_package) { create(:pypi_package, name: 'sample-project', version: '1.0.0', project: project) }
+      let_it_be_with_reload(:existing_package) do
+        create(:pypi_package, name: 'sample-project', version: '1.0.0', project: project)
+      end
 
       let(:headers) { basic_auth_header(user.username, personal_access_token.token).merge(workhorse_headers) }
 
@@ -632,17 +639,17 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
       end
 
       it 'does not create a new package', :aggregate_failures do
-        expect { subject }
+        expect { request }
           .to not_change { Packages::Pypi::Package.for_projects(project).count }
           .and change { Packages::PackageFile.count }.by(1)
           .and not_change { Packages::Pypi::Metadatum.count }
         expect(response).to have_gitlab_http_status(:created)
       end
 
-      context 'marked as pending_destruction' do
+      context 'when marked as pending_destruction' do
         it 'does create a new package', :aggregate_failures do
           existing_package.pending_destruction!
-          expect { subject }
+          expect { request }
             .to change { Packages::Pypi::Package.for_projects(project).count }.by(1)
             .and change { Packages::PackageFile.count }.by(1)
             .and change { Packages::Pypi::Metadatum.count }.by(1)
@@ -683,7 +690,13 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
         end
       end
 
-      where(:package_name_pattern, :minimum_access_level_for_push, :shared_examples_name, :user_role, :expected_status) do
+      where(
+        :package_name_pattern,
+        :minimum_access_level_for_push,
+        :shared_examples_name,
+        :user_role,
+        :expected_status
+      ) do
         ref(:pypi_package_name)          | :maintainer | 'protected package'     | :developer  | :forbidden
         ref(:pypi_package_name)          | :maintainer | 'PyPI package creation' | :owner      | :created
         ref(:pypi_package_name)          | :maintainer | 'PyPI package creation' | :maintainer | :created
@@ -733,7 +746,7 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
   end
 
-  context 'file download endpoint' do
+  context 'with file download endpoint' do
     let_it_be(:package_name) { 'Dummy-Package' }
     let_it_be(:package) { create(:pypi_package, project: project, name: package_name, version: '1.0.0') }
 
@@ -748,7 +761,10 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     subject(:request) { get api(url), headers: headers }
 
     describe 'GET /api/v4/groups/:id/-/packages/pypi/files/:sha256/*file_identifier' do
-      let(:url) { "/groups/#{group.id}/-/packages/pypi/files/#{package.package_files.first.file_sha256}/#{package_name}-1.0.0.tar.gz" }
+      let(:url) do
+        "/groups/#{group.id}/-/packages/pypi/files/#{package.package_files.first.file_sha256}/" \
+          "#{package_name}-1.0.0.tar.gz"
+      end
 
       it_behaves_like 'pypi file download endpoint'
       it_behaves_like 'rejects PyPI access with unknown group id'
@@ -765,7 +781,10 @@ RSpec.describe API::PypiPackages, feature_category: :package_registry do
     end
 
     describe 'GET /api/v4/projects/:id/packages/pypi/files/:sha256/*file_identifier' do
-      let(:url) { "/projects/#{project.id}/packages/pypi/files/#{package.package_files.first.file_sha256}/#{package_name}-1.0.0.tar.gz" }
+      let(:url) do
+        "/projects/#{project.id}/packages/pypi/files/#{package.package_files.first.file_sha256}/" \
+          "#{package_name}-1.0.0.tar.gz"
+      end
 
       it_behaves_like 'enforcing read_packages job token policy'
       it_behaves_like 'pypi file download endpoint'

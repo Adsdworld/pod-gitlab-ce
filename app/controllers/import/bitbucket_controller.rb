@@ -26,10 +26,7 @@ class Import::BitbucketController < Import::BaseController
         redirect_uri: users_import_bitbucket_callback_url(namespace_id: namespace_id_param)
       )
 
-      session[:bitbucket_token]         = response.token
-      session[:bitbucket_expires_at]    = response.expires_at
-      session[:bitbucket_expires_in]    = response.expires_in
-      session[:bitbucket_refresh_token] = response.refresh_token
+      store_session_credentials_from(response)
 
       redirect_to status_import_bitbucket_url(namespace_id: namespace_id_param)
     end
@@ -78,17 +75,13 @@ class Import::BitbucketController < Import::BaseController
     )
 
     if Ability.allowed?(current_user, :import_projects, target_namespace)
-      # The token in a session can be expired, we need to get most recent one because
-      # Bitbucket::Connection class refreshes it.
-      session[:bitbucket_token] = client.connection.token
-
       ::Gitlab::Import::RequestChannel.stash(::Gitlab::Import::RequestChannel::UI)
       project = Gitlab::BitbucketImport::ProjectCreator.new(
         repo,
         project_name,
         target_namespace,
         current_user,
-        credentials
+        credentials_from_client
       ).execute
 
       if project.persisted?
@@ -165,7 +158,10 @@ class Import::BitbucketController < Import::BaseController
   end
 
   def client
-    @client ||= Bitbucket::Client.new(credentials.merge(client_options), http_client: Import::Clients::HTTP)
+    @client ||= Bitbucket::Client.new(
+      credentials.merge(client_options),
+      http_client: Import::Clients::HTTP
+    )
   end
 
   def bitbucket_repos
@@ -236,7 +232,36 @@ class Import::BitbucketController < Import::BaseController
   end
 
   def bitbucket_auth
-    go_to_bitbucket_for_permissions if session[:bitbucket_token].blank?
+    return if bitbucket_session_authorized?
+
+    clear_session_credentials
+    request_bitbucket_authorization
+  end
+
+  # realtime_changes lives on the parent and only polls import progress, so
+  # an expired-but-present token must not start the authorize flow.
+  def bitbucket_session_authorized?
+    return session[:bitbucket_token].present? if action_name == 'realtime_changes'
+
+    session[:bitbucket_token].present? && !session_credentials_expired?
+  end
+
+  def session_credentials_expired?
+    expires_at = session[:bitbucket_expires_at]
+    expires_at.present? && expires_at.to_i <= Time.current.to_i
+  end
+
+  # JSON requests (status, create) cannot follow a redirect to Bitbucket. The
+  # import UI already looks for `error.redirect` and reloads that URL, which
+  # then starts the HTML authorize flow.
+  def request_bitbucket_authorization
+    respond_to do |format|
+      format.json do
+        render json: { error: { redirect: status_import_bitbucket_url(namespace_id: namespace_id_param) } },
+          status: :not_found
+      end
+      format.html { go_to_bitbucket_for_permissions }
+    end
   end
 
   def go_to_bitbucket_for_permissions
@@ -250,8 +275,23 @@ class Import::BitbucketController < Import::BaseController
 
   def bitbucket_unauthorized(exception)
     log_exception(exception)
+    clear_session_credentials
 
-    go_to_bitbucket_for_permissions
+    request_bitbucket_authorization
+  end
+
+  def store_session_credentials_from(source)
+    session[:bitbucket_token]         = source.token
+    session[:bitbucket_expires_at]    = source.expires_at
+    session[:bitbucket_expires_in]    = source.expires_in
+    session[:bitbucket_refresh_token] = source.refresh_token
+  end
+
+  def clear_session_credentials
+    session.delete(:bitbucket_token)
+    session.delete(:bitbucket_expires_at)
+    session.delete(:bitbucket_expires_in)
+    session.delete(:bitbucket_refresh_token)
   end
 
   def credentials
@@ -260,6 +300,17 @@ class Import::BitbucketController < Import::BaseController
       expires_at: session[:bitbucket_expires_at],
       expires_in: session[:bitbucket_expires_in],
       refresh_token: session[:bitbucket_refresh_token]
+    }
+  end
+
+  # The gem may refresh in memory during this request and rotate the refresh
+  # token. Import data should store the credentials the client ended with.
+  def credentials_from_client
+    {
+      token: client.connection.token,
+      expires_at: client.connection.expires_at,
+      expires_in: client.connection.expires_in,
+      refresh_token: client.connection.refresh_token
     }
   end
 end

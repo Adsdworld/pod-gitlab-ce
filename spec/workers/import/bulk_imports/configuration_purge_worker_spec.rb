@@ -13,6 +13,7 @@ RSpec.describe Import::BulkImports::ConfigurationPurgeWorker, feature_category: 
     context 'when bulk import configuration exists' do
       it_behaves_like 'an idempotent worker' do
         let(:job_args) { id }
+
         it 'nullifies access token' do
           expect { worker.perform(id) }.to change { configuration.reload.access_token }.to(nil)
         end

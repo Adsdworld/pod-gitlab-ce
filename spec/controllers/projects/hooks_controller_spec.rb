@@ -24,6 +24,17 @@ RSpec.describe Projects::HooksController, feature_category: :webhooks do
     it_behaves_like 'hides the settings search bar' do
       subject { get :index, params: { namespace_id: project.namespace, project_id: project } }
     end
+
+    describe 'delivery logging fields' do
+      render_views
+
+      it 'shows the fields with only failed deliveries logged for a new hook', :aggregate_failures do
+        get :index, params: { namespace_id: project.namespace, project_id: project }
+
+        expect(response.body).to have_unchecked_field('hook[log_successful_deliveries]')
+        expect(response.body).to have_checked_field('hook[log_failed_deliveries]')
+      end
+    end
   end
 
   describe '#update' do
@@ -46,6 +57,42 @@ RSpec.describe Projects::HooksController, feature_category: :webhooks do
 
         expect(response).to have_gitlab_http_status(:found)
         expect(flash[:alert]).to be_blank
+      end
+    end
+
+    describe 'delivery logging params' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:attribute, :stored, :submitted, :expected) do
+        :log_successful_deliveries | nil   | '1' | true
+        :log_successful_deliveries | nil   | '0' | false
+        :log_successful_deliveries | false | '1' | true
+        :log_successful_deliveries | true  | '0' | false
+        :log_failed_deliveries     | nil   | '1' | true
+        :log_failed_deliveries     | nil   | '0' | false
+        :log_failed_deliveries     | false | '1' | true
+        :log_failed_deliveries     | true  | '0' | false
+      end
+
+      with_them do
+        before do
+          hook.update_column(attribute, stored)
+        end
+
+        it 'stores the submitted value' do
+          post :update, params: params.merge(hook: { url: hook.url, attribute => submitted })
+
+          expect(hook.reload.read_attribute(attribute)).to eq(expected)
+        end
+      end
+
+      it 'keeps the stored values when the fields are not submitted' do
+        hook.update_columns(log_successful_deliveries: nil, log_failed_deliveries: false)
+
+        post :update, params: params.merge(hook: { url: hook.url })
+
+        expect(hook.reload.attributes.values_at('log_successful_deliveries', 'log_failed_deliveries'))
+          .to eq([nil, false])
       end
     end
 
@@ -141,6 +188,15 @@ RSpec.describe Projects::HooksController, feature_category: :webhooks do
       it_renders_correctly
     end
 
+    it 'selects both delivery logging fields when no choice is stored', :aggregate_failures do
+      hook.update_columns(log_successful_deliveries: nil, log_failed_deliveries: nil)
+
+      get :edit, params: params
+
+      expect(response.body).to have_checked_field('hook[log_successful_deliveries]')
+      expect(response.body).to have_checked_field('hook[log_failed_deliveries]')
+    end
+
     it 'handles when logs are present' do
       create_list(:web_hook_log, 3, web_hook: hook)
 
@@ -210,6 +266,29 @@ RSpec.describe Projects::HooksController, feature_category: :webhooks do
       )
       expect(response).to have_gitlab_http_status(:found)
       expect(flash[:alert]).to be_blank
+    end
+
+    context 'with delivery logging params' do
+      let(:base_params) { { namespace_id: project.namespace, project_id: project } }
+
+      it 'stores the submitted values', :aggregate_failures do
+        post :create, params: base_params.merge(
+          hook: { url: 'http://example.com', log_successful_deliveries: '0', log_failed_deliveries: '1' }
+        )
+
+        project_hook = ProjectHook.order_id_desc.take
+
+        expect(project_hook.read_attribute(:log_successful_deliveries)).to be(false)
+        expect(project_hook.read_attribute(:log_failed_deliveries)).to be(true)
+      end
+
+      it 'stores logging of successful deliveries when it is selected' do
+        post :create, params: base_params.merge(
+          hook: { url: 'http://example.com', log_successful_deliveries: '1' }
+        )
+
+        expect(ProjectHook.order_id_desc.take.read_attribute(:log_successful_deliveries)).to be(true)
+      end
     end
 
     context 'with signing_token param' do

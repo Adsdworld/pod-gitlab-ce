@@ -52,29 +52,42 @@ RSpec.describe Projects::ContainerRepository::DeleteTagsService, feature_categor
     let(:service_response) { { status: :success, deleted: tags } }
     let(:excluded_service_class) { available_service_classes.excluding(expected_service_class).first }
 
-    before do
-      service_double = double
+    let(:service_double) { double }
 
+    before do
       if expected_service_class == ::Projects::ContainerRepository::Gitlab::DeleteTagsService
-        expect(expected_service_class).to receive(:new).with(
+        allow(expected_service_class).to receive(:new).with(
           { current_user: user, container_repository: repository, tag_names: tags }
         ).and_return(service_double)
       elsif expected_service_class == ::Projects::ContainerRepository::ThirdParty::DeleteTagsService
-        expect(expected_service_class).to receive(:new).with(repository, tags).and_return(service_double)
+        allow(expected_service_class).to receive(:new).with(repository, tags).and_return(service_double)
       end
 
-      expect(excluded_service_class).not_to receive(:new)
-      expect(service_double).to receive(:execute).and_return(service_response)
+      allow(excluded_service_class).to receive(:new)
+      allow(service_double).to receive(:execute).and_return(service_response)
     end
 
-    it { is_expected.to include(status: :success) }
+    shared_examples 'calling only the expected service' do
+      it 'calls only the expected service', :aggregate_failures do
+        expect(subject).to include(status: expected_status)
+        expect(expected_service_class).to have_received(:new)
+        expect(excluded_service_class).not_to have_received(:new)
+        expect(service_double).to have_received(:execute)
+      end
+    end
+
+    it_behaves_like 'calling only the expected service' do
+      let(:expected_status) { :success }
+    end
 
     it_behaves_like 'logging a success response'
 
     context 'with an error service response' do
       let(:service_response) { { status: :error, message: 'could not delete tags' } }
 
-      it { is_expected.to include(status: :error) }
+      it_behaves_like 'calling only the expected service' do
+        let(:expected_status) { :error }
+      end
 
       it_behaves_like 'logging an error response'
     end
@@ -83,21 +96,30 @@ RSpec.describe Projects::ContainerRepository::DeleteTagsService, feature_categor
   shared_examples 'handling invalid params' do
     context 'with invalid params' do
       before do
-        expect(::Projects::ContainerRepository::Gitlab::DeleteTagsService).not_to receive(:new)
-        expect(::Projects::ContainerRepository::ThirdParty::DeleteTagsService).not_to receive(:new)
-        expect_any_instance_of(ContainerRegistry::Client).not_to receive(:delete_repository_tag_by_digest)
+        allow(::Projects::ContainerRepository::Gitlab::DeleteTagsService).to receive(:new)
+        allow(::Projects::ContainerRepository::ThirdParty::DeleteTagsService).to receive(:new)
+        allow(repository.client).to receive(:delete_repository_tag_by_digest)
+      end
+
+      shared_examples 'returning an error without deleting tags' do
+        it 'returns an error without deleting tags', :aggregate_failures do
+          expect(subject).to include(status: :error)
+          expect(::Projects::ContainerRepository::Gitlab::DeleteTagsService).not_to have_received(:new)
+          expect(::Projects::ContainerRepository::ThirdParty::DeleteTagsService).not_to have_received(:new)
+          expect(repository.client).not_to have_received(:delete_repository_tag_by_digest)
+        end
       end
 
       context 'when no params are specified' do
         let_it_be(:params) { {} }
 
-        it { is_expected.to include(status: :error) }
+        it_behaves_like 'returning an error without deleting tags'
       end
 
       context 'with empty tags' do
         let_it_be(:tags) { [] }
 
-        it { is_expected.to include(status: :error) }
+        it_behaves_like 'returning an error without deleting tags'
       end
     end
   end
@@ -126,13 +148,15 @@ RSpec.describe Projects::ContainerRepository::DeleteTagsService, feature_categor
       context 'with a timeout error' do
         before do
           expect_next_instance_of(::Projects::ContainerRepository::Gitlab::DeleteTagsService) do |delete_service|
-            expect(delete_service).to receive(:delete_tags).and_raise(::Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError)
+            allow(delete_service).to receive(:delete_tags).and_raise(::Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError)
           end
         end
 
         it { is_expected.to include(status: :error, message: 'error while deleting tags') }
 
-        it_behaves_like 'logging an error response', message: 'error while deleting tags', extra_log: { deleted_tags_count: 0 }
+        it_behaves_like 'logging an error response',
+          message: 'error while deleting tags',
+          extra_log: { deleted_tags_count: 0 }
       end
     end
   end

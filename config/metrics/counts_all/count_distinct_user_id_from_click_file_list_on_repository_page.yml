@@ -1,7 +1,7 @@
 ---
 key_path: redis_hll_counters.count_distinct_user_id_from_click_file_list_on_repository_page
 description: Count of unique users click file list on repository page
-product_group: source_code
+product_group: change_record
 product_categories:
 - source_code_management
 performance_indicator_type: []

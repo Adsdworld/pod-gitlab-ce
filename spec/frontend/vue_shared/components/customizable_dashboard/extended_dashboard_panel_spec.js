@@ -79,6 +79,16 @@ describe('ExtendedDashboardPanel', () => {
     });
   });
 
+  describe('with a title heading', () => {
+    beforeEach(() => {
+      createWrapper({ mountFn: mountExtended, props: { title: 'Panel title', titleTag: 'h4' } });
+    });
+
+    it('renders the title at the requested heading level', () => {
+      expect(wrapper.find('h4').text()).toBe('Panel title');
+    });
+  });
+
   describe('with a titleIcon and no alert state', () => {
     beforeEach(() => {
       createWrapper({
@@ -129,10 +139,14 @@ describe('ExtendedDashboardPanel', () => {
       expect(findTitlePopover().text()).toBe('Custom content');
     });
 
-    it('keeps the description when the slot is not passed', () => {
-      createWrapper({ mountFn: mountExtended, props: { tooltip } });
+    describe('when the slot is not passed', () => {
+      beforeEach(() => {
+        createWrapper({ mountFn: mountExtended, props: { tooltip } });
+      });
 
-      expect(findTitlePopover().text()).toBe('Credits consumed.');
+      it('keeps the description', () => {
+        expect(findTitlePopover().text()).toBe('Credits consumed.');
+      });
     });
   });
 
@@ -157,6 +171,22 @@ describe('ExtendedDashboardPanel', () => {
           icon: 'remove',
         },
       ]);
+    });
+
+    it('sets the actions toggle text to "Actions" for a panel without a title', () => {
+      expect(findDashboardPanel().props('actionsToggleText')).toBe('Actions');
+    });
+
+    it('names the actions toggle after the panel title', () => {
+      createWrapper({ props: { title: 'Lead time', actions: [{ text: 'Delete' }] } });
+
+      expect(findDashboardPanel().props('actionsToggleText')).toBe('Actions for Lead time');
+    });
+
+    it('does not HTML-escape special characters in the panel title', () => {
+      createWrapper({ props: { title: 'Issues & MRs', actions: [{ text: 'Delete' }] } });
+
+      expect(findDashboardPanel().props('actionsToggleText')).toBe('Actions for Issues & MRs');
     });
   });
 
@@ -246,40 +276,50 @@ describe('ExtendedDashboardPanel', () => {
         expect(wrapper.findByTestId('panel-alert-popover-slot').exists()).toBe(true);
       });
 
-      it.each`
+      describe.each`
         eventName            | alertPopoverShown
         ${`dropdown-open`}   | ${false}
         ${`dropdown-closed`} | ${true}
-      `(
-        'when the dropdown event $eventName is emitted, the alert popover is $alertPopoverShown',
-        async ({ eventName, alertPopoverShown }) => {
+      `('when the dropdown event $eventName is emitted', ({ eventName, alertPopoverShown }) => {
+        beforeEach(async () => {
           findDashboardPanel().vm.$emit(eventName);
           await nextTick();
+        });
+
+        it(`${alertPopoverShown ? 'renders' : 'does not render'} the alert popover`, () => {
           expect(findPanelAlertPopover().exists()).toBe(alertPopoverShown);
-        },
-      );
+        });
+      });
     });
   });
 
   // Panel content adapts to the tile through container queries on the element that
   // clips it, so that element has to be the container on both body paths.
   describe('panel body container', () => {
-    it('marks the scrolling body as the dashboard-panel-body container when a footer is present', () => {
-      createWrapper({
-        mountFn: mountExtended,
-        slots: { body: '<p>body</p>', footer: '<p>footer</p>' },
-        directives: { GlResizeObserver: createMockDirective('gl-resize-observer') },
+    describe('when a footer is present', () => {
+      beforeEach(() => {
+        createWrapper({
+          mountFn: mountExtended,
+          slots: { body: '<p>body</p>', footer: '<p>footer</p>' },
+          directives: { GlResizeObserver: createMockDirective('gl-resize-observer') },
+        });
       });
 
-      expect(wrapper.findByTestId('panel-body-content').classes()).toContain(
-        'dashboard-panel-body',
-      );
+      it('marks the scrolling body as the dashboard-panel-body container', () => {
+        expect(wrapper.findByTestId('panel-body-content').classes()).toContain(
+          'dashboard-panel-body',
+        );
+      });
     });
 
-    it('passes the container class to the panel body when there is no footer', () => {
-      createWrapper({ slots: { body: '<p>body</p>' } });
+    describe('when there is no footer', () => {
+      beforeEach(() => {
+        createWrapper({ slots: { body: '<p>body</p>' } });
+      });
 
-      expect(findDashboardPanel().props('bodyContentClass')).toContain('dashboard-panel-body');
+      it('passes the container class to the panel body', () => {
+        expect(findDashboardPanel().props('bodyContentClass')).toContain('dashboard-panel-body');
+      });
     });
 
     it('keeps the caller body classes next to the container class', () => {
@@ -350,24 +390,33 @@ describe('ExtendedDashboardPanel', () => {
           expect(findBodyWrapper().attributes('tabindex')).toBe('0');
         });
 
-        it('stops being a tab stop when the content fits again', async () => {
-          await resizeBody({ scrollHeight: 120, clientHeight: 100 });
-          await resizeBody({ scrollHeight: 100, clientHeight: 100 });
+        describe('when the content overflows', () => {
+          beforeEach(async () => {
+            await resizeBody({ scrollHeight: 120, clientHeight: 100 });
+          });
 
-          expect(findBodyWrapper().attributes('tabindex')).toBeUndefined();
+          it('stops being a tab stop once the content fits again', async () => {
+            await resizeBody({ scrollHeight: 100, clientHeight: 100 });
+
+            expect(findBodyWrapper().attributes('tabindex')).toBeUndefined();
+          });
         });
 
-        it('becomes a tab stop when only the content grows', async () => {
-          const { element } = findBodyWrapper();
-          Object.defineProperty(element, 'scrollHeight', { value: 120, configurable: true });
-          Object.defineProperty(element, 'clientHeight', { value: 100, configurable: true });
-          getBinding(
-            wrapper.findByTestId('panel-body-content-inner').element,
-            'gl-resize-observer',
-          ).value();
-          await nextTick();
+        describe('when only the inner content grows', () => {
+          beforeEach(async () => {
+            const { element } = findBodyWrapper();
+            Object.defineProperty(element, 'scrollHeight', { value: 120, configurable: true });
+            Object.defineProperty(element, 'clientHeight', { value: 100, configurable: true });
+            getBinding(
+              wrapper.findByTestId('panel-body-content-inner').element,
+              'gl-resize-observer',
+            ).value();
+            await nextTick();
+          });
 
-          expect(findBodyWrapper().attributes('tabindex')).toBe('0');
+          it('becomes a tab stop', () => {
+            expect(findBodyWrapper().attributes('tabindex')).toBe('0');
+          });
         });
       });
     });

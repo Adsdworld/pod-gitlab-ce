@@ -125,7 +125,7 @@ describe('SmartInterval', () => {
       resetHTMLFixture();
     });
 
-    it('should pause when page is not visible', () => {
+    it('should pause once the page is hidden', () => {
       jest.runOnlyPendingTimers();
 
       return waitForPromises().then(() => {
@@ -138,7 +138,7 @@ describe('SmartInterval', () => {
       });
     });
 
-    it('should change to the hidden interval when page is not visible', () => {
+    it('should change to the hidden interval once the page is hidden', () => {
       interval.destroy();
 
       const HIDDEN_INTERVAL = 1500;
@@ -161,7 +161,7 @@ describe('SmartInterval', () => {
       });
     });
 
-    it('should resume when page is becomes visible at the previous interval', () => {
+    it('should resume at the previous interval once the page becomes visible', () => {
       jest.runOnlyPendingTimers();
 
       return waitForPromises().then(() => {

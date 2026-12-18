@@ -20,10 +20,12 @@ To set up Service Ping locally, you must:
    Make sure you run `docker-compose up` to start a PostgreSQL and Redis instance.
 1. Point Service Ping at the local Versions Application with the `GITLAB_SERVICE_PING_URL`
    environment variable.
-   Set it before you start GDK, for example in the GDK `env.runit` file:
+   Set it before you start GDK, in the `env` section of the
+   [GDK `gdk.yml` file](https://gitlab-org.gitlab.io/gitlab-development-kit/configuration/#environment-variables):
 
-   ```shell
-   export GITLAB_SERVICE_PING_URL=http://localhost:3000
+   ```yaml
+   env:
+     GITLAB_SERVICE_PING_URL: "http://localhost:3000"
    ```
 
    The value must be a bare origin: a scheme, a host, and an optional port.

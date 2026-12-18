@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe WhatsNewHelper do
+RSpec.describe WhatsNewHelper, feature_category: :onboarding do
   include Devise::Test::ControllerHelpers
 
   describe '#whats_new_version_digest' do

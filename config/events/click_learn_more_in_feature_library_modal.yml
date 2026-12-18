@@ -1,6 +1,6 @@
 ---
-description: Tracks when a user clicks the Learn more link on a feature card of an Explore page
-  in the feature library modal.
+description: Tracks when a user clicks a feature row on an Explore page in the feature library
+  modal, which opens the feature's docs.
 internal_events: true
 action: click_learn_more_in_feature_library_modal
 identifiers:
@@ -16,6 +16,6 @@ tiers:
 - ultimate
 additional_properties:
   label:
-    description: The plan of the Explore page (premium or ultimate).
+    description: The Explore page the viewer is on.
   property:
     description: The catalog identifier of the feature on the card, such as roadmap.

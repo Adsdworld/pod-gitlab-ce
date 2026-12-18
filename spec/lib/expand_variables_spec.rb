@@ -520,13 +520,21 @@ RSpec.describe ExpandVariables, feature_category: :pipeline_composition do
     end
   end
 
+  describe 'long unclosed reference' do
+    %w[% ${].each do |prefix|
+      it "leaves a long unclosed #{prefix} reference unchanged" do
+        value = prefix + ('a' * 500_000)
+
+        Timeout.timeout(5) { expect(described_class.expand(value, [])).to eq(value) }
+      end
+    end
+  end
+
   describe 'expanded size limit' do
     let(:variables) { [{ key: 'big', value: 'abcde' }] }
-    let(:limit_enabled) { true }
 
     before do
       stub_const('Gitlab::Ci::Variables::Collection::MAX_EXPANDED_SIZE', 10)
-      allow(Gitlab::Ci::Variables::Collection).to receive(:expanded_size_limit_enabled?).and_return(limit_enabled)
       allow(Gitlab::Ci::Variables::Collection).to receive(:log_expanded_size_limit_exceeded)
     end
 
@@ -543,22 +551,13 @@ RSpec.describe ExpandVariables, feature_category: :pipeline_composition do
           expect(Gitlab::Ci::Variables::Collection)
             .to have_received(:log_expanded_size_limit_exceeded).with(expanded_size: 15)
         end
-
-        context 'when the limit is disabled' do
-          let(:limit_enabled) { false }
-
-          it 'expands the value' do
-            is_expected.to eq('x-abcdeabcdeabcde')
-          end
-        end
       end
 
       context 'when the expanded size is within the limit' do
         let(:value) { 'x-$big$big' }
 
-        it 'expands the value without reading the flag or logging', :aggregate_failures do
+        it 'expands the value without logging', :aggregate_failures do
           is_expected.to eq('x-abcdeabcde')
-          expect(Gitlab::Ci::Variables::Collection).not_to have_received(:expanded_size_limit_enabled?)
           expect(Gitlab::Ci::Variables::Collection).not_to have_received(:log_expanded_size_limit_exceeded)
         end
       end

@@ -19,7 +19,7 @@ module Admin
     end
 
     def can_edit_organization_user?(user)
-      organization_user = ::Current.organization.membership_for(user)
+      organization_user = ::Organizations::OrganizationUser.membership_for(::Current.organization, user)
 
       organization_user.present? && can?(current_user, :update_organization_user, organization_user)
     end

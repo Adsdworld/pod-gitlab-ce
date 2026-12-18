@@ -7,7 +7,6 @@ import './commons';
 import './behaviors';
 
 // lib/utils
-import { setGlTooltipDefaultContainer } from '@gitlab/ui';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
 import { initRails } from '~/lib/utils/rails_ujs';
 import * as popovers from '~/popovers';
@@ -17,8 +16,6 @@ import { logHelloDeferred } from 'jh_else_ce/lib/logger/hello_deferred';
 import initAlertHandler from './alert_handler';
 import initLayoutNav from './layout_nav';
 import { handleLocationHash, addSelectOnFocusBehaviour } from './lib/utils/common_utils';
-import AccessorUtilities from './lib/utils/accessor';
-import { getStorageValue } from './lib/utils/local_storage';
 import {
   localTimeAgo,
   initLocalDateTimes,
@@ -39,12 +36,11 @@ import { initCopyCodeButton } from './behaviors/copy_code';
 import initGitlabVersionCheck from './gitlab_version_check';
 import { initExpireSessionModal } from './authentication/sessions';
 import initPanelHeightCalc from './panel_height_calc';
+import initDetailLayoutSidebars from './detail_layout_sidebar';
 import initPanelResizers from './panel_resizers';
+import initPanelSidebar from './panel_sidebar';
 import 'ee_else_ce/main_ee';
 import 'jh_else_ce/main_jh';
-
-// a custom container helps us avoid performance issues from inserting tooltips as the last element on <body>
-setGlTooltipDefaultContainer('#js-tooltips-container');
 
 logHelloDeferred();
 
@@ -54,12 +50,6 @@ window.$ = jQuery;
 
 // ensure that window.gl is set up
 window.gl = window.gl || {};
-
-// inject test utilities if necessary
-/* istanbul ignore next */
-if (process.env.NODE_ENV !== 'production' && gon?.test_env) {
-  import(/* webpackMode: "eager" */ './test_utils');
-}
 
 window.addEventListener('hashchange', handleLocationHash);
 window.addEventListener(
@@ -125,7 +115,9 @@ function deferredInitialisation() {
   initGitlabVersionCheck();
   initExpireSessionModal();
   initPanelHeightCalc();
+  initDetailLayoutSidebars();
   initPanelResizers();
+  initPanelSidebar();
 
   // The right sidebar's initialisation is delayed slightly to ensure it's in the proper state
   // depending on the page's content's width. This should probably be done differently, but this is
@@ -135,19 +127,9 @@ function deferredInitialisation() {
 
   addSelectOnFocusBehaviour('.js-select-on-focus');
 
-  // Browsers that deny storage access (e.g. blocked cookies on Chrome Mobile)
-  // throw a SecurityError when `localStorage` is even read.
-  const { exists, value: delay } = AccessorUtilities.canUseLocalStorage()
-    ? getStorageValue('gl-tooltip-delay')
-    : { exists: false };
-  const tooltipDelay = exists ? delay : 0;
-
   // Initialize tooltips
   tooltips.initTooltips({
     selector: '.has-tooltip, [data-toggle="tooltip"]',
-    trigger: 'hover',
-    boundary: 'viewport',
-    delay: tooltipDelay,
   });
 
   // Initialize popovers

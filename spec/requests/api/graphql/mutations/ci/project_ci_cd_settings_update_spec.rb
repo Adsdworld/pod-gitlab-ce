@@ -63,6 +63,19 @@ RSpec.describe 'ProjectCiCdSettingsUpdate', feature_category: :continuous_integr
       allow(::Gitlab::CurrentSettings).to receive(:enforce_ci_inbound_job_token_scope_enabled?).and_return(false)
     end
 
+    context 'when the mutation returns the settings' do
+      let(:boundary_object) { project }
+      let(:mutation) do
+        graphql_mutation(:project_ci_cd_settings_update,
+          { full_path: project.full_path, keep_latest_artifact: false }, 'errors ciCdSettings { keepLatestArtifact }')
+      end
+
+      let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL',
+        [:update_ci_cd_setting, :read_ci_cd_setting]
+    end
+
     it_behaves_like 'authorizing granular token permissions for GraphQL', :update_ci_cd_setting do
       let(:boundary_object) { project }
       let(:mutation) do
@@ -277,6 +290,7 @@ RSpec.describe 'ProjectCiCdSettingsUpdate', feature_category: :continuous_integr
         it_behaves_like 'internal event tracking' do
           let(:category) { Projects::UpdateService }
           let(:event) { 'enable_inbound_job_token_scope' }
+
           subject(:service_action) { post_graphql_mutation(mutation, current_user: user) }
         end
       end
@@ -290,6 +304,7 @@ RSpec.describe 'ProjectCiCdSettingsUpdate', feature_category: :continuous_integr
         it_behaves_like 'internal event tracking' do
           let(:category) { Projects::UpdateService }
           let(:event) { 'disable_inbound_job_token_scope' }
+
           subject(:service_action) { post_graphql_mutation(mutation, current_user: user) }
         end
       end

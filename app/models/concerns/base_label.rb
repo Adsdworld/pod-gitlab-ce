@@ -36,30 +36,60 @@ module BaseLabel # rubocop:disable Gitlab/BoundedContexts -- existing Label modu
       subsequence_search(query, search_in)
     end
 
-    # Orders labels so those containing the query as a contiguous substring come before fuzzy-only matches.
+    # Orders labels whose title equals the query, ignoring case, first, then by title and id.
+    # Used by {LabelsFinder#sort} for non-fuzzy search so a limit never cuts off the exact match.
+    def self.order_exact_title_matches_first(query)
+      order_by_match_tiers(exact_title_match_order(query))
+    end
+
+    # Orders labels so exact title matches come first, then labels containing the query as a
+    # contiguous substring, then fuzzy-only matches.
     # Used by {LabelsFinder#sort} when fuzzy search is on, in place of the default alphabetical order.
     #
     # @param query [String] the user's search term
     # @param options [Hash] search options
     # @option options [Array<Symbol>] :search_in `[:title]` searches titles, `[:description]` searches
     #   descriptions, any other value (including nil) searches both
-    # @return [ActiveRecord::Relation] labels ordered by contiguous match, then title, then id; also
-    #   projects a `contiguous` column into the SELECT
+    # @return [ActiveRecord::Relation] labels ordered by exact title match, contiguous match, title,
+    #   then id; also projects `exact_title` and `contiguous` columns into the SELECT
     def self.order_contiguous_matches_first(query, **options)
       columns = searchable_columns(options[:search_in])
       contiguous = columns.map { |column| fuzzy_arel_match(column, query) }.reduce(:or)
       contiguous = Arel::Nodes::Case.new.when(Arel::Nodes::Grouping.new(contiguous)).then(1).else(0)
 
+      order_by_match_tiers(
+        exact_title_match_order(query),
+        Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
+          attribute_name: 'contiguous',
+          column_expression: contiguous,
+          order_expression: contiguous.desc,
+          order_direction: :desc,
+          nullable: :not_nullable,
+          add_to_projections: true
+        )
+      )
+    end
+
+    def self.exact_title_match_order(query)
+      lower_query = Arel::Nodes::NamedFunction.new('LOWER', [Arel::Nodes.build_quoted(query.strip)])
+      exact = Arel::Nodes::NamedFunction.new('LOWER', [arel_table[:title]]).eq(lower_query)
+      exact = Arel::Nodes::Case.new.when(exact).then(1).else(0)
+
+      Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
+        attribute_name: 'exact_title',
+        column_expression: exact,
+        order_expression: exact.desc,
+        order_direction: :desc,
+        nullable: :not_nullable,
+        add_to_projections: true
+      )
+    end
+    private_class_method :exact_title_match_order
+
+    def self.order_by_match_tiers(*tiers)
       order = Gitlab::Pagination::Keyset::Order.build(
         [
-          Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
-            attribute_name: 'contiguous',
-            column_expression: contiguous,
-            order_expression: contiguous.desc,
-            order_direction: :desc,
-            nullable: :not_nullable,
-            add_to_projections: true
-          ),
+          *tiers,
           Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
             attribute_name: 'title',
             column_expression: arel_table[:title],
@@ -74,6 +104,7 @@ module BaseLabel # rubocop:disable Gitlab/BoundedContexts -- existing Label modu
 
       order.apply_cursor_conditions(reorder(order))
     end
+    private_class_method :order_by_match_tiers
 
     # Matches labels containing the characters of `query` in order, but not
     # necessarily contiguously ('bugu' matches 'bug::ux'). Whitespace is

@@ -31,16 +31,24 @@ describe('usage banner', () => {
     ${'right-primary-text'}   | ${findRightPrimaryTextSlot}
     ${'right-secondary-text'} | ${findRightSecondaryTextSlot}
   `('$slotName slot', ({ finderFunction, slotName }) => {
-    it('exist when the slot is filled', () => {
-      mountComponent();
+    describe('when the slot is filled', () => {
+      beforeEach(() => {
+        mountComponent();
+      });
 
-      expect(finderFunction().exists()).toBe(true);
+      it('exists', () => {
+        expect(finderFunction().exists()).toBe(true);
+      });
     });
 
-    it('does not exist when the slot is empty', () => {
-      mountComponent({}, { [slotName]: '' });
+    describe('when the slot is empty', () => {
+      beforeEach(() => {
+        mountComponent({}, { [slotName]: '' });
+      });
 
-      expect(finderFunction().exists()).toBe(false);
+      it('does not exist', () => {
+        expect(finderFunction().exists()).toBe(false);
+      });
     });
   });
 

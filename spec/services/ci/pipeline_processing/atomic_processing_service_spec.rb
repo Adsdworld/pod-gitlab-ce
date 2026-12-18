@@ -6,6 +6,12 @@ RSpec.describe Ci::PipelineProcessing::AtomicProcessingService, feature_category
   include RepoHelpers
   include ExclusiveLeaseHelpers
 
+  before do
+    # Skip the Gitaly call that writes each pipeline's persistent ref, as with the flag rolled out
+    # on GitLab.com. No status checked here depends on the ref.
+    stub_feature_flags(stop_ci_persistent_ref_creation_override: false)
+  end
+
   describe 'Pipeline Processing Service Tests With Yaml' do
     let_it_be(:project) { create(:project, :small_repo) }
     let_it_be(:user)    { project.first_owner }
@@ -25,17 +31,26 @@ RSpec.describe Ci::PipelineProcessing::AtomicProcessingService, feature_category
 
       it 'follows transitions' do
         expect(pipeline).to be_persisted
-        Sidekiq::Worker.drain_all # ensure that all async jobs are executed
+        drain_processing_workers
         check_expectation(test_file.dig('init', 'expect'), "init")
 
         test_file['transitions'].each_with_index do |transition, idx|
           process_events(transition)
-          Sidekiq::Worker.drain_all # ensure that all async jobs are executed
+          drain_processing_workers
           check_expectation(transition['expect'], "transition:#{idx}")
         end
       end
 
       private
+
+      # Only these jobs change the statuses checked here. Hooks, notifications and other side-effect
+      # jobs are left queued to keep this spec fast. Cases with `resource_group`, a bridge or a
+      # scheduled delayed job need their worker added.
+      def drain_processing_workers
+        workers = [Ci::InitialPipelineProcessWorker, PipelineProcessWorker, Ci::UserCancelPipelineWorker]
+
+        workers.each(&:drain) while workers.any? { |worker| worker.jobs.any? }
+      end
 
       def check_expectation(expectation, message)
         expect(current_state.deep_stringify_keys).to eq(expectation), message
@@ -94,6 +109,14 @@ RSpec.describe Ci::PipelineProcessing::AtomicProcessingService, feature_category
       create(:ci_pipeline, ref: 'master', project: project)
     end
 
+    before do
+      # These jobs don't change job or pipeline statuses, and with :sidekiq_inline they ran after
+      # every job transition.
+      allow(BuildQueueWorker).to receive(:perform_async)
+      allow(Ci::BuildFinishedWorker).to receive(:perform_async)
+      allow(PipelineHooksWorker).to receive(:perform_async)
+    end
+
     context 'when simple pipeline is defined' do
       before do
         create_build('linux', stage_idx: 0)
@@ -143,6 +166,106 @@ RSpec.describe Ci::PipelineProcessing::AtomicProcessingService, feature_category
         it 'shares the in-memory project with the stages it saves' do
           expect { process_pipeline }
             .not_to exceed_query_limit(0).for_query(/find_projects_by_id|FROM "projects"/)
+        end
+      end
+    end
+
+    context 'when the jobs belong to users' do
+      let_it_be(:other_user) { create(:user) }
+
+      let(:pipeline) { create(:ci_pipeline, ref: 'master', project: project, user: user) }
+      let(:users_query) { /find_users_by_id|FROM "users"/ }
+
+      before do
+        create_build('linux', stage_idx: 0, user: user)
+        create_build('mac', stage_idx: 0, user: user)
+        create_build('windows', stage_idx: 0, user: user)
+        create_build('retried', stage_idx: 0, user: other_user)
+        create_build('rspec', stage_idx: 1, user: other_user)
+      end
+
+      it 'keeps the user of each job', :aggregate_failures do
+        process_pipeline
+
+        expect(builds.pending.where(user: user).pluck(:name)).to match_array(%w[linux mac windows])
+        expect(builds.pending.find_by(name: 'retried').user).to eq(other_user)
+      end
+
+      it 'selects only the users the pipeline does not already hold' do
+        # Warms the association so the limit counts only job users. Not for_model(User):
+        # a single user loads as `FROM find_users_by_id(N)`, which it does not match.
+        pipeline.user
+
+        expect { process_pipeline }.not_to exceed_all_query_limit(1).for_query(users_query)
+        expect(builds.pending.pluck(:name)).to match_array(%w[linux mac windows retried])
+      end
+
+      context 'when no created job can be processed' do
+        before do
+          process_pipeline
+          builds.pending.find_by(name: 'linux').reset.success
+          pipeline.user
+        end
+
+        it 'does not load the users of the jobs it leaves created', :aggregate_failures do
+          expect { process_pipeline }.not_to exceed_all_query_limit(0).for_query(users_query)
+          expect(all_builds_names_and_statuses).to eq(
+            linux: 'success', mac: 'pending', windows: 'pending', retried: 'pending', rspec: 'created'
+          )
+        end
+      end
+
+      context 'when a DAG job needs a same-stage job that turns skipped or manual during the run' do
+        let(:users_by_job) { {} }
+        let(:preloaded_job_names) { [] }
+
+        before do
+          create_build('gate_manual', stage_idx: 0, user: user, when: 'manual', allow_failure: true)
+          create_build('gate_skipped', stage_idx: 0, user: user, when: 'on_failure')
+
+          %w[manual skipped].each do |gate|
+            job = create_build("after_#{gate}", stage_idx: 0, user: other_user, when: 'always', scheduling_type: :dag)
+            create(:ci_build_need, build: job, name: "gate_#{gate}")
+          end
+
+          allow(ActiveRecord::Associations::Preloader).to receive(:new).and_wrap_original do |new_preloader, **kwargs|
+            preloaded_job_names.concat(kwargs[:records].map(&:name)) if kwargs[:associations] == :user
+            new_preloader.call(**kwargs)
+          end
+
+          allow(Ci::ProcessBuildService).to receive(:new).and_wrap_original do |new_service, project, current_user|
+            new_service.call(project, current_user).tap do |service|
+              allow(service).to receive(:execute).and_wrap_original do |execute, job, status|
+                users_by_job[job.name] = current_user
+                execute.call(job, status)
+              end
+            end
+          end
+        end
+
+        it 'processes the dependent jobs with their own users', :aggregate_failures do
+          process_pipeline
+
+          expect(all_builds_names_and_statuses).to include(
+            gate_manual: 'manual', gate_skipped: 'skipped', after_manual: 'pending', after_skipped: 'pending'
+          )
+          expect(preloaded_job_names).to include('gate_manual', 'gate_skipped')
+          expect(preloaded_job_names).not_to include('after_manual', 'after_skipped')
+          expect(users_by_job).to include('after_manual' => other_user, 'after_skipped' => other_user)
+        end
+      end
+
+      context 'when ci_atomic_processing_preload_processable_job_users is disabled' do
+        before do
+          stub_feature_flags(ci_atomic_processing_preload_processable_job_users: false)
+        end
+
+        it 'loads the user of each processed job', :aggregate_failures do
+          pipeline.user
+
+          expect { process_pipeline }.to exceed_all_query_limit(1).for_query(users_query)
+          expect(builds.pending.where(user: user).pluck(:name)).to match_array(%w[linux mac windows])
+          expect(builds.pending.find_by(name: 'retried').user).to eq(other_user)
         end
       end
     end
@@ -1076,6 +1199,9 @@ RSpec.describe Ci::PipelineProcessing::AtomicProcessingService, feature_category
       end
 
       before do
+        # The 'logs event' examples expect only this service's log lines. A whole-file run
+        # hits the job subscription rate limit, which logs each dropped event.
+        stub_feature_flags(log_graphql_subscription_dropped_events: false)
         stub_ci_pipeline_yaml_file(config)
         pipeline # Create the pipeline
       end

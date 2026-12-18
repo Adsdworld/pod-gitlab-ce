@@ -22,7 +22,7 @@ exports[`Merge request dashboard collapsible section renders section 1`] = `
         >
           Approved
           <span
-            class="crud-count gl-font-normal gl-gap-2 gl-inline-flex gl-items-center gl-self-start gl-text-sm gl-text-subtle"
+            class="crud-count gl-font-normal gl-gap-2 gl-inline-flex gl-items-center gl-relative gl-self-start gl-text-sm gl-text-subtle gl-top-px"
             data-testid="crud-count"
           >
             <span

@@ -4,13 +4,13 @@ class Projects::GoogleCloud::BaseController < Projects::ApplicationController
   feature_category :not_owned # rubocop:disable Gitlab/AvoidFeatureCategoryNotOwned -- removing code in https://gitlab.com/gitlab-org/gitlab/-/issues/478491
   urgency :low
 
-  before_action :admin_project_google_cloud!
+  before_action :authorize_update_google_cloud_configuration!
   before_action :google_oauth2_enabled!
 
   private
 
-  def admin_project_google_cloud!
-    unless can?(current_user, :admin_project_google_cloud, project)
+  def authorize_update_google_cloud_configuration!
+    unless can?(current_user, :update_google_cloud_configuration, project)
       track_event(:error_invalid_user)
       access_denied!
     end

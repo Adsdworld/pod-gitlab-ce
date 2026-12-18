@@ -28,7 +28,7 @@ RSpec.shared_examples 'augmenting GCS signed URL with metadata' do
     end
 
     context 'when on GitLab.com', :saas do
-      it do
+      it 'includes the namespace and size metadata' do
         is_expected.to include(
           "x-goog-custom-audit-gitlab-namespace=#{root_namespace.id}",
           "x-goog-custom-audit-gitlab-size-bytes=#{size}"

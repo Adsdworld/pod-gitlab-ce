@@ -25,12 +25,17 @@ import highlightMixin from '~/repository/mixins/highlight_mixin';
 import projectInfoQuery from 'ee_else_ce/repository/queries/project_info.query.graphql';
 import eventHub from '~/notes/event_hub';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
+import { keysFor, PROJECT_FILES_TOGGLE_BLAME } from '~/behaviors/shortcuts/keybindings';
+import { Mousetrap } from '~/lib/mousetrap';
+import { keyboardShortcutsDisabled } from '~/behaviors/shortcuts/shortcuts_disabled';
 import { InternalEvents } from '~/tracking';
 import { performanceMarkAndMeasure } from '~/performance/utils';
 import {
   REPO_BLOB_LOAD_START,
   REPO_BLOB_FIRST_HIGHLIGHTED_CONTENT,
   REPO_BLOB_FIRST_CONTENT,
+  REPO_BLOB_FULL_HIGHLIGHTED_CONTENT,
+  REPO_BLOB_FULL_CONTENT,
 } from '~/performance/constants';
 import getRefMixin from '../mixins/get_ref';
 import { getRefType } from '../utils/ref_type';
@@ -138,7 +143,7 @@ export default {
         if (this.isTooLarge) {
           this.trackEvent(EVENT_FILE_SIZE_LIMIT_EXCEEDED, {
             label: this.blobInfo.language,
-            property: String(this.blobInfo.size),
+            property: String(this.blobInfo.rawSize),
           });
         }
 
@@ -183,6 +188,8 @@ export default {
   data() {
     return {
       firstContentRecorded: false,
+      fullContentRecorded: false,
+      fullContentPending: false,
       orbitPanelOpen: false,
       legacyRichViewer: null,
       legacySimpleViewer: null,
@@ -243,20 +250,28 @@ export default {
     isLoadedAnyway() {
       return this.isExpanded && this.isExpandable;
     },
+    // Loading a file anyway can't draw a line that's too long
     canExpand() {
-      return this.isTooLarge && this.isExpandable;
+      return this.isTooLarge && this.isExpandable && !this.isLineTooLong;
+    },
+    isLineTooLong() {
+      return this.hasTooLongLine && this.activeViewerType !== RICH_BLOB_VIEWER;
     },
     isTooLarge() {
+      if (this.isLineTooLong) return true;
       if (this.isLoadedAnyway) return false;
 
-      const isSimpleViewer = this.activeViewerType === SIMPLE_BLOB_VIEWER;
+      // The backend never collapses a file stored in LFS, so blame checks its size like the simple viewer
+      const isSimpleViewer =
+        this.activeViewerType === SIMPLE_BLOB_VIEWER ||
+        (this.activeViewerType === BLAME_VIEWER && this.isUsingLfs);
       const { tooLarge, renderError } = this.viewer || {};
       const isTooLarge = tooLarge || renderError === 'collapsed' || renderError === 'too_large';
 
       if (isSimpleViewer)
         return this.isUnsupportedLanguage(this.blobInfo.language)
           ? isTooLarge // If the languages is not supported by HLJS then check if the backend indicated the file is too large
-          : this.blobInfo.size >= this.$options.HLJS_MAX_SIZE; // For languages supported by HLJS, check the file size against the threshold
+          : this.blobInfo.rawSize >= this.$options.HLJS_MAX_SIZE; // For languages supported by HLJS, check the real file size (`size` is the pointer's for LFS) against the threshold
 
       return isTooLarge; // If the backend indicates the rich viewer is too large, return true
     },
@@ -315,10 +330,9 @@ export default {
     collapsesFileTreeForBlame() {
       return this.showBlame && !(this.blobInfo.simpleViewer && this.isBinaryFileType);
     },
-    // Below the sm panel breakpoint, Blame is in the file actions menu instead.
-    // Keep the toggle while blame is on, so it can still be turned off.
+    // Below the sm panel breakpoint, Blame is toggled from the file actions menu instead
     showBlameToggle() {
-      return this.isPanelSmUp || this.showBlame;
+      return this.isPanelSmUp;
     },
     isOrbitCodeIntelligenceAvailable() {
       return this.glAbilities.readCodeNavigation && this.isOnDefaultBranch;
@@ -381,17 +395,32 @@ export default {
   mounted() {
     PanelBreakpointInstance.addBreakpointListener(this.onBreakpointChange);
     if (this.collapsesFileTreeForBlame) this.collapseForBlame();
+    if (!keyboardShortcutsDisabled()) {
+      Mousetrap.bind(keysFor(PROJECT_FILES_TOGGLE_BLAME), this.onBlameShortcut);
+    }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     PanelBreakpointInstance.removeBreakpointListener(this.onBreakpointChange);
     if (this.collapsesFileTreeForBlame) this.restoreAfterBlame();
+    if (!keyboardShortcutsDisabled()) {
+      Mousetrap.unbind(keysFor(PROJECT_FILES_TOGGLE_BLAME));
+    }
   },
   methods: {
+    onBlameShortcut() {
+      if (this.shouldHideViewerSwitcher) return;
+
+      this.trackEvent('open_blame_viewer_on_blob_page');
+      this.handleToggleBlame();
+    },
     startContentTiming() {
       this.firstContentRecorded = false;
+      this.fullContentRecorded = false;
+      this.fullContentPending = false;
       // Each visit starts fresh, including after a file without highlighted content.
       performance.clearMarks(REPO_BLOB_LOAD_START);
       performance.clearMarks(REPO_BLOB_FIRST_HIGHLIGHTED_CONTENT);
+      performance.clearMarks(REPO_BLOB_FULL_HIGHLIGHTED_CONTENT);
       performanceMarkAndMeasure({ mark: REPO_BLOB_LOAD_START, sync: true });
     },
     recordFirstContentRendered() {
@@ -404,6 +433,34 @@ export default {
         // Measure the DOM update before paint, rather than waiting for an animation frame.
         sync: true,
       });
+      if (this.fullContentPending) this.recordFullContentRendered();
+    },
+    // Chunks off screen still show raw text until they scroll into view.
+    // eslint-disable-next-line vue/no-unused-properties -- called by `highlightMixin` once the whole file is in `chunks`
+    onFullContentHighlighted() {
+      if (
+        this.fullContentRecorded ||
+        this.fullContentPending ||
+        this.isLoading ||
+        this.activeViewerType === RICH_BLOB_VIEWER ||
+        this.isTooLarge ||
+        !this.blobViewer
+      ) {
+        return;
+      }
+      // The asynchronous viewer may still be loading when the worker finishes.
+      if (this.firstContentRecorded) this.recordFullContentRendered();
+      else this.fullContentPending = true;
+    },
+    recordFullContentRendered() {
+      this.fullContentPending = false;
+      this.fullContentRecorded = true;
+
+      performanceMarkAndMeasure({
+        mark: REPO_BLOB_FULL_HIGHLIGHTED_CONTENT,
+        measures: [{ name: REPO_BLOB_FULL_CONTENT, start: REPO_BLOB_LOAD_START }],
+        sync: true,
+      });
     },
     onBreakpointChange() {
       this.isPanelSmUp = PanelBreakpointInstance.isBreakpointUp('sm');
@@ -413,7 +470,10 @@ export default {
     },
     renderBlob() {
       if (this.isUnsupportedLanguage(this.blobInfo.language) && this.isTooLarge) return;
-      this.initHighlightWorker(this.blobInfo, this.isUsingLfs);
+      // Too-large LFS files are download-only, so don't fetch the LFS object
+      if (!this.isUsingLfs || !this.isTooLarge) {
+        this.initHighlightWorker(this.blobInfo, this.isUsingLfs);
+      }
       if (this.isBlameAvailable) this.switchViewer(BLAME_VIEWER);
       else this.switchViewer(this.viewerTypeFromUrl());
     },
@@ -458,7 +518,7 @@ export default {
             this.isRenderingLegacyTextViewer = false;
 
             if (type === SIMPLE_BLOB_VIEWER) {
-              new LineHighlighter(); // eslint-disable-line no-new
+              new LineHighlighter({ router: this.$router }); // eslint-disable-line no-new
             }
           });
 
@@ -495,6 +555,8 @@ export default {
     },
     handleViewerChanged(newViewer) {
       this.firstContentRecorded = true;
+      this.fullContentRecorded = true;
+      this.fullContentPending = false;
       this.showBlame = false;
       this.switchViewer(newViewer);
       const plain = newViewer === SIMPLE_BLOB_VIEWER ? '1' : '0';
@@ -529,6 +591,8 @@ export default {
     },
     handleToggleBlame() {
       this.firstContentRecorded = true;
+      this.fullContentRecorded = true;
+      this.fullContentPending = false;
       this.switchViewer(SIMPLE_BLOB_VIEWER);
 
       if (!this.showBlame) {
@@ -634,7 +698,7 @@ export default {
           :current-ref="currentRef"
           :loading="isLoadingLegacyViewer"
           :project-path="projectPath"
-          :data-loading="isRenderingLegacyTextViewer"
+          :class="{ 'is-loading': isRenderingLegacyTextViewer }"
         />
         <component
           :is="blobViewer"
@@ -647,6 +711,7 @@ export default {
           :current-ref="currentRef"
           :should-preload-blame="shouldPreloadBlame"
           :can-expand="canExpand"
+          :is-line-too-long="isLineTooLong"
           class="blob-viewer"
           @error="onError"
           @content-rendered="recordFirstContentRendered"

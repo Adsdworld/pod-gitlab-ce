@@ -48,7 +48,7 @@ Access to the endpoint is available after one minute.
 
 {{< history >}}
 
-- [Extended](https://gitlab.com/gitlab-org/gitlab/-/work_items/635767) to notes created by email and chat slash commands in GitLab 19.6 [with a flag](../administration/feature_flags/_index.md) named `notes_create_rate_limit_email_and_chat`. Disabled by default.
+- [Extended](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266695) to notes created by email and chat slash commands in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `notes_create_rate_limit_email_and_chat`. Disabled by default.
 
 {{< /history >}}
 
@@ -76,7 +76,7 @@ The rate limit:
   the `/submit_review` or `/approve` quick action.
 
 Users that you list in **Users to exclude from the rate limit** are also excluded from the
-[note edit rate limit](non_configurable.md).
+[note edit rate limit](#note-edits).
 
 Requests over the rate limit are logged into the `auth.log` file.
 
@@ -106,7 +106,7 @@ Each sender gets at most one of these rejection emails per minute.
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636471) in GitLab 19.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267498) in GitLab 19.6.
 
 {{< /history >}}
 
@@ -134,11 +134,43 @@ The rate limit:
 
 Requests over the rate limit return `429 Too Many Requests`.
 
+## Note edits
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267849) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `notes_update_rate_limit`. Disabled by default.
+- Configurable limit introduced in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of the note edit rate limit is controlled by a feature flag.
+> For more information, see the history.
+
+You can configure the rate limit for requests that edit a comment.
+The limit applies to the UI, the REST API, and the `updateNote`, `updateImageDiffNote`,
+and `repositionImageDiffNote` GraphQL mutations.
+
+Prerequisites:
+
+- Administrator access.
+
+To change the note edit rate limit, use the [application settings API](../api/settings.md#available-settings)
+to set `notes_update_limit`.
+
+The rate limit:
+
+- Is applied independently per user.
+- Defaults to `300`. Set to `0` to disable the rate limit.
+- Does not apply to users in the **Users to exclude from the rate limit** box for note creation.
+
+Requests over the rate limit return `429 Too Many Requests`.
+
 ## Thread resolution
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606720) in GitLab 19.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264595) in GitLab 19.6.
 
 {{< /history >}}
 
@@ -174,7 +206,7 @@ Requests over the rate limit return `429 Too Many Requests`.
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606714) in GitLab 19.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264619) in GitLab 19.6.
 
 {{< /history >}}
 

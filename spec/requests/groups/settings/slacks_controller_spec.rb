@@ -30,4 +30,38 @@ RSpec.describe Groups::Settings::SlacksController, feature_category: :integratio
       )
     end
   end
+
+  context 'without update_integration' do
+    before do
+      stub_ability(user, group, update_integration: false)
+    end
+
+    it 'returns 404 for the Slack installation callback' do
+      get slack_auth_group_settings_slack_path(group)
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
+    it 'still lets the app be uninstalled' do
+      create(:gitlab_slack_application_integration, :group, group: group,
+        slack_integration: build(:slack_integration)
+      )
+
+      delete group_settings_slack_path(group)
+
+      expect(response).to have_gitlab_http_status(:found)
+    end
+  end
+
+  context 'without delete_integration' do
+    before do
+      stub_ability(user, group, delete_integration: false)
+    end
+
+    it 'returns 404 for uninstalling the app' do
+      delete group_settings_slack_path(group)
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+  end
 end

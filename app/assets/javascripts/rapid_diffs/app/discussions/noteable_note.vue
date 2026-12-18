@@ -314,6 +314,7 @@ export default {
           <note-actions
             class="gl-pt-1"
             :author-id="authorId"
+            :reported-user-id="note.posting_user_id"
             :note-id="note.id"
             :is-amazon-q-code-review="isAmazonQCodeReview"
             :note-url="note.noteable_note_url"
@@ -370,11 +371,9 @@ export default {
         </div>
         <note-session-bar
           v-if="hasSession"
-          :class="{ 'gl-ml-3': !isFirstNote }"
-          :agent-name="note.duo_session_agent_name"
+          :class="isFirstNote ? 'gl-mb-3 gl-ml-3 gl-mt-1' : 'gl-mx-3 gl-mb-1 gl-mt-2'"
           :session-id="note.duo_session_id_triggered"
           :status="note.duo_session_status"
-          :is-reply="!isFirstNote"
         />
         <slot name="footer"></slot>
       </div>

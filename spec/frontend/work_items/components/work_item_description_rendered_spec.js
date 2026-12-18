@@ -351,6 +351,36 @@ describe('WorkItemDescriptionRendered', () => {
         expect(sortableLists.map((list) => list.tagName)).toEqual(['UL', 'OL']);
       });
     });
+
+    describe('when the description contains lists inside a table', () => {
+      beforeEach(async () => {
+        createComponent({
+          canEdit: true,
+          workItemDescription: {
+            description: 'test',
+            descriptionHtml: `
+              <table>
+                <tbody>
+                  <tr>
+                    <td><ul><li>cell item 1</li><li>cell item 2</li></ul></td>
+                    <td><ol><li>cell step 1</li><li>cell step 2</li></ol></td>
+                  </tr>
+                </tbody>
+              </table>
+              <ul><li>task 1</li><li>task 2</li></ul>
+            `,
+          },
+        });
+        await nextTick();
+      });
+
+      it('excludes them while keeping ordinary lists sortable', () => {
+        const sortableLists = Sortable.create.mock.calls.map(([list]) => list);
+
+        expect(sortableLists).toHaveLength(1);
+        expect(sortableLists[0].closest('table')).toBeNull();
+      });
+    });
   });
 
   describe('task list item actions', () => {

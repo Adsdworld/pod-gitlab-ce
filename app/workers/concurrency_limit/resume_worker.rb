@@ -3,8 +3,11 @@
 module ConcurrencyLimit
   class ResumeWorker
     include ApplicationWorker
-    include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- There is no onward scheduling and this cron handles work from across the
+    # rubocop:disable Scalability/CronWorkerContext -- There is no onward scheduling and this cron handles work from across the
     # application, so there's no useful context to add.
+    include CronjobQueue
+
+    # rubocop:enable Scalability/CronWorkerContext
 
     RESCHEDULE_DELAY = 1.second
 
@@ -79,7 +82,14 @@ module ConcurrencyLimit
 
     def reschedule(worker)
       Gitlab::SidekiqSharding::Router.route(worker) do
-        Sidekiq::Client.enqueue_to_in(queue_for_worker(worker), RESCHEDULE_DELAY, self.class, worker.name)
+        # ScheduledEnq must follow the target worker's routing, including changes made while the job waits.
+        Sidekiq::Client.push(
+          'class' => self.class,
+          'args' => [worker.name],
+          'queue' => queue_for_worker(worker),
+          'at' => RESCHEDULE_DELAY.from_now.to_f,
+          'routing_worker' => worker.name
+        )
       end
     end
 

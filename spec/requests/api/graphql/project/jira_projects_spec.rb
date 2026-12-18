@@ -12,7 +12,7 @@ RSpec.describe 'query Jira projects', feature_category: :integrations do
   let(:jira_projects) { services.first.dig('node', 'projects', 'nodes') }
   let(:projects_query) { 'projects' }
   let(:query) do
-    %(
+    format(%(
       query {
         project(fullPath: "#{project.full_path}") {
           services(active: true, type: JIRA_SERVICE) {
@@ -32,7 +32,7 @@ RSpec.describe 'query Jira projects', feature_category: :integrations do
           }
         }
       }
-    ) % { projects_query: projects_query }
+    ), projects_query: projects_query)
   end
 
   include_context 'Jira projects request context'

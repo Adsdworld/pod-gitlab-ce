@@ -3,9 +3,10 @@ import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
 import Translate from '~/vue_shared/translate';
 import createDefaultClient from '~/lib/graphql';
+import { pinia } from '~/pinia/instance';
 import ImportProjectsTable from './components/import_projects_table.vue';
 
-import createStore from './store';
+import { useImportProjects } from './store';
 
 Vue.use(Translate);
 Vue.use(VueApollo);
@@ -23,13 +24,12 @@ export function initStoreFromElement(element) {
     defaultTargetNamespace,
   } = element.dataset;
 
-  return createStore({
-    initialState: {
-      defaultTargetNamespace,
-      ciCdOnly: parseBoolean(ciCdOnly),
-      canSelectNamespace: parseBoolean(canSelectNamespace),
-      provider,
-    },
+  const store = useImportProjects();
+  store.setInitialState({
+    defaultTargetNamespace,
+    ciCdOnly: parseBoolean(ciCdOnly),
+    canSelectNamespace: parseBoolean(canSelectNamespace),
+    provider,
     endpoints: {
       reposPath,
       jobsPath,
@@ -63,14 +63,14 @@ export default function mountImportProjectsTable({
 }) {
   if (!mountElement) return undefined;
 
-  const store = initStoreFromElement(mountElement);
+  initStoreFromElement(mountElement);
   const props = initPropsFromElement(mountElement);
   const { detailsPath, userNamespace } = mountElement.dataset;
 
   return new Vue({
     el: mountElement,
     name: 'ImportProjectsRoot',
-    store,
+    pinia,
     apolloProvider,
     provide: {
       detailsPath,

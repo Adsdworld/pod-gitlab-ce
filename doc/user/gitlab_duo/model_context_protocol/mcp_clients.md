@@ -80,6 +80,13 @@ For more information about extension support, see [version compatibility](#versi
 
 ## Allow external MCP tools
 
+{{< history >}}
+
+- For top-level groups, the {{< ui text="DuoWorkflowSettings|Allow external MCP tools" >}} checkbox [renamed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) to {{< ui text="DuoAgentPlatform|IDE access" >}} in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default.
+  - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
+
+{{< /history >}}
+
 Allow the IDE to access external MCP tools in the top-level group where GitLab Duo is configured.
 
 > [!note]
@@ -98,7 +105,7 @@ To allow your local environment to access external MCP tools on GitLab.com:
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **External MCP tools**, select the **Allow external MCP tools** checkbox.
+1. Under {{< ui text="DuoAgentPlatform|Additional context" >}}, turn the {{< ui text="DuoAgentPlatform|IDE access" >}} toggle on.
 1. Select **Save changes**.
 
 ### On GitLab Self-Managed
@@ -108,7 +115,7 @@ To allow your local environment to access external MCP tools on GitLab Self-Mana
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
-1. Under **External MCP tools**, select the **Allow external MCP tools** checkbox.
+1. Under {{< ui text="DuoAgentPlatform|Additional context" >}}, turn the {{< ui text="DuoAgentPlatform|IDE access" >}} toggle on.
 1. Select **Save changes**.
 
 ## Configure MCP servers
@@ -372,8 +379,11 @@ with the related MCP server.
 
 To trigger re-authentication:
 
-- Ask GitLab Duo a question that requires data from that MCP server
-  (for example, `What are the issues in my Jira project?` for Atlassian).
+- Ask GitLab Duo a question that requires data from that MCP server.
+  For example, for Atlassian:
+
+  > What are the issues in my Jira project?
+
   The authentication flow starts automatically.
 
 ## Use GitLab Duo features with MCP
@@ -388,7 +398,7 @@ When a GitLab Duo feature calls an external tool to answer a question,
 you must review that tool unless you've approved it for the entire session:
 
 1. Open VS Code.
-1. In the left sidebar, select **GitLab Duo Agent Platform** ({{< icon name="duo-agentic-chat" >}}).
+1. In the Secondary Side Bar, select **GitLab Duo**.
 1. If you use the [classic layout](../../gitlab_duo_chat/agentic_chat.md#change-the-layout-in-your-ide),
    select the **Chat** or **Flows** tab.
 1. In the text box, enter a question or specify a code task.

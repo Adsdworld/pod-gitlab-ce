@@ -502,6 +502,13 @@
       in the package's LICENSE file
     :versions: []
     :when: 2026-10-20 23:05:28.228593000 Z
+- - :ignore
+  - "@gitlab-org/gitlab"
+  - :who: Paul Gascou-Vaillancourt <pgascouvaillancourt@gitlab.com>
+    :why: Yarn 4 lists the GitLab project itself as the root workspace. Its name is
+      scoped, because LicenseFinder ignores by name only and could match a gem
+    :versions: []
+    :when: 2026-10-20 23:05:29.066386000 Z
 - - :license
   - cyclist
   - MIT
@@ -569,3 +576,12 @@
       package declares it.
     :versions: []
     :when: 2026-11-09 00:00:00.000000000 Z
+- - :license
+  - pofile
+  - MIT
+  - :who: Stanislav Lashmanov <slashmanov@gitlab.com>
+    :why: Its LICENSE file is MIT, but its package.json omits the license field.
+      gettext-extractor depends on it, and is a production dependency because
+      gettext:compile runs it.
+    :versions: []
+    :when: 2026-12-01 00:00:00.000000000 Z

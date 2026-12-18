@@ -118,7 +118,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedMilestone, :clean_
       end
 
       context 'with MergeRequest' do
-        let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+        let(:issuable) do
+          create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+        end
 
         context 'when importing a milestoned event' do
           let(:event_type) { 'milestoned' }
@@ -164,7 +166,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedMilestone, :clean_
         end
 
         context 'with MergeRequest' do
-          let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+          let(:issuable) do
+            create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+          end
 
           context 'when importing a milestoned event' do
             let(:event_type) { 'milestoned' }

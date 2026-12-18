@@ -7,8 +7,13 @@ import { parseIntPagination } from '~/lib/utils/common_utils';
 import { getParameterValues } from '~/lib/utils/url_utility';
 
 import PaginationBar from '~/vue_shared/components/pagination_bar/pagination_bar.vue';
+import { NAMESPACE_PROJECT } from '~/issues/constants';
 import { getBulkImportFailures } from '~/rest_api';
-import { BULK_IMPORT_STATIC_ITEMS, STATISTIC_ITEMS } from '../../constants';
+import {
+  BULK_IMPORT_PROJECT_STATIC_ITEMS,
+  BULK_IMPORT_STATIC_ITEMS,
+  STATISTIC_ITEMS,
+} from '../../constants';
 import { fetchImportFailures } from '../api';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -22,11 +27,6 @@ export default {
     GlLoadingIcon,
     GlTable,
     PaginationBar,
-  },
-
-  i18n: {
-    fetchErrorMessage: s__('Import|An error occurred while fetching import details.'),
-    emptyText: s__('Import|No import details'),
   },
 
   inject: {
@@ -43,6 +43,12 @@ export default {
     },
 
     entityId: {
+      type: String,
+      required: false,
+      default: null,
+    },
+
+    entityType: {
       type: String,
       required: false,
       default: null,
@@ -80,6 +86,14 @@ export default {
   computed: {
     hasItems() {
       return this.items.length > 0;
+    },
+
+    itemTypes() {
+      if (!this.bulkImport) return STATISTIC_ITEMS;
+
+      return this.entityType === NAMESPACE_PROJECT
+        ? BULK_IMPORT_PROJECT_STATIC_ITEMS
+        : BULK_IMPORT_STATIC_ITEMS;
     },
 
     pageInfo() {
@@ -136,13 +150,13 @@ export default {
         this.total = total;
         this.items = response.data;
       } catch (error) {
-        createAlert({ message: this.$options.i18n.fetchErrorMessage });
+        createAlert({ message: s__('Import|An error occurred while fetching import details.') });
       }
       this.loading = false;
     },
 
     itemTypeText(type) {
-      return (this.bulkImport ? BULK_IMPORT_STATIC_ITEMS[type] : STATISTIC_ITEMS[type]) || type;
+      return this.itemTypes[type] || type;
     },
   },
 };
@@ -156,7 +170,7 @@ export default {
       </template>
 
       <template #empty>
-        <gl-empty-state :title="$options.i18n.emptyText" />
+        <gl-empty-state :title="s__('Import|No import details')" />
       </template>
 
       <template #cell(type)="{ item: { type } }">

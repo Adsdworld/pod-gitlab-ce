@@ -20,6 +20,8 @@ AI-assisted features in GitLab are powered by the GitLab Duo Workflow Service, a
 
 ```mermaid
 graph TB
+    accTitle: High-level architecture of AI-assisted features
+    accDescr: The client connects to Workhorse over WebSocket, Workhorse talks to GitLab Rails over HTTP and to the GitLab Duo Workflow Service over gRPC, and calls MCP servers over HTTP.
     Client["Client<br/>(Web Browser)"]
     Workhorse["Workhorse<br/>(Reverse Proxy)"]
     Rails["GitLab Rails<br/>(Application)"]
@@ -32,10 +34,6 @@ graph TB
     DWS -->|gRPC| Workhorse
     Workhorse -->|HTTP| MCP
     Rails -->|Configuration| Workhorse
-
-    style Workhorse fill:#f9f,stroke:#333,stroke-width:2px
-    style DWS fill:#bbf,stroke:#333,stroke-width:2px
-    style MCP fill:#bfb,stroke:#333,stroke-width:2px
 ```
 
 ### Request flow for AI interactions
@@ -44,6 +42,8 @@ For GitLab Self-Managed instances, the GitLab Duo Workflow Service cannot make d
 
 ```mermaid
 sequenceDiagram
+    accTitle: Request flow for AI interactions
+    accDescr: A user connects through Workhorse, which pre-authorizes with GitLab Rails, opens a gRPC stream to the GitLab Duo Workflow Service, and executes HTTP and MCP tool actions on the service's behalf before returning the final response.
     participant User as User<br/>(Browser)
     participant WH as Workhorse
     participant Rails as GitLab Rails
@@ -106,7 +106,7 @@ sequenceDiagram
 
 The caller never answers an action. The GitLab Duo Workflow Service waits for a response to every action it emits, and an unanswered action stalls the flow until the service times out, so Workhorse answers on the caller's behalf. Actions the caller cannot execute receive an `ActionResponse` that carries an error. Actions Workhorse handles for every transport, such as `RunHTTPRequest` and MCP tool calls, are executed as usual. Only `NewCheckpoint` actions reach the caller, which is enough to follow the progress of the flow.
 
-The response header is committed with the first line written, so failures raised before the first action are reported as HTTP status codes: `409` when the workflow is already running elsewhere, `403` when the usage quota is exhausted, `400` for an invalid start request, and `502` when the gRPC stream cannot be opened. After the first line, a failure only ends the response, and the caller checks the workflow status to tell a completed run from an interrupted one.
+The response header is committed with the first line written, so failures raised before the first action are reported as HTTP status codes: `409` when the workflow is already running elsewhere, `403` when the usage quota is exhausted or the GitLab Duo Workflow Service refuses to run the session, `400` for an invalid start request, and `502` when the gRPC stream cannot be opened. After the first line, a failure only ends the response, and the caller checks the workflow status to tell a completed run from an interrupted one.
 
 ### Restricted network environments
 

@@ -37,6 +37,7 @@ RSpec.describe Resolvers::Ci::Catalog::ResourcesResolver, feature_category: :pip
   let(:scope) { nil }
   let(:project_path) { nil }
   let(:verification_level) { nil }
+  let(:exclude_verification_level) { nil }
   let(:topics) { [] }
   let(:min_access_level) { nil }
   let(:group_ids) { nil }
@@ -48,6 +49,7 @@ RSpec.describe Resolvers::Ci::Catalog::ResourcesResolver, feature_category: :pip
       search: search,
       scope: scope,
       verification_level: verification_level,
+      exclude_verification_level: exclude_verification_level,
       topics: topics,
       min_access_level: min_access_level,
       group_ids: group_ids
@@ -217,6 +219,22 @@ RSpec.describe Resolvers::Ci::Catalog::ResourcesResolver, feature_category: :pip
 
         it 'returns published catalog resources that match the verification level' do
           expect(result.items.pluck(:name)).to contain_exactly('public')
+        end
+      end
+
+      context 'with exclude_verification_level argument' do
+        let(:exclude_verification_level) { :gitlab_maintained }
+
+        it 'returns published catalog resources without that verification level' do
+          expect(result.items.pluck(:name)).to contain_exactly('internal', 'z private test')
+        end
+
+        context 'when combined with the search argument' do
+          let(:search) { 'test' }
+
+          it 'returns published catalog resources matching both' do
+            expect(result.items.pluck(:name)).to contain_exactly('z private test')
+          end
         end
       end
 

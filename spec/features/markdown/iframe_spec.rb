@@ -38,7 +38,7 @@ RSpec.describe 'iframe rendering', :js, feature_category: :markdown do
       })
   end
 
-  shared_examples_for 'an iframe renderer' do
+  context 'when embedded content is configured' do
     before do
       stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[example])
     end
@@ -117,12 +117,6 @@ RSpec.describe 'iframe rendering', :js, feature_category: :markdown do
         end
       end
     end
-  end
-
-  shared_examples_for 'an iframe renderer in a group' do
-    before do
-      stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[example])
-    end
 
     context 'in a group milestone' do
       let(:group_milestone) { create(:group_milestone, group: subgroup, description: markdown) }
@@ -133,21 +127,19 @@ RSpec.describe 'iframe rendering', :js, feature_category: :markdown do
         expect(page).to have_css(expected_selector)
       end
     end
-  end
 
-  context 'when feature is configured and enabled for the project' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: project)
+    context 'in a personal snippet', :with_current_organization do
+      let(:snippet) { create(:personal_snippet, :public, description: markdown) }
+
+      it 'includes iframe correctly' do
+        visit(snippet_path(snippet))
+
+        expect(page).to have_css(expected_selector)
+      end
     end
-
-    it_behaves_like 'an iframe renderer'
 
     context 'with explicit dimensions' do
       let(:issue) { create(:issue, project: project, description: markdown) }
-
-      before do
-        stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[example])
-      end
 
       def overflowing?(selector)
         find(selector).evaluate_script('this.scrollWidth > this.clientWidth')
@@ -258,54 +250,30 @@ RSpec.describe 'iframe rendering', :js, feature_category: :markdown do
         end
       end
     end
-  end
 
-  context 'when feature is configured and enabled for the project, without dimensions' do
-    let(:issue) { create(:issue, project: project, description: markdown) }
-    let(:require_activation) { true }
+    context 'without dimensions' do
+      let(:issue) { create(:issue, project: project, description: markdown) }
+      let(:require_activation) { true }
 
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: project)
-      stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[example])
-    end
+      def rendered_size(selector)
+        find(selector).evaluate_script('(r => [r.width, r.height])(this.getBoundingClientRect())')
+      end
 
-    def rendered_size(selector)
-      find(selector).evaluate_script('(r => [r.width, r.height])(this.getBoundingClientRect())')
-    end
+      it 'loads the frame into the space the placeholder held' do
+        visit project_issue_path(project, issue)
 
-    it 'loads the frame into the space the placeholder held' do
-      visit project_issue_path(project, issue)
+        placeholder_size = rendered_size('[data-testid="external-content-placeholder"]')
 
-      placeholder_size = rendered_size('[data-testid="external-content-placeholder"]')
+        click_button 'Load external content'
 
-      click_button 'Load external content'
-
-      expect(rendered_size(expected_selector)).to eq(placeholder_size)
-      expect(placeholder_size).to eq([560, 315])
+        expect(rendered_size(expected_selector)).to eq(placeholder_size)
+        expect(placeholder_size).to eq([560, 315])
+      end
     end
   end
 
-  context 'when feature is configured and enabled for the immediate group' do
+  context 'when embedded content is not configured' do
     before do
-      stub_feature_flags(allow_iframes_in_markdown: subgroup)
-    end
-
-    it_behaves_like 'an iframe renderer'
-    it_behaves_like 'an iframe renderer in a group'
-  end
-
-  context 'when feature is configured and enabled for an ancestor group' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: group)
-    end
-
-    it_behaves_like 'an iframe renderer'
-    it_behaves_like 'an iframe renderer in a group'
-  end
-
-  context 'when feature is enabled but not configured' do
-    before do
-      stub_feature_flags(allow_iframes_in_markdown: true)
       stub_application_setting(iframe_rendering_enabled: false)
     end
 

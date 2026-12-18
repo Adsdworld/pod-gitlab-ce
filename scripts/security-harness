@@ -69,7 +69,7 @@ def write_hook
   File.open(HOOK_PATH, 'w') do |file|
     file.write(HOOK_DATA)
   end
-  File.chmod(0755, HOOK_PATH)
+  File.chmod(0o755, HOOK_PATH)
   puts "#{SHELL_GREEN}Security harness installed -- you will only be able to push to gitlab.com/gitlab-org/security!#{SHELL_CLEAR}"
 end
 

@@ -145,41 +145,53 @@ describe('ActivityWidget', () => {
     );
   });
 
-  it('shows the events list when the request resolves', async () => {
-    const EVENT_TESTID = 'mock-event';
-    const EVENT_TEXT = 'Some event';
+  describe('when the request resolves', () => {
+    let EVENT_TESTID;
+    let EVENT_TEXT;
 
-    mockAxios
-      .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-      .reply(200, {
-        html: `<li data-testid="${EVENT_TESTID}">${EVENT_TEXT}</li>`,
-      });
-    createWrapper();
-    await waitForPromises();
+    beforeEach(async () => {
+      EVENT_TESTID = 'mock-event';
+      EVENT_TEXT = 'Some event';
+      mockAxios
+        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+        .reply(200, {
+          html: `<li data-testid="${EVENT_TESTID}">${EVENT_TEXT}</li>`,
+        });
+      createWrapper();
+      await waitForPromises();
+    });
 
-    expect(findEventsList().exists()).toBe(true);
-    expect(findErrorMessage().exists()).toBe(false);
-    expect(findEmptyState().exists()).toBe(false);
-    expect(findSkeletonLoader().exists()).toBe(false);
+    it('shows the events list', () => {
+      expect(findEventsList().exists()).toBe(true);
+      expect(findErrorMessage().exists()).toBe(false);
+      expect(findEmptyState().exists()).toBe(false);
+      expect(findSkeletonLoader().exists()).toBe(false);
 
-    expect(wrapper.findByTestId(EVENT_TESTID).exists()).toBe(true);
-    expect(wrapper.findByTestId(EVENT_TESTID).text()).toBe(EVENT_TEXT);
+      expect(wrapper.findByTestId(EVENT_TESTID).exists()).toBe(true);
+      expect(wrapper.findByTestId(EVENT_TESTID).text()).toBe(EVENT_TEXT);
+    });
   });
 
-  it('initializes timeago when timestamps are inserted', async () => {
-    const timestampHtml =
-      '<time class="js-timeago" title="Jul 4, 2025 12:09pm" datetime="2025-07-04T12:09:51Z" tabindex="0" aria-label="Jul 4, 2025 12:09pm" data-toggle="tooltip" data-placement="top" data-container="body">Jul 04, 2025</time>';
-    mockAxios
-      .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-      .reply(200, {
-        html: timestampHtml,
-      });
-    createWrapper();
-    await waitForPromises();
+  describe('when timestamps are inserted', () => {
+    let timestampEls;
 
-    const timestampEls = wrapper.vm.$el.querySelectorAll('.js-timeago');
-    expect(timestampEls).toHaveLength(1);
-    expect(localTimeAgo).toHaveBeenCalledWith(timestampEls);
+    beforeEach(async () => {
+      const timestampHtml =
+        '<time class="js-timeago" title="Jul 4, 2025 12:09pm" datetime="2025-07-04T12:09:51Z" tabindex="0" aria-label="Jul 4, 2025 12:09pm" data-toggle="tooltip" data-placement="top" data-container="body">Jul 04, 2025</time>';
+      mockAxios
+        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+        .reply(200, {
+          html: timestampHtml,
+        });
+      createWrapper();
+      await waitForPromises();
+      timestampEls = wrapper.vm.$el.querySelectorAll('.js-timeago');
+    });
+
+    it('initializes timeago', () => {
+      expect(timestampEls).toHaveLength(1);
+      expect(localTimeAgo).toHaveBeenCalledWith(timestampEls);
+    });
   });
 
   it('populates the activity feed selector with the correct options', () => {
@@ -312,17 +324,24 @@ describe('ActivityWidget', () => {
       expect(sessionStorage.getItem('homepage-activity-filter')).toBe('followed');
     });
 
-    it('handles sessionStorage errors gracefully when getting persisted filter', () => {
-      const originalGetItem = Storage.prototype.getItem;
-      Storage.prototype.getItem = jest.fn(() => {
-        throw new Error('SessionStorage error');
+    describe('when getting persisted filter', () => {
+      let originalGetItem;
+
+      beforeEach(() => {
+        originalGetItem = Storage.prototype.getItem;
+        Storage.prototype.getItem = jest.fn(() => {
+          throw new Error('SessionStorage error');
+        });
+        createWrapper();
       });
 
-      createWrapper();
+      afterEach(() => {
+        Storage.prototype.getItem = originalGetItem;
+      });
 
-      expect(wrapper.vm.filter).toBe(null);
-
-      Storage.prototype.getItem = originalGetItem;
+      it('handles sessionStorage errors gracefully', () => {
+        expect(wrapper.vm.filter).toBe(null);
+      });
     });
 
     it('loads valid persisted filter from sessionStorage', () => {
@@ -341,152 +360,176 @@ describe('ActivityWidget', () => {
       expect(wrapper.vm.filter).toBe(null);
     });
 
-    it('handles sessionStorage errors gracefully when setting filter', async () => {
-      const originalSetItem = Storage.prototype.setItem;
-      const originalRemoveItem = Storage.prototype.removeItem;
+    describe('when setting filter', () => {
+      let originalSetItem;
+      let originalRemoveItem;
 
-      Storage.prototype.setItem = jest.fn(() => {
-        throw new Error('SessionStorage error');
+      beforeEach(async () => {
+        originalSetItem = Storage.prototype.setItem;
+        originalRemoveItem = Storage.prototype.removeItem;
+        Storage.prototype.setItem = jest.fn(() => {
+          throw new Error('SessionStorage error');
+        });
+        Storage.prototype.removeItem = jest.fn(() => {
+          throw new Error('SessionStorage error');
+        });
+        createWrapper();
+        await waitForPromises();
       });
-      Storage.prototype.removeItem = jest.fn(() => {
-        throw new Error('SessionStorage error');
+
+      afterEach(() => {
+        Storage.prototype.setItem = originalSetItem;
+        Storage.prototype.removeItem = originalRemoveItem;
       });
 
-      createWrapper();
-      await waitForPromises();
+      it('handles sessionStorage errors gracefully', async () => {
+        expect(() => {
+          findActivityFeedSelector().vm.$emit('select', 'starred');
+        }).not.toThrow();
 
-      expect(() => {
-        findActivityFeedSelector().vm.$emit('select', 'starred');
-      }).not.toThrow();
+        await waitForPromises();
 
-      await waitForPromises();
-
-      expect(() => {
-        findActivityFeedSelector().vm.$emit('select', null);
-      }).not.toThrow();
-
-      Storage.prototype.setItem = originalSetItem;
-      Storage.prototype.removeItem = originalRemoveItem;
+        expect(() => {
+          findActivityFeedSelector().vm.$emit('select', null);
+        }).not.toThrow();
+      });
     });
   });
 
   describe('tracking events', () => {
-    it('tracks event when clicking on a link with "Your activity" filter', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
-          html: '<li><a href="/project/1">Project Link</a></li>',
-        });
+    describe('when the feed shows a link with "Your activity" filter', () => {
+      let projectLink;
 
-      createWrapper();
-      await waitForPromises();
-
-      const projectLink = wrapper.findByText('Project Link');
-      expect(projectLink.exists()).toBe(true);
-
-      projectLink.element.addEventListener('click', (e) => e.preventDefault());
-      await projectLink.trigger('click');
-
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
-        {
-          label: TRACKING_SCOPE_YOUR_ACTIVITY,
-        },
-        undefined,
-      );
-    });
-
-    it('tracks event when clicking on a link with "Your projects" filter', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
-          html: '<li><a href="/project/1">Project Link</a></li>',
-        });
-      mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=your_projects').reply(200, {
-        html: '<li><a href="/project/1">Project Link</a></li>',
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><a href="/project/1">Project Link</a></li>',
+          });
+        createWrapper();
+        await waitForPromises();
+        projectLink = wrapper.findByText('Project Link');
       });
 
-      createWrapper();
-      await waitForPromises();
+      it('tracks event on click', async () => {
+        expect(projectLink.exists()).toBe(true);
 
-      findActivityFeedSelector().vm.$emit('select', 'your_projects');
-      await waitForPromises();
+        projectLink.element.addEventListener('click', (e) => e.preventDefault());
+        await projectLink.trigger('click');
 
-      const projectLink = wrapper.findByText('Project Link');
-      expect(projectLink.exists()).toBe(true);
-
-      projectLink.element.addEventListener('click', (e) => e.preventDefault());
-      await projectLink.trigger('click');
-
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
-        {
-          label: TRACKING_SCOPE_YOUR_PROJECTS,
-        },
-        undefined,
-      );
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
+          {
+            label: TRACKING_SCOPE_YOUR_ACTIVITY,
+          },
+          undefined,
+        );
+      });
     });
 
-    it('tracks event when clicking on a link with "Starred projects" filter', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
+    describe('when the feed shows a link with "Your projects" filter', () => {
+      let projectLink;
+
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><a href="/project/1">Project Link</a></li>',
+          });
+        mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=your_projects').reply(200, {
           html: '<li><a href="/project/1">Project Link</a></li>',
         });
-      mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
-        html: '<li><a href="/project/1">Project Link</a></li>',
+        createWrapper();
+        await waitForPromises();
+        findActivityFeedSelector().vm.$emit('select', 'your_projects');
+        await waitForPromises();
+        projectLink = wrapper.findByText('Project Link');
       });
 
-      createWrapper();
-      await waitForPromises();
+      it('tracks event on click', async () => {
+        expect(projectLink.exists()).toBe(true);
 
-      findActivityFeedSelector().vm.$emit('select', 'starred');
-      await waitForPromises();
+        projectLink.element.addEventListener('click', (e) => e.preventDefault());
+        await projectLink.trigger('click');
 
-      const projectLink = wrapper.findByText('Project Link');
-      expect(projectLink.exists()).toBe(true);
-
-      projectLink.element.addEventListener('click', (e) => e.preventDefault());
-      await projectLink.trigger('click');
-
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
-        {
-          label: TRACKING_SCOPE_STARRED_PROJECTS,
-        },
-        undefined,
-      );
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
+          {
+            label: TRACKING_SCOPE_YOUR_PROJECTS,
+          },
+          undefined,
+        );
+      });
     });
 
-    it('tracks event when clicking on a link with "Followed users" filter', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
+    describe('when the feed shows a link with "Starred projects" filter', () => {
+      let projectLink;
+
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><a href="/project/1">Project Link</a></li>',
+          });
+        mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
           html: '<li><a href="/project/1">Project Link</a></li>',
         });
-      mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=followed').reply(200, {
-        html: '<li><a href="/project/1">Project Link</a></li>',
+        createWrapper();
+        await waitForPromises();
+        findActivityFeedSelector().vm.$emit('select', 'starred');
+        await waitForPromises();
+        projectLink = wrapper.findByText('Project Link');
       });
 
-      createWrapper();
-      await waitForPromises();
+      it('tracks event on click', async () => {
+        expect(projectLink.exists()).toBe(true);
 
-      findActivityFeedSelector().vm.$emit('select', 'followed');
-      await waitForPromises();
+        projectLink.element.addEventListener('click', (e) => e.preventDefault());
+        await projectLink.trigger('click');
 
-      const projectLink = wrapper.findByText('Project Link');
-      expect(projectLink.exists()).toBe(true);
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
+          {
+            label: TRACKING_SCOPE_STARRED_PROJECTS,
+          },
+          undefined,
+        );
+      });
+    });
 
-      projectLink.element.addEventListener('click', (e) => e.preventDefault());
-      await projectLink.trigger('click');
+    describe('when the feed shows a link with "Followed users" filter', () => {
+      let projectLink;
 
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
-        {
-          label: TRACKING_SCOPE_FOLLOWED_USERS,
-        },
-        undefined,
-      );
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><a href="/project/1">Project Link</a></li>',
+          });
+        mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=followed').reply(200, {
+          html: '<li><a href="/project/1">Project Link</a></li>',
+        });
+        createWrapper();
+        await waitForPromises();
+        findActivityFeedSelector().vm.$emit('select', 'followed');
+        await waitForPromises();
+        projectLink = wrapper.findByText('Project Link');
+      });
+
+      it('tracks event on click', async () => {
+        expect(projectLink.exists()).toBe(true);
+
+        projectLink.element.addEventListener('click', (e) => e.preventDefault());
+        await projectLink.trigger('click');
+
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          EVENT_USER_CLICKS_LINK_ON_ACTIVITY_FEED,
+          {
+            label: TRACKING_SCOPE_FOLLOWED_USERS,
+          },
+          undefined,
+        );
+      });
     });
 
     it('uses InternalEvents mixin for tracking', () => {
@@ -495,40 +538,50 @@ describe('ActivityWidget', () => {
       expect(wrapper.vm.trackEvent).toBeDefined();
     });
 
-    it('does not track event when clicking on non-link elements', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
-          html: '<li><span>Non-link text</span></li>',
-        });
+    describe('when the feed shows a non-link element', () => {
+      let nonLinkElement;
 
-      createWrapper();
-      await waitForPromises();
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><span>Non-link text</span></li>',
+          });
+        createWrapper();
+        await waitForPromises();
+        nonLinkElement = wrapper.findByText('Non-link text');
+      });
 
-      const nonLinkElement = wrapper.findByText('Non-link text');
-      expect(nonLinkElement.exists()).toBe(true);
+      it('does not track event on click', async () => {
+        expect(nonLinkElement.exists()).toBe(true);
 
-      await nonLinkElement.trigger('click');
+        await nonLinkElement.trigger('click');
 
-      expect(trackEventSpy).not.toHaveBeenCalled();
+        expect(trackEventSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it('does not track event when clicking on link without href', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, {
-          html: '<li><a>Link without href</a></li>',
-        });
+    describe('when the feed shows a link without href', () => {
+      let linkWithoutHref;
 
-      createWrapper();
-      await waitForPromises();
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, {
+            html: '<li><a>Link without href</a></li>',
+          });
+        createWrapper();
+        await waitForPromises();
+        linkWithoutHref = wrapper.findByText('Link without href');
+      });
 
-      const linkWithoutHref = wrapper.findByText('Link without href');
-      expect(linkWithoutHref.exists()).toBe(true);
+      it('does not track event on click', async () => {
+        expect(linkWithoutHref.exists()).toBe(true);
 
-      await linkWithoutHref.trigger('click');
+        await linkWithoutHref.trigger('click');
 
-      expect(trackEventSpy).not.toHaveBeenCalled();
+        expect(trackEventSpy).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -604,30 +657,37 @@ describe('ActivityWidget', () => {
       });
     });
 
-    it('works correctly when gon.relative_url_root is undefined', async () => {
-      createWrapper();
-      await waitForPromises();
+    describe('when gon.relative_url_root is undefined', () => {
+      beforeEach(async () => {
+        createWrapper();
+        await waitForPromises();
+      });
 
-      expect(mockAxios.history.get[0].url).toBe(
-        '/users/administrator/activity?limit=5&is_personal_homepage=1',
-      );
+      it('works correctly', async () => {
+        expect(mockAxios.history.get[0].url).toBe(
+          '/users/administrator/activity?limit=5&is_personal_homepage=1',
+        );
 
-      findActivityFeedSelector().vm.$emit('select', 'starred');
-      await waitForPromises();
+        findActivityFeedSelector().vm.$emit('select', 'starred');
+        await waitForPromises();
 
-      expect(mockAxios.history.get[1].url).toBe(
-        '/dashboard/activity?limit=5&offset=0&filter=starred',
-      );
+        expect(mockAxios.history.get[1].url).toBe(
+          '/dashboard/activity?limit=5&offset=0&filter=starred',
+        );
+      });
     });
   });
 
   describe('selectedFilterText computed property', () => {
-    it('returns default text when filter value does not match any option', () => {
-      createWrapper();
+    describe('when filter value does not match any option', () => {
+      beforeEach(() => {
+        createWrapper();
+        wrapper.vm.filter = 'invalid-filter-value';
+      });
 
-      wrapper.vm.filter = 'invalid-filter-value';
-
-      expect(wrapper.vm.selectedFilterText).toBe('Your activity');
+      it('returns default text', () => {
+        expect(wrapper.vm.selectedFilterText).toBe('Your activity');
+      });
     });
   });
 
@@ -703,83 +763,96 @@ describe('ActivityWidget', () => {
       expect(findEventsList().exists()).toBe(false);
     });
 
-    it('applies user-activity-feed class when filter is null', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, { html: '<li>Some activity</li>' });
-      createWrapper();
-      await waitForPromises();
+    describe('when filter is null', () => {
+      let eventsList;
 
-      const eventsList = findEventsList();
-      expect(eventsList.exists()).toBe(true);
-      expect(eventsList.classes()).toContain('user-activity-feed');
-    });
-
-    it('does not apply user-activity-feed class when filter is not null', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, { html: '<li>Some activity</li>' });
-      mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
-        html: '<li>Starred activity</li>',
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, { html: '<li>Some activity</li>' });
+        createWrapper();
+        await waitForPromises();
+        eventsList = findEventsList();
       });
 
-      createWrapper();
-      await waitForPromises();
-
-      findActivityFeedSelector().vm.$emit('select', 'starred');
-      await waitForPromises();
-
-      const eventsList = findEventsList();
-      expect(eventsList.exists()).toBe(true);
-      expect(eventsList.classes()).not.toContain('user-activity-feed');
-    });
-
-    it('constructs correct URL when filter is null (personal homepage path)', async () => {
-      mockAxios
-        .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
-        .reply(200, { html: '<li>Personal activity</li>' });
-
-      createWrapper();
-      wrapper.vm.filter = null;
-      await waitForPromises();
-
-      expect(mockAxios.history.get).toHaveLength(1);
-      expect(mockAxios.history.get[0].url).toBe(
-        `/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`,
-      );
-    });
-
-    it('constructs correct URL when filter is not null (dashboard path)', async () => {
-      mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
-        html: '<li>Starred activity</li>',
+      it('applies user-activity-feed class', () => {
+        expect(eventsList.exists()).toBe(true);
+        expect(eventsList.classes()).toContain('user-activity-feed');
       });
 
-      createWrapper();
-      wrapper.vm.filter = 'starred';
-      wrapper.vm.reload();
-      await waitForPromises();
-
-      const starredRequests = mockAxios.history.get.filter(
-        (req) => req.url.includes('/dashboard/activity') && req.url.includes('filter=starred'),
-      );
-      expect(starredRequests.length).toBeGreaterThan(0);
-      expect(starredRequests[0].url).toBe('/dashboard/activity?limit=5&offset=0&filter=starred');
+      it('constructs correct URL', () => {
+        expect(mockAxios.history.get).toHaveLength(1);
+        expect(mockAxios.history.get[0].url).toBe(
+          `/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`,
+        );
+      });
     });
 
-    it('handles getPersistedFilter when savedFilter is null', () => {
-      sessionStorage.removeItem('homepage-activity-filter');
+    describe('when filter is not null', () => {
+      let eventsList;
 
-      createWrapper();
+      beforeEach(async () => {
+        mockAxios
+          .onGet(`/users/${MOCK_CURRENT_USERNAME}/activity?limit=5&is_personal_homepage=1`)
+          .reply(200, { html: '<li>Some activity</li>' });
+        mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
+          html: '<li>Starred activity</li>',
+        });
+        createWrapper();
+        await waitForPromises();
+        findActivityFeedSelector().vm.$emit('select', 'starred');
+        await waitForPromises();
+        eventsList = findEventsList();
+      });
 
-      expect(wrapper.vm.filter).toBe(null);
+      it('does not apply user-activity-feed class', () => {
+        expect(eventsList.exists()).toBe(true);
+        expect(eventsList.classes()).not.toContain('user-activity-feed');
+      });
     });
 
-    it('handles getPersistedFilter when savedFilter is valid value', () => {
-      sessionStorage.setItem('homepage-activity-filter', 'followed');
+    describe('when filter is not null (dashboard path)', () => {
+      let starredRequests;
 
-      createWrapper();
+      beforeEach(async () => {
+        mockAxios.onGet('/dashboard/activity?limit=5&offset=0&filter=starred').reply(200, {
+          html: '<li>Starred activity</li>',
+        });
+        createWrapper();
+        wrapper.vm.filter = 'starred';
+        wrapper.vm.reload();
+        await waitForPromises();
+        starredRequests = mockAxios.history.get.filter(
+          (req) => req.url.includes('/dashboard/activity') && req.url.includes('filter=starred'),
+        );
+      });
 
-      expect(wrapper.vm.filter).toBe('followed');
+      it('constructs correct URL', () => {
+        expect(starredRequests.length).toBeGreaterThan(0);
+        expect(starredRequests[0].url).toBe('/dashboard/activity?limit=5&offset=0&filter=starred');
+      });
+    });
+
+    describe('when savedFilter is null', () => {
+      beforeEach(() => {
+        sessionStorage.removeItem('homepage-activity-filter');
+        createWrapper();
+      });
+
+      it('handles getPersistedFilter', () => {
+        expect(wrapper.vm.filter).toBe(null);
+      });
+    });
+
+    describe('when savedFilter is valid value', () => {
+      beforeEach(() => {
+        sessionStorage.setItem('homepage-activity-filter', 'followed');
+        createWrapper();
+      });
+
+      it('handles getPersistedFilter', () => {
+        expect(wrapper.vm.filter).toBe('followed');
+      });
     });
   });
 });

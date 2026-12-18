@@ -41,7 +41,11 @@ func handleExifUpload(ctx context.Context, r io.Reader, filename string, imageTy
 	case exif.TypeJPEG:
 		isValidType = isJPEG(tmpfile)
 	case exif.TypeTIFF:
-		isValidType = isTIFF(tmpfile)
+		if exif.GoStripEnabled() {
+			isValidType = hasTIFFHeader(tmpfile)
+		} else {
+			isValidType = isTIFF(tmpfile)
+		}
 	}
 
 	if _, err = tmpfile.Seek(0, io.SeekStart); err != nil {
@@ -52,21 +56,22 @@ func handleExifUpload(ctx context.Context, r io.Reader, filename string, imageTy
 		log.WithContextFields(ctx, log.Fields{
 			"filename":  filename,
 			"imageType": imageType,
-		}).Info("invalid content type, not running exiftool")
+		}).Info("invalid content type, not stripping metadata")
 
 		return tmpfile, nil
 	}
 
-	log.WithContextFields(ctx, log.Fields{
-		"filename": filename,
-	}).Info("running exiftool to remove any metadata")
-
-	cleaner, err := exif.NewCleaner(ctx, tmpfile)
-	if err != nil {
-		return nil, err
+	newCleaner, stripper := exif.NewCleaner, "exiftool"
+	if exif.GoStripEnabled() {
+		newCleaner, stripper = exif.NewGoCleaner, "gitlab-exif-strip"
 	}
 
-	return cleaner, nil
+	log.WithContextFields(ctx, log.Fields{
+		"filename": filename,
+		"stripper": stripper,
+	}).Info("running " + stripper + " to remove any metadata")
+
+	return newCleaner(ctx, tmpfile)
 }
 
 func isTIFF(r io.Reader) bool {
@@ -79,6 +84,22 @@ func isTIFF(r io.Reader) bool {
 		return true
 	}
 
+	return false
+}
+
+// hasTIFFHeader reports whether r starts with a TIFF or BigTIFF header.
+// gitlab-exif-strip checks the rest, so a TIFF it can't strip fails the upload
+// instead of being stored with its metadata.
+func hasTIFFHeader(r io.Reader) bool {
+	var header [4]byte
+	if _, err := io.ReadFull(r, header[:]); err != nil {
+		return false
+	}
+
+	switch string(header[:]) {
+	case "II*\x00", "MM\x00*", "II+\x00", "MM\x00+":
+		return true
+	}
 	return false
 }
 

@@ -62,7 +62,7 @@ export default {
       this.$emit('webauthn-not-supported');
     }
   },
-  destroyed() {
+  unmounted() {
     this.abortController.abort();
     this.alert?.dismiss();
   },

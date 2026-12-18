@@ -75,6 +75,20 @@ RSpec.describe Authn::TokenField::Finders::BaseEncryptedPartitioned, feature_cat
             finder.execute
           end
 
+          context 'when the personal access token prefix is a leading part of the runner token prefix' do
+            before do
+              stub_application_setting(personal_access_token_prefix: 'gl')
+            end
+
+            it 'logs the runner token type' do
+              expect(Gitlab::AppLogger).to receive(:info).with(
+                hash_including(has_prefix: "Authn::Tokens::RunnerAuthenticationToken")
+              )
+
+              expect(finder.execute).to eq(runner)
+            end
+          end
+
           context 'when the fallback query also finds nothing' do
             before do
               allow(finder).to receive(:base_scope).and_return(Ci::Runner.none)

@@ -3,7 +3,7 @@ title: MCP server GitLab Duo agent and flow tools
 tier: [ Free, Premium, Ultimate ]
 offering: [ gitlab_com, self_managed, gitlab_dedicated ]
 stage: agent_foundations
-documentation_link: "../../../user/model_context_protocol/mcp_server_tools/#start_duo_session"
+documentation_link: "../../../user/model_context_protocol/mcp_server_tools_duo_agent_platform/#start_duo_session"
 work_item: https://gitlab.com/groups/gitlab-org/-/work_items/21395
 categories: [ Agent Tools ]
 level: secondary

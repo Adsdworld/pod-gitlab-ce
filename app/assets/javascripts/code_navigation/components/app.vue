@@ -57,7 +57,7 @@ export default {
     this.addGlobalEventListeners();
     this.fetchData();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('show-blob-interaction-zones', this.showCodeNavigation);
     this.removeGlobalEventListeners();
   },

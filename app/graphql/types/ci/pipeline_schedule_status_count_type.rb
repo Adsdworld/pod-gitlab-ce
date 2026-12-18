@@ -7,6 +7,8 @@ module Types
       graphql_name 'PipelineScheduleStatusCount'
       description 'Counts of pipeline schedules by status'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_schedule
+
       field :active, GraphQL::Types::Int, null: false, description: 'Number of active pipeline schedules.'
       field :inactive, GraphQL::Types::Int, null: false, description: 'Number of inactive pipeline schedules.'
       field :total, GraphQL::Types::Int, null: false, description: 'Total number of pipeline schedules.'

@@ -90,6 +90,15 @@ RSpec.describe Projects::FeatureFlagsUserListsController do
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    it 'returns not found for a reporter' do
+      list = create(:operations_feature_flag_user_list, project: project)
+      sign_in(reporter)
+
+      get(:edit, params: request_params(iid: list.iid))
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
     it 'returns not found with an iid that does not exist' do
       list = create(:operations_feature_flag_user_list, project: project)
 
@@ -121,6 +130,15 @@ RSpec.describe Projects::FeatureFlagsUserListsController do
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    it 'returns not found for a reporter' do
+      list = create(:operations_feature_flag_user_list, project: project)
+      sign_in(reporter)
+
+      get(:show, params: request_params(iid: list.iid))
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
     it 'returns not found with an iid that does not exist' do
       list = create(:operations_feature_flag_user_list, project: project)
 
@@ -136,6 +154,48 @@ RSpec.describe Projects::FeatureFlagsUserListsController do
       get(:show, params: request_params(iid: list.iid))
 
       expect(response).to have_gitlab_http_status(:not_found)
+    end
+  end
+
+  describe 'per-action permissions' do
+    using RSpec::Parameterized::TableSyntax
+
+    let_it_be(:list) { create(:operations_feature_flag_user_list, project: project) }
+
+    let(:all_permissions) do
+      %i[read_feature_flag_user_list create_feature_flag_user_list update_feature_flag_user_list
+        delete_feature_flag_user_list]
+    end
+
+    before do
+      sign_in(developer)
+    end
+
+    where(:action, :with_iid, :permission) do
+      :index | false | :read_feature_flag_user_list
+      :show  | true  | :read_feature_flag_user_list
+      :new   | false | :create_feature_flag_user_list
+      :edit  | true  | :update_feature_flag_user_list
+    end
+
+    with_them do
+      let(:params) { with_iid ? request_params(iid: list.iid) : request_params }
+
+      it 'returns not found without its permission' do
+        stub_ability(developer, project, permission => false)
+
+        get(action, params: params)
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      it 'succeeds with only its permission' do
+        stub_ability(developer, project, **(all_permissions - [permission]).index_with(false))
+
+        get(action, params: params)
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
     end
   end
 end

@@ -11,7 +11,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
     let_it_be(:package_name) { 'DummyProject.DummyPackage' }
     let_it_be(:package_version) { '1.0.0' }
 
-    subject { described_class.new.perform(package_file_id) }
+    subject(:perform) { described_class.new.perform(package_file_id) }
 
     shared_examples 'handling error' do |error_message:,
       error_class: ::Packages::Nuget::UpdatePackageFromMetadataService::InvalidMetadataError|
@@ -24,7 +24,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
           }
         )
 
-        subject
+        perform
 
         expect(package.reload).to be_error
         expect(package.status_message).to match(error_message)
@@ -33,7 +33,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
 
     shared_examples 'updates package and package file' do
       it 'updates package and package file' do
-        expect { subject }
+        expect { perform }
           .to not_change { Packages::Package.count }
           .and not_change { Packages::PackageFile.count }
       end
@@ -43,10 +43,12 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
       it_behaves_like 'updates package and package file'
 
       context 'with exisiting package' do
-        let!(:existing_package) { create(:nuget_package, project: package.project, name: package_name, version: package_version) }
+        let!(:existing_package) do
+          create(:nuget_package, project: package.project, name: package_name, version: package_version)
+        end
 
         it 'reuses existing package and updates package file' do
-          expect { subject }
+          expect { perform }
             .to change { Packages::Package.count }.by(-1)
             .and change { existing_package.reload.package_files.count }.by(1)
             .and not_change { Packages::PackageFile.count }
@@ -58,7 +60,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
       let(:package_file_id) { 5555 }
 
       it "doesn't update package and package file" do
-        expect { subject }
+        expect { perform }
           .to not_change { package.reload.name }
           .and not_change { package.version }
           .and not_change { package_file.reload.file_name }
@@ -79,9 +81,11 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
       let(:project_owner) { package.project.owner }
       let(:instance_admin) { create(:admin) }
 
-      let(:project_deploy_token) { create(:deploy_token, :project, projects: [package.project], write_package_registry: true) }
+      let(:project_deploy_token) do
+        create(:deploy_token, :project, projects: [package.project], write_package_registry: true)
+      end
 
-      subject { described_class.new.perform(package_file_id, params) }
+      subject(:perform) { described_class.new.perform(package_file_id, params) }
 
       before do
         package_protection_rule.update!(
@@ -97,6 +101,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
           error_message: "Package 'DummyProject.DummyPackage' with version '1.0.0' is protected"
       end
 
+      # rubocop:disable Layout/LineLength -- table rows can't be wrapped
       where(:package_name_pattern, :minimum_access_level_for_push, :package_creator, :params, :shared_examples_name) do
         ref(:package_name)               | :maintainer | ref(:project_developer)  | { user_id: ref(:project_developer) }            | 'protected package'
         ref(:package_name)               | :maintainer | ref(:project_developer)  | {}                                              | 'protected package'
@@ -124,6 +129,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
         lazy { "Other.#{package_name}" } | :admin      | nil                      | {}                                              | 'updates package and package file'
         lazy { "Other.#{package_name}" } | :admin      | nil                      | nil                                             | 'updates package and package file'
       end
+      # rubocop:enable Layout/LineLength
 
       with_them do
         it_behaves_like params[:shared_examples_name]
@@ -133,7 +139,9 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
     context 'with controlled errors' do
       context 'with package file not containing a nuspec file' do
         before do
-          allow_any_instance_of(Zip::File).to receive(:glob).and_return([])
+          allow_next_instance_of(Zip::File) do |zip_file|
+            allow(zip_file).to receive(:glob).and_return([])
+          end
         end
 
         it_behaves_like 'handling error',
@@ -210,7 +218,9 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
 
       context 'when handling a Zip::Error exception' do
         before do
-          allow_any_instance_of(::Packages::UpdatePackageFileService).to receive(:execute).and_raise(::Zip::Error)
+          allow_next_instance_of(::Packages::UpdatePackageFileService) do |service|
+            allow(service).to receive(:execute).and_raise(::Zip::Error)
+          end
         end
 
         it_behaves_like 'handling error',
@@ -221,7 +231,9 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
 
     context 'with uncontrolled errors' do
       before do
-        allow_any_instance_of(::Packages::Nuget::UpdatePackageFromMetadataService).to receive(:execute).and_raise(StandardError.new('Boom'))
+        allow_next_instance_of(::Packages::Nuget::UpdatePackageFromMetadataService) do |service|
+          allow(service).to receive(:execute).and_raise(StandardError.new('Boom'))
+        end
       end
 
       it_behaves_like 'handling error', error_class: StandardError, error_message: 'Unexpected error: StandardError'
@@ -235,7 +247,7 @@ RSpec.describe Packages::Nuget::ExtractionWorker, feature_category: :package_reg
       end
 
       it 'raises the error' do
-        expect { subject }.to raise_error(exception.class)
+        expect { perform }.to raise_error(exception.class)
       end
     end
   end

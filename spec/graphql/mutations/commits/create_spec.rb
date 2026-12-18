@@ -67,6 +67,24 @@ RSpec.describe Mutations::Commits::Create, feature_category: :source_code_manage
             expect(subject[:content]).to eq(actions.pluck(:content))
           end
 
+          context 'when the service mutates the action content' do
+            before do
+              allow_next_instance_of(Files::MultiService) do |service|
+                allow(service).to receive(:execute) do
+                  service.params[:actions].each do |action|
+                    action[:content] = 'version https://git-lfs.github.com/spec/v1'
+                  end
+
+                  { status: :success, result: project.commit.sha }
+                end
+              end
+            end
+
+            it 'returns the content from the request, not the mutated action' do
+              expect(subject[:content]).to eq(['Hello'])
+            end
+          end
+
           it 'returns a new commit' do
             expect(mutated_commit).to have_attributes(message: message, project: project)
             expect(subject[:errors]).to be_empty
@@ -74,6 +92,39 @@ RSpec.describe Mutations::Commits::Create, feature_category: :source_code_manage
             expect_to_contain_deltas([
               a_hash_including(a_mode: '0', b_mode: '100644', new_file: true, new_path: file_path)
             ])
+          end
+        end
+
+        context 'when one upload is mapped to several LFS-tracked actions' do
+          let(:branch) { 'lfs' }
+          let(:file_contents) { 'Uploaded content' }
+          let(:tempfile) { Tempfile.new.tap { |f| f.binmode && f.write(file_contents) && f.rewind } }
+          let(:upload) { UploadedFile.new(tempfile.path) }
+          let(:lfs_file_paths) { Array.new(2) { "#{SecureRandom.uuid}.lfs" } }
+          let(:actions) do
+            lfs_file_paths.map { |path| { action: 'create', file_path: path, content_file: upload } }
+          end
+
+          before do
+            stub_lfs_setting(enabled: true)
+          end
+
+          after do
+            upload.close
+            tempfile.close
+            tempfile.unlink
+          end
+
+          it 'stores the uploaded content once and commits a pointer for each action', :aggregate_failures do
+            expect { subject }.to change { project.lfs_objects.count }.by(1)
+
+            expect(subject[:errors]).to be_empty
+            expect(LfsObject.last.file.read).to eq(file_contents)
+
+            lfs_file_paths.each do |path|
+              blob = project.repository.blob_at(mutated_commit.sha, path)
+              expect(blob.data).to start_with(Gitlab::Git::LfsPointerFile::VERSION_LINE)
+            end
           end
         end
 

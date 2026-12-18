@@ -65,7 +65,7 @@ describe('ImageDiffViewerWithDiscussions', () => {
 
   const createComponent = (props = {}, provide = {}) => {
     wrapper = shallowMount(ImageDiffViewerWithDiscussions, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         ...defaultProps,
         ...props,

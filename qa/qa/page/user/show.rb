@@ -12,8 +12,8 @@ module QA
           element 'user-link'
         end
 
-        view 'app/views/users/_overview.html.haml' do
-          element 'user-activity-content'
+        view 'app/assets/javascripts/profile/components/activity_calendar.vue' do
+          element 'calendar-activities'
         end
 
         def click_follow_user_link
@@ -29,9 +29,7 @@ module QA
         end
 
         def has_activity?(activity)
-          within_element('user-activity-content') do
-            has_text?(activity)
-          end
+          has_element?('calendar-activities', text: activity)
         end
       end
     end

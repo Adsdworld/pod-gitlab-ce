@@ -51,6 +51,29 @@ RSpec.describe Ci::Artifactable, feature_category: :job_artifacts do
             .to raise_error(::Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator::FileDecompressionError)
         end
       end
+
+      context 'when a file type has its own decompressed size limit' do
+        before do
+          stub_const("#{described_class}::MAX_DECOMPRESSED_BYTES_BY_FILE_TYPE", { 'junit' => 1.byte })
+        end
+
+        context 'when the decompressed file is larger than that limit' do
+          let(:artifact) { build(:ci_job_artifact, :junit) }
+
+          it 'fails on blob' do
+            expect { |b| artifact.each_blob(&b) }
+              .to raise_error(::Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator::FileDecompressionError)
+          end
+        end
+
+        context 'when the artifact is of another file type' do
+          let(:artifact) { build(:ci_job_artifact, :cobertura) }
+
+          it 'iterates blob once' do
+            expect { |b| artifact.each_blob(&b) }.to yield_control.once
+          end
+        end
+      end
     end
 
     context 'when artifact is stored remotely' do
@@ -90,6 +113,41 @@ RSpec.describe Ci::Artifactable, feature_category: :job_artifacts do
 
       it 'iterates blob once' do
         expect { |b| artifact.each_blob(&b) }.to yield_control.once
+      end
+
+      context 'when the artifact is larger than the limit for its file type' do
+        let(:artifact) { build(:ci_job_artifact, :codequality, size: 2.bytes) }
+
+        before do
+          stub_const('Ci::Artifactable::CODEQUALITY_MAX_BYTES', 1.byte)
+        end
+
+        it 'raises without reading the file' do
+          expect(artifact.file).not_to receive(:open)
+
+          expect { |b| artifact.each_blob(&b) }.to raise_error(::Ci::JobArtifact::FileTooLargeError)
+        end
+
+        context 'when the codequality_report_size_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(codequality_report_size_limit: false)
+          end
+
+          it 'iterates blob once' do
+            expect { |b| artifact.each_blob(&b) }.to yield_control.once
+          end
+        end
+      end
+
+      context 'when an artifact of another file type is larger than the default limit' do
+        let(:artifact) do
+          build(:ci_job_artifact, :terraform,
+            size: Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator::DEFAULT_MAX_BYTES + 1)
+        end
+
+        it 'iterates blob once' do
+          expect { |b| artifact.each_blob(&b) }.to yield_control.once
+        end
       end
     end
 

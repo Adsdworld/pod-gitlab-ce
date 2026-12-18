@@ -11,9 +11,7 @@ module Gitlab
       end
 
       def enter_loop
-        if @loops == MAX_LOOPS
-          raise Error, "You can only nest up to #{MAX_LOOPS} loops"
-        end
+        raise Error, "You can only nest up to #{MAX_LOOPS} loops" if @loops == MAX_LOOPS
 
         @loops += 1
         retval = yield

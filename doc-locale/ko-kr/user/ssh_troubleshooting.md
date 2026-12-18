@@ -72,7 +72,7 @@ Key enrollment failed: invalid format
 
 ## 오류: `SSH host keys are not available on this system.` {#error-ssh-host-keys-are-not-available-on-this-system}
 
-GitLab이 호스트 SSH 키에 액세스할 수 없는 경우, `gitlab.example/help/instance_configuration`을(를) 방문하면 인스턴스 SSH 핑거프린트 대신 **SSh 호스트 키 핑거프린트** 헤더 아래에 다음 오류 메시지가 표시됩니다:
+GitLab이 호스트 SSH 키에 액세스할 수 없는 경우, `gitlab.example/help/instance_configuration`을(를) 방문하면 인스턴스 SSH 핑거프린트 대신 **SSH 호스트 키 핑거프린트** 헤더 아래에 다음 오류 메시지가 표시됩니다:
 
 ```plaintext
 SSH host keys are not available on this system. Please use ssh-keyscan command or contact your GitLab administrator for more information.

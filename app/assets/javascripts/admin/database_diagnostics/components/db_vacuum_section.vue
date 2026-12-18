@@ -86,24 +86,7 @@ export default {
     { key: 'delayTime', label: s__('DatabaseDiagnostics|Delay time') },
   ],
   i18n: {
-    title: s__('DatabaseDiagnostics|Vacuum activity'),
-    empty: s__('DatabaseDiagnostics|No vacuum operations are currently running.'),
-    activityUnavailable: s__(
-      'DatabaseDiagnostics|The database role cannot read the activity of other backends in pg_stat_activity, so vacuum type, running time, and anti-wraparound status are unavailable. Progress metrics are still shown. Grant the role membership in pg_monitor to see the full details.',
-    ),
-    memoryPressure: s__('DatabaseDiagnostics|Memory pressure'),
-    memoryPressureHint: s__(
-      'DatabaseDiagnostics|More than one index pass means the dead-tuple store filled up. Consider increasing maintenance_work_mem or autovacuum_work_mem.',
-    ),
     notAvailable: s__('DatabaseDiagnostics|Not available'),
-    antiWraparound: s__('DatabaseDiagnostics|Anti-wraparound'),
-    antiWraparoundHint: s__(
-      'DatabaseDiagnostics|This vacuum is preventing transaction ID wraparound. It will not auto-cancel and must not be terminated casually, as doing so risks the database forcing a shutdown to protect against data loss.',
-    ),
-    longRunning: s__('DatabaseDiagnostics|Long-running'),
-    longRunningHint: s__(
-      'DatabaseDiagnostics|This vacuum has been running for over six hours. Large tables can legitimately take this long, but a vacuum that never finishes may be blocked or starved of resources and is worth investigating.',
-    ),
   },
 };
 </script>
@@ -112,7 +95,7 @@ export default {
   <section>
     <h4 class="gl-heading-5 gl-flex gl-items-center gl-gap-3">
       <gl-icon name="information-o" variant="info" />
-      {{ $options.i18n.title }}
+      {{ s__('DatabaseDiagnostics|Vacuum activity') }}
     </h4>
 
     <gl-alert
@@ -122,11 +105,15 @@ export default {
       class="gl-mb-4"
       data-testid="activity-unavailable"
     >
-      {{ $options.i18n.activityUnavailable }}
+      {{
+        s__(
+          'DatabaseDiagnostics|The database role cannot read the activity of other backends in pg_stat_activity, so vacuum type, running time, and anti-wraparound status are unavailable. Progress metrics are still shown. Grant the role membership in pg_monitor to see the full details.',
+        )
+      }}
     </gl-alert>
 
     <p v-if="!hasActivity" class="gl-text-sm gl-text-subtle" data-testid="vacuum-empty">
-      {{ $options.i18n.empty }}
+      {{ s__('DatabaseDiagnostics|No vacuum operations are currently running.') }}
     </p>
 
     <gl-table-lite v-else :items="sortedVacuums" :fields="$options.fields" stacked="md">
@@ -145,10 +132,14 @@ export default {
             v-gl-tooltip
             variant="info"
             icon="information-o"
-            :title="$options.i18n.antiWraparoundHint"
+            :title="
+              s__(
+                'DatabaseDiagnostics|This vacuum is preventing transaction ID wraparound. It will not auto-cancel and must not be terminated casually, as doing so risks the database forcing a shutdown to protect against data loss.',
+              )
+            "
             data-testid="anti-wraparound-badge"
           >
-            {{ $options.i18n.antiWraparound }}
+            {{ s__('DatabaseDiagnostics|Anti-wraparound') }}
           </gl-badge>
         </div>
       </template>
@@ -161,9 +152,13 @@ export default {
             v-gl-tooltip
             variant="warning"
             icon="warning"
-            :title="$options.i18n.longRunningHint"
+            :title="
+              s__(
+                'DatabaseDiagnostics|This vacuum has been running for over six hours. Large tables can legitimately take this long, but a vacuum that never finishes may be blocked or starved of resources and is worth investigating.',
+              )
+            "
           >
-            {{ $options.i18n.longRunning }}
+            {{ s__('DatabaseDiagnostics|Long-running') }}
           </gl-badge>
         </div>
       </template>
@@ -191,9 +186,13 @@ export default {
             v-gl-tooltip
             variant="danger"
             icon="warning"
-            :title="$options.i18n.memoryPressureHint"
+            :title="
+              s__(
+                'DatabaseDiagnostics|More than one index pass means the dead-tuple store filled up. Consider increasing maintenance_work_mem or autovacuum_work_mem.',
+              )
+            "
           >
-            {{ $options.i18n.memoryPressure }}
+            {{ s__('DatabaseDiagnostics|Memory pressure') }}
           </gl-badge>
         </div>
       </template>

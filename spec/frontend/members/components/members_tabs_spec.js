@@ -190,14 +190,18 @@ describe('MembersTabs', () => {
       expect(findTabByText('Access requests')).toBeUndefined();
     });
 
-    it('does not show the always-shown `Direct members` tab when it has no store module', async () => {
-      // Simulates the group members page, which shares the `TABS` array but does
-      // not build a `directMembers` store module, so `alwaysShow` must not surface
-      // an empty, data-less tab there.
-      await createComponent({ totalItems: 0, includeDirectMembersModule: false });
+    describe('when it has no store module', () => {
+      beforeEach(async () => {
+        // Simulates the group members page, which shares the `TABS` array but does
+        // not build a `directMembers` store module, so `alwaysShow` must not surface
+        // an empty, data-less tab there.
+        await createComponent({ totalItems: 0, includeDirectMembersModule: false });
+      });
 
-      expect(findTabByText('Members')).not.toBeUndefined();
-      expect(findTabByText('Direct members')).toBeUndefined();
+      it('does not show the always-shown `Direct members` tab', () => {
+        expect(findTabByText('Members')).not.toBeUndefined();
+        expect(findTabByText('Direct members')).toBeUndefined();
+      });
     });
   });
 
@@ -275,21 +279,22 @@ describe('MembersTabs', () => {
       setWindowLocation('?search=luba&search_groups=foo');
     });
 
-    it.each`
+    describe.each`
       tab                 | testId                       | href
       ${'Members'}        | ${'user-tab-title'}          | ${'https://localhost/'}
       ${'Direct members'} | ${'directMembers-tab-title'} | ${'https://localhost/?tab=direct_members'}
       ${'Groups'}         | ${'group-tab-title'}         | ${'https://localhost/?tab=groups'}
-    `(
-      'clears all tabs search/token params when switching to $tab tab',
-      async ({ testId, href }) => {
+    `('when switching to $tab tab', ({ testId, href }) => {
+      beforeEach(async () => {
         await createComponent();
+      });
 
+      it('clears all tabs search/token params', () => {
         const tabTitleContainer = wrapper.findByTestId(testId).element.parentElement;
 
         expect(tabTitleContainer.href).toBe(href);
-      },
-    );
+      });
+    });
   });
 
   describe.each`
@@ -318,43 +323,55 @@ describe('MembersTabs', () => {
   });
 
   describe('lazy members fetch on tab activation', () => {
-    it('fetches members when a lazy tab (with `membersPath`) becomes active', async () => {
-      setWindowLocation('?tab=direct_members&search_direct_members=luba&direct_members_page=2');
+    describe('when a lazy tab (with `membersPath`) becomes active', () => {
+      beforeEach(async () => {
+        setWindowLocation('?tab=direct_members&search_direct_members=luba&direct_members_page=2');
 
-      await createComponent({
-        directMembersState: { membersPath: '/foo-bar/-/project_members.json' },
+        await createComponent({
+          directMembersState: { membersPath: '/foo-bar/-/project_members.json' },
+        });
+        // GlTabs syncs the active tab from the query param after mount.
+        await nextTick();
       });
-      // GlTabs syncs the active tab from the query param after mount.
-      await nextTick();
 
-      expect(fetchMembersMock).toHaveBeenCalledTimes(1);
-      expect(fetchMembersMock.mock.calls[0][1]).toEqual({
-        search_direct_members: 'luba',
-        direct_members_page: '2',
+      it('fetches members', () => {
+        expect(fetchMembersMock).toHaveBeenCalledTimes(1);
+        expect(fetchMembersMock.mock.calls[0][1]).toEqual({
+          search_direct_members: 'luba',
+          direct_members_page: '2',
+        });
       });
     });
 
-    it('does not fetch when the lazy tab has already been loaded', async () => {
-      setWindowLocation('?tab=direct_members');
+    describe('when the lazy tab has already been loaded', () => {
+      beforeEach(async () => {
+        setWindowLocation('?tab=direct_members');
 
-      await createComponent({
-        directMembersState: {
-          membersPath: '/foo-bar/-/project_members.json',
-          loadRequested: true,
-        },
+        await createComponent({
+          directMembersState: {
+            membersPath: '/foo-bar/-/project_members.json',
+            loadRequested: true,
+          },
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(fetchMembersMock).not.toHaveBeenCalled();
+      it('does not fetch', () => {
+        expect(fetchMembersMock).not.toHaveBeenCalled();
+      });
     });
 
-    it('does not fetch when the active tab has no `membersPath`', async () => {
-      setWindowLocation('?tab=direct_members');
+    describe('when the active tab has no `membersPath`', () => {
+      beforeEach(async () => {
+        setWindowLocation('?tab=direct_members');
 
-      await createComponent();
-      await nextTick();
+        await createComponent();
+        await nextTick();
+      });
 
-      expect(fetchMembersMock).not.toHaveBeenCalled();
+      it('does not fetch', () => {
+        expect(fetchMembersMock).not.toHaveBeenCalled();
+      });
     });
 
     it('does not fetch the lazy tab while another tab is active', async () => {

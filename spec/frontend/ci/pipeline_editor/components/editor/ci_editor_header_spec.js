@@ -88,12 +88,18 @@ describe('CI Editor Header', () => {
         createComponent({ showHelpDrawer: false });
       });
 
-      it('emits switch drawer event when clicked', () => {
+      it('does not emit switch drawer event initially', () => {
         expect(wrapper.emitted('switch-drawer')).toBeUndefined();
+      });
 
-        findHelpBtn().vm.$emit('click');
+      describe('when clicked', () => {
+        beforeEach(() => {
+          findHelpBtn().vm.$emit('click');
+        });
 
-        expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_HELP]]);
+        it('emits switch drawer event', () => {
+          expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_HELP]]);
+        });
       });
 
       it('tracks open help drawer action', () => {
@@ -108,12 +114,18 @@ describe('CI Editor Header', () => {
         createComponent({ showHelpDrawer: true });
       });
 
-      it('emits close drawer event when clicked', () => {
+      it('does not emit close drawer event initially', () => {
         expect(wrapper.emitted('switch-drawer')).toBeUndefined();
+      });
 
-        findHelpBtn().vm.$emit('click');
+      describe('when clicked', () => {
+        beforeEach(() => {
+          findHelpBtn().vm.$emit('click');
+        });
 
-        expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+        it('emits close drawer event', () => {
+          expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+        });
       });
     });
   });

@@ -8,9 +8,8 @@ RSpec.describe Users::ProjectDismissibleAlertComponent, feature_category: :acqui
   let(:dismissal_method) { :dismissed_callout_for_project? }
   let(:dismiss_options) { { user: user, feature_id: feature_id, project: project } }
   let(:dismiss_endpoint) { project_callouts_path }
-  let(:resource_data_attribute) { { key: :project, name: 'project-id' } }
 
-  it_behaves_like 'dismissible alert component' do
+  it_behaves_like 'dismissible alert component', resource_data_attribute: { key: :project, name: 'project-id' } do
     context 'when project is missing' do
       let(:dismiss_options) { super().merge(project: nil) }
 

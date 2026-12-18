@@ -251,8 +251,8 @@ export default {
   <li
     class="js-discussion-container gl-@container/discussion"
     :data-discussion-id="discussion.id"
-    :data-discussion-resolvable="resolvable || undefined"
-    :data-discussion-resolved="discussion.resolved || undefined"
+    :data-discussion-resolvable="String(Boolean(resolvable))"
+    :data-discussion-resolved="String(Boolean(discussion.resolved))"
     data-testid="discussion-content"
     @quoteReply="onQuoteReply"
   >

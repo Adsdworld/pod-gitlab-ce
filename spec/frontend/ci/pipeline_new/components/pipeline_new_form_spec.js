@@ -181,12 +181,16 @@ describe('Pipeline New Form', () => {
       await createComponentWithApollo();
     });
 
-    it('updates when a new branch is selected', async () => {
-      await selectBranch('branch-1');
+    describe('when a new branch is selected', () => {
+      beforeEach(async () => {
+        await selectBranch('branch-1');
+      });
 
-      expect(findRefsDropdown().props('value')).toEqual({
-        shortName: 'branch-1',
-        fullName: 'refs/heads/branch-1',
+      it('updates the refs dropdown', () => {
+        expect(findRefsDropdown().props('value')).toEqual({
+          shortName: 'branch-1',
+          fullName: 'refs/heads/branch-1',
+        });
       });
     });
   });
@@ -196,12 +200,17 @@ describe('Pipeline New Form', () => {
       await createComponentWithApollo();
     });
 
-    it('updates inputs when inputs-updated event is emitted', async () => {
+    describe('when update-inputs event is emitted', () => {
       const updatedInputs = [{ name: 'TEST_INPUT', value: 'test_value' }];
-      findPipelineInputsForm().vm.$emit('update-inputs', updatedInputs);
-      await waitForPromises();
 
-      expect(wrapper.vm.pipelineInputs).toEqual(updatedInputs);
+      beforeEach(async () => {
+        findPipelineInputsForm().vm.$emit('update-inputs', updatedInputs);
+        await waitForPromises();
+      });
+
+      it('updates inputs', () => {
+        expect(wrapper.vm.pipelineInputs).toEqual(updatedInputs);
+      });
     });
   });
 
@@ -238,20 +247,30 @@ describe('Pipeline New Form', () => {
       });
 
       describe('ref param', () => {
-        it('provides refParam as ref.fullName when available', async () => {
+        beforeEach(() => {
           pipelineCreateMutationHandler.mockResolvedValue(mockPipelineCreateMutationResponse);
-          await createComponentWithApollo();
-
-          expect(findPipelineVariablesForm().props('refParam')).toBe(
-            `refs/heads/${defaultProps.refParam}`,
-          );
         });
 
-        it('provides refParam as ref.shortName when available', async () => {
-          pipelineCreateMutationHandler.mockResolvedValue(mockPipelineCreateMutationResponse);
-          await createComponentWithApollo({ props: { refParam: 'another-branch' } });
+        describe('with the default ref param', () => {
+          beforeEach(async () => {
+            await createComponentWithApollo();
+          });
 
-          expect(findPipelineVariablesForm().props('refParam')).toBe('another-branch');
+          it('provides refParam as ref.fullName', () => {
+            expect(findPipelineVariablesForm().props('refParam')).toBe(
+              `refs/heads/${defaultProps.refParam}`,
+            );
+          });
+        });
+
+        describe('with another branch as the ref param', () => {
+          beforeEach(async () => {
+            await createComponentWithApollo({ props: { refParam: 'another-branch' } });
+          });
+
+          it('provides refParam as ref.shortName', () => {
+            expect(findPipelineVariablesForm().props('refParam')).toBe('another-branch');
+          });
         });
       });
     });
@@ -298,11 +317,15 @@ describe('Pipeline New Form', () => {
       expect(findSubmitButton().props('loading')).toBe(true);
     });
 
-    it('fires the mutation when the submit button is clicked', async () => {
-      await createComponentWithApollo();
-      await submitForm();
+    describe('when the submit button is clicked', () => {
+      beforeEach(async () => {
+        await createComponentWithApollo();
+        await submitForm();
+      });
 
-      expect(pipelineCreateMutationHandler).toHaveBeenCalled();
+      it('fires the mutation', () => {
+        expect(pipelineCreateMutationHandler).toHaveBeenCalled();
+      });
     });
 
     it('creates pipeline with ref and variables', async () => {
@@ -504,7 +527,7 @@ describe('Pipeline New Form', () => {
       expect(findMrPipelineInfoAlert().exists()).toBe(false);
     });
 
-    it('shows pipeline variables form when user can set variables', () => {
+    it('shows pipeline variables form for a user who can set variables', () => {
       expect(findPipelineVariablesForm().exists()).toBe(true);
     });
 

@@ -8,6 +8,6 @@ class MemberSerializer < BaseSerializer
     Members::InvitedPrivateGroupAccessibilityAssigner
       .new(members, source: opts[:source], current_user: opts[:current_user]).execute
 
-    super(members, opts)
+    super
   end
 end

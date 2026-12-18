@@ -239,8 +239,6 @@ Sidekiq workers are deferred in two ways:
    up to a hard maximum of 30 minutes.
    A small random jitter (up to 10%) is subtracted from the doubled delay
    so that jobs deferred together do not retry at the same time.
-   The incremental delay is behind the `incremental_database_health_defer_delay` feature flag
-   (disabled by default).
 
    **Example**:
 
@@ -301,6 +299,31 @@ Sidekiq workers are deferred in two ways:
       indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
    ```
 
+   `WriteAheadLog` returns a stop signal when too many write-ahead log segments
+   wait to be archived on the primary.
+   A worker that makes only a few small writes in each job can leave out `WriteAheadLog`,
+   because deferring the worker barely shortens this queue.
+   For example, `MergeRequests::ProcessDraftNotePublishedWorker` leaves it out so that
+   a long archive queue does not delay the to-do items and notifications for a published review.
+   Before you leave out `WriteAheadLog`:
+
+   - Measure the worker's writes, and add the counts to the merge request description.
+     In the Sidekiq logs, `db_main_write_count`, `db_ci_write_count`, and `db_sec_write_count`
+     count the write statements in each job.
+     One statement, such as a bulk insert, can write many rows.
+   - Request a database review.
+
+   **Example**:
+
+   ```ruby
+    defer_on_database_health_signal :gitlab_main, [:users], 1.minute,
+      indicators: [
+        Gitlab::Database::HealthStatus::Indicators::AutovacuumActiveOnTable,
+        Gitlab::Database::HealthStatus::Indicators::PatroniApdex,
+        Gitlab::Database::HealthStatus::Indicators::WalRate
+      ]
+   ```
+
    To control when deferral applies, for example to gate deferral behind a feature flag,
    the worker can override `defer_on_database_health_signal?`:
 
@@ -315,6 +338,7 @@ For deferred jobs, logs contain the following to indicate the source:
 - `job_status`: `deferred`
 - `job_deferred_by`: `feature_flag` or `database_health_check`
 - `deferred_count`: the number of times the job has been deferred
+- `deferred_mailer`: for email jobs (`ActionMailer::MailDeliveryJob`), the mailer and method, for example `Notify:new_note_email`
 
 ## Sidekiq Queues
 

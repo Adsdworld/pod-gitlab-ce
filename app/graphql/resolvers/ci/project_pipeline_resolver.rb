@@ -38,19 +38,19 @@ module Resolvers
           BatchLoader::GraphQL.for(id).batch(key: project) do |ids, loader|
             finder = ::Ci::PipelinesFinder.new(project, current_user, ids: ids)
 
-            apply_lookahead(finder.execute).each { |pipeline| loader.call(pipeline.id.to_s, pipeline) }
+            load_pipelines(finder).each { |pipeline| loader.call(pipeline.id.to_s, pipeline) }
           end
         elsif iid
           BatchLoader::GraphQL.for(iid).batch(key: project) do |iids, loader|
             finder = ::Ci::PipelinesFinder.new(project, current_user, iids: iids)
 
-            apply_lookahead(finder.execute).each { |pipeline| loader.call(pipeline.iid.to_s, pipeline) }
+            load_pipelines(finder).each { |pipeline| loader.call(pipeline.iid.to_s, pipeline) }
           end
         elsif sha
           BatchLoader::GraphQL.for(sha).batch(key: project) do |shas, loader|
             finder = ::Ci::PipelinesFinder.new(project, current_user, sha: shas)
 
-            apply_lookahead(finder.execute).each { |pipeline| loader.call(pipeline.sha.to_s, pipeline) }
+            load_pipelines(finder).each { |pipeline| loader.call(pipeline.sha.to_s, pipeline) }
           end
         else
           project.last_pipeline
@@ -61,6 +61,17 @@ module Resolvers
         [
           { statuses: [:needs] }
         ]
+      end
+
+      private
+
+      def load_pipelines(finder)
+        pipelines = apply_lookahead(finder.execute).to_a
+        ActiveRecord::Associations::Preloader.new(
+          records: pipelines, associations: :project, available_records: [project]
+        ).call
+
+        pipelines
       end
     end
   end

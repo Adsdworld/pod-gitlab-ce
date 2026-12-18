@@ -3,17 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Nuget::MetadataExtractionService, feature_category: :package_registry do
-  # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-  # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-  # subject, or an in-memory mutation that survives reload/refind). Do not
-  # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+  # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+  # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
   # (see gitlab-org/gitlab#602925).
   let_it_be(:package_file, freeze: false) { build(:package_file, :nuget) }
   let(:package_zip_file) { Zip::File.new(package_file.file) }
   let(:service) { described_class.new(package_zip_file) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:extraction_result) { service.execute }
 
     let(:nuspec_file_content) do
       <<~XML
@@ -64,7 +62,7 @@ RSpec.describe Packages::Nuget::MetadataExtractionService, feature_category: :pa
         expect(service).to receive(:execute).and_call_original
       end
 
-      expect(subject.payload).to eq(expected_metadata)
+      expect(extraction_result.payload).to eq(expected_metadata)
     end
   end
 end

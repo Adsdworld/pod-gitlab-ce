@@ -16,13 +16,14 @@ module Ci
     }.merge(::Enums::Ci::Pipeline.sources)
 
     query_constraints :build_id, :partition_id
-    partitionable scope: :job, partitioned: true
+    partitionable partitioned: true
 
     scope :for_build_id, ->(build_id) { where(build_id: build_id) }
 
-    belongs_to :job, ->(job_name) { in_partition(job_name) },
-      class_name: 'Ci::Processable', partition_foreign_key: :partition_id,
-      foreign_key: :build_id,
+    belongs_to :job,
+      class_name: 'Ci::Processable',
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job_source
 
     validates :job, presence: true

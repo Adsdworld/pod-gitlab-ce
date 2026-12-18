@@ -72,6 +72,18 @@ RSpec.describe Organizations::Transfer::OrganizationUsersService, feature_catego
 
         expect(single_tlg_org.organization_users.find_by(user: subgroup_only_owner).access_level).to eq('default')
       end
+
+      it 'gives bot and service account owners default access', :aggregate_failures do
+        bot = create(:user, :project_bot)
+        service_account = create(:user, :service_account)
+        tlg.add_owner(bot)
+        tlg.add_owner(service_account)
+
+        service.execute
+
+        expect(single_tlg_org.organization_users.find_by(user: bot).access_level).to eq('default')
+        expect(single_tlg_org.organization_users.find_by(user: service_account).access_level).to eq('default')
+      end
     end
 
     context 'when members only exist on sub-groups and projects' do

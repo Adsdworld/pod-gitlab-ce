@@ -5,24 +5,16 @@ require 'webmock/rspec'
 
 def webmock_allowed_hosts
   %w[elasticsearch registry.gitlab.com-gitlab-org-test-elastic-image].tap do |hosts|
-    if ENV.key?('ELASTIC_URL')
-      hosts << URI.parse(ENV['ELASTIC_URL']).host
-    end
+    hosts << URI.parse(ENV['ELASTIC_URL']).host if ENV.key?('ELASTIC_URL')
 
-    if ENV.key?('ZOEKT_INDEX_BASE_URL')
-      hosts.concat(allowed_host_and_ip(ENV['ZOEKT_INDEX_BASE_URL']))
-    end
+    hosts.concat(allowed_host_and_ip(ENV['ZOEKT_INDEX_BASE_URL'])) if ENV.key?('ZOEKT_INDEX_BASE_URL')
 
-    if ENV.key?('ZOEKT_SEARCH_BASE_URL')
-      hosts.concat(allowed_host_and_ip(ENV['ZOEKT_SEARCH_BASE_URL']))
-    end
+    hosts.concat(allowed_host_and_ip(ENV['ZOEKT_SEARCH_BASE_URL'])) if ENV.key?('ZOEKT_SEARCH_BASE_URL')
 
     # The test Rails server usually runs on 127.0.0.1.
     # On some development configurations Webpack or Vite may be running on a
     # different address so explicitly allow connections to that host.
-    if Gitlab.config.webpack&.dev_server&.enabled
-      hosts << Gitlab.config.webpack.dev_server.host
-    end
+    hosts << Gitlab.config.webpack.dev_server.host if Gitlab.config.webpack&.dev_server&.enabled
 
     if Object.const_defined?(:ViteRuby) && ViteRuby.env['VITE_ENABLED'] == "true"
       hosts << ViteRuby.instance.config.host

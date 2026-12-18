@@ -1,8 +1,5 @@
-import Vue from 'vue';
 import { mount } from '@vue/test-utils';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
-
-const isVue2 = Vue.version.startsWith('2');
 
 describe('glSlotsMixin', () => {
   const Child = {
@@ -71,27 +68,4 @@ describe('glSlotsMixin', () => {
     expect(wrapper.find('[data-testid="a"]').text()).toBe('1');
     expect(wrapper.find('[data-testid="b"]').text()).toBe('bee');
   });
-
-  if (isVue2) {
-    it('documents why Vue 2 $slots is not a substitute: it misses slots passed with slot props', () => {
-      let naiveSlots;
-      let glSlotsResult;
-      const Probe = {
-        name: 'ProbeNaive',
-        mixins: [glSlotsMixin],
-        template: `<div><slot name="scoped" :payload="1"></slot></div>`,
-        mounted() {
-          naiveSlots = Boolean(this.$slots.scoped);
-          glSlotsResult = Boolean(this.glSlots().scoped);
-        },
-      };
-      mount({
-        name: 'ProbeNaiveParent',
-        components: { Probe },
-        template: `<probe><template #scoped="{ payload }">{{ payload }}</template></probe>`,
-      });
-      expect(naiveSlots).toBe(false);
-      expect(glSlotsResult).toBe(true);
-    });
-  }
 });

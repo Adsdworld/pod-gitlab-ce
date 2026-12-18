@@ -375,20 +375,30 @@ describe('User select dropdown', () => {
       expect(findUnselectedParticipants()).toHaveLength(4);
     });
 
-    it('renders `Unassigned` link with the checkmark when there are no selected users', async () => {
-      createComponent();
-      await waitForPromises();
-      expect(findUnassignLink().props('isChecked')).toBe(true);
+    describe('when there are no selected users', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
+
+      it('renders `Unassigned` link with the checkmark', () => {
+        expect(findUnassignLink().props('isChecked')).toBe(true);
+      });
     });
 
-    it('renders `Unassigned` link without the checkmark when there are selected users', async () => {
-      createComponent({
-        props: {
-          value: [assignee],
-        },
+    describe('when there are selected users', () => {
+      beforeEach(async () => {
+        createComponent({
+          props: {
+            value: [assignee],
+          },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
-      expect(findUnassignLink().props('isChecked')).toBe(false);
+
+      it('renders `Unassigned` link without the checkmark', () => {
+        expect(findUnassignLink().props('isChecked')).toBe(false);
+      });
     });
 
     it('emits an input event with empty array after clicking on `Unassigned`', async () => {
@@ -513,7 +523,7 @@ describe('User select dropdown', () => {
   });
 
   describe('when searching', () => {
-    it('does not show loading spinner when debounce timer is still running', async () => {
+    it('does not show loading spinner while the debounce timer is still running', async () => {
       createComponent();
       await waitForPromises();
       findSearchField().vm.$emit('input', 'roo');
@@ -521,7 +531,7 @@ describe('User select dropdown', () => {
       expect(findParticipantsLoading().exists()).toBe(false);
     });
 
-    it('shows loading spinner when searching for users', async () => {
+    it('shows loading spinner while searching for users', async () => {
       createComponent();
       await waitForPromises();
       findSearchField().vm.$emit('input', 'roo');

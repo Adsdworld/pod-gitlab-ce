@@ -1,7 +1,7 @@
 <script>
 import { GlModal, GlSprintf } from '@gitlab/ui';
+import { refreshCurrentPageWithAlerts } from '@gitlab/frontend-utils';
 import { s__, __, sprintf } from '~/locale';
-import { refreshCurrentPageWithAlerts } from '~/lib/utils/url_utility';
 import showToast from '~/vue_shared/plugins/global_toast';
 import SoloOwnedGroupsList from '~/organizations/shared/components/solo_owned_groups_list.vue';
 import removeOrganizationUserMutation from '~/admin/users/graphql/mutations/remove_organization_user.mutation.graphql';
@@ -53,7 +53,7 @@ export default {
   mounted() {
     eventHub.$on(EVENT_OPEN_REMOVE_FROM_ORGANIZATION_MODAL, this.onOpenEvent);
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off(EVENT_OPEN_REMOVE_FROM_ORGANIZATION_MODAL, this.onOpenEvent);
   },
   methods: {

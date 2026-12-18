@@ -22,7 +22,7 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
     it { is_expected.to validate_presence_of(:version_pattern) }
     it { is_expected.to validate_presence_of(:project_id) }
 
-    context 'uniqueness' do
+    context 'with uniqueness' do
       let_it_be(:project) { create(:project) }
 
       subject(:new_record) do
@@ -63,7 +63,9 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
     describe '.excluding_empty_nuget' do
       let_it_be(:regular_dependency) { create(:packages_dependency, project:) }
       let_it_be(:empty_nuget_dependency) do
-        create(:packages_dependency, name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETStandard2.0", project: project)
+        create(
+          :packages_dependency, name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETStandard2.0", project: project
+        )
       end
 
       subject { described_class.excluding_empty_nuget }
@@ -87,7 +89,7 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
     let(:chunk_size) { 50 }
     let(:rows_limit) { 50 }
 
-    subject do
+    subject(:dependency_ids) do
       described_class.ids_for_package_project_id_names_and_version_patterns(
         project.id,
         names_and_version_patterns,
@@ -113,7 +115,9 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
     context 'with a name bigger than column size' do
       let_it_be(:big_name) { 'a' * (Packages::Dependency::MAX_STRING_LENGTH + 1) }
 
-      let(:names_and_version_patterns) { build_names_and_version_patterns(package_dependency1).merge(big_name => '~1.0.0') }
+      let(:names_and_version_patterns) do
+        build_names_and_version_patterns(package_dependency1).merge(big_name => '~1.0.0')
+      end
 
       it { is_expected.to match_array(expected_ids) }
     end
@@ -121,7 +125,9 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
     context 'with a version pattern bigger than column size' do
       let_it_be(:big_version_pattern) { 'a' * (Packages::Dependency::MAX_STRING_LENGTH + 1) }
 
-      let(:names_and_version_patterns) { build_names_and_version_patterns(package_dependency1).merge('test' => big_version_pattern) }
+      let(:names_and_version_patterns) do
+        build_names_and_version_patterns(package_dependency1).merge('test' => big_version_pattern)
+      end
 
       it { is_expected.to match_array(expected_ids) }
     end
@@ -130,7 +136,7 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
       let(:size) { (Packages::Dependency::MAX_CHUNKED_QUERIES_COUNT * chunk_size) + 1 }
       let(:names_and_version_patterns) { (1..size).to_h { |v| [v, v] } }
 
-      it { expect { subject }.to raise_error(ArgumentError, 'Too many names_and_version_patterns') }
+      it { expect { dependency_ids }.to raise_error(ArgumentError, 'Too many names_and_version_patterns') }
     end
 
     context 'with parameters size' do
@@ -154,19 +160,30 @@ RSpec.describe Packages::Dependency, feature_category: :package_registry do
         create(:packages_dependency, name: 'foo7', version_pattern: '~1.5.7', project: project)
       end
 
-      let(:expected_ids) { [package_dependency1.id, package_dependency2.id, package_dependency3.id, package_dependency4.id, package_dependency5.id, package_dependency6.id] }
-      let(:names_and_version_patterns) { build_names_and_version_patterns(package_dependency1, package_dependency2, package_dependency3, package_dependency4, package_dependency5, package_dependency6) }
+      let(:expected_ids) do
+        [
+          package_dependency1.id, package_dependency2.id, package_dependency3.id,
+          package_dependency4.id, package_dependency5.id, package_dependency6.id
+        ]
+      end
 
-      context 'above the chunk size' do
+      let(:names_and_version_patterns) do
+        build_names_and_version_patterns(
+          package_dependency1, package_dependency2, package_dependency3,
+          package_dependency4, package_dependency5, package_dependency6
+        )
+      end
+
+      context 'when above the chunk size' do
         let(:chunk_size) { 2 }
 
         it { is_expected.to match_array(expected_ids) }
       end
 
-      context 'selecting too many rows' do
+      context 'when selecting too many rows' do
         let(:rows_limit) { 2 }
 
-        it { expect { subject }.to raise_error(ArgumentError, 'Too many Dependencies selected') }
+        it { expect { dependency_ids }.to raise_error(ArgumentError, 'Too many Dependencies selected') }
       end
     end
   end

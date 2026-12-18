@@ -6,7 +6,7 @@ module Gitlab
       module Build
         class Cancelable < Status::Extended
           def has_action?
-            can?(user, :cancel_build, subject)
+            Ability.allowed?(user, :cancel_build, subject)
           end
 
           def action_icon

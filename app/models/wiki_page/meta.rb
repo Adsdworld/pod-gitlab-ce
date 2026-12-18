@@ -21,6 +21,8 @@ class WikiPage
 
     has_many :events, as: :target, dependent: :delete_all # rubocop:disable Cop/ActiveRecordDependent -- Technical debt
     has_many :slugs, class_name: 'WikiPage::Slug', foreign_key: 'wiki_page_meta_id', inverse_of: :wiki_page_meta
+    has_one :canonical_slug_record, -> { canonical }, class_name: 'WikiPage::Slug', foreign_key: 'wiki_page_meta_id',
+      inverse_of: :wiki_page_meta
     has_many :notes, as: :noteable
     has_many :todos, as: :target
     has_many :user_mentions, class_name: 'Wikis::UserMention', foreign_key: 'wiki_page_meta_id',
@@ -91,6 +93,28 @@ class WikiPage
         end
       end
 
+      # @param [Wiki] wiki
+      # @param [Array<WikiPage>] wiki_pages
+      # @return [Array<WikiPage::Meta>] in the same order as wiki_pages
+      # @note Unlike find_or_create, existing records are not updated from the wiki page.
+      def find_or_create_for_pages(wiki, wiki_pages)
+        container = wiki.container
+        found = where(container_attrs(container))
+          .eager_load(:canonical_slug_record)
+          .where(wiki_page_slugs: { slug: wiki_pages.map(&:slug) })
+          .to_a
+
+        preload_container(found, container)
+
+        found_by_slug = found.group_by(&:canonical_slug)
+          .filter_map { |slug, metas| [slug, metas.first] if metas.one? }
+          .to_h
+
+        wiki.preload_last_versions(wiki_pages.reject { |wiki_page| found_by_slug.key?(wiki_page.slug) })
+
+        wiki_pages.map { |wiki_page| found_by_slug[wiki_page.slug] || wiki_page.find_or_create_meta }
+      end
+
       def find_by_canonical_slug(canonical_slug, container)
         return unless canonical_slug.present? && container.present?
 
@@ -134,6 +158,14 @@ class WikiPage
         }
       end
 
+      def preload_container(metas, container)
+        association = container.is_a?(Project) ? :project : :namespace
+
+        ActiveRecord::Associations::Preloader.new(
+          records: metas, associations: association, available_records: [container]
+        ).call
+      end
+
       def container_attrs(container)
         return { project_id: container.id } if container.is_a?(Project)
 
@@ -141,9 +173,16 @@ class WikiPage
       end
     end
 
+    attr_writer :listed_page
+
     def wiki_page
       wiki.find_page(canonical_slug, load_content: true)
     end
+
+    def last_version
+      (@listed_page || wiki.find_page(canonical_slug, load_content: false))&.last_version
+    end
+    strong_memoize_attr :last_version
 
     def container
       project || namespace
@@ -167,7 +206,7 @@ class WikiPage
     end
 
     def canonical_slug
-      slugs.canonical.take&.slug
+      canonical_slug_record&.slug
     end
     strong_memoize_attr :canonical_slug
 

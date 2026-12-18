@@ -12,6 +12,7 @@ query getPipelines(
   $after: String
   $before: String
   $source: String
+  $name: String
   $ref: String
   $username: String
   $status: PipelineStatusEnum
@@ -26,6 +27,7 @@ query getPipelines(
       after: $after
       before: $before
       source: $source
+      name: $name
       ref: $ref
       username: $username
       status: $status

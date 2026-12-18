@@ -191,6 +191,23 @@ export const generateMRPipelinesResponse = ({
   };
 };
 
+export const generateNewMRPipelinesResponse = ({ count = 1, pageInfo = {}, status } = {}) => {
+  const pipelines = createMergeRequestPipelines({ count, mergeRequestEventType: '', status });
+
+  return {
+    data: {
+      project: {
+        __typename: 'Project',
+        id: 'gid://gitlab/Project/1',
+        newMergeRequestPipelines: {
+          ...pipelines,
+          pageInfo: { ...pipelines.pageInfo, ...pageInfo },
+        },
+      },
+    },
+  };
+};
+
 export const mockPipelineUpdateResponse = {
   data: {
     ciPipelineStatusUpdated: {

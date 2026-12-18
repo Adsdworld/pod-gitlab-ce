@@ -10,8 +10,8 @@ describe('Pipelines Triggerer', () => {
     pipeline: {
       user: {
         name: 'foo',
-        avatar_url: '/avatar',
-        path: '/path',
+        avatarUrl: '/avatar',
+        webPath: '/path',
       },
     },
   };
@@ -46,7 +46,7 @@ describe('Pipelines Triggerer', () => {
     it('should set correct props on avatar link component', () => {
       expect(findAvatarLink().attributes()).toMatchObject({
         title: mockData.pipeline.user.name,
-        href: mockData.pipeline.user.path,
+        href: mockData.pipeline.user.webPath,
       });
     });
 
@@ -57,7 +57,7 @@ describe('Pipelines Triggerer', () => {
     });
 
     it('should set correct props on avatar component', () => {
-      expect(findAvatar().attributes().src).toBe(mockData.pipeline.user.avatar_url);
+      expect(findAvatar().attributes().src).toBe(mockData.pipeline.user.avatarUrl);
     });
   });
 });

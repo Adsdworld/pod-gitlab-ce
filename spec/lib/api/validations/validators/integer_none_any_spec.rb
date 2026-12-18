@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Validations::Validators::IntegerNoneAny do
+RSpec.describe API::Validations::Validators::IntegerNoneAny, feature_category: :api do
   include ApiValidatorsHelpers
 
   subject do

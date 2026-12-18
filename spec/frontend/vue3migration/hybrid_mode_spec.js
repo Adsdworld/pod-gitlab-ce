@@ -29,39 +29,45 @@ import KeydownSpaceHandler from './components/keydown_space_handler.vue';
 import ParentWithAsyncChild from './components/async_slot_directive/parent_with_async_child.vue';
 
 describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
+  let wrapper;
+
   it('correctly renders fallback content', () => {
-    const wrapper = mount(SlotWithFallbackContent);
+    wrapper = mount(SlotWithFallbackContent);
     expect(wrapper.text()).toBe('SlotWithFallbackContent');
   });
 
-  /**
-   * When Vue 2 compiler generates render code, it passes:
-   * 1. Named slots via `scopedSlots` prop (using `_vm._u()`)
-   * 2. Default slot content as array children (third argument to `_c()`)
-   *
-   * In Vue 2 core, `updateChildComponent` tracks `renderChildren` separately and calls
-   * `$forceUpdate()` when children exist, ensuring slot content re-renders.
-   *
-   * In Vue 3 compat layer (`convertLegacySlots`):
-   * 1. Array children are converted to slot functions
-   * 2. `scopedSlots` (with `$stable: true` from `legacyResolveScopedSlots`) is merged
-   * 3. The merged slots object has `$stable: true`
-   *
-   * When parent re-renders, `shouldUpdateComponent` checks `nextChildren.$stable`.
-   * Since `$stable: true`, it skips the update, and the child component doesn't re-render.
-   *
-   * Fix (stable-slots-fix.patch): In `convertLegacySlots`, when array children are converted to slots, mark the
-   * final slots object as `$stable: false` to preserve Vue 2 semantics.
-   */
-  it('re-renders default slot content with v-if when named slot is present', async () => {
-    const wrapper = mount(ParentWithNamedAndDefaultSlots);
+  describe('when a named slot is present', () => {
+    beforeEach(() => {
+      wrapper = mount(ParentWithNamedAndDefaultSlots);
+    });
 
-    expect(wrapper.find('[data-testid="conditional"]').exists()).toBe(false);
+    /**
+     * When Vue 2 compiler generates render code, it passes:
+     * 1. Named slots via `scopedSlots` prop (using `_vm._u()`)
+     * 2. Default slot content as array children (third argument to `_c()`)
+     *
+     * In Vue 2 core, `updateChildComponent` tracks `renderChildren` separately and calls
+     * `$forceUpdate()` when children exist, ensuring slot content re-renders.
+     *
+     * In Vue 3 compat layer (`convertLegacySlots`):
+     * 1. Array children are converted to slot functions
+     * 2. `scopedSlots` (with `$stable: true` from `legacyResolveScopedSlots`) is merged
+     * 3. The merged slots object has `$stable: true`
+     *
+     * When parent re-renders, `shouldUpdateComponent` checks `nextChildren.$stable`.
+     * Since `$stable: true`, it skips the update, and the child component doesn't re-render.
+     *
+     * Fix (stable-slots-fix.patch): In `convertLegacySlots`, when array children are converted to slots, mark the
+     * final slots object as `$stable: false` to preserve Vue 2 semantics.
+     */
+    it('re-renders default slot content with v-if', async () => {
+      expect(wrapper.find('[data-testid="conditional"]').exists()).toBe(false);
 
-    await wrapper.setProps({ showConditional: true });
+      await wrapper.setProps({ showConditional: true });
 
-    expect(wrapper.props('showConditional')).toBe(true);
-    expect(wrapper.find('[data-testid="conditional"]').exists()).toBe(true);
+      expect(wrapper.props('showConditional')).toBe(true);
+      expect(wrapper.find('[data-testid="conditional"]').exists()).toBe(true);
+    });
   });
 
   /**
@@ -80,7 +86,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * string keys case-insensitively to handle both Vue 2 and Vue 3 test-utils.
    */
   it('handles keydown.enter event triggered via test-utils', async () => {
-    const wrapper = mount(KeydownEnterHandler);
+    wrapper = mount(KeydownEnterHandler);
 
     expect(wrapper.find('[data-testid="submitted"]').exists()).toBe(false);
 
@@ -105,7 +111,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * the W3C standard key values.
    */
   it('handles keydown.space event triggered via test-utils', async () => {
-    const wrapper = mount(KeydownSpaceHandler);
+    wrapper = mount(KeydownSpaceHandler);
 
     expect(wrapper.find('[data-testid="activated"]').exists()).toBe(false);
 
@@ -114,132 +120,149 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
     expect(wrapper.find('[data-testid="activated"]').exists()).toBe(true);
   });
 
-  /**
-   * When Vue 2 compiler generates code for v-if/v-else on sibling components of the
-   * same type that use `v-on="$listeners"` to forward events (like GlButton), Vue
-   * reuses the component instance (same type, no key). In Vue 3 compat mode, when
-   * the parent re-renders and the component instance is reused with new props, the
-   * computed properties that depend on `$listeners` don't re-evaluate because
-   * `$listeners` (via `getCompatListeners`) reads from `instance.vnode.props` which
-   * is not reactive.
-   *
-   * Fix (listeners-reactivity.patch): Track `instance.attrs` when `$listeners` is
-   * accessed, similar to how `$attrs` is tracked. This ensures computed properties
-   * depending on `$listeners` re-evaluate when parent listeners change.
-   */
-  it('updates event listeners when v-if/v-else switches between components using $listeners', async () => {
-    const wrapper = mount(VIfEventListenerSimple);
-
-    expect(wrapper.find('[data-testid="edit-btn"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="edit-btn"]').trigger('click');
-
-    expect(wrapper.find('[data-testid="last-action"]').text()).toBe('edit');
-    expect(wrapper.find('[data-testid="save-btn"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="save-btn"]').trigger('click');
-
-    expect(wrapper.find('[data-testid="last-action"]').text()).toBe('save');
-  });
-
-  /**
-   * When Vue 2 compiler generates code for a component with both `v-on="$listeners"`
-   * and explicit event handlers (e.g., `@click="handleClick"`), it produces:
-   *   `_c('component', _g({on: {click: handleClick}}, $listeners))`
-   *
-   * The `_g` helper (`legacyBindObjectListeners`) merges `$listeners` into the props,
-   * and `compatH` then calls `convertLegacyProps` to convert the Vue 2 data format.
-   *
-   * In `convertLegacyProps`, the `on: {}` object is processed first, creating
-   * `converted.onClick` from `on.click`. Then later, when processing root-level
-   * keys like `onClick` (from `$listeners` via `toHandlers`), the code was simply
-   * overwriting: `converted[key] = legacyProps[key]`.
-   *
-   * This caused the explicit handler from `on: {}` to be lost, and only the
-   * `$listeners` handler would be called.
-   *
-   * Fix (merge-on-listeners-in-convertLegacyProps.patch): When assigning root-level
-   * props in `convertLegacyProps`, check if the key is an event handler (`isOn(key)`)
-   * and if there's already a handler at that key. If so, merge them into an array
-   * instead of overwriting.
-   */
-  it('calls both explicit handler and $listeners handler when using v-on="$listeners"', async () => {
-    let externalClicks = 0;
-    const wrapper = mount(VOnListenersWithExplicitHandlers, {
-      listeners: {
-        click: () => {
-          externalClicks += 1;
-        },
-      },
+  describe('when v-if/v-else switches between components using $listeners', () => {
+    beforeEach(() => {
+      wrapper = mount(VIfEventListenerSimple);
     });
 
-    expect(wrapper.text()).toContain('Internal: 0');
-    expect(externalClicks).toBe(0);
+    /**
+     * When Vue 2 compiler generates code for v-if/v-else on sibling components of the
+     * same type that use `v-on="$listeners"` to forward events (like GlButton), Vue
+     * reuses the component instance (same type, no key). In Vue 3 compat mode, when
+     * the parent re-renders and the component instance is reused with new props, the
+     * computed properties that depend on `$listeners` don't re-evaluate because
+     * `$listeners` (via `getCompatListeners`) reads from `instance.vnode.props` which
+     * is not reactive.
+     *
+     * Fix (listeners-reactivity.patch): Track `instance.attrs` when `$listeners` is
+     * accessed, similar to how `$attrs` is tracked. This ensures computed properties
+     * depending on `$listeners` re-evaluate when parent listeners change.
+     */
+    it('updates event listeners', async () => {
+      expect(wrapper.find('[data-testid="edit-btn"]').exists()).toBe(true);
 
-    await wrapper.find('[data-testid="button"]').trigger('click');
+      await wrapper.find('[data-testid="edit-btn"]').trigger('click');
 
-    expect(wrapper.text()).toContain('Internal: 1');
-    expect(externalClicks).toBe(1);
+      expect(wrapper.find('[data-testid="last-action"]').text()).toBe('edit');
+      expect(wrapper.find('[data-testid="save-btn"]').exists()).toBe(true);
+
+      await wrapper.find('[data-testid="save-btn"]').trigger('click');
+
+      expect(wrapper.find('[data-testid="last-action"]').text()).toBe('save');
+    });
   });
 
-  /**
-   * When Vue 2 compiler generates code for a component with both `v-on="$listeners"` and an
-   * explicit event handler (e.g., `@shown="setFocus"`), the explicit handler should still be
-   * called when the event is emitted.
-   *
-   * In GlModal, the pattern is:
-   *   `<b-modal v-on="$listeners" @shown="setFocus" ...>`
-   *
-   * The Vue 2 compiler generates:
-   *   `_c('b-modal', _g({on: {shown: setFocus, ok: primary, ...}}, $listeners))`
-   *
-   * The `_g` helper (`legacyBindObjectListeners`) merges `$listeners` with the explicit handlers.
-   * After `mergeProps`, the result has both the legacy `on: {}` format and Vue 3 `onXxx` format:
-   *   `{ on: {shown: setFocus}, onShown: parentHandler }`
-   *
-   * In `convertLegacyProps`:
-   * 1. The `on: {}` object is processed first, creating `converted.onShown = setFocus`
-   * 2. Then the root-level `onShown` (from `$listeners`) is processed
-   *
-   * Without the fix (merge-on-listeners-in-convertLegacyProps.patch), step 2 would overwrite
-   * the handler from step 1, causing the explicit `@shown="setFocus"` to be lost.
-   *
-   * Fix: When assigning root-level event handlers in `convertLegacyProps`, check if there's
-   * already a handler at that key and merge them into an array instead of overwriting.
-   *
-   * Real-world impact: In GlModal, `setFocus()` wasn't being called when the modal was shown,
-   * causing the search input to not receive focus in the global search modal.
-   */
-  it('calls explicit handler when v-on="$listeners" contains same event from parent', async () => {
-    const wrapper = mount(OuterParentWithShownListener);
+  describe('when using v-on="$listeners"', () => {
+    let externalClicks;
+    beforeEach(() => {
+      externalClicks = 0;
+      wrapper = mount(VOnListenersWithExplicitHandlers, {
+        listeners: {
+          click: () => {
+            externalClicks += 1;
+          },
+        },
+      });
+    });
 
-    await wrapper.find('[data-testid="emit-btn"]').trigger('click');
+    /**
+     * When Vue 2 compiler generates code for a component with both `v-on="$listeners"`
+     * and explicit event handlers (e.g., `@click="handleClick"`), it produces:
+     *   `_c('component', _g({on: {click: handleClick}}, $listeners))`
+     *
+     * The `_g` helper (`legacyBindObjectListeners`) merges `$listeners` into the props,
+     * and `compatH` then calls `convertLegacyProps` to convert the Vue 2 data format.
+     *
+     * In `convertLegacyProps`, the `on: {}` object is processed first, creating
+     * `converted.onClick` from `on.click`. Then later, when processing root-level
+     * keys like `onClick` (from `$listeners` via `toHandlers`), the code was simply
+     * overwriting: `converted[key] = legacyProps[key]`.
+     *
+     * This caused the explicit handler from `on: {}` to be lost, and only the
+     * `$listeners` handler would be called.
+     *
+     * Fix (merge-on-listeners-in-convertLegacyProps.patch): When assigning root-level
+     * props in `convertLegacyProps`, check if the key is an event handler (`isOn(key)`)
+     * and if there's already a handler at that key. If so, merge them into an array
+     * instead of overwriting.
+     */
+    it('calls both explicit handler and $listeners handler', async () => {
+      expect(wrapper.text()).toContain('Internal: 0');
+      expect(externalClicks).toBe(0);
 
-    expect(wrapper.find('[data-testid="parent-called"]').exists()).toBe(true);
-    expect(
-      wrapper
-        .findComponent({ name: 'MiddleWrapperWithListeners' })
-        .find('[data-testid="explicit-called"]')
-        .exists(),
-    ).toBe(true);
+      await wrapper.find('[data-testid="button"]').trigger('click');
+
+      expect(wrapper.text()).toContain('Internal: 1');
+      expect(externalClicks).toBe(1);
+    });
   });
 
-  /**
-   * Complementary test: When the parent does NOT pass the same event via `$listeners`,
-   * the explicit handler should still work correctly. This ensures the fix doesn't
-   * break the case where there's no conflict between `$listeners` and explicit handlers.
-   */
-  it('calls explicit handler when v-on="$listeners" does NOT contain the event from parent', async () => {
-    const wrapper = mount(OuterParentNoShownListener);
+  describe('when v-on="$listeners" contains the same event from the parent', () => {
+    beforeEach(() => {
+      wrapper = mount(OuterParentWithShownListener);
+    });
 
-    await wrapper.find('[data-testid="emit-btn"]').trigger('click');
+    /**
+     * When Vue 2 compiler generates code for a component with both `v-on="$listeners"` and an
+     * explicit event handler (e.g., `@shown="setFocus"`), the explicit handler should still be
+     * called when the event is emitted.
+     *
+     * In GlModal, the pattern is:
+     *   `<b-modal v-on="$listeners" @shown="setFocus" ...>`
+     *
+     * The Vue 2 compiler generates:
+     *   `_c('b-modal', _g({on: {shown: setFocus, ok: primary, ...}}, $listeners))`
+     *
+     * The `_g` helper (`legacyBindObjectListeners`) merges `$listeners` with the explicit handlers.
+     * After `mergeProps`, the result has both the legacy `on: {}` format and Vue 3 `onXxx` format:
+     *   `{ on: {shown: setFocus}, onShown: parentHandler }`
+     *
+     * In `convertLegacyProps`:
+     * 1. The `on: {}` object is processed first, creating `converted.onShown = setFocus`
+     * 2. Then the root-level `onShown` (from `$listeners`) is processed
+     *
+     * Without the fix (merge-on-listeners-in-convertLegacyProps.patch), step 2 would overwrite
+     * the handler from step 1, causing the explicit `@shown="setFocus"` to be lost.
+     *
+     * Fix: When assigning root-level event handlers in `convertLegacyProps`, check if there's
+     * already a handler at that key and merge them into an array instead of overwriting.
+     *
+     * Real-world impact: In GlModal, `setFocus()` wasn't being called when the modal was shown,
+     * causing the search input to not receive focus in the global search modal.
+     */
+    it('calls explicit handler', async () => {
+      await wrapper.find('[data-testid="emit-btn"]').trigger('click');
 
-    expect(
-      wrapper
-        .findComponent({ name: 'MiddleWrapperWithListeners' })
-        .find('[data-testid="explicit-called"]')
-        .exists(),
-    ).toBe(true);
+      expect(wrapper.find('[data-testid="parent-called"]').exists()).toBe(true);
+      expect(
+        wrapper
+          .findComponent({ name: 'MiddleWrapperWithListeners' })
+          .find('[data-testid="explicit-called"]')
+          .exists(),
+      ).toBe(true);
+    });
+  });
+
+  describe('when v-on="$listeners" does not contain the event from the parent', () => {
+    beforeEach(() => {
+      wrapper = mount(OuterParentNoShownListener);
+    });
+
+    /**
+     * Complementary test: When the parent does NOT pass the same event via `$listeners`,
+     * the explicit handler should still work correctly. This ensures the fix doesn't
+     * break the case where there's no conflict between `$listeners` and explicit handlers.
+     */
+    it('calls explicit handler', async () => {
+      await wrapper.find('[data-testid="emit-btn"]').trigger('click');
+
+      expect(
+        wrapper
+          .findComponent({ name: 'MiddleWrapperWithListeners' })
+          .find('[data-testid="explicit-called"]')
+          .exists(),
+      ).toBe(true);
+    });
   });
 
   /**
@@ -261,7 +284,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * `toHandlerKey(event)` to preserve the original case.
    */
   it('handles custom DOM events with camelCase names on plain elements', async () => {
-    const wrapper = mount(CustomEventOnElement);
+    wrapper = mount(CustomEventOnElement);
 
     expect(wrapper.find('[data-testid="handled"]').exists()).toBe(false);
 
@@ -287,7 +310,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * the patch's `on:` form does apply, is covered by the preceding test.
    */
   it('handles camelCase component events emitted via $emit', async () => {
-    const wrapper = mount(ParentWithCamelCaseEventHandler);
+    wrapper = mount(ParentWithCamelCaseEventHandler);
 
     expect(wrapper.find('[data-testid="received"]').exists()).toBe(false);
 
@@ -313,7 +336,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * multi-spelling lookup already performed for the non-once handler.
    */
   it('delivers .once listeners bound to hyphenated component events', async () => {
-    const wrapper = mount(ParentWithOnceListeners);
+    wrapper = mount(ParentWithOnceListeners);
     const plainChild = wrapper.findComponent('[data-testid="plain-child"]');
     const hyphenatedChild = wrapper.findComponent('[data-testid="hyphenated-child"]');
 
@@ -340,7 +363,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * `normalizeRef` to check both `ref_for` and `refInFor` when setting the `f` flag.
    */
   it('collects refs inside v-for into arrays', () => {
-    const wrapper = mount(RefInVFor);
+    wrapper = mount(RefInVFor);
 
     const ref0 = wrapper.vm.$refs['item-0'];
     const ref1 = wrapper.vm.$refs['item-1'];
@@ -369,7 +392,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
      * flag from the original slot function to the normalized wrapper function.
      */
     it('renders only default slot content, not named slots', () => {
-      const wrapper = shallowMount(ParentUsingStubWithNamedSlot);
+      wrapper = shallowMount(ParentUsingStubWithNamedSlot);
       const stub = wrapper.findComponent(StubWithNamedSlot);
 
       // The stub's text should only contain the default slot content ("Label text"),
@@ -384,8 +407,8 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
      * This is the opposite case from the test above - here we WANT named slots to render
      * because there's no default slot content that should take priority.
      */
-    it('renders named slot content when no default slot is provided', () => {
-      const wrapper = shallowMount(ParentUsingOnlyNamedSlot);
+    it('renders named slot content for a component with only named slots', () => {
+      wrapper = shallowMount(ParentUsingOnlyNamedSlot);
       const stub = wrapper.findComponent(ChildWithLabelSlot);
 
       // The stub should render the #label slot content since there's no default slot
@@ -400,8 +423,8 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
      * This is similar to the named slot case above, but with scoped slots which pass
      * data to the slot content. The stub should still render the scoped slot content.
      */
-    it('renders scoped slot content when no default slot is provided', () => {
-      const wrapper = shallowMount(ParentUsingScopedSlot);
+    it('renders scoped slot content for a component with only scoped slots', () => {
+      wrapper = shallowMount(ParentUsingScopedSlot);
       const stub = wrapper.findComponent(ChildWithScopedLabelSlot);
 
       // The stub should render the #label scoped slot content since there's no default slot
@@ -433,7 +456,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    */
   describe('async component v-model', () => {
     it('supports v-model with default prop/event on async components', async () => {
-      const wrapper = mount(ParentWithAsyncDefaultVModel);
+      wrapper = mount(ParentWithAsyncDefaultVModel);
       await waitForPromises();
 
       const input = wrapper.find('[data-testid="async-input"]');
@@ -457,7 +480,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
      */
     // eslint-disable-next-line jest/no-disabled-tests
     it.skip('supports v-model with custom prop/event on async components', async () => {
-      const wrapper = mount(ParentWithAsyncCustomVModel);
+      wrapper = mount(ParentWithAsyncCustomVModel);
       await waitForPromises();
 
       const input = wrapper.find('[data-testid="async-input"]');
@@ -469,35 +492,38 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
     });
   });
 
-  /**
-   * When Vue 2 compiler generates code for a component with both named slots and
-   * default slot content, it produces:
-   * 1. Named slots via `scopedSlots` prop (using `_vm._u()`) in template order
-   * 2. Default slot content as array children (third argument to `_c()`)
-   *
-   * In `convertLegacySlots`, the original code processed array children first,
-   * creating a `slots` object with `default` slot, then merged `scopedSlots` using
-   * `extend(slots, scopedSlots)`. This resulted in `default` appearing before named
-   * slots in the object property order.
-   *
-   * Vue 3 compiler creates slots in template order. When iterating over `$scopedSlots`
-   * with `v-for`, the order difference caused snapshot tests to fail because stubs
-   * that render all slots (using `RENDER_ALL_SLOTS_TEMPLATE`) would produce different
-   * DOM order.
-   *
-   * Fix (preserve-slot-order.patch): In `convertLegacySlots`, when both array children
-   * and `scopedSlots` exist, start with `scopedSlots` order and merge array children
-   * slots (default) at the end. This ensures named slots appear before default slot,
-   * matching the common template pattern where named slots are declared first.
-   */
-  it('preserves slot order with named slots before default when iterating $scopedSlots', () => {
-    const wrapper = mount(ParentWithSlotOrder);
+  describe('when iterating $scopedSlots', () => {
+    beforeEach(() => {
+      wrapper = mount(ParentWithSlotOrder);
+    });
 
-    const slots = wrapper.findAll('[data-testid^="slot-"]');
-    const slotOrder = slots.wrappers.map((s) => s.attributes('data-testid'));
+    /**
+     * When Vue 2 compiler generates code for a component with both named slots and
+     * default slot content, it produces:
+     * 1. Named slots via `scopedSlots` prop (using `_vm._u()`) in template order
+     * 2. Default slot content as array children (third argument to `_c()`)
+     *
+     * In `convertLegacySlots`, the original code processed array children first,
+     * creating a `slots` object with `default` slot, then merged `scopedSlots` using
+     * `extend(slots, scopedSlots)`. This resulted in `default` appearing before named
+     * slots in the object property order.
+     *
+     * Vue 3 compiler creates slots in template order. When iterating over `$scopedSlots`
+     * with `v-for`, the order difference caused snapshot tests to fail because stubs
+     * that render all slots (using `RENDER_ALL_SLOTS_TEMPLATE`) would produce different
+     * DOM order.
+     *
+     * Fix (preserve-slot-order.patch): In `convertLegacySlots`, when both array children
+     * and `scopedSlots` exist, start with `scopedSlots` order and merge array children
+     * slots (default) at the end. This ensures named slots appear before default slot,
+     * matching the common template pattern where named slots are declared first.
+     */
+    it('preserves slot order with named slots before default', () => {
+      const slots = wrapper.findAll('[data-testid^="slot-"]');
+      const slotOrder = slots.wrappers.map((s) => s.attributes('data-testid'));
 
-    // Named slots (first, last) appear before default, in their template order
-    expect(slotOrder).toEqual(['slot-first', 'slot-last', 'slot-default']);
+      expect(slotOrder).toEqual(['slot-first', 'slot-last', 'slot-default']);
+    });
   });
 
   /**
@@ -511,7 +537,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * (header, footer) appear before default, matching Vue 3 compiler output.
    */
   it('preserves slot order in shallowMount stubs using RENDER_ALL_SLOTS_TEMPLATE', () => {
-    const wrapper = shallowMount(ParentWithSlotOrderForStub, {
+    wrapper = shallowMount(ParentWithSlotOrderForStub, {
       stubs: {
         ChildWithMultipleSlots: stubComponent(ChildWithMultipleSlots, {
           template: RENDER_ALL_SLOTS_TEMPLATE,
@@ -545,7 +571,7 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * if it's not already set, preserving the original slot context from the defining component.
    */
   it('resolves directives in slot content of async components from the defining component', async () => {
-    const wrapper = mount(ParentWithAsyncChild);
+    wrapper = mount(ParentWithAsyncChild);
     await waitForPromises();
 
     const slotContent = wrapper.find('[data-testid="slot-content"]');
@@ -564,13 +590,12 @@ describe('Vue.js 3 + Vue.js 2 compiler edge cases', () => {
    * tried to access `oldBindings[i].value` without checking if `oldBindings[i]`
    * exists, causing "Cannot read properties of undefined (reading 'value')".
    *
-   * Fix (config/vue3migration/compilers/vue2_template.js - addVIfKeysModule): The custom Vue 2 compiler module
-   * injects numeric keys (key:0, key:1, etc.) into v-if/v-else/v-else-if branches
-   * that don't have user-defined keys, matching Vue 3 compiler behavior. This
-   * prevents Vue from reusing elements across branches with different directives.
+   * Fix: the Vue 3 compiler injects keys into v-if/v-else/v-else-if branches
+   * that don't have user-defined keys. This prevents Vue from reusing elements
+   * across branches with different directives.
    */
   it('handles v-if/v-else switching between components with different directives in v-for', async () => {
-    const wrapper = mount(VIfElseWithDirective);
+    wrapper = mount(VIfElseWithDirective);
 
     expect(wrapper.find('[data-testid="placeholder-btn"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="remove-btn"]').exists()).toBe(false);

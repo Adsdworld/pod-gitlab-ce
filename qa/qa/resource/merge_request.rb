@@ -270,7 +270,7 @@ module QA
       def transform_api_resource(api_resource)
         raise ResourceNotFoundError if api_resource.blank?
 
-        super(api_resource)
+        super
       end
 
       # Create source and target and commits if necessary

@@ -14,6 +14,8 @@ module Gitlab
           @tracker = Gitlab::SidekiqMiddleware::Throttling::Tracker.new(worker_name)
         end
 
+        # @yield runs the job
+        # @return [Object] the block's result
         def perform
           return yield if Feature.disabled?(:sidekiq_throttling_middleware, :instance, type: :worker)
 
@@ -32,9 +34,10 @@ module Gitlab
             next if already_throttled?
 
             decision = throttling_decision
+            log_pool_saturation_shadow(decision)
             next unless decision.needs_throttle
 
-            throttle!(decision.strategy)
+            throttle!(decision)
           end
 
           yield
@@ -64,7 +67,39 @@ module Gitlab
           Gitlab::SidekiqMiddleware::Throttling::Decider.new(worker_name).execute
         end
 
-        def throttle!(strategy)
+        # @note Runs inside the job's middleware, so an error is tracked instead of failing the job.
+        # @param decision [Gitlab::SidekiqMiddleware::Throttling::Decider::Decision]
+        # @return [void]
+        def log_pool_saturation_shadow(decision)
+          return unless Feature.enabled?(:sidekiq_throttling_pgbouncer_shadow, :instance)
+
+          PoolSaturation.leading_stopped_pools(worker_name).each do |match|
+            verdict = match.verdict
+
+            Sidekiq.logger.info(
+              ::Labkit::Fields::CLASS_NAME => worker_name,
+              message: 'Sidekiq worker would be throttled by PgBouncer pool saturation',
+              database: match.connection_name.to_s,
+              pool: match.pool,
+              signal_reason: verdict.reason,
+              leaders: verdict.leaders,
+              leaders_last_sample: verdict.leaders_last_sample,
+              stopped_at: verdict.stopped_at,
+              db_duration_throttle: decision.needs_throttle
+            )
+          end
+
+          nil
+        rescue StandardError => e
+          Gitlab::ErrorTracking.track_exception(e, worker: worker_name)
+
+          nil
+        end
+
+        # @param decision [Gitlab::SidekiqMiddleware::Throttling::Decider::Decision]
+        # @return [void]
+        def throttle!(decision)
+          strategy = decision.strategy
           current = current_limit
 
           # limit 0 means no throttling in place, throttling will set the new limit to 1,
@@ -77,6 +112,7 @@ module Gitlab
           Sidekiq.logger.info(
             class: worker_name,
             throttling_decision: strategy.name,
+            throttling_reason: decision.reason,
             previous_concurrency_limit: current,
             new_concurrency_limit: new_limit,
             message: "#{worker_name} is throttled with strategy #{strategy.name}." \
@@ -86,8 +122,11 @@ module Gitlab
           throttling_counter.increment({
             worker: worker_name,
             strategy: strategy.name,
+            reason: decision.reason,
             feature_category: worker_class.get_feature_category
           })
+
+          nil
         end
 
         def current_limit

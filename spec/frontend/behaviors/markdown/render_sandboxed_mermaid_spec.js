@@ -85,19 +85,23 @@ describe('Mermaid diagrams renderer', () => {
       expect(findAllIframes()).toHaveLength(0);
     });
 
-    it.each`
+    describe.each`
       description                | fixture
       ${'a details element'}     | ${'<details><pre><code class="js-render-mermaid">graph LR</code></pre></details>'}
       ${'a display:none parent'} | ${'<div style="display: none"><pre><code class="js-render-mermaid">graph LR</code></pre></div>'}
-    `('renders the diagram when the element becomes visible within $description', ({ fixture }) => {
-      setHTMLFixture(fixture);
-      renderDiagrams();
+    `('when the element within $description becomes visible', ({ fixture }) => {
+      beforeEach(() => {
+        setHTMLFixture(fixture);
+        renderDiagrams();
 
-      const el = document.querySelector('.js-render-mermaid');
-      triggerIntersection(el, { entry: { isIntersecting: true } });
-      jest.runAllTimers();
+        const el = document.querySelector('.js-render-mermaid');
+        triggerIntersection(el, { entry: { isIntersecting: true } });
+        jest.runAllTimers();
+      });
 
-      expect(findAllIframes()).toHaveLength(1);
+      it('renders the diagram', () => {
+        expect(findAllIframes()).toHaveLength(1);
+      });
     });
   });
 
@@ -117,7 +121,7 @@ describe('Mermaid diagrams renderer', () => {
         expect(findAllIframes()).toHaveLength(0);
       });
 
-      it('shows a warning about performance impact when rendering the diagram', () => {
+      it('shows a warning about performance impact', () => {
         expect(document.querySelector('pre').classList).toContain(LAZY_ALERT_SHOWN_CLASS);
         expect(findDangerousMermaidAlert().exists()).toBe(true);
         expect(findDangerousMermaidAlert().text()).toContain(
@@ -125,11 +129,15 @@ describe('Mermaid diagrams renderer', () => {
         );
       });
 
-      it("renders the diagram when clicking on the alert's button", () => {
-        findDangerousMermaidAlert().find('button').trigger('click');
-        jest.runAllTimers();
+      describe("when clicking on the alert's button", () => {
+        beforeEach(() => {
+          findDangerousMermaidAlert().find('button').trigger('click');
+          jest.runAllTimers();
+        });
 
-        expect(findAllIframes()).toHaveLength(1);
+        it('renders the diagram', () => {
+          expect(findAllIframes()).toHaveLength(1);
+        });
       });
     });
 
@@ -149,23 +157,27 @@ describe('Mermaid diagrams renderer', () => {
       expect(findAllIframes()).toHaveLength(3);
     });
 
-    // Note: The test case below is provided for convenience but should remain skipped as the DOM
-    // operations it requires are too expensive and would significantly slow down the test suite.
-    // eslint-disable-next-line jest/no-disabled-tests
-    it.skip(`stops rendering diagrams when the rendered diagrams count exceeds ${MAX_MERMAID_BLOCK_LIMIT}`, () => {
-      setHTMLFixture(
-        `<pre>
+    describe(`when the rendered diagrams count exceeds ${MAX_MERMAID_BLOCK_LIMIT}`, () => {
+      beforeEach(() => {
+        setHTMLFixture(
+          `<pre>
           ${Array(MAX_MERMAID_BLOCK_LIMIT + 1)
             .fill('<code class="js-render-mermaid"></code>')
             .join('')}
         </pre>`,
-      );
-      renderDiagrams();
+        );
+        renderDiagrams();
+      });
 
-      expect([...document.querySelectorAll('.js-render-mermaid')]).toHaveLength(
-        MAX_MERMAID_BLOCK_LIMIT + 1,
-      );
-      expect(findAllIframes()).toHaveLength(MAX_MERMAID_BLOCK_LIMIT);
+      // Note: The test case below is provided for convenience but should remain skipped as the DOM
+      // operations it requires are too expensive and would significantly slow down the test suite.
+      // eslint-disable-next-line jest/no-disabled-tests
+      it.skip('stops rendering diagrams', () => {
+        expect([...document.querySelectorAll('.js-render-mermaid')]).toHaveLength(
+          MAX_MERMAID_BLOCK_LIMIT + 1,
+        );
+        expect(findAllIframes()).toHaveLength(MAX_MERMAID_BLOCK_LIMIT);
+      });
     });
   });
 
@@ -184,7 +196,7 @@ describe('Mermaid diagrams renderer', () => {
   });
 
   describe('does not render mermaid diagrams without a parent element', () => {
-    it('does not render when code element has no pre parent', () => {
+    it('does not render a code element with no pre parent', () => {
       const orphanedCode = document.createElement('code');
       orphanedCode.classList.add('language-mermaid');
       orphanedCode.textContent = 'graph LR';
@@ -225,6 +237,29 @@ describe('Mermaid diagrams renderer', () => {
         receiveMessage(data);
 
         expect(findIframe().height).toBe('510px');
+      });
+    });
+
+    describe('natural width messages', () => {
+      const findNaturalWidth = () => findIframe().style.getPropertyValue('--mermaid-natural-width');
+
+      it('sets the natural width reported by the sandbox on the iframe', () => {
+        receiveMessage({ h: 50, w: 500, nw: 1216 });
+
+        expect(findNaturalWidth()).toBe('1216px');
+        expect(findIframe().height).toBe('60px');
+      });
+
+      it.each`
+        description                  | data
+        ${'without a natural width'} | ${{ h: 50, w: 500 }}
+        ${'with a non-numeric nw'}   | ${{ h: 50, w: 500, nw: '1216' }}
+      `('clears the natural width for a later render $description', ({ data }) => {
+        receiveMessage({ h: 50, w: 500, nw: 1216 });
+        receiveMessage(data);
+
+        expect(findNaturalWidth()).toBe('');
+        expect(findIframe().height).toBe('60px');
       });
     });
 
@@ -282,30 +317,32 @@ describe('Mermaid diagrams renderer', () => {
   });
 
   describe('resize handling', () => {
-    it('adds a resize listener when rendering a diagram', () => {
+    beforeEach(() => {
       setHTMLFixture('<pre><code class="js-render-mermaid">graph LR</code></pre>');
 
       renderDiagrams();
+    });
 
+    it('adds a resize listener after rendering a diagram', () => {
       expect(PanelBreakpointInstance.addResizeListener).toHaveBeenCalled();
     });
 
-    it('removes resize listener when wrapper is removed from DOM', () => {
-      setHTMLFixture('<pre><code class="js-render-mermaid">graph LR</code></pre>');
+    describe('when wrapper is removed from DOM', () => {
+      let resizeHandler;
 
-      renderDiagrams();
+      beforeEach(() => {
+        [[resizeHandler]] = PanelBreakpointInstance.addResizeListener.mock.calls;
 
-      const resizeHandler = PanelBreakpointInstance.addResizeListener.mock.calls[0][0];
+        const wrapper = document.querySelector('iframe').parentNode;
+        wrapper.remove();
 
-      // Remove wrapper from DOM
-      const wrapper = document.querySelector('iframe').parentNode;
-      wrapper.remove();
+        resizeHandler();
+        jest.runAllTimers();
+      });
 
-      // Trigger resize handler
-      resizeHandler();
-      jest.runAllTimers();
-
-      expect(PanelBreakpointInstance.removeResizeListener).toHaveBeenCalledWith(resizeHandler);
+      it('removes resize listener', () => {
+        expect(PanelBreakpointInstance.removeResizeListener).toHaveBeenCalledWith(resizeHandler);
+      });
     });
   });
 });

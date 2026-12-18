@@ -14,7 +14,7 @@ module ApplicationCable
     def connect
       self.current_user = find_user_from_bearer_token || find_user_from_session_store
       self.current_organization = find_current_organization
-    rescue Gitlab::Auth::AuthenticationError
+    rescue Gitlab::Auth::AuthenticationError, Gitlab::Current::Organization::UnknownOrganizationError
       reject_unauthorized_connection
     end
 

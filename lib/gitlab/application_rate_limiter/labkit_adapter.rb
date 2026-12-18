@@ -15,7 +15,7 @@ module Gitlab
         # labkit. Guards {#run!}/{#run_peek!}, whose +fetch+ would otherwise
         # raise for an unregistered key.
         def handled?(key)
-          SupportedRateLimits.all.key?(key)
+          SupportedRateLimits.rules.key?(key)
         end
 
         # Whether the rule for +key+ describes a count_distinct (SADD/SCARD)
@@ -58,25 +58,18 @@ module Gitlab
         #
         # @return [Boolean] labkit's decision (block?)
         def run!(key, scope:, context: {}, cost: nil)
-          rule = SupportedRateLimits.rule_for(key)
-          limiter = limiter_for(key)
-          identifier = identifier_for(scope)
-          apply_bypass_header!(identifier, context)
-          apply_enforced_fact!(identifier, key, scope)
-
-          member_slot = rule.count_distinct
-          resource_id = context[:resource_id]
-          identifier[member_slot] = resource_id if member_slot && resource_id
-
-          check_cost = check_cost_for(key, cost)
-          return false if check_cost == 0
-
-          result = limiter.check(identifier, cost: check_cost, rule_context: context)
-          track_state(key, result)
-
-          return false if result.error?
+          result = check!(key, scope: scope, context: context, cost: cost)
+          return false if result.nil? || result.error?
 
           result.block?
+        end
+
+        # @note Labkit charges and reads in one atomic call, so concurrent callers each see a distinct count.
+        def run_count!(key, scope:, context: {}, cost: nil)
+          result = check!(key, scope: scope, context: context, cost: cost)
+          return if result.nil? || result.error?
+
+          result.info&.count
         end
 
         # Reads the labkit counter without incrementing and returns labkit's
@@ -100,6 +93,19 @@ module Gitlab
           result.block?
         end
 
+        # @note Reads the counter without charging it, so callers can size a batch before charging.
+        #   Returns nil on a labkit error or when no rule limits the scope.
+        def peek_count!(key, scope:, context: {})
+          identifier = identifier_for(scope)
+          apply_bypass_header!(identifier, context)
+          apply_enforced_fact!(identifier, key, scope)
+
+          result = limiter_for(key).peek(identifier, rule_context: context)
+          return if result.error?
+
+          result.info&.count
+        end
+
         # Builds the labkit identifier hash from a characteristic-keyed
         # scope hash ({ user: current_user, project: project, sha: 'abc' }).
         # AR-backed values contribute their primary key, primitives
@@ -119,6 +125,25 @@ module Gitlab
         end
 
         private
+
+        def check!(key, scope:, context:, cost:)
+          rule = SupportedRateLimits.rule_for(key)
+          limiter = limiter_for(key)
+          identifier = identifier_for(scope)
+          apply_bypass_header!(identifier, context)
+          apply_enforced_fact!(identifier, key, scope)
+
+          member_slot = rule.count_distinct
+          resource_id = context[:resource_id]
+          identifier[member_slot] = resource_id if member_slot && resource_id
+
+          check_cost = check_cost_for(key, cost)
+          return if check_cost == 0
+
+          limiter.check(identifier, cost: check_cost, rule_context: context).tap do |result|
+            track_state(key, result)
+          end
+        end
 
         # Cost-mode (resource-usage) entries add the measured float cost.
         # Count-mode entries add 1 per call by default, but a caller may pass an

@@ -213,7 +213,6 @@ export default {
         variables: {
           id: this.workItemId,
           atVersion: null,
-          useWorkItemFeatures: true,
         },
       };
     },

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../../comment_helpers'
+
 module RuboCop
   module Cop
     module Gitlab
@@ -15,23 +17,17 @@ module RuboCop
       #   def find_by_any_email(email); end
       #
       #   # good
-      #   # Secondary emails are unconfirmed until verified, so they're checked last.
-      #   def find_by_any_email(email); end
-      #
-      #   # good
-      #   # @param email [String]
-      #   # @return [User, nil]
+      #   # @note Secondary emails are unconfirmed until verified, so they're checked last.
       #   def find_by_any_email(email); end
       class CommentLength < RuboCop::Cop::Base
+        include CommentHelpers
+
         MSG = 'Comment has %<count>d lines of prose, more than %<max>d. ' \
           'Keep the why and move the rest to the MR or issue. ' \
           'See https://docs.gitlab.com/development/code_comments/#keep-comments-short'
 
         MAX = 3
-        YARD_TAG = /\A#\s*@(option|param|raise|return|see|yield(param|return)?)\b/
         YARD_EXAMPLE = /\A#\s*@example\b/
-        EXAMPLE_CODE = /\A#\s{2,}\S/
-        SKIP = /\A#(!|#?\s*\z)/
 
         def on_new_investigation
           exempt_lines = processed_source.ast&.each_node(:class, :module)&.map { |node| node.loc.line } || []
@@ -60,24 +56,18 @@ module RuboCop
           block.count do |comment|
             text = comment.text
 
-            if skip?(comment)
+            if skip_comment?(comment)
               false
             elsif text.match?(YARD_EXAMPLE)
               in_example = true
               false
-            elsif in_example && text.match?(EXAMPLE_CODE)
+            elsif in_example && text.match?(INDENTED)
               false
             else
               in_example = false
               !text.match?(YARD_TAG)
             end
           end
-        end
-
-        def skip?(comment)
-          comment.text.match?(SKIP) ||
-            DirectiveComment.new(comment).start_with_marker? ||
-            MagicComment.parse(comment.text).any?
         end
       end
     end

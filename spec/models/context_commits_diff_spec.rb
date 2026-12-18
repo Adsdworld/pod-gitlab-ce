@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ContextCommitsDiff do
+RSpec.describe ContextCommitsDiff, feature_category: :code_review_workflow do
   let_it_be(:sha1) { "33f3729a45c02fc67d00adb1b8bca394b0e761d9" }
   let_it_be(:sha2) { "ae73cb07c9eeaf35924a10f713b364d32b2dd34f" }
   let_it_be(:sha3) { "0b4bc9a49b562e85de7cc9e834518ea6828729b9" }

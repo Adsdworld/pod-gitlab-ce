@@ -58,6 +58,12 @@ RSpec.describe WorkItems::NamespaceChanges::BroadcastService, :clean_gitlab_redi
       it_behaves_like 'broadcasts the event'
     end
 
+    context 'when its AI session changed' do
+      let(:updated_changes) { %w[ai_session] }
+
+      it_behaves_like 'broadcasts the event'
+    end
+
     context 'when the work item was repositioned' do
       let(:updated_changes) { %w[relative_position] }
 
@@ -222,6 +228,30 @@ RSpec.describe WorkItems::NamespaceChanges::BroadcastService, :clean_gitlab_redi
         .with(:namespace_work_item_changes, :rate_limited, 2)
 
       execute
+    end
+
+    it 'logs the scope of each dropped namespace', :aggregate_failures do
+      allow(Gitlab::Graphql::Subscriptions::DroppedEvents).to receive(:log_rate_limited)
+
+      execute
+
+      [project.project_namespace, group].each do |namespace|
+        expect(Gitlab::Graphql::Subscriptions::DroppedEvents).to have_received(:log_rate_limited)
+          .with(Subscriptions::WorkItems::NamespaceWorkItemChanges, :namespace_work_item_changes_broadcast,
+            { namespace: namespace.id.to_s }).once
+      end
+    end
+
+    context 'when the log_graphql_subscription_dropped_events flag is disabled' do
+      before do
+        stub_feature_flags(log_graphql_subscription_dropped_events: false)
+      end
+
+      it 'skips building the scopes to log' do
+        expect(Gitlab::Graphql::Subscriptions::DroppedEvents).not_to receive(:log_rate_limited)
+
+        execute
+      end
     end
 
     it 'leaves the budget untouched' do

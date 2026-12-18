@@ -74,7 +74,10 @@ export default {
       const { value, unit, effective_value: effective } = this.settings[name];
 
       if (effective) {
-        return sprintf(this.$options.i18n.effectiveValue, { value, effective });
+        return sprintf(s__('DatabaseDiagnostics|%{value} (effective: %{effective})'), {
+          value,
+          effective,
+        });
       }
 
       // -1 is PostgreSQL's "not set" sentinel (e.g. autovacuum_work_mem), so
@@ -125,25 +128,12 @@ export default {
     autovacuum_max_workers_low: s__('DatabaseDiagnostics|Low'),
     autovacuum_cost_limit_low: s__('DatabaseDiagnostics|Low'),
     autovacuum_work_mem_inherited: s__('DatabaseDiagnostics|Inherited'),
+    autovacuum_work_mem_low: s__('DatabaseDiagnostics|Low'),
+    autovacuum_logging_disabled: s__('DatabaseDiagnostics|Disabled'),
   },
   severityLabels: {
     error: s__('DatabaseDiagnostics|Error'),
     warning: s__('DatabaseDiagnostics|Warning'),
-  },
-  i18n: {
-    settingsTitle: s__('DatabaseDiagnostics|Effective settings'),
-    effectiveValue: s__('DatabaseDiagnostics|%{value} (effective: %{effective})'),
-    settingsEmpty: s__('DatabaseDiagnostics|No autovacuum settings could be read.'),
-    overridesTitle: s__('DatabaseDiagnostics|Per-table overrides'),
-    scaleFactorTitle: s__('DatabaseDiagnostics|Scale factor risk'),
-    learnMore: s__(
-      'DatabaseDiagnostics|Learn more about PostgreSQL autovacuum and transaction ID wraparound.',
-    ),
-    ok: s__('DatabaseDiagnostics|OK'),
-    tableDisabled: s__('DatabaseDiagnostics|Autovacuum disabled'),
-    tableDisabledHint: s__(
-      'DatabaseDiagnostics|Autovacuum is disabled for this table, so its dead tuples are never reclaimed automatically.',
-    ),
   },
 };
 </script>
@@ -152,7 +142,7 @@ export default {
   <section>
     <!-- Findings are shown per setting in the table, not as alerts. -->
     <diagnostics-section
-      :title="$options.i18n.settingsTitle"
+      :title="s__('DatabaseDiagnostics|Effective settings')"
       :severity="settingsSeverity"
       :findings="settingsFindings"
       :foldable="hasSettings"
@@ -178,20 +168,22 @@ export default {
             {{ findingLabel(item.finding) }}
           </gl-badge>
           <gl-badge v-else variant="success" :data-testid="`status-ok-${item.name}`">{{
-            $options.i18n.ok
+            s__('DatabaseDiagnostics|OK')
           }}</gl-badge>
         </template>
       </gl-table-lite>
 
       <p class="gl-mt-3 gl-text-sm">
         <gl-link :href="$options.wraparoundDocsUrl" target="_blank">{{
-          $options.i18n.learnMore
+          s__(
+            'DatabaseDiagnostics|Learn more about PostgreSQL autovacuum and transaction ID wraparound.',
+          )
         }}</gl-link>
       </p>
     </diagnostics-section>
 
     <p v-if="!hasSettings" class="gl-mt-3 gl-text-sm gl-text-subtle" data-testid="settings-empty">
-      {{ $options.i18n.settingsEmpty }}
+      {{ s__('DatabaseDiagnostics|No autovacuum settings could be read.') }}
     </p>
 
     <gl-alert
@@ -208,7 +200,7 @@ export default {
     <!-- Omitted entirely when no table overrides autovacuum. -->
     <diagnostics-section
       v-if="tableOverrides.length"
-      :title="$options.i18n.overridesTitle"
+      :title="s__('DatabaseDiagnostics|Per-table overrides')"
       :severity="overridesSeverity"
       :count="tableOverrides.length"
       class="gl-mt-5"
@@ -228,10 +220,14 @@ export default {
               v-gl-tooltip
               variant="danger"
               icon="warning"
-              :title="$options.i18n.tableDisabledHint"
+              :title="
+                s__(
+                  'DatabaseDiagnostics|Autovacuum is disabled for this table, so its dead tuples are never reclaimed automatically.',
+                )
+              "
               data-testid="table-disabled-badge"
             >
-              {{ $options.i18n.tableDisabled }}
+              {{ s__('DatabaseDiagnostics|Autovacuum disabled') }}
             </gl-badge>
           </div>
         </template>
@@ -250,7 +246,7 @@ export default {
     </diagnostics-section>
 
     <template v-if="scaleFactorRisks.length">
-      <h4 class="gl-heading-5 gl-mt-5">{{ $options.i18n.scaleFactorTitle }}</h4>
+      <h4 class="gl-heading-5 gl-mt-5">{{ s__('DatabaseDiagnostics|Scale factor risk') }}</h4>
 
       <gl-table-lite
         :items="scaleFactorRisks"

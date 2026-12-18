@@ -16,12 +16,8 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTypesTool, feature_category: :m
   end
 
   describe 'versioning' do
-    it 'registers version using VERSIONS constant' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-    end
-
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('namespace')
+    it 'registers version 0.1.0' do
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do

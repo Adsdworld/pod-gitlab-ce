@@ -12,14 +12,14 @@ RSpec.describe Ci::SecureFile, factory_default: :keep, feature_category: :mobile
 
   subject { create(:ci_secure_file, file: CarrierWaveStringFile.new(sample_file)) }
 
-  it { is_expected.to be_a FileStoreMounter }
+  it { expect(build_stubbed(:ci_secure_file)).to be_a FileStoreMounter }
 
   it { is_expected.to belong_to(:project).required }
 
   it_behaves_like 'having unique enum values'
 
   it_behaves_like 'includes Limitable concern' do
-    subject { build(:ci_secure_file, project: create(:project)) }
+    subject { build(:ci_secure_file, project: project) }
   end
 
   describe 'default attributes' do
@@ -51,10 +51,8 @@ RSpec.describe Ci::SecureFile, factory_default: :keep, feature_category: :mobile
       end
 
       it 'allows duplicate file names in different projects' do
-        create(:ci_secure_file, project: project1)
-        expect do
-          create(:ci_secure_file, project: create(:project))
-        end.not_to raise_error
+        create(:ci_secure_file, project: project1, name: 'duplicate.jks')
+        expect(build(:ci_secure_file, project: project, name: 'duplicate.jks')).to be_valid
       end
     end
   end
@@ -129,12 +127,6 @@ RSpec.describe Ci::SecureFile, factory_default: :keep, feature_category: :mobile
     it 'returns an instance of Gitlab::Ci::SecureFiles::P12 when a .p12 file is supplied' do
       file = build(:ci_secure_file, name: 'file1.p12')
       expect(file.metadata_parser).to be_an_instance_of(Gitlab::Ci::SecureFiles::P12)
-    end
-
-    it 'does not return a metadata_parser when the feature flag is disabled' do
-      stub_feature_flags(secure_files_p12_parser: false)
-      file = build(:ci_secure_file, name: 'file1.p12')
-      expect(file.metadata_parser).not_to be_an_instance_of(Gitlab::Ci::SecureFiles::P12)
     end
 
     it 'returns an instance of Gitlab::Ci::SecureFiles::MobileProvision when a .mobileprovision file is supplied' do

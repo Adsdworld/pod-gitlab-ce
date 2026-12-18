@@ -25,11 +25,13 @@ const (
 // and is the close error logged with the StopWorkflowRequest.
 var errStopRequested = errors.New("the workflow was stopped in GitLab")
 
-// stopSignal is how Rails stops a server-side run. A WebSocket client stops its
-// run by closing the connection, but the caller of the server-side execution
-// endpoint sends nothing once the run has started, and a detached run has no
-// caller at all. Rails sets a Redis key instead when the workflow is stopped,
-// and the run checks it on a ticker and before each action Workhorse executes.
+// stopSignal is how Rails stops a run whose client cannot send a stop. A
+// WebSocket client stops its run by closing the connection, but the caller of
+// the server-side execution endpoint sends nothing once the run has started,
+// and a detached run has no caller at all. Rails sets a Redis key instead when
+// the workflow is stopped. A server-side run checks it on a ticker and before
+// each action Workhorse executes; a WebSocket run checks it once, when the
+// connection closes abnormally.
 type stopSignal struct {
 	rdb      *redis.Client
 	interval time.Duration
@@ -52,6 +54,12 @@ func newStopSignal(rdb *redis.Client, interval time.Duration) *stopSignal {
 		interval: interval,
 		wake:     make(chan struct{}, 1),
 	}
+}
+
+// newOneShotStopSignal returns a signal that is only checked on demand, never
+// polled, so it has no interval.
+func newOneShotStopSignal(rdb *redis.Client) *stopSignal {
+	return newStopSignal(rdb, 0)
 }
 
 // requested reports whether Rails stopped the session's workflow. A Redis
@@ -85,6 +93,23 @@ func (s *stopSignal) requested(ctx context.Context, sess *session) bool {
 
 	s.seen.Store(true)
 	return true
+}
+
+// clear removes a signal left by an earlier stop of the session's workflow, so
+// it cannot stop a run that continues the workflow. A Redis failure is logged
+// and the run carries on.
+func (s *stopSignal) clear(ctx context.Context, sess *session) {
+	workflowID := sess.WorkflowID()
+	if workflowID == "" {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, stopSignalCheckTimeout)
+	defer cancel()
+
+	if err := s.rdb.Del(ctx, stopSignalPrefix+workflowID).Err(); err != nil {
+		sess.logger().WithError(err).Error("stopSignal: failed to clear a stop signal")
+	}
 }
 
 // notify wakes the watcher without waiting for it.

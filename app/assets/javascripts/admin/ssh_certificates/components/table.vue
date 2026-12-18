@@ -30,21 +30,7 @@ const PER_PAGE = 10;
 export default {
   name: 'SshCertificatesTable',
   i18n: {
-    title: __('SSH certificate authorities'),
-    description: s__(
-      'SshCertificates|Trusted certificate authorities that allow anyone with a signed certificate to authenticate over SSH. Short-lived certificates are recommended.',
-    ),
-    helpLinkText: s__('SshCertificates|What are SSH certificates?'),
-    emptyMessage: s__(
-      "SshCertificates|This instance doesn't have any SSH certificate authorities.",
-    ),
-    copyFingerprint: s__('SshCertificates|Copy fingerprint'),
     deleteCertificateAuthority: s__('SshCertificates|Delete certificate authority'),
-    addToggleText: s__('SshCertificates|Add certificate authority'),
-    addedMessage: s__('SshCertificates|Certificate authority added.'),
-    apiErrorMessage: s__(
-      'SshCertificates|An error occurred while fetching the SSH certificate authorities. Please try again.',
-    ),
   },
   fields: [
     {
@@ -128,7 +114,9 @@ export default {
         }));
       } catch (error) {
         createAlert({
-          message: this.$options.i18n.apiErrorMessage,
+          message: s__(
+            'SshCertificates|An error occurred while fetching the SSH certificate authorities. Please try again.',
+          ),
           captureError: true,
           error,
         });
@@ -178,7 +166,7 @@ export default {
     },
     onCertificateAdded(hideForm) {
       hideForm();
-      toast(this.$options.i18n.addedMessage);
+      toast(s__('SshCertificates|Certificate authority added.'));
 
       if (this.page === 1) {
         this.fetchCertificates();
@@ -230,17 +218,21 @@ export default {
   <div>
     <crud-component
       ref="crud"
-      :title="$options.i18n.title"
+      :title="__('SSH certificate authorities')"
       icon="credentials"
       :count="totalItems"
       :is-loading="loading"
-      :toggle-text="$options.i18n.addToggleText"
+      :toggle-text="s__('SshCertificates|Add certificate authority')"
       @hide-form="onFormHidden"
     >
       <template #description>
-        {{ $options.i18n.description }}
+        {{
+          s__(
+            'SshCertificates|Trusted certificate authorities that allow anyone with a signed certificate to authenticate over SSH. Short-lived certificates are recommended.',
+          )
+        }}
         <gl-link :href="$options.helpPath" target="_blank">{{
-          $options.i18n.helpLinkText
+          s__('SshCertificates|What are SSH certificates?')
         }}</gl-link>
       </template>
 
@@ -254,7 +246,7 @@ export default {
       </template>
 
       <template v-if="!hasCertificates" #empty>
-        {{ $options.i18n.emptyMessage }}
+        {{ s__("SshCertificates|This instance doesn't have any SSH certificate authorities.") }}
       </template>
 
       <gl-table
@@ -283,7 +275,7 @@ export default {
             <clipboard-button
               v-if="item.fingerprint"
               :text="item.fingerprint"
-              :title="$options.i18n.copyFingerprint"
+              :title="s__('SshCertificates|Copy fingerprint')"
               category="tertiary"
               size="small"
             />

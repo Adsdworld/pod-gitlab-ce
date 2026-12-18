@@ -3,6 +3,12 @@
 require_relative '../support/helpers/test_env'
 
 module FactoryHelpers
+  def self.clone_small_repo_seed?(evaluator)
+    !evaluator.commit_as_creator &&
+      evaluator.files == TestEnv::SMALL_REPO_FILES &&
+      evaluator.object_format == Repository::FORMAT_SHA1
+  end
+
   def self.build_project_namespace(project, evaluator)
     project_namespace_hash = {
       name: evaluator.name,
@@ -165,10 +171,6 @@ FactoryBot.define do
 
     after(:stub) do |project, evaluator|
       FactoryHelpers.build_project_namespace(project, evaluator)
-    end
-
-    to_create do |project|
-      project.project_namespace.save! if project.valid?
     end
 
     after(:create) do |project, evaluator|
@@ -334,10 +336,22 @@ FactoryBot.define do
       transient do
         files { {} }
         object_format { Repository::FORMAT_SHA1 }
+        commit_as_creator { true }
       end
 
       after :create do |project, evaluator|
-        raise "Failed to create repository!" unless project.repository.exists? || project.create_repository(object_format: evaluator.object_format)
+        # Cloning a cached bundle takes one Gitaly call; creating the repository and committing takes several.
+        if FactoryHelpers.clone_small_repo_seed?(evaluator)
+          branch_name = project.default_branch_from_preferences || 'master'
+          project.repository.create_from_bundle(TestEnv.small_repo_bundle_path(branch_name))
+          project.track_project_repository
+
+          next
+        end
+
+        unless project.repository.exists? || project.create_repository(object_format: evaluator.object_format)
+          raise "Failed to create repository!"
+        end
 
         evaluator.files.each do |filename, content|
           project.repository.create_file(
@@ -360,7 +374,9 @@ FactoryBot.define do
       end
 
       after :create do |project, evaluator|
-        raise "Failed to create repository!" unless project.repository.exists? || project.create_repository(object_format: evaluator.object_format)
+        unless project.repository.exists? || project.create_repository(object_format: evaluator.object_format)
+          raise "Failed to create repository!"
+        end
 
         project.repository.create_file(project.creator, "README.md", "Test", message: "Test file", branch_name: project.default_branch || 'master')
 
@@ -388,13 +404,17 @@ FactoryBot.define do
     end
 
     # A basic repository with a single file 'test.txt'. It also has the HEAD as the default branch.
+    # The commit comes from a seed bundle shared by every project: fixed author, fixed 2024-01-01 dates
+    # (travel_to does not apply), and the same SHA.
+    # Pass `commit_as_creator: true` when a spec needs the commit authored by `project.creator`.
     trait :small_repo do
       custom_repo
 
-      files { { 'test.txt' => 'test' } }
+      files { TestEnv::SMALL_REPO_FILES }
 
       transient do
         create_tag { nil }
+        commit_as_creator { false }
       end
 
       after(:create) do |project, evaluator|
@@ -406,7 +426,10 @@ FactoryBot.define do
         end
       end
 
-      after(:create) do |project|
+      after(:create) do |project, evaluator|
+        # The seed bundle's HEAD already points at the default branch.
+        next if FactoryHelpers.clone_small_repo_seed?(evaluator)
+
         Sidekiq::Worker.skipping_transaction_check do
           raise "Failed to assign the repository head!" unless project.change_head(project.default_branch_or_main)
         end
@@ -519,7 +542,7 @@ FactoryBot.define do
 
     trait :design_repo do
       after(:create) do |project|
-        raise 'Failed to create design repository!' unless project.design_repository.create_if_not_exists
+        raise 'Failed to create design repository!' unless DesignManagement.repository_for(project).create_if_not_exists
       end
     end
 
@@ -622,11 +645,11 @@ FactoryBot.define do
     trait(:security_and_compliance_private)  { security_and_compliance_access_level { ProjectFeature::PRIVATE } }
 
     trait :auto_devops do
-      association :auto_devops, factory: :project_auto_devops
+      auto_devops { association(:project_auto_devops, project: instance, strategy: :build) }
     end
 
     trait :auto_devops_disabled do
-      association :auto_devops, factory: [:project_auto_devops, :disabled]
+      auto_devops { association(:project_auto_devops, :disabled, project: instance, strategy: :build) }
     end
 
     trait :without_container_expiration_policy do
@@ -735,20 +758,6 @@ FactoryBot.define do
     after(:build) do |project|
       project.import_data ||= project.build_import_data
       project.import_data.merge_data({ user_contribution_mapping_enabled: true })
-    end
-  end
-
-  trait :with_code_review_custom_instructions do
-    repository
-
-    transient do
-      instructions { nil }
-    end
-
-    after(:build, :stub) do |project, evaluator|
-      stub_method(project.repository, :code_review_custom_instructions_for) do |*_args|
-        evaluator.instructions
-      end
     end
   end
 end

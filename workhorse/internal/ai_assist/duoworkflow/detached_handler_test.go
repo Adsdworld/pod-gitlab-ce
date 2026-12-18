@@ -185,6 +185,16 @@ func TestBuildHTTP_Detached_EndsBeforeAcceptance(t *testing.T) {
 			expectStatus: http.StatusForbidden,
 		},
 		{
+			name:         "permission denied by Duo Workflow Service",
+			recvErr:      status.Error(codes.PermissionDenied, "Unauthorized to execute chat"),
+			expectStatus: http.StatusForbidden,
+		},
+		{
+			name:         "usage quota check unavailable fails closed",
+			recvErr:      status.Error(codes.PermissionDenied, "Usage quota check is temporarily unavailable. Error code: USAGE_QUOTA_UNAVAILABLE"),
+			expectStatus: http.StatusForbidden,
+		},
+		{
 			name:         "request rejected by Duo Workflow Service",
 			recvErr:      status.Error(codes.InvalidArgument, "goal is empty"),
 			expectStatus: http.StatusBadRequest,
@@ -222,6 +232,26 @@ func TestBuildHTTP_Detached_EndsBeforeAcceptance(t *testing.T) {
 			require.Equal(t, tt.expectStatus, resp.statusCode)
 		})
 	}
+}
+
+func TestBuildHTTP_Detached_LabelsAPermissionDenial(t *testing.T) {
+	hook := newLogHook(t)
+
+	grpcServer := setupTestServer(t)
+	grpcServer.execWorkflowHandler = func(stream pb.DuoWorkflow_ExecuteWorkflowServer) error {
+		if _, err := recvStartRequest(stream); err != nil {
+			return err
+		}
+
+		return status.Error(codes.PermissionDenied, "Workflow token is not authorized for the requested flow")
+	}
+
+	s := setupDetachedHandler(t, grpcServer, true, nil)
+
+	resp := postStartRequest(t, s.server, `{"goal": "fix the pipeline"}`)
+
+	require.Equal(t, http.StatusForbidden, resp.statusCode)
+	require.True(t, hasErrorTypeEntry(hook, errorTypePermissionDenied))
 }
 
 func TestBuildHTTP_Detached_RejectsAConcurrentRunOfTheSameWorkflow(t *testing.T) {

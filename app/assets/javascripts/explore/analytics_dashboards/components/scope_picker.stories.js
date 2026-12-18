@@ -1,203 +1,30 @@
-import createMockApollo from 'helpers/mock_apollo_helper';
 // The checkbox label cap that lets long names truncate lives in the page bundle.
 import '../../../../stylesheets/page_bundles/explore_analytics_dashboards.scss';
-import getFrecentGroupsQuery from '../graphql/get_frecent_groups.query.graphql';
-import getSubgroupProjectsQuery from '../graphql/get_subgroup_projects.query.graphql';
-import getTopLevelGroupsQuery from '../graphql/get_top_level_groups.query.graphql';
-import searchNamespacesGlobalQuery from '../graphql/search_namespaces_global.query.graphql';
 import ScopePicker from './scope_picker.vue';
+import {
+  REQUIRED_PERMISSION,
+  acme,
+  capsuleCorp,
+  createScopePickerApollo,
+  defaultScopePickerHandlers,
+  empty,
+  groupPermissions,
+  lastPage,
+  mockTopLevelGroup,
+  projectsByTopLevelGroup,
+  respondWithSubgroupProjects,
+  respondWithTopLevelGroups,
+  topLevelProject,
+} from './scope_picker_mock_data';
 
 export default {
   component: ScopePicker,
   title: 'explore/analytics_dashboards/components/scope_picker',
 };
 
-const groupFullPath = 'gitlab-org';
-const REQUIRED_PERMISSION = 'readProAiAnalytics';
-
-const groupPermissions = () => ({ __typename: 'GroupPermissions', [REQUIRED_PERMISSION]: true });
-const projectPermissions = () => ({
-  __typename: 'ProjectPermissions',
-  [REQUIRED_PERMISSION]: true,
-});
-
-// Every connection the queries page asks for `pageInfo`, so the mocks answer with a last page.
-const lastPage = { __typename: 'PageInfo', hasNextPage: false, endCursor: null };
-
-const mockProject = (id, name, path) => ({
-  __typename: 'Project',
-  id: `gid://gitlab/Project/${id}`,
-  name,
-  fullName: `GitLab.org / ${name}`,
-  fullPath: `${groupFullPath}/${path}`,
-  userPermissions: projectPermissions(),
-});
-
-const mockSubgroup = ({ id, name, path, projectsCount = 0, descendantGroupsCount = 0 }) => ({
-  __typename: 'Group',
-  id: `gid://gitlab/Group/${id}`,
-  name,
-  fullName: `GitLab.org / ${name}`,
-  fullPath: `${groupFullPath}/${path}`,
-  userPermissions: groupPermissions(),
-  projectsCount,
-  descendantGroupsCount,
-});
-
-const frontend = mockSubgroup({
-  id: 10,
-  name: 'Frontend',
-  path: 'frontend',
-  projectsCount: 1,
-  descendantGroupsCount: 2,
-});
-const mockTopLevelGroup = ({ id, name, path, projectsCount = 0, descendantGroupsCount = 0 }) => ({
-  __typename: 'Group',
-  id: `gid://gitlab/Group/${id}`,
-  name,
-  fullName: name,
-  fullPath: path,
-  userPermissions: groupPermissions(),
-  projectsCount,
-  descendantGroupsCount,
-});
-
-const capsuleCorp = mockTopLevelGroup({
-  id: 20,
-  name: 'Capsule Corp',
-  path: 'capsule-corp',
-  projectsCount: 2,
-  descendantGroupsCount: 1,
-});
-const acme = mockTopLevelGroup({ id: 21, name: 'Acme Inc', path: 'acme', projectsCount: 1 });
-// Nothing beneath it at all, so it gets no chevron.
-const empty = mockTopLevelGroup({ id: 22, name: 'Side Quests', path: 'side-quests' });
-
-const topLevelProject = ({ id, name, path, group, parent = group }) => ({
-  __typename: 'Project',
-  id: `gid://gitlab/Project/${id}`,
-  name,
-  fullName: `${group.name} / ${name}`,
-  fullPath: `${group.fullPath}/${path}`,
-  userPermissions: projectPermissions(),
-  namespace: { __typename: 'Group', id: parent.id, name: parent.name, fullPath: parent.fullPath },
-});
-
-// A subgroup of Capsule Corp, which only ever shows up as a project's parent label.
-const research = {
-  __typename: 'Group',
-  id: 'gid://gitlab/Group/23',
-  name: 'Research',
-  fullPath: `${capsuleCorp.fullPath}/research`,
-};
-
-const projectsByTopLevelGroup = {
-  [capsuleCorp.fullPath]: [
-    topLevelProject({ id: 30, name: 'Time Machine', path: 'time-machine', group: capsuleCorp }),
-    topLevelProject({
-      id: 31,
-      name: 'Gravity Chamber',
-      path: 'research/gravity-chamber',
-      group: capsuleCorp,
-      parent: research,
-    }),
-    topLevelProject({ id: 32, name: 'Dragon Radar', path: 'dragon-radar', group: capsuleCorp }),
-  ],
-  [acme.fullPath]: [topLevelProject({ id: 33, name: 'Anvil', path: 'anvil', group: acme })],
-};
-
-// Search reaches every depth, so its results come from places the browse view cannot show.
-const designSystem = {
-  __typename: 'Group',
-  id: 'gid://gitlab/Group/40',
-  name: 'Design system',
-  fullName: 'GitLab.org / Frontend / Design system',
-  fullPath: `${groupFullPath}/frontend/design-system`,
-  userPermissions: groupPermissions(),
-  namespace: {
-    __typename: 'Group',
-    id: frontend.id,
-    name: frontend.name,
-    fullPath: frontend.fullPath,
-  },
-};
-
-const searchProjects = [
-  {
-    ...mockProject(41, 'Pajamas', 'frontend/design-system/pajamas'),
-    namespace: {
-      __typename: 'Group',
-      id: designSystem.id,
-      name: designSystem.name,
-      fullPath: designSystem.fullPath,
-    },
-  },
-  {
-    ...mockProject(42, 'Design tools', 'frontend/tooling/design'),
-    namespace: {
-      __typename: 'Group',
-      id: 'gid://gitlab/Group/13',
-      name: 'Tooling',
-      fullPath: `${groupFullPath}/frontend/tooling`,
-    },
-  },
-];
-
-const mockOrganization = {
-  __typename: 'Organization',
-  id: 'gid://gitlab/Organizations::Organization/1',
-  name: 'Business Org Inc',
-};
-
-const respondWithGlobalSearch = () => () =>
-  Promise.resolve({
-    data: {
-      organization: {
-        ...mockOrganization,
-        groups: { __typename: 'GroupConnection', nodes: [designSystem], pageInfo: lastPage },
-        projects: { __typename: 'ProjectConnection', nodes: searchProjects, pageInfo: lastPage },
-      },
-    },
-  });
-
-// No frecent group, so the picker opens with nothing selected rather than a derived default.
-const respondWithFrecentGroups = () => () => Promise.resolve({ data: { frecentGroups: [] } });
-
-const respondWithTopLevelGroups = (groups) => () =>
-  Promise.resolve({
-    data: {
-      organization: {
-        ...mockOrganization,
-        groups: { __typename: 'GroupConnection', nodes: groups, pageInfo: lastPage },
-      },
-    },
-  });
-
-const respondWithSubgroupProjects =
-  (projects = projectsByTopLevelGroup) =>
-  ({ fullPath }) =>
-    Promise.resolve({
-      data: {
-        group: {
-          __typename: 'Group',
-          id: `gid://gitlab/Group/${fullPath}`,
-          projects: {
-            __typename: 'ProjectConnection',
-            nodes: projects[fullPath] ?? [],
-            pageInfo: lastPage,
-          },
-        },
-      },
-    });
-
 const Template = (args, { argTypes }) => ({
   components: { ScopePicker },
-  apolloProvider: createMockApollo([
-    [getFrecentGroupsQuery, args.frecentGroupsRequestHandler],
-    [getSubgroupProjectsQuery, args.subgroupRequestHandler],
-    [getTopLevelGroupsQuery, args.topLevelGroupsRequestHandler],
-    [searchNamespacesGlobalQuery, args.globalSearchRequestHandler],
-  ]),
+  apolloProvider: createScopePickerApollo(args),
   props: Object.keys(argTypes),
   template: `
     <div style="height:500px;" class="gl-py-3">
@@ -230,10 +57,7 @@ const Template = (args, { argTypes }) => ({
 // both the collapsed and the expanded state.
 export const Default = Template.bind({});
 Default.args = {
-  subgroupRequestHandler: respondWithSubgroupProjects(),
-  topLevelGroupsRequestHandler: respondWithTopLevelGroups([capsuleCorp, acme, empty]),
-  globalSearchRequestHandler: respondWithGlobalSearch(),
-  frecentGroupsRequestHandler: respondWithFrecentGroups(),
+  ...defaultScopePickerHandlers,
   expandedPath: capsuleCorp.fullPath,
 };
 
@@ -284,7 +108,7 @@ SearchResults.args = {
 
 const restrictGroup = (group) => ({
   ...group,
-  userPermissions: { __typename: 'GroupPermissions', [REQUIRED_PERMISSION]: false },
+  userPermissions: groupPermissions(false),
 });
 
 const restrictProject = (project) => ({

@@ -7,9 +7,12 @@ module Ci
     include Ci::RawVariable
     include Ci::HidableVariable
     include Limitable
+    include Ci::SizeLimitedVariable
+    include Ci::CountLimitedVariable
     include Presentable
 
     ignore_column :value, remove_with: '19.1', remove_after: '2026-05-21' # https://gitlab.com/gitlab-org/gitlab/-/work_items/592747
+    ignore_column :allowed_in_workloads, remove_with: '19.9', remove_after: '2027-01-21' # https://gitlab.com/gitlab-org/gitlab/-/work_items/643752
 
     prepend HasEnvironmentScope
 
@@ -46,6 +49,18 @@ module Ci
 
     self.limit_name = 'group_ci_variables'
     self.limit_scope = :group
+    self.count_limit_name = :ci_group_variables_count
+    self.count_limit_scope = :group
+
+    def self.variable_limits_enforced_for?(group)
+      Feature.enabled?(:ci_group_variable_limits, group.root_ancestor, type: :beta)
+    end
+
+    def self.limits_doc_link
+      Rails.application.routes.url_helpers.help_page_url(
+        'ci/variables/_index.md', anchor: 'project-and-group-variable-limits'
+      )
+    end
 
     def self.sort_by_attribute(method)
       case method.to_s
@@ -67,5 +82,12 @@ module Ci
     def group_ci_cd_settings_path
       Gitlab::Routing.url_helpers.group_settings_ci_cd_path(group)
     end
+
+    private
+
+    def size_limit_owner
+      group
+    end
+    alias_method :count_limit_owner, :size_limit_owner
   end
 end

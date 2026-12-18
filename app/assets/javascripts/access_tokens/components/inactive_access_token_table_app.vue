@@ -1,10 +1,10 @@
 <script>
-import { GlLink, GlPagination, GlTable, GlTooltipDirective } from '@gitlab/ui';
+import { GlLink, GlPagination, GlTable } from '@gitlab/ui';
 import { normalizeHeaders } from '@gitlab/frontend-utils';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import axios from '~/lib/utils/axios_utils';
 import { convertObjectPropsToCamelCase, parseIntPagination } from '~/lib/utils/common_utils';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 import { resetCreatedTime, utcExpiredDate } from '~/vue_shared/access_tokens/utils';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import HelpIcon from '~/vue_shared/components/help_icon/help_icon.vue';
@@ -21,19 +21,9 @@ export default {
     UserDate,
     HelpIcon,
   },
-  directives: {
-    GlTooltip: GlTooltipDirective,
-  },
   lastUsedHelpLink: helpPagePath('/user/profile/personal_access_tokens.md', {
     anchor: 'view-token-usage-information',
   }),
-  i18n: {
-    emptyField: __('Never'),
-    expired: __('Expired'),
-    revoked: __('Revoked'),
-    lastTimeUsed: s__('AccessTokens|The last time a token was used'),
-    errorFetching: s__('AccessTokens|An error occurred while fetching the tokens.'),
-  },
   inject: ['noInactiveTokensMessage', 'paginationUrl'],
   data() {
     return {
@@ -77,7 +67,7 @@ export default {
         this.emptyText = this.noInactiveTokensMessage;
       } catch {
         this.inactiveAccessTokens = [];
-        this.emptyText = this.$options.i18n.errorFetching;
+        this.emptyText = s__('AccessTokens|An error occurred while fetching the tokens.');
       } finally {
         this.busy = false;
       }
@@ -111,22 +101,20 @@ export default {
         <span>{{ label }}</span>
         <gl-link :href="$options.lastUsedHelpLink"
           ><help-icon class="gl-ml-2" /><span class="gl-sr-only">{{
-            $options.i18n.lastTimeUsed
+            s__('AccessTokens|The last time a token was used')
           }}</span></gl-link
         >
       </template>
 
       <template #cell(lastUsedAt)="{ item: { lastUsedAt } }">
         <time-ago-tooltip v-if="lastUsedAt" :time="lastUsedAt" />
-        <template v-else> {{ $options.i18n.emptyField }}</template>
+        <template v-else> {{ __('Never') }}</template>
       </template>
 
       <template #cell(expiresAt)="{ item: { expiresAt, revoked } }">
-        <span v-if="revoked" v-gl-tooltip :title="$options.i18n.tokenValidity">{{
-          $options.i18n.revoked
-        }}</span>
+        <span v-if="revoked">{{ __('Revoked') }}</span>
         <template v-else>
-          <span>{{ $options.i18n.expired }}</span>
+          <span>{{ __('Expired') }}</span>
           <time-ago-tooltip :time="$options.utcExpiredDate(expiresAt)" />
         </template>
       </template>

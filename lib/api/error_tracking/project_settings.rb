@@ -5,7 +5,7 @@ module API
     before { authenticate! }
 
     ERROR_TRACKING_PROJECT_SETTINGS_TAGS = %w[error_tracking].freeze
-    feature_category :observability
+    feature_category :incident_management
     urgency :low
 
     helpers do
@@ -23,6 +23,11 @@ module API
       desc 'Retrieve Error Tracking settings for a project' do
         detail 'Retrieves the Error Tracking settings for a specified project.'
         success Entities::ErrorTracking::ProjectSetting
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ERROR_TRACKING_PROJECT_SETTINGS_TAGS
       end
 
@@ -78,8 +83,8 @@ module API
       end
 
       desc 'Create Error Tracking settings for a project' do
-        detail 'Creates Error Tracking settings for a specified project. You must have the ' \
-          'Maintainer or Owner role for the project.'
+        detail 'Creates Error Tracking settings for a specified project. Available only with integrated error ' \
+          'tracking. You must have the Maintainer or Owner role for the project.'
         success Entities::ErrorTracking::ProjectSetting
         failure [
           { code: 400, message: 'Bad request' },

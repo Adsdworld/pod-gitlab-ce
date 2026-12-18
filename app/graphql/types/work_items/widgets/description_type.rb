@@ -10,7 +10,7 @@ module Types
         graphql_name 'WorkItemWidgetDescription'
         description 'Represents a description widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 
@@ -30,7 +30,20 @@ module Types
         field :task_completion_status, ::Types::TaskCompletionStatus, null: false,
           description: 'Task completion status of the work item.'
 
-        markdown_field :description_html, null: true, &:work_item
+        # Not a `markdown_field`, which renders one work item at a time. Rendering redacts the description's
+        # references, so a list would repeat those lookups for every work item on the page.
+        field :description_html, GraphQL::Types::String,
+          null: true,
+          complexity: 5,
+          description: 'GitLab Flavored Markdown rendering of `description`.'
+
+        def description_html
+          BatchLoader::GraphQL.for(object.work_item).batch(key: current_user) do |work_items, loader|
+            ::WorkItems::DescriptionRenderer.new(user: current_user).render(work_items)
+
+            work_items.each { |work_item| loader.call(work_item, work_item.redacted_description_html) }
+          end
+        end
       end
       # rubocop:enable Graphql/AuthorizeTypes
     end

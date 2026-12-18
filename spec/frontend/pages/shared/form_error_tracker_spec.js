@@ -27,53 +27,65 @@ describe('FormErrorTracker', () => {
   });
 
   describe('trackErrorOnEmptyField', () => {
-    it('tracks error when input field is empty', () => {
-      jest.spyOn(Tracking, 'event');
+    describe('when input field is empty', () => {
+      beforeEach(() => {
+        jest.spyOn(Tracking, 'event');
 
-      FormErrorTracker.trackErrorOnEmptyField({
-        target: {
-          id,
-          value: '',
-          dataset: { trackActionForErrors: trackAction },
-        },
+        FormErrorTracker.trackErrorOnEmptyField({
+          target: {
+            id,
+            value: '',
+            dataset: { trackActionForErrors: trackAction },
+          },
+        });
       });
 
-      expect(Tracking.event).toHaveBeenCalledWith(undefined, `track_${trackAction}_error`, {
-        label: `${id}_is_required`,
+      it('tracks error', () => {
+        expect(Tracking.event).toHaveBeenCalledWith(undefined, `track_${trackAction}_error`, {
+          label: `${id}_is_required`,
+        });
       });
     });
 
-    it('tracks error when radio button is unchecked', () => {
-      const mockFormGroup = document.createElement('div');
+    describe('when radio button is unchecked', () => {
+      beforeEach(() => {
+        const mockFormGroup = document.createElement('div');
 
-      mockFormGroup.className = 'form-group';
-      mockFormGroup.innerHTML = `
+        mockFormGroup.className = 'form-group';
+        mockFormGroup.innerHTML = `
         <label for="group_label">groupLabel</label>
         <input type="radio" id="mock-radio" data-track-action-for-errors="${trackAction}">
       `;
 
-      const mockRadio = mockFormGroup.querySelector('#mock-radio');
+        const mockRadio = mockFormGroup.querySelector('#mock-radio');
 
-      jest.spyOn(Tracking, 'event');
-      FormErrorTracker.trackErrorOnEmptyField({ target: mockRadio });
+        jest.spyOn(Tracking, 'event');
+        FormErrorTracker.trackErrorOnEmptyField({ target: mockRadio });
+      });
 
-      expect(Tracking.event).toHaveBeenCalledWith(undefined, `track_${trackAction}_error`, {
-        label: 'missing_group_label',
+      it('tracks error', () => {
+        expect(Tracking.event).toHaveBeenCalledWith(undefined, `track_${trackAction}_error`, {
+          label: 'missing_group_label',
+        });
       });
     });
 
-    it('does not track an error when input field is not empty', () => {
-      jest.spyOn(Tracking, 'event');
+    describe('when input field is not empty', () => {
+      beforeEach(() => {
+        jest.spyOn(Tracking, 'event');
 
-      FormErrorTracker.trackErrorOnEmptyField({
-        target: {
-          id,
-          value: 'value',
-          dataset: { trackActionForErrors: trackAction },
-        },
+        FormErrorTracker.trackErrorOnEmptyField({
+          target: {
+            id,
+            value: 'value',
+            dataset: { trackActionForErrors: trackAction },
+          },
+        });
       });
 
-      expect(Tracking.event).not.toHaveBeenCalled();
+      it('does not track an error', () => {
+        expect(Tracking.event).not.toHaveBeenCalled();
+      });
     });
   });
 

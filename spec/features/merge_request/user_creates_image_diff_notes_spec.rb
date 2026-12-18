@@ -106,7 +106,7 @@ RSpec.describe 'Merge request > User creates image diff notes', :js, feature_cat
     end
   end
 
-  describe 'discussion tab polling' do
+  describe 'discussion tab' do
     let(:merge_request) { create(:merge_request_with_diffs, :with_image_diffs, source_project: project, author: user) }
     let(:path)          { "files/images/ee_repo_logo.png" }
 
@@ -114,15 +114,15 @@ RSpec.describe 'Merge request > User creates image diff notes', :js, feature_cat
       build(:image_diff_position, file: path, diff_refs: merge_request.diff_refs)
     end
 
+    let!(:diff_note) do
+      create(:diff_note_on_merge_request, project: project, noteable: merge_request, position: position)
+    end
+
     before do
       visit project_merge_request_path(project, merge_request)
     end
 
     it 'render diff indicators within the image frame' do
-      diff_note = create(:diff_note_on_merge_request, project: project, noteable: merge_request, position: position)
-
-      wait_for_requests
-
       expect(page).to have_selector('.image-comment-badge')
       expect(page).to have_content(diff_note.note)
     end

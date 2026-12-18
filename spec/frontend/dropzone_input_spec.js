@@ -1,4 +1,5 @@
 import MockAdapter from 'axios-mock-adapter';
+import Dropzone from 'dropzone';
 import $ from 'jquery';
 import mock from 'xhr-mock';
 import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
@@ -30,17 +31,27 @@ describe('dropzone_input', () => {
     resetHTMLFixture();
   });
 
-  it('returns null when failed to initialize', () => {
-    const dropzone = dropzoneInput($('<form class="gfm-form"></form>'));
+  describe('when initialization fails', () => {
+    let dropzone;
 
-    expect(dropzone).toBeNull();
+    beforeEach(() => {
+      dropzone = dropzoneInput($('<form class="gfm-form"></form>'));
+    });
+
+    it('returns null', () => {
+      expect(dropzone).toBeNull();
+    });
   });
 
-  it('returns valid dropzone when successfully initialize', () => {
-    const dropzone = dropzoneInput($(TEMPLATE));
+  describe('when initialization succeeds', () => {
+    let dropzone;
 
-    expect(dropzone).toMatchObject({
-      version: expect.any(String),
+    beforeEach(() => {
+      dropzone = dropzoneInput($(TEMPLATE));
+    });
+
+    it('returns valid dropzone', () => {
+      expect(dropzone).toBeInstanceOf(Dropzone);
     });
   });
 
@@ -141,25 +152,29 @@ describe('dropzone_input', () => {
       expect(textareaValue()).toBe('');
     });
 
-    it('disables generated image file when clipboardData have both image and text', () => {
-      const TEST_PLAIN_TEXT = 'This wording is a plain text.';
-      triggerPasteEvent({
-        types: ['text/plain', 'Files'],
-        getData: () => TEST_PLAIN_TEXT,
-        items: [
-          {
-            kind: 'text',
-            type: 'text/plain',
-          },
-          {
-            kind: 'file',
-            type: 'image/png',
-            getAsFile: () => new Blob(),
-          },
-        ],
+    describe('when clipboardData has both image and text', () => {
+      beforeEach(() => {
+        const TEST_PLAIN_TEXT = 'This wording is a plain text.';
+        triggerPasteEvent({
+          types: ['text/plain', 'Files'],
+          getData: () => TEST_PLAIN_TEXT,
+          items: [
+            {
+              kind: 'text',
+              type: 'text/plain',
+            },
+            {
+              kind: 'file',
+              type: 'image/png',
+              getAsFile: () => new Blob(),
+            },
+          ],
+        });
       });
 
-      expect(textareaValue()).toBe('');
+      it('disables generated image file', () => {
+        expect(textareaValue()).toBe('');
+      });
     });
 
     it.each`
@@ -187,14 +202,18 @@ describe('dropzone_input', () => {
       },
     );
 
-    it('keeps the placeholder when a pasted file fails to upload', async () => {
-      axiosMock.onPost().reply(HTTP_STATUS_BAD_REQUEST, { message: 'nope' });
+    describe('when a pasted file fails to upload', () => {
+      beforeEach(async () => {
+        axiosMock.onPost().reply(HTTP_STATUS_BAD_REQUEST, { message: 'nope' });
 
-      triggerFilePasteEvent('test.mp4', 'video/mp4');
-      await waitForPromises();
+        triggerFilePasteEvent('test.mp4', 'video/mp4');
+        await waitForPromises();
+      });
 
-      expect(axiosMock.history.post).toHaveLength(1);
-      expect(textareaValue()).toBe('{{test.mp4}}');
+      it('keeps the placeholder', () => {
+        expect(axiosMock.history.post).toHaveLength(1);
+        expect(textareaValue()).toBe('{{test.mp4}}');
+      });
     });
 
     it('uploads every file pasted at once', async () => {
@@ -333,6 +352,24 @@ describe('dropzone_input', () => {
 
       expect($(form).find('textarea').val()).toContain('{width=663 height=325}');
     });
+
+    it('does not show an error for an image the browser cannot preview', async () => {
+      // Browsers such as Chrome cannot decode valid TIFF or HEIC images.
+      jest
+        .spyOn(Dropzone.prototype, 'createThumbnail')
+        .mockImplementation((...args) => args.at(-1)(new Event('error')));
+      mock.post(TEST_UPLOAD_PATH, {
+        status: HTTP_STATUS_OK,
+        body: JSON.stringify({ link: { url: '/uploads/scan.tiff', markdown: '![scan.tiff]' } }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      dropFile(new File(['foo'], 'scan.tiff', { type: 'image/tiff' }));
+      jest.runAllTimers();
+      await waitForPromises();
+
+      expect(form.find('.uploading-error-message').text()).toBe('');
+    });
   });
 
   describe('shows error message', () => {
@@ -351,20 +388,24 @@ describe('dropzone_input', () => {
       mock.teardown();
     });
 
-    it.each`
+    describe.each`
       responseType          | responseBody
       ${'application/json'} | ${JSON.stringify({ message: TEST_ERROR_MESSAGE })}
       ${'text/plain'}       | ${TEST_ERROR_MESSAGE}
-    `('when AJAX fails with json', ({ responseType, responseBody }) => {
-      mock.post(TEST_UPLOAD_PATH, {
-        status: HTTP_STATUS_BAD_REQUEST,
-        body: responseBody,
-        headers: { 'Content-Type': responseType },
+    `('when AJAX fails with a $responseType response', ({ responseType, responseBody }) => {
+      beforeEach(async () => {
+        mock.post(TEST_UPLOAD_PATH, {
+          status: HTTP_STATUS_BAD_REQUEST,
+          body: responseBody,
+          headers: { 'Content-Type': responseType },
+        });
+
+        dropzone.processFile(TEST_FILE);
+
+        await waitForPromises();
       });
 
-      dropzone.processFile(TEST_FILE);
-
-      return waitForPromises().then(() => {
+      it('shows the error message', () => {
         expect(form.find('.uploading-error-message').text()).toEqual(TEST_ERROR_MESSAGE);
       });
     });

@@ -60,10 +60,14 @@ describe('releases/components/tag_create', () => {
     expect(findTagInput().attributes('value')).toBe(VALUE);
   });
 
-  it('emits a change event when the tag name chagnes', () => {
-    findTagInput().vm.$emit('input', 'new-value');
+  describe('when the tag name changes', () => {
+    beforeEach(() => {
+      findTagInput().vm.$emit('input', 'new-value');
+    });
 
-    expect(wrapper.emitted('change')).toEqual([['new-value']]);
+    it('emits a change event', () => {
+      expect(wrapper.emitted('change')).toEqual([['new-value']]);
+    });
   });
 
   it('binds the store value to the ref selector', () => {
@@ -90,23 +94,31 @@ describe('releases/components/tag_create', () => {
     expect(message.attributes('value')).toBe('hello');
   });
 
-  it('emits create event when Save is clicked', () => {
-    const button = findSave();
-
-    expect(button.text()).toBe('Save');
-
-    button.vm.$emit('click');
-
-    expect(wrapper.emitted('create')).toEqual([[]]);
+  it('renders the Save button', () => {
+    expect(findSave().text()).toBe('Save');
   });
 
-  it('emits cancel event when Select another tag is clicked', () => {
-    const button = findCancel();
+  describe('when Save is clicked', () => {
+    beforeEach(() => {
+      findSave().vm.$emit('click');
+    });
 
-    expect(button.text()).toBe('Select another tag');
+    it('emits a create event', () => {
+      expect(wrapper.emitted('create')).toEqual([[]]);
+    });
+  });
 
-    button.vm.$emit('click');
+  it('renders the Select another tag button', () => {
+    expect(findCancel().text()).toBe('Select another tag');
+  });
 
-    expect(wrapper.emitted('cancel')).toEqual([[]]);
+  describe('when Select another tag is clicked', () => {
+    beforeEach(() => {
+      findCancel().vm.$emit('click');
+    });
+
+    it('emits a cancel event', () => {
+      expect(wrapper.emitted('cancel')).toEqual([[]]);
+    });
   });
 });

@@ -32,7 +32,7 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::FeatureCategory, feature_categ
         module Gitlab
           module BackgroundMigration
             class MyJob1 < Gitlab::BackgroundMigration::BatchedMigrationJob
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 'feature_category' should be defined to better assign the ownership for batched migration jobs. For more details refer: https://docs.gitlab.com/development/feature_categorization/#batched-background-migrations
             end
           end
         end

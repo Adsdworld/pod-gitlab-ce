@@ -51,6 +51,14 @@ module ApiHelpers
     end
   end
 
+  # Marks a request the way Mcp::Tools::Base::ApiTool does when the MCP server calls a tool route.
+  def mcp_tool_dispatch_env
+    {
+      ::Mcp::Tools::Base::ApiTool::DISPATCH_ENV_KEY => true,
+      ::Gitlab::Auth::ScopeValidator::MCP_TOOL_CALL_ENV_KEY => true
+    }
+  end
+
   def expect_empty_array_response
     expect_successful_response_with_paginated_array
     expect(json_response.length).to eq(0)

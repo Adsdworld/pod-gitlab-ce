@@ -4,14 +4,19 @@ module Mcp
   module Tools
     module MergeRequests
       class AcceptMergeRequestTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::MergeRequestResolution
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'mergeRequestAccept',
           graphql_operation: load_graphql('merge_requests/accept_merge_request.mutation.graphql')
         }
 
+        def governed_containers
+          [merge_request.project]
+        end
+
+        override :execute
         def execute
           return accept_response('already_merged') if merge_request.merged?
 
@@ -41,7 +46,7 @@ module Mcp
         end
 
         def process_result(result)
-          payload_errors = result['errors'].blank? ? result.dig('data', operation_name, 'errors') : nil
+          payload_errors = result['errors'].blank? ? operation_data(result)&.dig('errors') : nil
 
           if payload_errors.present?
             if params[:strategy].present? &&
@@ -75,16 +80,21 @@ module Mcp
 
           if params[:strategy].present? && errors.include?(::Mutations::MergeRequests::Accept::MERGE_FAILED)
             message += '. The requested auto-merge strategy may not be available for this merge request ' \
-              '(for example, nothing is pending that would defer the merge). Omit strategy to merge immediately.'
+              '(for example, nothing is pending that would defer the merge). '
+            message += merge_failed_hint
           end
 
           message
         end
 
+        def merge_failed_hint
+          'Omit strategy to merge immediately.'
+        end
+
         def stale_scheduled_sha_error
           ::Mcp::Tools::Base::Response.error(
             'The merge request is already scheduled to be merged, but its head no longer matches ' \
-              'the provided sha. Pass the current diff_head_sha from get_merge_request to confirm ' \
+              'the provided sha. Pass the current diffHeadSha from get_merge_request to confirm ' \
               'the armed auto-merge.',
             reason: ::Mcp::Tools::Base::Response::Reason::BAD_REQUEST
           )
@@ -106,3 +116,5 @@ module Mcp
     end
   end
 end
+
+Mcp::Tools::MergeRequests::AcceptMergeRequestTool.prepend_mod

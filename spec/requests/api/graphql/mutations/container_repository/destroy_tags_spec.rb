@@ -36,7 +36,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
     it 'destroys the container repository tags' do
       expect(Projects::ContainerRepository::DeleteTagsService)
         .to receive(:new).and_call_original
-      subject
+      post_mutation
 
       expect(tag_names_response).to eq(tags)
       expect(errors_response).to eq([])
@@ -50,7 +50,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
       expect(Projects::ContainerRepository::DeleteTagsService)
         .not_to receive(:new)
 
-      subject
+      post_mutation
 
       expect(mutation_response).to be_nil
     end
@@ -59,7 +59,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
   end
 
   describe 'post graphql mutation' do
-    subject { post_graphql_mutation(mutation, current_user: user) }
+    subject(:post_mutation) { post_graphql_mutation(mutation, current_user: user) }
 
     context 'with valid id' do
       where(:user_role, :shared_examples_name) do
@@ -89,7 +89,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
       let(:tags) { Array.new(Mutations::ContainerRepositories::DestroyTags::LIMIT + 1, 'x') }
 
       it 'returns too many tags error' do
-        subject
+        post_mutation
 
         explanation = graphql_errors.dig(0, 'message')
         expect(explanation).to eq(Mutations::ContainerRepositories::DestroyTags::TOO_MANY_TAGS_ERROR_MESSAGE)
@@ -121,7 +121,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
       end
 
       it 'returns an error' do
-        subject
+        post_mutation
 
         expect(tag_names_response).to eq([])
         expect(errors_response).to eq(['could not delete tags'])
@@ -129,7 +129,7 @@ RSpec.describe 'Destroying a container repository tags', feature_category: :cont
 
       it 'does not create a package event' do
         expect(::Packages::CreateEventService).not_to receive(:new)
-        subject
+        post_mutation
       end
     end
   end

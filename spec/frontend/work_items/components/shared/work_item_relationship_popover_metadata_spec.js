@@ -2,16 +2,13 @@ import { GlAvatarsInline } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import ItemMilestone from '~/issuable/components/issue_milestone.vue';
 import WorkItemPopoverMetadata from '~/work_items/components/shared/work_item_relationship_popover_metadata.vue';
-import { workItemTask, mockAssignees as mockAssigneesFromMockData } from '../../mock_data';
+import { workItemTask } from '../../mock_data';
 
 describe('WorkItemPopoverMetadata', () => {
   let wrapper;
 
-  const mockMilestone = workItemTask.widgets.find(
-    (widget) => widget.type === 'MILESTONE',
-  ).milestone;
-  const mockAssignees = workItemTask.widgets.find((widget) => widget.type === 'ASSIGNEES').assignees
-    .nodes;
+  const mockMilestone = workItemTask.features.milestone.milestone;
+  const mockAssignees = workItemTask.features.assignees.assignees.nodes;
 
   const createComponent = ({ workItem = workItemTask } = {}) => {
     wrapper = shallowMountExtended(WorkItemPopoverMetadata, {
@@ -45,24 +42,6 @@ describe('WorkItemPopoverMetadata', () => {
     expect(findItemMilestone().props('milestone')).toEqual(mockMilestone);
   });
 
-  it('uses features.milestone over widgets milestone', () => {
-    const featuresMilestone = {
-      title: 'Features milestone',
-      startDate: '2021-01-01',
-      dueDate: '2021-01-31',
-    };
-    createComponent({
-      workItem: {
-        ...workItemTask,
-        features: {
-          milestone: { milestone: featuresMilestone },
-        },
-      },
-    });
-
-    expect(findItemMilestone().props('milestone')).toEqual(featuresMilestone);
-  });
-
   it('renders avatars for assignees', () => {
     expect(findAvatars().exists()).toBe(true);
     expect(findAvatars().props()).toMatchObject({
@@ -74,19 +53,5 @@ describe('WorkItemPopoverMetadata', () => {
       badgeTooltipProp: 'name',
       badgeTooltipMaxChars: null,
     });
-  });
-
-  it('uses features.assignees over widgets assignees', () => {
-    const [firstAssignee] = mockAssigneesFromMockData;
-    createComponent({
-      workItem: {
-        ...workItemTask,
-        features: {
-          assignees: { assignees: { nodes: [firstAssignee] } },
-        },
-      },
-    });
-
-    expect(findAvatars().props('avatars')).toEqual([firstAssignee]);
   });
 });

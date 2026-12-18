@@ -185,6 +185,9 @@ module RuboCop
                   next
                 end
 
+                # DeclarativePolicy merges these into the pending options, so the scope still applies.
+                next if option_merging_call?(node)
+
               when :block, :numblock
                 send_node = node.send_node
 
@@ -207,6 +210,10 @@ module RuboCop
               pending_scope = nil
               pending_scope_node = nil
             end
+          end
+
+          def option_merging_call?(node)
+            node.receiver.nil? && %i[with_score desc with_options].include?(node.method_name)
           end
 
           def collect_top_level_children(ast)

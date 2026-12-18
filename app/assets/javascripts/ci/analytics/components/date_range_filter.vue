@@ -1,7 +1,7 @@
 <script>
 import { GlFormGroup, GlCollapsibleListbox } from '@gitlab/ui';
-import { s__ } from '~/locale';
-import { localeDateFormat } from '~/lib/utils/datetime/locale_dateformat';
+import { createDateTimeFormat, s__ } from '~/locale';
+import { nDaysBefore } from '~/lib/utils/datetime/date_calculation_utility';
 
 import { calculateDatesFromRelativeDays } from '../utils';
 
@@ -65,7 +65,10 @@ export default {
         DATE_RANGES_AS_DAYS[this.dateRange] || 7,
       );
 
-      return localeDateFormat.asDate.formatRange(fromTime, toTime);
+      return createDateTimeFormat({ dateStyle: 'medium', timeZone: 'UTC' }).formatRange(
+        fromTime,
+        nDaysBefore(toTime, 1, { utc: true }),
+      );
     },
   },
   watch: {

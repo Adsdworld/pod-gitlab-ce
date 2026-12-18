@@ -151,7 +151,7 @@ export default {
 </script>
 
 <template>
-  <div>
+  <div data-testid="merge-checks">
     <state-container
       :is-loading="isLoading"
       :status="statusIcon"

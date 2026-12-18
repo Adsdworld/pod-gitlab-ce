@@ -114,8 +114,13 @@ In Agentic Chat, authentication errors may happen and not result in an A1003 err
    the network inspector instead of the Sidekiq logs. To do that, temporarily alter
    the `perform_for` method in `Llm::CompletionWorker` class by changing
    `perform_async` to `perform_inline`.
-1. When testing model selection, add `export FETCH_MODEL_SELECTION_DATA_FROM_LOCAL=1` to your `env.runit` file, so that
-   your GDK fetches model information from your local AI Gateway rather than cloud-connected AIGW.
+1. When testing model selection, add `FETCH_MODEL_SELECTION_DATA_FROM_LOCAL: "1"` to the `env` section of your
+   [`gdk.yml`](https://gitlab-org.gitlab.io/gitlab-development-kit/configuration/#environment-variables) file,
+   then run `gdk restart`.
+   Your GDK then fetches model information from your local AI Gateway
+   rather than the cloud-connected AI Gateway.
+1. `bin/rails runner` and `bin/rails console` do not load the `env` section of `gdk.yml`.
+   To run Rails code with the same environment variables as GDK, use `gdk rails runner` or `gdk rails console`.
 
 ## Feature development (Abstraction Layer)
 
@@ -150,10 +155,10 @@ else:
   # Build a prompt from the old prompt template
 ```
 
-**IMPORTANT**: At the [cleaning up](../feature_flags/controls.md#cleaning-up) step, remove the feature flag in AI Gateway repository before removing the flag in GitLab-Rails repository.
+At the [cleaning up](../feature_flags/controls.md#cleaning-up) step, remove the feature flag in AI Gateway repository before removing the flag in GitLab-Rails repository.
 If you clean up the flag in GitLab-Rails repository at first, the feature flag in AI Gateway will be disabled immediately as it's the default state, hence you might encounter a surprising behavior.
 
-**IMPORTANT**: Cleaning up the feature flag in AI Gateway will immediately distribute the change to all GitLab instances, including GitLab.com, GitLab Self-Managed, and GitLab Dedicated.
+Cleaning up the feature flag in AI Gateway will immediately distribute the change to all GitLab instances, including GitLab.com, GitLab Self-Managed, and GitLab Dedicated.
 
 **Technical details**:
 

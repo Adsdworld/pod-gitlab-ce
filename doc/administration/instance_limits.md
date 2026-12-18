@@ -90,6 +90,8 @@ These settings limit file imports and exports for groups and projects, and impor
 | Group export            | 6 export requests             |
 | Group export download   | 1 download request            |
 | GitHub gists import     | 6 import requests             |
+| Bitbucket Server import repository list | 6 requests |
+| Gitea import repository list | 6 requests |
 
 These settings [can be configured](settings/import_export_rate_limits.md).
 
@@ -103,7 +105,7 @@ The following limits apply on migration by direct transfer.
 | Relations export requests per minute per user for each project or group.   | 6           | {{< yes >}}  |
 | Relations export downloads per minute per user for each project or group.  | 100         | {{< yes >}}  |
 | Time to wait for decompressing an archive file.                            | 210 seconds | {{< no >}}   |
-| Length of an NDJSON row.                                                   | 50 MB       | {{< no >}}   |
+| Length of an NDJSON row.                                                   | 50 MiB      | {{< yes >}}  |
 | Time until an empty export status on source instance is raised.            | 5 minutes   | {{< no >}}   |
 | Relation size that can be downloaded from the source instance.             | 5 GiB       | {{< yes >}}  |
 | Size of a decompressed archive.                                            | 10 GiB      | {{< yes >}}  |
@@ -277,6 +279,38 @@ in addition to the authenticated API request rate limit.
 
 - **Default rate limit**: Disabled. When enabled, defaults to 600 requests per 60 seconds per user.
 
+## Git egress limit through Gitway
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/645014) in GitLab 19.7.
+
+{{< /history >}}
+
+Gitway, a gateway in front of Gitaly, can limit how much Git data each top-level group or
+personal namespace fetches each month. Gitway counts the bytes it sends for the namespace's
+repositories, and the count starts over at the start of each calendar month in UTC. GitLab sends
+the limit to Gitway but does not apply it itself, so the limit has no effect on an instance without Gitway.
+
+By default, Gitway only logs Git requests for a namespace that has reached its limit.
+To refuse them, set `git_egress_limit_mode` to `hard`.
+
+- **Default limit**: Unlimited.
+- **Default mode**: `log`.
+
+To set a limit for a GitLab Self-Managed instance,
+run the following in the [GitLab Rails console](operations/rails_console.md#starting-a-rails-console-session):
+
+```ruby
+# 100 GiB a month, and refuse Git requests once a namespace has reached it.
+# Leave git_egress_limit_mode out, or set it to 'log', to allow and log them instead.
+Plan.default.actual_limits.update!(git_egress_bytes_per_month: 100.gigabytes, git_egress_limit_mode: 'hard')
+```
+
+To remove the limit, set `git_egress_bytes_per_month` to `0`.
+
+On GitLab.com, each plan has its own limit, and a plan without one, such as a trial plan, is unlimited.
+
 ## Gitaly concurrency limit
 
 Clone traffic can put a large strain on your Gitaly service. To prevent such workloads from overwhelming your Gitaly server, you can set concurrency limits in the Gitaly configuration file.
@@ -293,6 +327,26 @@ added so that the history of events is not lost, but the user-submitted
 comment fails.
 
 - **Max limit**: 5,000 comments.
+
+## Number of comments per thread
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272385) in GitLab 19.7 [with a feature flag](feature_flags/_index.md) named `limit_notes_per_discussion`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+There's a limit to the number of comments in a comment thread.
+The limit counts the first comment, every reply, and any system
+notes in the thread.
+When a thread reaches the limit, new replies fail, but GitLab
+can still add system notes.
+
+- **Max limit**: 500 comments.
 
 ## Size of comments and descriptions of issues, merge requests, and epics
 
@@ -544,7 +598,7 @@ Some API endpoints have specific JSON validation limits.
 | `/api/v4/groups/{id}/-/packages/npm/-/npm/v1/security/`<br/>`{advisories/bulk\|audits/quick}` | NPM group packages    | POST    | 32        | 50,000         | 50,000        | 250,000            | 50 MB         | enforced |
 | `/api/v4/projects/{id}/packages/npm/-/npm/v1/security/`<br/>`{advisories/bulk\|audits/quick}` | NPM project packages  | POST    | 32        | 50,000         | 50,000        | 250,000            | 50 MB         | enforced |
 | `/api/v4/internal/*`                                                                         | Internal API          | POST    | 32        | 50,000         | 50,000        | 0 (disabled)       | 10 MB         | enforced |
-| `/api/v4/ai/duo_workflows/workflows/*`                                                        | GitLab Duo Workflow API      | POST    | 32        | 5,000          | 5,000         | 0 (disabled)       | 25 MB         | enforced |
+| `/api/v4/ai/duo_workflows/workflows/*`                                                        | GitLab Duo Workflow API      | POST    | 32        | 5,000          | 5,000         | 100,000            | 4 MB          | enforced |
 
 [^terraform-state-max]: The Terraform state max size limit can be set by using the [application settings API](../api/settings.md) to set `max_terraform_state_size_bytes`.
 
@@ -864,7 +918,7 @@ To configure this limit, see [diff limits administration](diff_limits.md).
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636471) in GitLab 19.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267480) in GitLab 19.6.
 
 {{< /history >}}
 
@@ -888,11 +942,18 @@ Reports that go over the 20 MB limit aren't loaded. Affected reports:
 - [CI/CD parameter `artifacts:expose_as`](../ci/yaml/_index.md#artifactsexpose_as)
 - [Unit test reports](../ci/testing/unit_test_reports.md)
 
-## Scanned resources CSV limits
+## Scanned resources limits
+
+{{< details >}}
+
+- Tier: Ultimate
+
+{{< /details >}}
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/637250) in GitLab 19.6 [with a feature flag](feature_flags/_index.md) named `scanned_resources_csv_limits`. Disabled by default.
+- Introduced in GitLab 19.6 for [scanned resources CSV](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268224) [with a feature flag](feature_flags/_index.md) named `scanned_resources_csv_limits` and for [GraphQL fields](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269459) with a feature flag named `scanned_resources_graphql_limits`. Disabled by default.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272432) to application settings in GitLab 19.7.
 
 {{< /history >}}
 
@@ -900,36 +961,26 @@ Reports that go over the 20 MB limit aren't loaded. Affected reports:
 > The availability of this feature is controlled by a feature flag.
 > For more information, see the history.
 
-When you download the scanned resources CSV for a pipeline, GitLab parses the pipeline's
-DAST reports, including those in child pipelines. The download fails if the reports:
+GitLab parses a pipeline's DAST reports, including those in child pipelines, when you:
 
-- Total more than 20 MB.
-- Number more than 100.
+- Download the scanned resources CSV from the pipeline's **Security** tab.
+- Request the `scannedResources` or `scannedResourcesCount` GraphQL fields. These fields also
+  parse API fuzzing reports.
 
-If the download fails, download the DAST report artifact instead.
+You can limit how much GitLab parses for one pipeline with these
+[application settings](../api/settings.md#available-settings):
 
-For the rate limit on these downloads, see [non-configurable rate limits](../rate_limits/non_configurable.md).
+- `scanned_resources_artifacts_size_limit_megabytes`: the total size of the reports, in megabytes.
+- `scanned_resources_artifacts_count_limit`: the number of reports.
 
-## Scanned resources GraphQL limits
+Both limits are disabled by default. When a pipeline's reports are over a limit:
 
-{{< history >}}
+- The CSV download fails. Download the DAST report artifact instead.
+- The GraphQL fields return `null` with an error.
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/637250) in GitLab 19.6 [with a feature flag](feature_flags/_index.md) named `scanned_resources_graphql_limits`. Disabled by default.
+On GitLab.com, the reports can total at most 20 MB and number at most 100.
 
-{{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-
-When you request the `scannedResources` or `scannedResourcesCount` GraphQL fields for DAST or
-API fuzzing reports, GitLab parses the pipeline's DAST and API fuzzing reports, including those
-in child pipelines. The fields return `null` with an error if the reports:
-
-- Total more than 20 MB.
-- Number more than 100.
-
-For the rate limit on these fields, see [non-configurable rate limits](../rate_limits/non_configurable.md).
+For the rate limits on these downloads and fields, see [rate limits](../rate_limits/_index.md#api-and-rails-console).
 
 ## Advanced search limits
 
@@ -1017,6 +1068,38 @@ See the limits in the [Add a design to an issue](../user/project/issues/design_m
 The maximum allowed [push size](settings/account_and_limit_settings.md#max-push-size).
 
 Not set by default on GitLab Self-Managed. For GitLab.com, see [Account and limit settings](../user/gitlab_com/_index.md#account-and-limit-settings)
+
+### Number of refs in a push
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271573) in GitLab 19.7 [with a feature flag](feature_flags/_index.md) named `git_push_ref_limit_enforce`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> Enforcement of this limit is controlled by a feature flag.
+> For more information, see the history.
+
+The maximum number of refs (branches or tags) that a single push can create, update, or delete.
+GitLab rejects a push that changes more refs than this limit.
+The rejection message tells the user to push the refs in smaller batches.
+Each ref in a push adds permission checks before GitLab accepts the push, and more work after.
+One very large push can therefore consume resources that other users need.
+
+To set the limit:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Network" >}}.
+1. Expand {{< ui text="Performance optimization" >}}.
+1. In the **Max refs per push** text box, enter a value.
+   The default, `0`, means no limit.
+1. Select {{< ui text="Save changes" >}}.
+
+You can also set the limit with the [application settings API](../api/settings.md)
+attribute `max_refs_per_push`.
+
+While the feature flag is disabled, GitLab logs a push over the limit instead of rejecting it.
 
 ### Webhooks and Project Services
 
@@ -1134,7 +1217,24 @@ Work items (issues, epics, and tasks) can have a maximum of 100 labels.
 Work items that already have more than 100 labels are not affected. You can
 still remove their labels, but you cannot add more.
 
-Merge requests are not affected by this limit.
+Merge requests have a separate limit. For more information, see
+[maximum number of labels on a merge request](#maximum-number-of-labels-on-a-merge-request).
+
+## Maximum number of labels on a merge request
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606719) in GitLab 19.7 [with a feature flag](feature_flags/_index.md) named `limit_labels_per_merge_request`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Merge requests can have a maximum of 100 labels.
+Merge requests that already have more than 100 labels are not affected. You can
+still remove their labels, but you cannot add more.
 
 ## Maximum number of project push mirrors
 
@@ -1155,6 +1255,14 @@ If you require more mirrors, you can:
 ## CDN-based limits on GitLab.com
 
 In addition to application-based limits, GitLab.com is configured to use Cloudflare's standard DDoS protection and Spectrum to protect Git over SSH. Cloudflare terminates client TLS connections but is not application aware and cannot be used for limits tied to users or groups. Cloudflare page rules and rate limits are configured with Terraform. These configurations are not public because they include security and abuse implementations that detect malicious activities and making them public would undermine those operations.
+
+During an active DDoS attack, automatic mitigation by Cloudflare can briefly block legitimate
+requests that share network traits with the attack, such as traffic from shared corporate proxy
+or egress networks.
+These blocks usually last a few minutes.
+If Cloudflare blocks your requests, check the [GitLab status page](https://status.gitlab.com/)
+and open a [support ticket](https://support.gitlab.com/) that includes the Cloudflare Ray ID.
+The Ray ID is on the block page and in the `CF-RAY` response header.
 
 ## Container Repository tag deletion limit
 
@@ -1191,7 +1299,7 @@ The [changelog API](../api/repositories.md#add-changelog-data-to-file) enforces 
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267098) in GitLab 19.6 [with a feature flag](feature_flags/_index.md) named `vsa_hierarchy_stage_limit`. Disabled by default.
-- Feature flag `vsa_hierarchy_stage_limit` [enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/issues/638599) in GitLab 19.6.
+- Enabled on GitLab.com in GitLab 19.6.
 
 {{< /history >}}
 
@@ -1209,12 +1317,9 @@ add more.
 {{< history >}}
 
 - Total destination limit and rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267270) in GitLab 19.6 [with a feature flag](feature_flags/_index.md) named `enforce_audit_streaming_destination_limits`. Disabled by default.
+- Total destination limit and rate limit [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277097) in GitLab 19.7. Feature flag `enforce_audit_streaming_destination_limits` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 Each top-level group can have a maximum of 5 active streaming destinations in total. This limit counts HTTP, Google Cloud Logging, and Amazon S3 destinations together.
 
@@ -1240,6 +1345,7 @@ This throttle is separate from the upload and download limits, and you cannot co
 {{< history >}}
 
 - Introduced in GitLab 18.7.
+- [Added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/246405) support for the GraphQL `commitCreate` mutation in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1248,8 +1354,10 @@ The Commits and Files APIs enforce maximum size and rate limits on the following
 - `POST /projects/:id/repository/commits` - [Create a commit](../api/commits.md#create-a-commit)
 - `POST /projects/:id/repository/files/:file_path` - [Create a file in a repository](../api/repository_files.md#create-a-file-in-a-repository)
 - `PUT /projects/:id/repository/files/:file_path` - [Update a file in a repository](../api/repository_files.md#update-a-file-in-a-repository)
-- **Maximum request size**: Requests that exceed this limit receive
-  a `413 Request Entity Too Large` error with the following message: `RequestBody: upload failed: the upload size <size> is over maximum of 314572800 bytes: entity is too large`. The default is 300 MB (314,572,800 bytes).
+- [`commitCreate`](../api/graphql/reference/mutations.md#commitcreate) GraphQL mutation, for files uploaded with the `contentFile` argument
+- **Maximum request size**: Requests that exceed this limit receive an error. The default is 300 MB (314,572,800 bytes).
+  - REST API: `413 Request Entity Too Large` error with message: `RequestBody: upload failed: the upload size <size> is over maximum of 314572800 bytes: entity is too large`.
+  - GraphQL API: top-level error with message: `total contentFile size is too long (<size>). The maximum size is 300 MiB.`
 - **Rate limit**: 3 requests per 30 seconds for requests above 20 MB.
 
 The maximum request size is configurable on GitLab Self-Managed by setting the `GITLAB_COMMITS_MAX_REQUEST_SIZE_BYTES` environment variable. This variable sets the maximum request size in bytes. Instructions on how to set an environment variable can be found in [HTTP Request Limits](#http-request-limits).
@@ -1287,7 +1395,7 @@ Plan.default.actual_limits
 
 Sample output:
 
-```ruby
+```plaintext
 id: 1,
 plan_id: 1,
 ci_pipeline_size: 0,

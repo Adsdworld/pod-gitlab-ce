@@ -21,7 +21,7 @@ import {
   DEFAULT_BOARD_LIST_ITEMS_SIZE,
   BoardType,
 } from 'ee_else_ce/boards/constants';
-import { DETAIL_VIEW_QUERY_PARAM_NAME, VIEW_CONTEXT } from '~/work_items/constants';
+import { DETAIL_VIEW_QUERY_PARAM_NAME, STATE_CLOSED, VIEW_CONTEXT } from '~/work_items/constants';
 import { calculateNewPosition } from 'ee_else_ce/boards/boards_util';
 import { setError } from '../graphql/cache_updates';
 import BoardColumn from './board_column.vue';
@@ -88,6 +88,7 @@ export default {
       columnsThatCannotFindActiveItem: 0,
       draggedItemId: null,
       focusedListId: null,
+      openNewListForms: new Set(),
     };
   },
   computed: {
@@ -113,10 +114,18 @@ export default {
     boardColumnWrapper() {
       return this.canDragColumns ? Draggable : 'div';
     },
+    listDragDisabled() {
+      return (
+        !this.canDragColumns ||
+        this.disabled ||
+        this.addColumnFormVisible ||
+        this.openNewListForms.size > 0
+      );
+    },
     draggableOptions() {
       const options = {
         ...defaultSortableOptions,
-        disabled: this.disabled,
+        disabled: this.listDragDisabled,
         draggable: '.is-draggable',
         fallbackOnBody: false,
         group: 'boards-list',
@@ -142,23 +151,23 @@ export default {
       return this.isGroupBoard ? BoardType.group : BoardType.project;
     },
   },
-  watch: {
-    addColumnFormVisible(visible) {
-      if (visible && this.isSwimlanesOn) {
-        this.$nextTick(() => {
-          this.afterFormEnters();
-        });
-      }
-    },
-  },
   created() {
     // Reset before child popstate handlers report missing items for the next lookup.
     window.addEventListener('popstate', this.resetMissingItemColumns);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.resetMissingItemColumns);
   },
   methods: {
+    setNewListFormVisibility(listId, visible) {
+      const openForms = new Set(this.openNewListForms);
+      if (visible) {
+        openForms.add(listId);
+      } else {
+        openForms.delete(listId);
+      }
+      this.openNewListForms = openForms;
+    },
     resetMissingItemColumns() {
       this.columnsThatCannotFindActiveItem = 0;
     },
@@ -280,6 +289,15 @@ export default {
           }),
       );
     },
+    onWorkItemUpdated(workItem, activeCard, onStateUpdated) {
+      // The comment form close button and the /close quick action emit no state event,
+      // so compare with the card to know when the closed list needs a refetch.
+      if (workItem.state && (workItem.state === STATE_CLOSED) !== Boolean(activeCard.closedAt)) {
+        onStateUpdated();
+      }
+
+      this.updateBoardCard(workItem, activeCard);
+    },
     isLastList(index) {
       return this.boardListsToUse.length - 1 === index;
     },
@@ -333,12 +351,14 @@ export default {
           :list-query-variables="listQueryVariables"
           :lists="boardListsById"
           :can-admin-list="canAdminList"
+          :list-drag-disabled="listDragDisabled"
           :dragged-item-id="draggedItemId"
           :focused="list.id === effectiveFocusedListId"
           @drag-start="handleDragStart"
           @drag-stop="handleDragStop"
           @highlight-list="highlightList"
           @set-active-list="$emit('set-active-list', $event)"
+          @set-add-column-form-visibility="setNewListFormVisibility(list.id, $event)"
           @set-filters="$emit('set-filters', $event)"
           @cannot-find-active-item="handleCannotFindActiveItem"
           @focus-adjacent="focusAdjacentList(list.id, $event)"
@@ -370,6 +390,7 @@ export default {
       :can-admin-list="canAdminList"
       :filters="filterParams"
       :highlighted-lists="highlightedLists"
+      :add-column-form-visible="addColumnFormVisible"
       @set-active-list="$emit('set-active-list', $event)"
       @move-list="updateListPosition"
       @set-filters="$emit('set-filters', $event)"
@@ -383,18 +404,20 @@ export default {
           />
         </div>
       </template>
-      <div v-if="addColumnFormVisible" class="gl-pl-2">
-        <board-add-new-column
-          ref="addColumnForm"
-          class="gl-sticky"
-          :filter-params="filterParams"
-          :list-query-variables="listQueryVariables"
-          :board-id="boardId"
-          :lists="boardListsById"
-          @set-add-column-form-visibility="$emit('set-add-column-form-visibility', $event)"
-          @highlight-list="highlightList"
-        />
-      </div>
+      <transition name="slide" @after-enter="afterFormEnters">
+        <div v-if="addColumnFormVisible" class="gl-pl-2">
+          <board-add-new-column
+            ref="addColumnForm"
+            class="gl-sticky"
+            :filter-params="filterParams"
+            :list-query-variables="listQueryVariables"
+            :board-id="boardId"
+            :lists="boardListsById"
+            @set-add-column-form-visibility="$emit('set-add-column-form-visibility', $event)"
+            @highlight-list="highlightList"
+          />
+        </div>
+      </transition>
     </epics-swimlanes>
     <board-drawer-wrapper :backlog-list-id="backlogListId" :closed-list-id="closedListId">
       <template
@@ -417,7 +440,7 @@ export default {
             onDrawerClosed();
             $emit('drawer-closed');
           "
-          @work-item-updated="updateBoardCard($event, activeIssuable)"
+          @work-item-updated="onWorkItemUpdated($event, activeIssuable, onStateUpdated)"
           @work-item-deleted="onIssuableDeleted(activeIssuable)"
           @attributes-updated="onAttributeUpdated"
           @work-item-state-updated="onStateUpdated"

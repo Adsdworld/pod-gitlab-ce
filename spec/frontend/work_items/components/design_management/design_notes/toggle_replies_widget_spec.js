@@ -1,4 +1,4 @@
-import { GlAvatarsInline } from '@gitlab/ui';
+import { GlAvatarLink, GlAvatarsInline } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import ToggleRepliesWidget from '~/work_items/components/design_management/design_notes/toggle_replies_widget.vue';
 import notes, { DISCUSSION_3 } from './mock_notes';
@@ -13,13 +13,14 @@ describe('Toggle replies widget component', () => {
 
   const threeNotes = [...notes, DISCUSSION_3];
 
-  function createComponent(props = {}) {
+  function createComponent(props = {}, stubs = {}) {
     wrapper = shallowMountExtended(ToggleRepliesWidget, {
       propsData: {
         collapsed: true,
         replies: notes,
         ...props,
       },
+      stubs,
     });
   }
 
@@ -72,6 +73,14 @@ describe('Toggle replies widget component', () => {
         { name: 'Mary', webUrl: 'link-to-mary-profile' },
       ]);
     });
+  });
+
+  it('links each reply author avatar to their profile path', () => {
+    createComponent({}, { GlAvatarsInline });
+
+    expect(
+      wrapper.findAllComponents(GlAvatarLink).wrappers.map((link) => link.attributes('href')),
+    ).toEqual(['/john.doe', '/mary']);
   });
 
   describe('when replies are expanded', () => {

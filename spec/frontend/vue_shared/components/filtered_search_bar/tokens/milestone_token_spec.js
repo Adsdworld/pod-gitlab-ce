@@ -10,7 +10,7 @@ import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { createAlert } from '~/alert';
-import { sortMilestonesByDueDate } from '~/milestones/utils';
+import { sortMilestonesByDueDate } from '~/vue_shared/components/filtered_search_bar/filtered_search_utils';
 import searchMilestonesQuery from '~/vue_shared/components/filtered_search_bar/queries/search_milestones.query.graphql';
 import { DEFAULT_MILESTONES } from '~/vue_shared/components/filtered_search_bar/constants';
 import MilestoneToken from '~/vue_shared/components/filtered_search_bar/tokens/milestone_token.vue';
@@ -27,7 +27,10 @@ import {
 Vue.use(VueApollo);
 
 jest.mock('~/alert');
-jest.mock('~/milestones/utils');
+jest.mock('~/vue_shared/components/filtered_search_bar/filtered_search_utils', () => ({
+  ...jest.requireActual('~/vue_shared/components/filtered_search_bar/filtered_search_utils'),
+  sortMilestonesByDueDate: jest.fn(),
+}));
 
 const defaultStubs = {
   Portal: true,
@@ -139,7 +142,7 @@ describe('MilestoneToken', () => {
           });
         });
 
-        it('calls searchMilestonesQuery with search parameter when provided', async () => {
+        it('calls searchMilestonesQuery with the search parameter', async () => {
           const searchTerm = 'foo';
 
           await triggerFetchMilestones(searchTerm);
@@ -191,7 +194,7 @@ describe('MilestoneToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -217,7 +220,7 @@ describe('MilestoneToken', () => {
       expect(wrapper.findComponent(GlFilteredSearchToken).exists()).toBe(true);
     });
 
-    it('renders token item when value is selected', () => {
+    it('renders the selected value as a token item', () => {
       const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
 
       expect(tokenSegments).toHaveLength(3); // Milestone, =, '%"4.0"'
@@ -243,19 +246,23 @@ describe('MilestoneToken', () => {
       });
     });
 
-    it('does not render divider when no defaultMilestones', async () => {
-      wrapper = createComponent({
-        active: true,
-        config: { ...mockMilestoneToken, defaultMilestones: [] },
-        stubs: { Portal: true },
+    describe('when no defaultMilestones', () => {
+      beforeEach(async () => {
+        wrapper = createComponent({
+          active: true,
+          config: { ...mockMilestoneToken, defaultMilestones: [] },
+          stubs: { Portal: true },
+        });
+        const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+        const suggestionsSegment = tokenSegments.at(2);
+        suggestionsSegment.vm.$emit('activate');
+        await nextTick();
       });
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
-      const suggestionsSegment = tokenSegments.at(2);
-      suggestionsSegment.vm.$emit('activate');
-      await nextTick();
 
-      expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('renders `DEFAULT_MILESTONES` as default suggestions', async () => {

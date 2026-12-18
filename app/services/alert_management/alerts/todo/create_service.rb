@@ -27,7 +27,7 @@ module AlertManagement
         attr_reader :alert, :current_user
 
         def allowed?
-          Ability.allowed?(current_user, :update_alert_management_alert, alert)
+          Ability.allowed?(current_user, :update_alert, alert)
         end
 
         def error(message)

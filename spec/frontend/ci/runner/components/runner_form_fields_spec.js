@@ -65,15 +65,19 @@ describe('RunnerFormFields', () => {
     });
   });
 
-  it('when runner is loaded, renders fields', () => {
-    createComponent({
-      value: { description: mockDescription },
+  describe('when runner is loaded', () => {
+    beforeEach(() => {
+      createComponent({
+        value: { description: mockDescription },
+      });
     });
 
-    expectRendersFields();
+    it('renders fields', () => {
+      expectRendersFields();
+    });
   });
 
-  it('when runner is updated with the same value, only emits when changed (avoids infinite loop)', async () => {
+  it('emits input once for repeated updates with the same runner value (avoids infinite loop)', async () => {
     createComponent({ value: null, loading: true });
     await wrapper.setProps({ value: { description: mockDescription }, loading: false });
     await wrapper.setProps({ value: { description: mockDescription }, loading: false });
@@ -133,23 +137,27 @@ describe('RunnerFormFields', () => {
     expect(findInput('locked').exists()).toBe(false);
   });
 
-  it('when runner is of project type, locked checkbox can be checked', async () => {
-    createComponent({
-      runnerType: PROJECT_TYPE,
-      value: {
-        locked: false,
-      },
+  describe('when runner is of project type', () => {
+    beforeEach(() => {
+      createComponent({
+        runnerType: PROJECT_TYPE,
+        value: {
+          locked: false,
+        },
+      });
     });
 
-    findInput('locked').setChecked(true);
+    it('locked checkbox can be checked', async () => {
+      findInput('locked').setChecked(true);
 
-    await nextTick();
+      await nextTick();
 
-    expect(wrapper.emitted('input').at(-1)).toEqual([
-      {
-        locked: true,
-      },
-    ]);
+      expect(wrapper.emitted('input').at(-1)).toEqual([
+        {
+          locked: true,
+        },
+      ]);
+    });
   });
 
   it('unchecks checkbox fields', async () => {

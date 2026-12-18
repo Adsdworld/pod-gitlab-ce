@@ -32,7 +32,7 @@
     %span.assignee-icon
       - assignees.each do |assignee|
         = link_to polymorphic_path(issuable_type_args, { milestone_title: @milestone.title, assignee_id: assignee.id, state: 'all' }) do
-          = image_tag(avatar_icon_for_user(assignee, 16), class: "avatar s16", title: _("Assigned to %{assignee_name}") % { assignee_name: assignee.name }, data: { container: 'body', toggle: 'tooltip', placement: 'top' })
+          = image_tag(avatar_icon_for_user(assignee, 16), class: "avatar s16", title: _("Assigned to %{assignee_name}") % { assignee_name: assignee.name }, data: { toggle: 'tooltip', placement: 'top' })
 
     = render_if_exists "shared/milestones/issuable_weight", issuable: issuable
     = render_if_exists "shared/milestones/issuable_status", issuable: issuable

@@ -66,7 +66,7 @@ module Terraform
     end
 
     def key
-      db_key_base_lockbox_key(project_id.to_s)
+      db_key_base_lockbox_key(db_key_base_lockbox_context)
     end
 
     class << self
@@ -86,7 +86,11 @@ module Terraform
     private
 
     def previous_key_versions
-      db_key_base_lockbox_previous_versions(project_id.to_s)
+      db_key_base_lockbox_previous_versions(db_key_base_lockbox_context)
+    end
+
+    def db_key_base_lockbox_context
+      project_id.to_s
     end
   end
 end

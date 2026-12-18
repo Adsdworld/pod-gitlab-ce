@@ -82,6 +82,121 @@ RSpec.describe Gitlab::Ci::Parsers::Test::Junit, feature_category: :code_testing
         end
       end
 
+      context 'when suite containers contain stray text' do
+        let(:junit) do
+          <<~XML
+            <testsuites time="0.25">
+              Unit
+              <testsuite name="Math">
+                Results
+                <testcase classname="Calculator" name="sumTest1" time="0.1">
+                  <failure>Expected 3</failure>
+                  <system-out>Calculator output</system-out>
+                </testcase>
+              </testsuite>
+            </testsuites>
+          XML
+        end
+
+        it 'preserves the failed test and its output', :aggregate_failures do
+          subject
+
+          expect(test_suite.suite_error).to be_nil
+          expect(test_suite.total_time).to eq(0.25)
+          expect(test_suite.total_count).to eq(1)
+          expect(test_suite.failed_count).to eq(1)
+          expect(test_cases.first.suite_name).to eq('Math')
+          expect(test_cases.first.system_output).to eq("Expected 3\n\nSystem Out:\n\nCalculator output")
+        end
+      end
+
+      context 'when a testcase contains text alongside a failure' do
+        let(:junit) do
+          <<~XML
+            <testsuite name="Math">
+              <testcase classname="Calculator" name="sumTest1" time="0.1">
+                Diagnostics
+                <failure>Expected 3</failure>
+              </testcase>
+            </testsuite>
+          XML
+        end
+
+        it 'preserves the failure', :aggregate_failures do
+          subject
+
+          expect(test_suite.suite_error).to be_nil
+          expect(test_suite.failed_count).to eq(1)
+          expect(test_cases.first.system_output).to eq('Expected 3')
+        end
+      end
+
+      context 'when suites use a default namespace and contain text' do
+        let(:junit) do
+          <<~XML
+            <testsuites xmlns="urn:example:junit">
+              Results
+              <testsuite name="Math">
+                Unit
+                <testcase classname="Calculator" name="sumTest1" time="0.1" />
+              </testsuite>
+            </testsuites>
+          XML
+        end
+
+        it 'preserves the test case', :aggregate_failures do
+          subject
+
+          expect(test_suite.suite_error).to be_nil
+          expect(test_suite.total_count).to eq(1)
+          expect(test_cases.first.name).to eq('sumTest1')
+        end
+      end
+
+      context 'when a testcase has a failure attribute' do
+        let(:junit) do
+          <<~XML
+            <testsuites>
+              <testcase classname="test" name="adds numbers" failure="Expected 3">
+                #{failure_element}
+              </testcase>
+            </testsuites>
+          XML
+        end
+
+        context 'with details in a failure element' do
+          let(:failure_element) do
+            <<~XML
+              <failure type="testCodeFailure" message="Expected 3">AssertionError: Expected 3
+                  at TestContext.&lt;anonymous> (example.test.mjs:5:10) &amp; details</failure>
+            XML
+          end
+
+          it 'uses the failure element text for the failed test output', :aggregate_failures do
+            subject
+
+            expect(test_suite.suite_error).to be_nil
+            expect(test_suite.failed_count).to eq(1)
+            expect(test_cases.first.system_output).to eq(
+              "AssertionError: Expected 3\n    at TestContext.<anonymous> (example.test.mjs:5:10) & details"
+            )
+          end
+        end
+
+        context 'without details in a failure element' do
+          where(:failure_element) { ['', '<failure/>', '<failure>  </failure>'] }
+
+          with_them do
+            it 'keeps the failure attribute as the failed test output', :aggregate_failures do
+              subject
+
+              expect(test_suite.failed_count).to eq(1)
+              expect(test_cases.first.system_output).to eq('Expected 3')
+            end
+          end
+        end
+      end
+
       context 'when there is <testcase>' do
         let(:junit) do
           <<~XML

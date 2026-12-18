@@ -9,7 +9,9 @@ module API
 
     namespace 'usage_data' do
       desc 'List all Service Ping SQL queries' do
-        detail 'Lists all raw SQL queries used to compute Service Ping. Administrators only.'
+        detail 'Lists all raw SQL queries used to compute Service Ping. Administrators only. ' \
+          'This feature was introduced in GitLab 13.11 with a feature flag named ' \
+          '`usage_data_queries_api`, disabled by default, and made generally available in GitLab 19.5.'
         success code: 200
         failure [
           { code: 401, message: 'Unauthorized' },

@@ -7,32 +7,42 @@ jest.mock('~/lib/utils/url_utility', () => ({
 }));
 
 describe('openWebIDE', () => {
-  it('when called without projectPath throws TypeError and does not call visitUrl', () => {
+  it('throws a TypeError and does not call visitUrl without a projectPath', () => {
     expect(() => {
       openWebIDE();
     }).toThrow(new TypeError('projectPath parameter is required'));
     expect(visitUrl).not.toHaveBeenCalled();
   });
 
-  it('when called with projectPath and without fileName calls visitUrl with correct path', () => {
+  describe('when called with a projectPath and without a fileName', () => {
     const params = { projectPath: 'project-path' };
-    const expectedNonIDEPath = `/${params.projectPath}/edit/main/-/`;
-    const expectedIDEPath = `/-/ide/projects${expectedNonIDEPath}`;
 
-    openWebIDE(params.projectPath);
+    beforeEach(() => {
+      openWebIDE(params.projectPath);
+    });
 
-    expect(webIDEUrl).toHaveBeenCalledWith(expectedNonIDEPath);
-    expect(visitUrl).toHaveBeenCalledWith(expectedIDEPath);
+    it('calls visitUrl with the Web IDE path', () => {
+      const expectedNonIDEPath = `/${params.projectPath}/edit/main/-/`;
+      const expectedIDEPath = `/-/ide/projects${expectedNonIDEPath}`;
+
+      expect(webIDEUrl).toHaveBeenCalledWith(expectedNonIDEPath);
+      expect(visitUrl).toHaveBeenCalledWith(expectedIDEPath);
+    });
   });
 
-  it('when called with projectPath and fileName calls visitUrl with correct path', () => {
+  describe('when called with a projectPath and a fileName', () => {
     const params = { projectPath: 'project-path', fileName: 'README' };
-    const expectedNonIDEPath = `/${params.projectPath}/edit/main/-/${params.fileName}/`;
-    const expectedIDEPath = `/-/ide/projects${expectedNonIDEPath}`;
 
-    openWebIDE(params.projectPath, params.fileName);
+    beforeEach(() => {
+      openWebIDE(params.projectPath, params.fileName);
+    });
 
-    expect(webIDEUrl).toHaveBeenCalledWith(expectedNonIDEPath);
-    expect(visitUrl).toHaveBeenCalledWith(expectedIDEPath);
+    it('calls visitUrl with the Web IDE path', () => {
+      const expectedNonIDEPath = `/${params.projectPath}/edit/main/-/${params.fileName}/`;
+      const expectedIDEPath = `/-/ide/projects${expectedNonIDEPath}`;
+
+      expect(webIDEUrl).toHaveBeenCalledWith(expectedNonIDEPath);
+      expect(visitUrl).toHaveBeenCalledWith(expectedIDEPath);
+    });
   });
 });

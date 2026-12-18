@@ -341,6 +341,22 @@ RSpec.describe SendFileUpload, feature_category: :user_profile do
 
         it_behaves_like 'proxied file'
 
+        context 'with download_mode set to :direct' do
+          let(:params) { { download_mode: :direct } }
+
+          it 'redirects to object storage' do
+            expect(controller).to receive(:redirect_to).with(/#{uploader.path}/)
+
+            subject
+          end
+
+          context 'and proxy is explicitly true' do
+            let(:params) { { proxy: true, download_mode: :direct } }
+
+            it_behaves_like 'proxied file'
+          end
+        end
+
         context 'with ssrf_params' do
           let(:ssrf_params) { { ssrf_filter: true } }
           let(:params) { { ssrf_params: ssrf_params } }
@@ -368,6 +384,12 @@ RSpec.describe SendFileUpload, feature_category: :user_profile do
 
         context 'with proxy requested' do
           let(:params) { { proxy: true } }
+
+          it_behaves_like 'proxied file'
+        end
+
+        context 'with download_mode set to :proxy' do
+          let(:params) { { download_mode: :proxy } }
 
           it_behaves_like 'proxied file'
         end

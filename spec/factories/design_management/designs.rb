@@ -24,7 +24,7 @@ FactoryBot.define do
       unless evaluator.versions_count == 0
         project = design.project
         issue = design.issue
-        repository = project.design_repository
+        repository = DesignManagement.repository_for(project)
         repository.create_if_not_exists
         dv_table_name = DesignManagement::Action.table_name
         updates = [0, evaluator.versions_count - (evaluator.deleted ? 2 : 1)].max
@@ -101,7 +101,7 @@ FactoryBot.define do
 
       after :create do |design, evaluator|
         project = design.project
-        repository = project.design_repository
+        repository = DesignManagement.repository_for(project)
 
         commit_version = ->(action) do
           return evaluator.versions_sha if evaluator.versions_sha

@@ -32,6 +32,17 @@ RSpec.describe ::Authz::Tokens::AuthorizeGranularScopesService, feature_category
     end
   end
 
+  describe '.permission_labels' do
+    it 'returns sorted, unique labels without a denial message' do
+      expect(described_class.permission_labels(%i[read_project create_member_role read_project]))
+        .to eq('Member Role: Create, Project: Read')
+    end
+
+    it 'returns an empty string when no permissions are given' do
+      expect(described_class.permission_labels([])).to eq('')
+    end
+  end
+
   describe '.access_denied_message' do
     it 'names the token type and missing permissions' do
       expect(described_class.access_denied_message(token: token, permissions: %i[read_project create_member_role]))
@@ -380,6 +391,20 @@ RSpec.describe ::Authz::Tokens::AuthorizeGranularScopesService, feature_category
         end
 
         it 'returns an access_denied error response' do
+          result = service.execute
+
+          expect(result).to be_error
+          expect(result.reason).to be_nil
+          expect(result.message).to start_with('Access denied:')
+        end
+      end
+
+      context "when the token is a personal agent's and its owner is a member of the boundary" do
+        let_it_be(:owner) { create(:user, developer_of: private_project) }
+        let_it_be(:agent) { create(:user, :personal_agent, provisioned_by_user: owner) }
+        let_it_be(:token, freeze: false) { create(:granular_pat, user: agent) }
+
+        it 'asks the owner and returns access_denied rather than masking the boundary' do
           result = service.execute
 
           expect(result).to be_error

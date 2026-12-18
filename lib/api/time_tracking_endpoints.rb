@@ -156,7 +156,9 @@ module API
 
       desc "Retrieve time tracking stats for #{issuable_article} #{issuable_human}" do
         detail "Retrieves time tracking stats for a specified #{issuable_human}, including time estimate and time " \
-          "spent in seconds and human-readable format (for example, `1h 30m`)."
+          "spent in seconds and human-readable format (for example, `1h 30m`). If the project is private" \
+          "#{' or the issue is confidential' if issuable_name == 'issue'}, you need to provide credentials to " \
+          "authorize. In most cases, you should authenticate with a personal access token."
         success Entities::IssuableTimeStats
         failure [
           { code: 401, message: 'Unauthorized' },

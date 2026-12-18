@@ -170,14 +170,12 @@ RSpec.describe Clusters::Cluster, :use_clean_rails_memory_store_caching, :with_c
 
     context 'cluster has multiple successful deployment with environment' do
       let!(:environment) { create(:environment) }
-      let!(:deployment) { create(:deployment, :on_cluster, :success, environment: environment) }
-      let!(:deployment_2) { create(:deployment, :on_cluster, :success, environment: environment) }
+      let!(:deployment) { create(:deployment, :success, environment: environment) }
+      let!(:deployment_2) { create(:deployment, :success, environment: environment) }
 
       before do
-        deployment.deployment_cluster.update!(cluster: cluster)
-        deployment_2.deployment_cluster.update!(cluster: cluster)
-        deployment.reload
-        deployment_2.reload
+        create(:deployment_cluster, deployment: deployment, cluster: cluster)
+        create(:deployment_cluster, deployment: deployment_2, cluster: cluster)
       end
 
       it { is_expected.to include(cluster) }
@@ -1251,7 +1249,7 @@ RSpec.describe Clusters::Cluster, :use_clean_rails_memory_store_caching, :with_c
     end
 
     context 'without provider' do
-      let(:provider) {}
+      let(:provider) { nil }
 
       it { is_expected.to be(false) }
     end
@@ -1285,7 +1283,7 @@ RSpec.describe Clusters::Cluster, :use_clean_rails_memory_store_caching, :with_c
     end
 
     context 'without platform_kubernetes' do
-      let(:platform_kubernetes) {}
+      let(:platform_kubernetes) { nil }
 
       it { is_expected.to be(false) }
     end

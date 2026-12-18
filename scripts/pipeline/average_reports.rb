@@ -21,7 +21,12 @@ class AverageReports
   def execute
     puts "Updating #{initial_report_file} with #{report_file_to_data_map.size} new reports..."
 
-    compound_reports = report_file_to_data_map.keys.each_with_object({}) do |report_file, result|
+    # Keep unreported files: GitLab test balancing gives a file with no duration a 300 s default and runs it first
+    initial_durations = initial_report_data
+      .select { |spec, _| File.exist?(spec) }
+      .transform_values { |duration| [duration] }
+
+    compound_reports = report_file_to_data_map.keys.each_with_object(initial_durations) do |report_file, result|
       report = report_file_to_data_map[report_file]
 
       report.each do |spec, duration|

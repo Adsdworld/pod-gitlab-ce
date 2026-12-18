@@ -38,35 +38,27 @@ export function createMountWrapper(targetEl, { nextToTarget = false } = {}) {
 
 function moveKeepingState(targetEl, wrapperEl) {
   const parentEl = targetEl.parentElement;
+  const focusedEl = wrapperEl.contains(document.activeElement) ? document.activeElement : null;
   if (parentEl.isConnected && 'moveBefore' in parentEl) {
-    // moveBefore keeps the state of moved nodes, such as focus set while mounting.
+    // moveBefore keeps the state of moved nodes.
     for (const node of [...wrapperEl.childNodes]) parentEl.moveBefore(node, targetEl);
     targetEl.remove();
   } else {
-    const focusedEl = wrapperEl.contains(document.activeElement) ? document.activeElement : null;
     targetEl.replaceWith(...wrapperEl.childNodes);
-    focusedEl?.focus({ preventScroll: true });
   }
   wrapperEl.remove();
+  // Firefox drops focus on moveBefore, without a focusout event.
+  if (focusedEl && document.activeElement !== focusedEl) focusedEl.focus({ preventScroll: true });
 }
 
 /**
  * Replaces the target element with everything the app rendered into the
- * wrapper, marking rendered element roots with `data-gitlab-vue3-app`.
+ * wrapper.
  *
  * @param {Element} targetEl - The element passed to createMountWrapper.
  * @param {Element} wrapperEl - The wrapper returned by createMountWrapper.
- * @param {string} [appName] - Name of the app, used for the data attribute.
  */
-export function replaceWithMountWrapperContents(targetEl, wrapperEl, appName) {
-  // Mark Vue 3 apps in production
-  for (const node of wrapperEl.childNodes) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      // Can be located with `document.querySelectorAll('[data-gitlab-vue3-app]')`
-      node.dataset.gitlabVue3App = appName || '';
-    }
-  }
-
+export function replaceWithMountWrapperContents(targetEl, wrapperEl) {
   if (wrapperEl.parentElement !== targetEl) {
     moveKeepingState(targetEl, wrapperEl);
     return;

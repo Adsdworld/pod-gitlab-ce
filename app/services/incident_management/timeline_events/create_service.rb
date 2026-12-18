@@ -120,7 +120,7 @@ module IncidentManagement
       def allowed?
         return true if auto_created
 
-        super
+        Ability.allowed?(user, :create_timeline_event, incident)
       end
 
       def add_system_note(timeline_event)

@@ -176,7 +176,7 @@ TEXT
     yield
 
   ensure
-    files.each do |filename, _content|
+    files.each_key do |filename|
       project.repository.delete_file(
         project.creator,
         filename,

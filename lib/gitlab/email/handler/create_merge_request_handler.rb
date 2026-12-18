@@ -94,10 +94,10 @@ module Gitlab
                      .new(project, author, branch_name: source_branch, patches: patches, start_branch: start_branch)
                      .execute
 
-          if result[:status] != :success
-            message = "Could not apply patches to #{source_branch}:\n#{result[:message]}"
-            raise InvalidAttachment, message
-          end
+          return if result[:status] == :success
+
+          message = "Could not apply patches to #{source_branch}:\n#{result[:message]}"
+          raise InvalidAttachment, message
         end
 
         def remove_patch_attachments

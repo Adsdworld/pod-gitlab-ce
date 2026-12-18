@@ -242,12 +242,18 @@ export default {
     },
     commitTemplateHintText() {
       if (this.shouldShowSquashEdit && this.shouldShowMergeEdit) {
-        return this.$options.i18n.mergeAndSquashCommitTemplatesHintText;
+        return s__(
+          'mrWidget|To change these default messages, edit the templates for both the merge and squash commit messages. %{linkStart}Learn more%{linkEnd}.',
+        );
       }
       if (this.shouldShowSquashEdit) {
-        return this.$options.i18n.squashCommitTemplateHintText;
+        return s__(
+          'mrWidget|To change this default message, edit the template for squash commit messages. %{linkStart}Learn more%{linkEnd}.',
+        );
       }
-      return this.$options.i18n.mergeCommitTemplateHintText;
+      return s__(
+        'mrWidget|To change this default message, edit the template for merge commit messages. %{linkStart}Learn more%{linkEnd}.',
+      );
     },
     commits() {
       return this.state.commitsWithoutMergeCommits?.nodes;
@@ -392,7 +398,7 @@ export default {
     eventHub.$on('ApprovalUpdated', this.updateGraphqlState);
     eventHub.$on('mr-widget-update-requested', this.updateGraphqlState);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('ApprovalUpdated', this.updateGraphqlState);
     eventHub.$off('mr-widget-update-requested', this.updateGraphqlState);
 
@@ -551,7 +557,7 @@ export default {
         await axios.post(rebasePath);
 
         createAlert({
-          message: sprintf(this.$options.i18n.scheduledRebase, {
+          message: sprintf(s__('mrWidget|Scheduled a rebase of branch %{branch}.'), {
             branch: this.mr.sourceBranch,
           }),
           variant: 'success',
@@ -569,18 +575,8 @@ export default {
     },
   },
   i18n: {
-    mergeCommitTemplateHintText: s__(
-      'mrWidget|To change this default message, edit the template for merge commit messages. %{linkStart}Learn more%{linkEnd}.',
-    ),
-    squashCommitTemplateHintText: s__(
-      'mrWidget|To change this default message, edit the template for squash commit messages. %{linkStart}Learn more%{linkEnd}.',
-    ),
-    mergeAndSquashCommitTemplatesHintText: s__(
-      'mrWidget|To change these default messages, edit the templates for both the merge and squash commit messages. %{linkStart}Learn more%{linkEnd}.',
-    ),
     sourceDivergedFromTargetText: s__('mrWidget|The source branch is %{link} the target branch.'),
     divergedCommits: (count) => n__('%d commit behind', '%d commits behind', count),
-    scheduledRebase: s__('mrWidget|Scheduled a rebase of branch %{branch}.'),
   },
   MT_SKIP_TRAIN,
   MT_RESTART_TRAIN,
@@ -703,7 +699,7 @@ export default {
                     <div class="gl-gap-2 @md/panel:gl-flex">
                       <gl-sprintf :message="$options.i18n.sourceDivergedFromTargetText">
                         <template #link>
-                          <gl-link :href="mr.targetBranchPath">{{
+                          <gl-link :href="mr.divergedCommitsComparePath || mr.targetBranchPath">{{
                             $options.i18n.divergedCommits(mr.divergedCommitsCount)
                           }}</gl-link>
                         </template>
@@ -846,7 +842,7 @@ export default {
                   <div class="gl-gap-2 @md/panel:gl-flex">
                     <gl-sprintf :message="$options.i18n.sourceDivergedFromTargetText">
                       <template #link>
-                        <gl-link :href="mr.targetBranchPath">{{
+                        <gl-link :href="mr.divergedCommitsComparePath || mr.targetBranchPath">{{
                           $options.i18n.divergedCommits(mr.divergedCommitsCount)
                         }}</gl-link>
                       </template>

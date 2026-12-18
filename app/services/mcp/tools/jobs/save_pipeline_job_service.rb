@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module Jobs
       class SavePipelineJobService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
+          human_description: 'Run a manual CI/CD job.',
           description: 'Play a manual CI/CD job in a GitLab project, optionally with variables. ' \
             'Provide url, or project_id and job_id. If both are provided, they must identify the same job. ' \
             'This can trigger deployments. Check the job with get_job before playing it.',

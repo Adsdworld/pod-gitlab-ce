@@ -23,15 +23,17 @@ module Ml
     scope :including_user, -> { includes(:user) }
     scope :including_metadata, -> { preload(:metadata) }
     scope :by_project, ->(project) { where(project: project) }
-    scope :with_candidate_count, -> {
-      left_outer_joins(:candidates)
-        .select("ml_experiments.*, count(ml_candidates.id) as candidate_count")
-        .group(:id)
+    # A select-list subquery runs after the LIMIT, so it counts the candidates of the returned rows only.
+    scope :select_candidate_count, -> {
+      candidate_count = Ml::Candidate.where(Ml::Candidate.arel_table[:experiment_id].eq(arel_table[:id])).select('COUNT(*)')
+
+      select(arel_table[Arel.star], Arel::Nodes::As.new(candidate_count.arel, Arel.sql('candidate_count')))
     }
     scope :exclude_experiments_for_models, -> { where(model_id: nil) }
     scope :not_deleted, -> { where(deleted_on: nil) }
     # Ml::DestroyExperimentWorker moves deleted_on into the future while it works on an experiment.
-    scope :ready_for_deletion, -> { where(deleted_on: ..Time.current) }
+    # A model's experiment waits until Ml::DestroyModelWorker unlinks it from the model.
+    scope :ready_for_deletion, -> { exclude_experiments_for_models.where(deleted_on: ..Time.current) }
 
     has_internal_id :iid, scope: :project
 

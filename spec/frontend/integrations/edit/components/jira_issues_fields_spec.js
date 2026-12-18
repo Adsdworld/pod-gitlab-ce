@@ -31,7 +31,7 @@ describe('JiraIssuesFields', () => {
 
     wrapper = mountFn(JiraIssuesFields, {
       propsData: { ...defaultProps, ...props },
-      pinia,
+      global: { plugins: [pinia] },
       stubs: ['jira-issue-creation-vulnerabilities'],
       ...options,
     });

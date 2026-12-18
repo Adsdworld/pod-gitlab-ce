@@ -104,13 +104,13 @@ export default {
       </div>
 
       <!-- Info area: meta, path, and assignees -->
-      <div class="item-info-area gl-ml-6 gl-flex gl-shrink-0 gl-grow gl-gap-3 @xl/panel:!gl-ml-0">
+      <div class="gl-ml-6 gl-flex gl-shrink-0 gl-grow gl-gap-3 @xl/panel:!gl-ml-0">
         <!-- Meta area: path and attributes -->
         <!-- If there is no room beside the path, meta attributes are put ABOVE it (gl-flex-wrap-reverse). -->
         <!-- See design: https://gitlab-org.gitlab.io/gitlab-design/hosted/pedro/%2383-issue-mr-rows-cards-spec-previews/#artboard16 -->
         <div class="item-meta gl-flex gl-flex-wrap-reverse gl-gap-3 @md/panel:gl-justify-between">
           <!-- Path area: status icon (<XL), path, issue # -->
-          <div class="item-path-area item-path-id gl-flex gl-flex-wrap gl-items-center gl-gap-3">
+          <div class="item-path-id gl-flex gl-flex-wrap gl-items-center gl-gap-3">
             <gl-tooltip :target="() => $refs.iconElement">
               <span v-safe-html="stateTitle"></span>
             </gl-tooltip>
@@ -126,7 +126,7 @@ export default {
 
           <!-- Attributes area: CI, epic count, weight, milestone -->
           <!-- They have a different order on large screen sizes -->
-          <div class="item-attributes-area gl-flex gl-items-center gl-gap-3">
+          <div class="gl-flex gl-items-center gl-gap-3">
             <span v-if="hasPipeline" class="mr-ci-status order-md-last -gl-mr-2 @md/panel:gl-ml-3">
               <ci-icon :status="pipelineStatus" />
             </span>

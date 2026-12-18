@@ -1,7 +1,6 @@
 import { omit } from 'lodash-es';
 import { getTag } from '~/rest_api';
 import { createAlert } from '~/alert';
-import { visitUrl } from '~/lib/utils/url_utility';
 import AccessorUtilities from '~/lib/utils/accessor';
 import { HTTP_STATUS_NOT_FOUND } from '~/lib/utils/http_status';
 import { s__ } from '~/locale';
@@ -12,10 +11,6 @@ import deleteReleaseAssetLinkMutation from '~/releases/graphql/mutations/delete_
 import updateReleaseMutation from '~/releases/graphql/mutations/update_release.mutation.graphql';
 import oneReleaseForEditingQuery from '~/releases/graphql/queries/one_release_for_editing.query.graphql';
 import { gqClient, convertOneReleaseGraphQLResponse } from '~/releases/util';
-import {
-  putCreateReleaseWarnings,
-  putDeleteReleaseNotification,
-} from '~/releases/release_notification_service';
 
 import * as types from './mutation_types';
 
@@ -118,16 +113,15 @@ export const removeAssetLink = updateDraft(({ commit }, linkIdToRemove) =>
   commit(types.REMOVE_ASSET_LINK, linkIdToRemove),
 );
 
-export const receiveSaveReleaseSuccess = ({ commit, dispatch }, urlToRedirectTo) => {
+export const receiveSaveReleaseSuccess = ({ commit, dispatch }) => {
   commit(types.RECEIVE_SAVE_RELEASE_SUCCESS);
   dispatch('clearDraftRelease');
-  visitUrl(urlToRedirectTo);
 };
 
 export const saveRelease = ({ commit, dispatch, state }) => {
   commit(types.REQUEST_SAVE_RELEASE);
 
-  dispatch(state.isExistingRelease ? 'updateRelease' : 'createRelease');
+  return dispatch(state.isExistingRelease ? 'updateRelease' : 'createRelease');
 };
 
 /**
@@ -146,7 +140,7 @@ const checkForErrorsAsData = (gqlResponse, mutationName) => {
   }
 };
 
-export const createRelease = async ({ commit, dispatch, getters, state }) => {
+export const createRelease = async ({ commit, dispatch, getters }) => {
   try {
     const response = await gqClient.mutate({
       mutation: createReleaseMutation,
@@ -155,12 +149,10 @@ export const createRelease = async ({ commit, dispatch, getters, state }) => {
 
     checkForErrorsAsData(response, 'releaseCreate');
 
-    const { warnings } = response.data.releaseCreate;
-    if (warnings?.length) {
-      putCreateReleaseWarnings(state.projectPath, warnings);
-    }
+    const { release, warnings } = response.data.releaseCreate;
+    dispatch('receiveSaveReleaseSuccess');
 
-    dispatch('receiveSaveReleaseSuccess', response.data.releaseCreate.release.links.selfUrl);
+    return { url: release.links.selfUrl, warnings: warnings ?? [] };
   } catch (error) {
     commit(types.RECEIVE_SAVE_RELEASE_ERROR, error);
     if (error instanceof GraphQLError) {
@@ -172,6 +164,8 @@ export const createRelease = async ({ commit, dispatch, getters, state }) => {
         message: s__('Release|Something went wrong while creating a new release.'),
       });
     }
+
+    return null;
   }
 };
 
@@ -247,12 +241,16 @@ export const updateRelease = async ({ commit, dispatch, state, getters }) => {
       getters.releaseLinksToCreate.map((link) => createReleaseLink({ state, link })),
     );
 
-    dispatch('receiveSaveReleaseSuccess', state.release._links.self);
+    dispatch('receiveSaveReleaseSuccess');
+
+    return { url: state.release._links.self };
   } catch (error) {
     commit(types.RECEIVE_SAVE_RELEASE_ERROR, error);
     createAlert({
       message: s__('Release|Something went wrong while saving the release details.'),
     });
+
+    return null;
   }
 };
 
@@ -293,14 +291,17 @@ export const deleteRelease = ({ commit, getters, dispatch, state }) => {
     })
     .then((response) => checkForErrorsAsData(response, 'releaseDelete'))
     .then(() => {
-      putDeleteReleaseNotification(state.projectPath, state.originalRelease.name);
-      return dispatch('receiveSaveReleaseSuccess', state.releasesPagePath);
+      dispatch('receiveSaveReleaseSuccess');
+
+      return { url: state.releasesPagePath };
     })
     .catch((error) => {
       commit(types.RECEIVE_SAVE_RELEASE_ERROR, error);
       createAlert({
         message: s__('Release|Something went wrong while deleting the release.'),
       });
+
+      return null;
     });
 };
 

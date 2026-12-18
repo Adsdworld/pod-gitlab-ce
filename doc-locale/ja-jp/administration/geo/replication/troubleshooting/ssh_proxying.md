@@ -35,9 +35,9 @@ Helmチャートを使用してデプロイされたセカンダリサイトか�
   - Ingressコントローラーとして[Envoy Gateway](https://docs.gitlab.com/charts/installation/migration/envoy_gateway_migration/)を使用するようにアップグレードします。
 
 バンドルされたNGINX Ingressを使用している間は、両方の機能フラグを有効にしたままにしないでください。そうしないと、ユーザーはGeoセカンダリ経由でのSSHフェッチやプッシュを完了できない場合があります。
-
+<!-- vale gitlab_docs.Capitalization = NO -->
 技術的な詳細については、[Geo proxied git fetch error: fatal: the remote end hung up unexpectedly](https://gitlab.com/gitlab-org/gitlab/-/work_items/454707)を参照してください。
-
+<!-- vale gitlab_docs.Capitalization = YES -->
 ## エラー: GeoセカンダリでSSH経由でプッシュする際に`Net::ReadTimeout` {#error-netreadtimeout-when-pushing-through-ssh-on-a-geo-secondary}
 
 GeoセカンダリサイトでSSH経由で大きなリポジトリをプッシュする際に、タイムアウトが発生する場合があります。これは、Railsがプッシュをプライマリにプロキシし、60秒のデフォルトタイムアウトがあるためです。[このGeoイシューで説明されています](https://gitlab.com/gitlab-org/gitlab/-/issues/7405)。この問題は、`geo_proxy_push_ssh_to_primary`機能フラグが無効になっている場合にのみ発生します。

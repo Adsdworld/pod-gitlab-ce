@@ -22,10 +22,6 @@ title: Automations
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-
 An automation determines when a flow or external agent runs.
 An automation cannot be created for a custom agent or foundational agent.
 
@@ -54,17 +50,20 @@ To run the same flow on an event and on a schedule, create two automations.
 
 Prerequisites:
 
-- You must have at least the Developer role for the project.
+- The Developer, Maintainer, or Owner role for the project.
 
 To view the automations for a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **AI** > **Automations**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Automations" >}}.
+1. Select {{< ui text="DuoAgentsPlatform|Scheduled" >}} or {{< ui text="DuoAgentsPlatform|Event" >}}.
+   These options appear only when the project has at least one automation.
+
+To view an automation's recent runs and sessions, select the automation's name.
 
 ## Event-based automations
 
-An event-based automation runs a flow when one of its conditions occurs, for example when someone assigns
-the service account as a reviewer.
+An event-based automation runs a flow or external agent when an event occurs.
 An automation can have several event conditions.
 
 ### Create an event-based automation
@@ -78,40 +77,41 @@ An automation can have several event conditions.
 {{< /history >}}
 
 > [!flag]
-> The availability of the **Configuration path** option is controlled by a feature flag.
+> The availability of the {{< ui text="DuoAgentsPlatform|Configuration file" >}} option is controlled by a feature flag.
 > For more information, see the history.
 
 Prerequisites:
 
-- You must have the Maintainer or Owner role for the project.
+- The Maintainer or Owner role for the project.
 
-To create an automation:
+To create an event-based automation:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **AI** > **Automations**.
-1. Select **New automation**.
-1. In **Name**, enter a name for the automation.
-1. From the **Runs with** dropdown list, select one of the following:
-   - A flow or external agent enabled in the project. If the Developer Flow is enabled,
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Automations" >}}.
+1. Select {{< ui text="DuoAgentsPlatform|New automation" >}}.
+1. In {{< ui text="Name" >}}, enter a name for the automation.
+1. From the {{< ui text="DuoAgentsPlatform|Runs with" >}} dropdown list, select one of the following:
+   - A flow or external agent turned on in the project. If the Developer Flow is turned on,
      it is selected by default.
-   - **Configuration file**. Then, in **Configuration path**, enter the path to the flow
-     configuration file (for example, `.gitlab/duo/flows/claude.yaml`). From the
-     **Service account** dropdown list, select a user to be [the composite identity](../composite_identity.md).
-     To view this option, the `ai_catalog_create_third_party_flows` flag must be enabled.
-1. If the **Instructions** field is shown, enter what the flow must do.
-   For the Developer Flow, instructions are required. For more information, see
-   [Add instructions](#add-instructions).
-1. Under **Runs when**, if a schedule is open, select **Cancel**.
-   A new automation starts with a schedule when the flow can run on a schedule.
+   - {{< ui text="DuoAgentsPlatform|Configuration file" >}}, for an external agent
+     [defined in a configuration file](../agents/external.md#create-an-external-agent-manually)
+     in the project. Then:
+     1. In {{< ui text="DuoAgentsPlatform|Configuration path" >}}, enter the path to the
+        configuration file, for example `.gitlab/duo/flows/claude.yaml`.
+     1. From the {{< ui text="DuoAgentsPlatform|Service account" >}} dropdown list, select
+        the service account you created for the agent.
+        GitLab uses this account as part of the [composite identity](../composite_identity.md).
+1. If the dialog has an {{< ui text="DuoAgentsPlatform|Instructions" >}} field, enter what the flow or agent must do.
+   For the Developer Flow, instructions are required.
 1. For each event that should start the automation:
-   1. Select **Add trigger** > **On an event**.
-   1. From the **Select an event** dropdown list, select an [event type](#event-types).
-   1. If the event type has actions, from the **Run when** dropdown list, select one or
+   1. Under {{< ui text="DuoAgentsPlatform|Runs when" >}}, select {{< ui text="DuoAgentsPlatform|Add condition" >}} > {{< ui text="DuoAgentsPlatform|On an event" >}}.
+   1. From the {{< ui text="DuoAgentsPlatform|Select an event" >}} dropdown list, select an [event type](#event-types).
+   1. If the event type has actions, from the {{< ui text="DuoAgentsPlatform|Run when" >}} dropdown list, select one or
       more actions.
-   1. Select **Add event**.
-1. Select **Create**.
+   1. Select {{< ui text="DuoAgentsPlatform|Add event" >}}.
+1. Select {{< ui text="Create" >}}.
 
-The automation now appears in **AI** > **Automations**.
+The automation now appears under {{< ui text="DuoAgentsPlatform|Event" >}}.
 
 #### Event types
 
@@ -177,11 +177,73 @@ Foundational flows can start in the following ways:
 
 - Default automations that GitLab adds when you turn on the flow.
 - Automations that you create for events the flow supports.
+- Scheduled automations that you create for the [Developer Flow](../../project/merge_requests/developer.md).
 - Another way, such as when a security scan finishes.
   These flows don't use automations, so you don't see them listed in **AI** > **Automations**.
 
 For details about how to start each flow, see the individual
 [foundational flow documentation](../flows/foundational_flows/_index.md).
+
+### Flows that start other flows
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/258724) in GitLab 19.5 [with a flag](../../../administration/feature_flags/_index.md) named `ai_flow_trigger_chaining`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/639871) in GitLab 19.6.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+A flow session can start an automation for another flow.
+The session that starts the automation is the parent, and the new session is the child.
+A child session can start automations too, and together the sessions form a chain.
+
+A flow session starts an automation when it:
+
+- Mentions the service account of the automation in a comment.
+- Assigns the service account to an issue or merge request, or as a reviewer of a merge request.
+- Causes a {{< ui text="Merge request" >}} or {{< ui text="WorkItem|Work item" >}} event that the automation runs on.
+  For example, the session changes the status of a work item.
+
+A flow session does not start an automation when it:
+
+- Mentions the service account of its own flow.
+- Creates a pipeline, for example by pushing a commit.
+
+A flow session can also start a child session without an automation.
+For example, the session assigns `@GitLabDuo` as a reviewer of a merge request,
+and Code Review Flow runs as a child session.
+A child session that starts this way is part of the chain and counts toward the chain limits.
+
+#### Child session identity
+
+Each session in a chain acts for the human user who starts the first session of the chain.
+A child session uses the composite identity of that user and the service account of its
+automation, so it can do only what both can do.
+
+GitLab starts a child session only when:
+
+- A human user, not a scheduled automation, starts the first session of the chain.
+- The user who starts the first session can still run flows in the project.
+
+#### Chain limits
+
+To make sure every chain ends, GitLab limits the size of each chain:
+
+| Sessions                                          | Limit |
+|---------------------------------------------------|-------|
+| In a sequence, from the first session to the last | 10    |
+| Started by the same parent session                | 5     |
+| In one chain, not counting the first session      | 30    |
+
+Sessions count toward the limits in any status, including failed and stopped sessions.
+When you restart a child session, the new session stays in the chain and counts as another child session.
+
+GitLab does not start a session that would exceed a limit.
+For more information, see [a flow started by another flow does not start](#a-flow-started-by-another-flow-does-not-start).
 
 ### Change the work item when the session finishes
 
@@ -241,8 +303,8 @@ GitLab applies the settings only when all of these conditions are true:
 - The session has the `finished` status.
   A stopped session, a failed session, or a session that waits for input changes nothing.
 - The automation is turned on.
-- A work item event started the session.
-- A human user started this session, or the first session of its [chain](#chain-automations),
+- A work item event starts the session.
+- A human user starts this session, or the first session of its [chain](#flows-that-start-other-flows),
   in one of these ways:
   - With a **Mention**, **Assign**, or **Work item** event.
   - In a session with a GitLab Duo agent, such as a GitLab Duo Agentic Chat session.
@@ -262,8 +324,8 @@ GitLab does not set a status that the work item type does not have.
 GitLab writes the changes as the composite identity of the session.
 For this reason, GitLab treats the status change as an event that a flow caused.
 The status change can start another automation that runs on the new status.
-The finished session becomes the parent of the next session, inside the chain depth and
-breadth limits.
+The finished session becomes the parent of the next session, inside the
+[chain limits](#chain-limits).
 
 > [!warning]
 > Do not configure automations whose statuses form a cycle. For example, automation A runs on status X
@@ -293,15 +355,12 @@ human action between the stages.
 
 ### Actions that don't initiate an automation
 
-All event types require a human user to perform the triggering action.
-A non-human user such as a bot user, service account user, or another flow, cannot activate an automation.
+Outside a chain, every event type requires a human user to perform the triggering action.
+For example, a bot user or a service account user cannot activate an automation.
+A flow can activate an automation only as part of a chain.
+For more information, see [flows that start other flows](#flows-that-start-other-flows).
 
-This restriction applies to all [event types](#event-types).
-For example, a flow cannot trigger another flow by mentioning the service account in a comment.
-The status change from the settings of an automation is an exception.
-For more information, see [chain automations](#chain-automations).
-
-The **Merged** action of the **Merge request** event type is also an exception
+The {{< ui text="MergeRequest|Merged" >}} action of the {{< ui text="Merge request" >}} event type is an exception
 for an automation that runs the [Developer Flow](../../project/merge_requests/developer.md).
 That automation checks the author of the merge request, not the user who merges.
 For a merge request that a flow creates, the author is the human user of the
@@ -309,8 +368,8 @@ For a merge request that a flow creates, the author is the human user of the
 For example:
 
 - When a bot user or a service account user merges a merge request that a human user authored, the automation runs.
-- When a flow merges the merge request, the automation does not run, even when a human user authored it.
-- When a non-human user authored the merge request, the automation does not run.
+- When a flow merges the merge request, the automation runs only as part of a chain.
+- When a non-human user is the merge request author, the automation does not run, unless a flow merges it as part of a chain.
 
 For other flows, the **Merged** action checks the user who merges, like the other actions.
 When GitLab detects a merge from a push to the target branch, the user who pushed is the user who merges.
@@ -350,117 +409,96 @@ An automation with the **Work item** event type and the **Created** action also 
 > The availability of this feature is controlled by feature flags.
 > For more information, see the history.
 
-A scheduled automation runs a flow at a recurring time.
+A scheduled automation runs a flow at a recurring time: every 15 or 30 minutes, hourly, daily,
+on weekdays, weekly, or monthly.
 Use a scheduled automation for work that does not start from an event, such as a weekly
 summary of stale issues.
 The flow receives no merge request or work item, so use [instructions](#add-instructions)
 to tell the flow what to do on each run.
-
-> [!disclaimer]
 
 Scheduled automations have these limits:
 
 - A scheduled automation has one schedule.
 - You can create scheduled automations only in projects, not in groups.
 - By default, a project can have up to 100 scheduled automations.
+- Only custom flows from the AI Catalog and the Developer Flow can run on a schedule.
+  Other foundational flows, external agents, and flows that use a configuration file cannot.
 
 ### Service account for scheduled automations
 
-When you create a scheduled automation, GitLab creates a service account for that automation only.
-The account name starts with `Duo Scheduled`, followed by the project path and the
-automation description.
-GitLab adds the account to the project with the same role as the service account of the flow.
-GitLab does not assign the Owner role to the account, and a run fails if the account has it.
+When you create a scheduled automation, GitLab creates a service account specifically for that automation:
+
+- The account name starts with `Duo Scheduled`, followed by the project path and the
+  automation name.
+- GitLab adds the account to the project where you create the automation, with the same role
+  as the flow's service account.
+- GitLab does not assign the Owner role to the account. If the account has the Owner role,
+  the run fails.
 
 A scheduled run does not use [composite identity](../composite_identity.md), so the role of
 the service account is the only limit on what the flow can do.
-GitLab adds the service account to the project where you create the automation.
-A scheduled run can access another project only if someone adds the service account to that project as well.
-For more information, see [security threats in GitLab Duo Agent Platform](../security_threats.md).
+A scheduled run can access another project only if you add the service account to that project.
+For more information, see [security threats in agentic systems](../security_threats.md).
 
-The role of the account follows the role of the service account of the flow:
+Before each run, GitLab compares the role of the automation's service account with the role
+of the flow's service account:
 
-- Before each run, if the flow account has a lower role, GitLab lowers the role of the
-  automation account to match. If GitLab cannot lower the role, the run fails.
-- If the flow account has a higher role, GitLab raises the role of the automation account only
-  when someone who can assign that role edits the automation.
+- If the flow's service account has a lower role, GitLab lowers the role of the automation's
+  service account to match. If GitLab cannot lower the role, the run fails.
+- If the flow's service account has a higher role, GitLab does not raise the role before the run.
+  GitLab only raises the role when a user who can assign that role edits the automation.
 
 ### Create a scheduled automation
 
 Prerequisites:
 
-- You must have the Maintainer or Owner role for the project.
-- Your role for the project must be equal to or higher than the role of the service account
-  of the flow.
-- You must have permission to [create service accounts](../../profile/service_accounts.md#create-a-service-account)
+- The Maintainer or Owner role for the project.
+- A role for the project that is equal to or higher than the role of the flow's service account.
+- Permission to [create service accounts](../../profile/service_accounts.md#create-a-service-account)
   and to add members to the project.
-- The project must belong to a group, and the group must not prevent adding members to projects.
 - [Experiment and beta features](../turn_on_off.md#turn-on-beta-and-experimental-features)
-  must be turned on.
-- Scheduled automations must be [turned on](#turn-scheduled-automations-on-or-off) for the project, group, or instance.
-- A custom flow from the AI Catalog or the [Developer Flow](../../project/merge_requests/developer.md)
-  must be enabled in the project.
-  Other foundational flows, external agents, and flows that use a configuration file
-  cannot run on a schedule.
-
-To change the flow of an existing scheduled automation:
-
-- Your role for the project must be equal to or higher than the role of the automation's service account.
-- You must have permission to add members to the project.
-- The new flow must be a custom flow from the AI Catalog or the Developer Flow.
-
-You do not need these permissions to change the schedule, name, or instructions.
+  turned on.
+- Scheduled automations [turned on](#turn-scheduled-automations-on-or-off) for the project, group, or instance.
+- A project in a group that does not prevent adding members to projects.
+- A custom flow from the AI Catalog or the Developer Flow turned on in the project.
 
 To create a scheduled automation:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **AI** > **Automations**.
-1. Select **New automation**.
-1. In **Name**, enter a name for the automation.
-1. From the **Runs with** dropdown list, select the flow.
-1. If the **Instructions** field is shown, enter what the flow must do on each run.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Automations" >}}.
+1. Select {{< ui text="DuoAgentsPlatform|New automation" >}}.
+1. In {{< ui text="Name" >}}, enter a name for the automation.
+1. From the {{< ui text="DuoAgentsPlatform|Runs with" >}} dropdown list, select the flow.
+1. If the dialog has an {{< ui text="DuoAgentsPlatform|Instructions" >}} field, enter what the flow must do on each run.
    For the Developer Flow, instructions are required.
-1. Under **Runs when**, a new automation starts with a weekly schedule, with a day and time
-   already selected. If no schedule is open, select **Add trigger** > **On a schedule**.
+1. Under {{< ui text="DuoAgentsPlatform|Runs when" >}}, select {{< ui text="DuoAgentsPlatform|Add condition" >}} > {{< ui text="DuoAgentsPlatform|On a schedule" >}}.
+   The default is a weekly schedule on a random day and time.
 1. From the frequency dropdown list, select how often the flow runs.
-   Depending on the frequency, select when the flow runs:
-
-   | Frequency        | What you select |
-   |------------------|-----------------|
-   | Every 15 minutes | None |
-   | Every 30 minutes | None |
-   | Hourly           | The minute past the hour. |
-   | Daily            | The hour and minute. |
-   | Weekdays         | The hour and minute, Monday through Friday. |
-   | Weekly           | The day of the week, hour, and minute. |
-   | Monthly          | The day of the month, from 1 to 28, and the hour and minute. |
-
-   Hours use the 24-hour clock. Minutes are in 15-minute steps.
+1. Depending on the frequency, select the day and time for the flow to run.
+   Hours use the 24-hour clock, and minutes are in 15-minute steps.
+   For monthly schedules, you can select a day from 1 to 28, so that every month has the selected day.
 1. Optional. For frequencies other than every 15 or 30 minutes, to change the time zone,
-   select **Change**, then select a time zone.
+   select {{< ui text="DuoAgentsPlatform|Change" >}}, then select a time zone.
    The default is the time zone of your profile, or of your browser if your profile has none.
-1. Select **Add schedule**.
-1. Select **Create**.
+1. Select {{< ui text="DuoAgentsPlatform|Add schedule" >}}.
+1. Select {{< ui text="Create" >}}.
 
-The flow might run a few minutes after the scheduled time, because GitLab spreads scheduled
-runs to distribute load.
+The automation now appears under {{< ui text="DuoAgentsPlatform|Scheduled" >}}.
+The flow might run a few minutes after the scheduled time, because GitLab spreads runs over
+time to reduce load.
 
 ### When a scheduled run fails
 
 {{< history >}}
 
-- Email when your group or instance runs out of GitLab Credits [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/641250) in GitLab 19.6.
+- Email when your group or instance runs out of GitLab Credits [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/641250) in GitLab 19.7.
+- Email for each failed run [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/639832) in GitLab 19.7. GitLab sends an email only when it deactivates the schedule.
+- Deactivation after three consecutive skipped runs [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/640772) in GitLab 19.7.
 
 {{< /history >}}
 
-When a scheduled run fails, GitLab emails the users with the Owner or Maintainer role for the project.
-If the project has no users with these roles, GitLab emails the users with the Owner or Maintainer role for the group.
 A run fails if, for example, the service account is missing from the project, is inactive,
 has the Owner role, or has a role that GitLab cannot lower to match the flow.
-
-After three consecutive failures, GitLab deactivates the schedule and sends a deactivation
-email instead of a failure email.
-A successful run resets the count.
 
 GitLab skips a scheduled run, and does not count a failure, when:
 
@@ -471,19 +509,28 @@ GitLab skips a scheduled run, and does not count a failure, when:
 - The group or instance has no GitLab Credits left.
 - The project is archived or scheduled for deletion.
 
+Skipped runs count toward deactivation, except when the automation is turned off.
+
+After three consecutive failures, or three consecutive skipped runs, GitLab deactivates the schedule
+and turns off the automation.
+A successful run resets both counts.
+
+When GitLab deactivates the schedule, it emails users with the Owner or Maintainer role for the project.
+If the project has no users with these roles, GitLab emails users with the Owner or Maintainer role for the group.
+GitLab does not send an email for each failed or skipped run, and does not send one if
+email notifications are turned off for the project.
+For skipped runs, the email names the reason for the last skipped run.
+
+To check the status of the last run, view the schedule in {{< ui text="DuoAgentsPlatform|AI" >}} > {{< ui text="DuoAgentsPlatform|Automations" >}}.
+For earlier runs, see [investigate scheduled run outcomes](#investigate-scheduled-run-outcomes).
+
 When your group or instance has no GitLab Credits left, GitLab skips scheduled runs and emails
 users with the Owner or Maintainer role for the project. Each user gets one email each time
 this happens, instead of one for each skipped run. The email names one of the affected projects.
-Scheduled runs start again when credits are available.
+If credits are available again before GitLab deactivates the schedule, scheduled runs start again.
 
-To resume a deactivated schedule, fix the cause in the email, then set `active` to `true` with the
-[`aiFlowScheduleUpdate`](../../../api/graphql/reference/mutations.md#aiflowscheduleupdate)
-GraphQL mutation.
-To get the ID of the schedule, query the `flowSchedules` field of the automation.
-Reactivation does not reset the failure count, so one more failed run deactivates the
-schedule again.
-The automation toggle does not reactivate a schedule. After GitLab deactivates the schedule,
-the automation stays turned on, but the flow does not run.
+To resume a deactivated schedule, fix the cause that the deactivation email describes, then turn the automation back on.
+When the schedule resumes, the failure and skip counts reset.
 
 ### Turn scheduled automations on or off
 
@@ -492,9 +539,10 @@ When you turn off scheduled automations, existing schedules stop running but Git
 Runs that are in progress continue.
 You cannot add a schedule to an automation while scheduled automations are turned off.
 When you turn scheduled automations back on, schedules resume at their next scheduled time.
-GitLab does not make up the runs that it skipped.
+GitLab does not start skipped runs later.
+If GitLab deactivated a schedule after three skipped runs while scheduled automations were
+turned off, turn its automation back on to resume the schedule.
 
-To turn scheduled automations on or off, flow execution must be turned on.
 When scheduled automations are turned off for a group or the instance, subgroups and projects cannot turn them on.
 
 {{< tabs >}}
@@ -505,13 +553,15 @@ Prerequisites:
 
 - For a top-level group, the Owner role for the group.
 - For a project, the Maintainer or Owner role for the project.
+- Flow execution turned on.
 
 To turn scheduled automations on or off for a top-level group:
 
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. In the left sidebar, select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **Flow execution**, select or clear the **Allow scheduled automations** checkbox.
+1. Under {{< ui text="DuoAgentPlatform|Flow execution" >}}, turn the {{< ui text="DuoAgentPlatform|Scheduled automations" >}} toggle on or off.
+   If the {{< ui text="DuoAgentPlatform|Flow execution" >}} toggle is off, you cannot change this setting.
 1. Select **Save changes**.
 
 The setting applies to the subgroups and projects of the group.
@@ -533,6 +583,7 @@ Prerequisites:
 - For the instance, administrator access.
 - For a group, the Owner role for the group.
 - For a project, the Maintainer or Owner role for the project.
+- Flow execution turned on.
 
 To turn scheduled automations on or off for the instance:
 
@@ -547,7 +598,8 @@ To turn scheduled automations on or off for a group:
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
-1. Under **Flow execution**, select or clear the **Allow scheduled automations** checkbox.
+1. Under {{< ui text="DuoAgentPlatform|Flow execution" >}}, turn the {{< ui text="DuoAgentPlatform|Scheduled automations" >}} toggle on or off.
+   If the {{< ui text="DuoAgentPlatform|Flow execution" >}} toggle is off, you cannot change this setting.
 1. Select **Save changes**.
 
 The setting applies to the subgroups and projects of the group.
@@ -570,12 +622,14 @@ To turn scheduled automations on or off for a project:
 
 - Instructions for each condition [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/627896) in GitLab 19.5 [with a flag](../../../administration/feature_flags/_index.md) named `ai_flow_trigger_goals`. Disabled by default.
 - Generally available in GitLab 19.7. Feature flag `ai_flow_trigger_goals` removed.
+- Instructions for each event [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276636) from the automation dialog and the AI Catalog in GitLab 19.7.
 
 {{< /history >}}
 
 Instructions are text that tells the flow what to do when the automation runs.
 An automation has one set of instructions, which applies to every event and schedule
-in the automation. To run the same flow with different instructions, create another automation.
+in the automation.
+To use different instructions for an event, create a separate automation for that event.
 
 Prerequisites:
 
@@ -583,29 +637,43 @@ Prerequisites:
 - The automation must run a custom flow, an external agent, the Developer Flow,
   or a configuration file. For other flows, the **Instructions** field does not appear.
   For the Developer Flow, instructions are required.
+- To add instructions to a scheduled automation:
+  - A role for the project that is equal to or higher than the role of the automation's
+    service account.
+  - Permission to add members to the project.
 
 To add instructions to an existing automation:
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **AI** > **Automations**.
 1. For the automation you want to change, select **More actions** ({{< icon name="ellipsis_v" >}}) > **Edit automation**.
-1. In the **Instructions** field, enter the instructions. Use 4096 characters or fewer.
+1. In the {{< ui text="DuoAgentsPlatform|Instructions" >}} field, enter the instructions. Use 4096 characters or fewer.
+
+   If the automation has different instructions for some events, the field shows the instructions
+   for only one of its events, not a combination. GitLab chooses the instructions that the largest
+   number of events use.
+
+   > [!warning]
+   > When you save the automation, the instructions in the {{< ui text="DuoAgentsPlatform|Instructions" >}}
+   > field replace the instructions for every event, even if you don't change the field.
+
 1. Select **Save changes**.
 
 You can also add instructions when you [create an event-based automation](#create-an-event-based-automation),
 [create a scheduled automation](#create-a-scheduled-automation), or
-[enable a flow](../flows/custom.md#enable-a-flow).
+[turn on a flow](../flows/custom.md#turn-on-a-flow).
 
 ### Write instructions
 
-The instructions go in front of the information that the event supplies. The instructions never
-replace that information. Do not repeat that information in the instructions.
+The instructions go in front of the information that GitLab supplies for the event.
+Do not repeat that information in the instructions.
 
 The flow also receives:
 
 - For a mention event, the comment that the person wrote.
 - For every other event, a short context block. The block gives the web address of the merge
-  request, work item, or project. The block also gives the action that occurred.
+  request, work item, pipeline, or project. The block also gives the action that occurred for some
+  merge request and work item events.
 - For a schedule, a context block with the web address of the project.
 
 > [!warning]
@@ -620,27 +688,33 @@ To write instructions that get the result you want:
 - Say what the output must look like. For example, give the format or the maximum length.
 - Ask only for work that the service account has permission to do.
 
-The following table shows example instructions.
+Example instructions for each condition:
 
-| Condition | Instructions |
-|-----------|--------------|
-| Mention | `Answer the question in a comment. Keep the reply under 200 words.` |
-| Merge request, **Created** action | `Review the code changes and list any missing tests in a comment.` |
-| Work item, **Created** action | `Add a severity label and a test plan.` |
-| Schedule, **Weekly** | `List the open issues with no activity in the last 30 days in a new issue.` |
+- Mention:
+  > Answer the question in a comment. Keep the reply under 200 words.
+- Merge request, **Created** action:
+  > Review the code changes and list any missing tests in a comment.
+- Work item, **Created** action:
+  > Add a severity label and a test plan.
+- Schedule, **Weekly**:
+  > List the open issues with no activity in the last 30 days in a new issue.
 
 ## Edit an automation
 
 Prerequisites:
 
-- You must have the Maintainer or Owner role for the project.
+- The Maintainer or Owner role for the project.
+- To change the flow or instructions of a scheduled automation:
+  - A role for the project that is equal to or higher than the role of the automation's
+    service account.
+  - Permission to add members to the project.
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **AI** > **Automations**.
 1. For the automation you want to change, select **More actions** ({{< icon name="ellipsis_v" >}}) > **Edit automation**.
 1. Make the changes and select **Save changes**.
 
-You can also edit a custom flow's automation on its configuration page, under **Trigger conditions**.
+You can also edit a custom flow's automation on its configuration page, under **Automations**.
 
 ## Turn an automation on or off
 
@@ -661,7 +735,7 @@ Prerequisites:
 1. In the left sidebar, select **AI** > **Automations**.
 1. For the automation you want to turn on or off, on the right side, select the toggle.
 
-You can also turn a custom flow's automation on or off on its configuration page, under **Trigger conditions**.
+You can also turn a custom flow's automation on or off on its configuration page, under **Automations**.
 
 ## Delete an automation
 
@@ -674,31 +748,46 @@ Prerequisites:
 1. For the automation you want to delete, select **More actions** ({{< icon name="ellipsis_v" >}}) > **Delete automation**.
 1. On the confirmation dialog, select **OK**.
 
-You can also delete a custom flow's automation on its configuration page, under **Trigger conditions**.
+You can also delete a custom flow's automation on its configuration page, under **Automations**.
 
 ## GitLab Credits consumption for triggered flows
 
+{{< history >}}
+
+- Billing for {{< ui text="Mention" >}}, {{< ui text="Assign" >}}, and {{< ui text="Assign reviewer" >}} events [changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271061) from the namespace to the user in GitLab 19.7.
+
+{{< /history >}}
+
 A flow started by an automation runs as a service account.
-The flow's usage is billed to the namespace, not to the user who performed the triggering action.
+The flow's usage is billed to a user or to the namespace, depending on the automation:
+
+- For an event-based automation with a {{< ui text="Mention" >}}, {{< ui text="Assign" >}}, or {{< ui text="Assign reviewer" >}} event,
+  usage is billed to the user who mentioned or assigned the service account.
+- For an event-based automation with any other event, usage is billed to the namespace.
+  For Recommend Reviewers Flow, usage is billed to the merge request author
+  when the author creates the merge request or marks it ready.
+- For a scheduled automation, usage is billed to the namespace.
 
 For example, an automation runs a flow when a merge request receives all required approvals,
 and the merge request requires three approvals. When the third approver approves the merge request,
 the automation runs the flow as the configured service account, and the usage is billed
 to the namespace rather than to the third approver.
 
-This billing applies to every event type, including a pipeline state change,
-a work item status change, a mention, or a schedule.
+When a flow session starts another session, GitLab bills the new session in the same way
+as the first session of the chain.
+For example, when a user mentions the service account of a flow and the session starts
+other flows, every session in the chain is billed to that user.
 
 For more information, see [billing subjects for credit usage](../../../subscriptions/gitlab_credits.md#billing-subjects-for-credit-usage).
 
 ## Troubleshooting
 
-### Error: `Event types contains event types not supported`
+### Error: `This foundational flow does not support one or more of the selected events`
 
 When you create or edit an automation for a foundational flow, you might get this error:
 
 ```plaintext
-Event types contains event types not supported by this foundational flow
+This foundational flow does not support one or more of the selected events
 ```
 
 The automation includes an event type that the flow does not accept.
@@ -710,10 +799,10 @@ To resolve this error, check the flow's documentation for the events it supports
   For example, [SAST False Positive Detection](../../application_security/vulnerabilities/false_positive_detection.md)
   runs after a security scan.
 
-### Service account shows `No triggers for this event`
+### Service account shows `No automations for this event`
 
 When you assign a service account to a merge request or request a review from it,
-the service account might be disabled with the message `No triggers for this event`.
+the service account might be disabled with the message `No automations for this event`.
 In mention autocomplete, a service account without an automation for the **Mention** event doesn't appear.
 In each case, the project has no automation for that service account and event:
 
@@ -733,17 +822,59 @@ An event that you can save in an automation is not necessarily an event the flow
 For example, Developer cannot run from **Pipeline events**.
 Use a supported event rather than adding an event only to make a service account selectable.
 
-### Error: `Event types cannot combine autonomous event types`
+### Error: `The following events cannot be in the same automation as other events`
 
 When you save an automation that has both a schedule and an event, you might get this error:
 
 ```plaintext
-Event types cannot combine autonomous event types (scheduled) with other event types. Create a separate automation for them.
+The following events cannot be in the same automation as other events: scheduled. Create a separate automation for them.
 ```
 
 An automation with a schedule cannot have event conditions, and you cannot save the automation until
 you remove one of them.
 To resolve this error, remove the event and create a separate automation for it.
+
+### A flow started by another flow does not start
+
+When a flow session starts an automation of another flow, GitLab might not start the child session.
+In most cases, the triggered flow posts a progress note on the issue or merge request, and the note shows this error:
+
+```plaintext
+Could not start processing due to this error: <message>
+```
+
+The `<message>` explains the cause:
+
+| Message                                                                 | Cause |
+|-------------------------------------------------------------------------|-------|
+| `workflow chain is too deep`                                            | The chain already has 10 sessions in a sequence. |
+| `workflow started too many workflows`                                   | The parent session already has five child sessions. |
+| `workflow chain started too many workflows`                             | The chain already has 30 child sessions. |
+| `workflow chain was not started by a human user`                        | The first session of the chain comes from a scheduled automation, or a session earlier in the chain no longer exists. |
+| `user who started the workflow chain is not permitted to trigger flows` | The user who starts the first session can no longer run flows in the project. |
+
+Some flows report the failure in a different way:
+
+- When a flow session mentions the service account of a foundational flow, the triggered flow replies
+  with a general error that does not name the cause.
+  For example, the Developer Flow replies `Something went wrong. Please try again.`
+- When a flow session assigns `@GitLabDuo` as a reviewer, GitLab Duo posts this comment
+  on the merge request:
+
+  ```plaintext
+  Code Review Flow was not started because the flow that requested this review is not allowed to start it. To get a review, request it yourself.
+  ```
+
+- When the triggered flow does not post progress notes, nothing on the issue or merge request shows the failure.
+
+GitLab does not save a child session that does not start,
+so the automation does not list a run for it.
+On GitLab Self-Managed, an administrator can find the message in
+[`ai_catalog.log`](../../../administration/logs/_index.md#ai_cataloglog).
+
+To resolve this issue, have a human user start the flow, for example by mentioning the
+service account in a comment.
+If the user who starts the chain can no longer run flows, ask another user to start the chain.
 
 ### Warning: `Flow enabled without an automation`
 
@@ -798,6 +929,7 @@ The line includes these fields:
 | `gl_project_id`, `gl_root_namespace_id` | The project and its top-level group. |
 | `duo_workflow_id` | The session the run created. Set on a failed run too, when the run created a session and then failed to start it. Not set when the run ended before it created a session. |
 | `consecutive_failure_count`, `deactivated` | On a failure, the new count and whether it crossed the threshold. |
+| `consecutive_skip_count`, `deactivated` | On a skip that counts toward deactivation, the new count and whether it crossed the threshold. |
 
 Runs that GitLab skips, which do not count as failures, use these reasons:
 
@@ -813,6 +945,10 @@ Runs that GitLab skips, which do not count as failures, use these reasons:
 | `next_run_in_future` | The run was queued before it was due. |
 | `usage_quota_exceeded` | The namespace has no GitLab Credits left. |
 | `flow_disabled_by_feature_flag`, `non_human_trigger_not_permitted` | The flow refused the run. |
+
+Skips with the reasons `beta_features_unavailable`, `flow_execution_disabled`, `project_archived`,
+`project_pending_deletion`, `scheduled_automations_disabled`, and `usage_quota_exceeded` count
+toward the three consecutive skipped runs that deactivate a schedule.
 
 A failed run counts toward the three consecutive failures that deactivate a schedule.
 GitLab assigns these reasons:

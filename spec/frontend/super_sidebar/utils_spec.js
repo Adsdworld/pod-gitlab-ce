@@ -8,7 +8,9 @@ import {
   isPinnedGroupExpanded,
   setPinnedGroupExpanded,
   isNavItemHidden,
+  setActiveNavItem,
 } from '~/super_sidebar/utils';
+import { sidebarMenuState } from '~/super_sidebar/state';
 import axios from '~/lib/utils/axios_utils';
 import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 import AccessorUtilities from '~/lib/utils/accessor';
@@ -20,6 +22,7 @@ import {
 import {
   HTTP_STATUS_OK,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
+  HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_UNPROCESSABLE_ENTITY,
 } from '~/lib/utils/http_status';
 import waitForPromises from 'helpers/wait_for_promises';
@@ -115,13 +118,16 @@ describe('Super sidebar utils spec', () => {
       expect(Sentry.captureException).toHaveBeenCalled();
     });
 
-    it('does not log to Sentry when the request fails with a 422 status', async () => {
-      axiosMock.onPost(trackVisitsPath).reply(HTTP_STATUS_UNPROCESSABLE_ENTITY);
-      trackContextAccess(username, context);
-      await waitForPromises();
+    it.each([HTTP_STATUS_UNPROCESSABLE_ENTITY, HTTP_STATUS_TOO_MANY_REQUESTS])(
+      'does not log to Sentry when the request fails with a %i status',
+      async (status) => {
+        axiosMock.onPost(trackVisitsPath).reply(status);
+        trackContextAccess(username, context);
+        await waitForPromises();
 
-      expect(Sentry.captureException).not.toHaveBeenCalled();
-    });
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      },
+    );
 
     it('updates existing item frequency/access time if it was persisted to the local storage over 15 minutes ago', () => {
       window.localStorage.setItem(
@@ -269,6 +275,52 @@ describe('Super sidebar utils spec', () => {
       ${undefined}                                | ${false}
     `('returns $expected when link_classes is `$linkClasses`', ({ linkClasses, expected }) => {
       expect(isNavItemHidden({ link_classes: linkClasses })).toBe(expected);
+    });
+  });
+
+  describe('setActiveNavItem', () => {
+    const activeIds = () =>
+      sidebarMenuState.items
+        .flatMap((section) => [section, ...section.items])
+        .filter((item) => item.is_active)
+        .map(({ id }) => id);
+
+    beforeEach(() => {
+      sidebarMenuState.items = [
+        { id: 'project_overview', is_active: true, items: [] },
+        {
+          id: 'code_menu',
+          is_active: false,
+          items: [
+            { id: 'files', is_active: false },
+            { id: 'commits', is_active: false },
+          ],
+        },
+        { id: 'plan_menu', is_active: false, items: [{ id: 'issues', is_active: false }] },
+      ];
+    });
+
+    afterEach(() => {
+      sidebarMenuState.items = [];
+    });
+
+    it('activates the item and its section, and deactivates the others', () => {
+      setActiveNavItem('files');
+
+      expect(activeIds()).toEqual(['code_menu', 'files']);
+    });
+
+    it('activates a top-level item', () => {
+      setActiveNavItem('files');
+      setActiveNavItem('project_overview');
+
+      expect(activeIds()).toEqual(['project_overview']);
+    });
+
+    it('keeps the active items when the sidebar has no item with the id', () => {
+      setActiveNavItem('unknown');
+
+      expect(activeIds()).toEqual(['project_overview']);
     });
   });
 

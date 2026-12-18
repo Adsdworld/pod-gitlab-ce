@@ -42,30 +42,10 @@ const LAST_DAY_OF_WEEK_INDEX = 6;
 export default {
   name: 'ActivityCalendar',
   i18n: {
-    activityHeading: s__('UserProfile|Activity'),
-    calendarLabel: __('Contribution activity calendar'),
-    errorAlertTitle: __("There was an error loading the user's activity calendar."),
-    activitiesErrorTitle: __('There was an error loading activities.'),
     retry: __('Retry'),
-    calendarHint: __('Issues, merge requests, pushes, and comments.'),
-    legendLess: __('Less'),
-    legendMore: __('More'),
     monday: s__('DayTitle|M'),
     wednesday: s__('DayTitle|W'),
     friday: s__('DayTitle|F'),
-    saturday: s__('DayTitle|S'),
-    sunday: s__('DayTitle|S'),
-    viewAll: s__('UserProfile|View all'),
-    viewAllActivityLabel: __('View all activity'),
-    noContributions: __('No contributions were found.'),
-    loadMore: __('Load more'),
-    emptyStateOwnTitle: s__('UserProfile|No activities found'),
-    emptyStateVisitorTitle: __('No activities found'),
-    emptyStateDescription: s__(
-      'UserProfile|Join or create a group to start contributing by commenting on issues or submitting merge requests!',
-    ),
-    emptyStatePrimaryButton: __('New group'),
-    emptyStateSecondaryButton: __('Explore groups'),
   },
   contribLegends: CONTRIB_LEGENDS,
   components: {
@@ -210,13 +190,13 @@ export default {
           null,
           this.$options.i18n.friday,
           null,
-          this.$options.i18n.sunday,
+          s__('DayTitleSunday|S'),
         ];
       }
 
       if (this.firstDayOfWeek === FIRST_DAY_OF_WEEK_CHOICES.saturday) {
         return [
-          this.$options.i18n.saturday,
+          s__('DayTitleSaturday|S'),
           null,
           this.$options.i18n.monday,
           null,
@@ -269,8 +249,8 @@ export default {
     },
     emptyStateTitle() {
       return this.isCurrentUserProfile
-        ? this.$options.i18n.emptyStateOwnTitle
-        : this.$options.i18n.emptyStateVisitorTitle;
+        ? s__('UserProfile|No activities found')
+        : __('No activities found');
     },
     currentPageSize() {
       // The default rolling "Last 12 months" feed pages in smaller chunks; a
@@ -285,6 +265,10 @@ export default {
   },
   mounted() {
     this.loadActivityCalendar();
+
+    if (this.userActivityPath) {
+      this.loadGeneralActivities();
+    }
   },
   methods: {
     async loadActivityCalendar() {
@@ -297,11 +281,6 @@ export default {
         // Scroll to the end to show the most recent activity.
         await this.$nextTick();
         this.scrollToEnd();
-
-        // Load the general activity feed by default when it is enabled.
-        if (this.userActivityPath) {
-          this.loadGeneralActivities();
-        }
       } catch {
         this.hasError = true;
       } finally {
@@ -657,21 +636,21 @@ export default {
 <template>
   <div class="contrib-calendar-root gl-mt-4">
     <div class="gl-mb-2 gl-flex gl-items-baseline gl-justify-between">
-      <h2 class="gl-heading-3 !gl-mb-3 !gl-mt-2">{{ $options.i18n.activityHeading }}</h2>
+      <h2 class="gl-heading-3 !gl-mb-3 !gl-mt-2">{{ s__('UserProfile|Activity') }}</h2>
       <gl-link
         v-if="userActivityPath"
         :href="viewAllActivityPath"
-        :aria-label="$options.i18n.viewAllActivityLabel"
+        :aria-label="__('View all activity')"
         :class="{ 'gl-hidden': !hasActivity }"
         data-testid="view-all"
       >
-        {{ $options.i18n.viewAll }}
+        {{ s__('UserProfile|View all') }}
       </gl-link>
     </div>
 
     <gl-alert
       v-if="hasError"
-      :title="$options.i18n.errorAlertTitle"
+      :title="__('There was an error loading the user\'s activity calendar.')"
       :dismissible="false"
       variant="danger"
       :primary-button-text="$options.i18n.retry"
@@ -687,7 +666,7 @@ export default {
         :aria-busy="isLoading"
         data-testid="contrib-calendar"
         role="group"
-        :aria-label="$options.i18n.calendarLabel"
+        :aria-label="__('Contribution activity calendar')"
       >
         <!-- Top-left corner spacer -->
         <div></div>
@@ -747,7 +726,7 @@ export default {
     >
       <!-- Legend -->
       <div class="gl-flex gl-items-center gl-gap-2 gl-text-sm">
-        <span class="gl-text-sm gl-text-subtle">{{ $options.i18n.legendLess }}</span>
+        <span class="gl-text-sm gl-text-subtle">{{ __('Less') }}</span>
         <div class="gl-flex gl-gap-1">
           <span
             v-for="legend in $options.contribLegends"
@@ -760,11 +739,11 @@ export default {
             data-testid="legend-cell"
           ></span>
         </div>
-        <span class="gl-text-sm gl-text-subtle">{{ $options.i18n.legendMore }}</span>
+        <span class="gl-text-sm gl-text-subtle">{{ __('More') }}</span>
       </div>
       <!-- Hint text -->
       <p class="gl-mb-0 gl-text-right gl-text-sm gl-text-subtle">
-        {{ $options.i18n.calendarHint }}
+        {{ __('Issues, merge requests, pushes, and comments.') }}
       </p>
     </div>
 
@@ -777,7 +756,7 @@ export default {
       class="gl-my-5"
       data-testid="calendar-activities"
     >
-      <h3 class="gl-heading-4">
+      <h3 v-if="!isLoading && !hasError" class="gl-heading-4">
         <gl-sprintf :message="activityHeadingMessage">
           <template #label>
             <strong>{{ activityHeadingLabel }}</strong>
@@ -791,7 +770,7 @@ export default {
       <!-- Error state -->
       <gl-alert
         v-else-if="activitiesError"
-        :title="$options.i18n.activitiesErrorTitle"
+        :title="__('There was an error loading activities.')"
         :dismissible="false"
         variant="danger"
         :primary-button-text="$options.i18n.retry"
@@ -808,14 +787,14 @@ export default {
         <!-- Load more button -->
         <div v-else-if="hasMoreActivities" class="gl-text-center">
           <gl-button @click="loadMoreActivities">
-            {{ $options.i18n.loadMore }}
+            {{ __('Load more') }}
           </gl-button>
         </div>
       </div>
 
       <!-- Selected day with no contributions -->
       <p v-else class="gl-mb-0">
-        {{ $options.i18n.noContributions }}
+        {{ __('No contributions were found.') }}
       </p>
     </div>
 
@@ -824,14 +803,18 @@ export default {
       v-else-if="userActivityPath && activitiesLoaded && !hasActivity"
       :svg-path="emptyStateSvgPath"
       :title="emptyStateTitle"
-      :primary-button-text="isCurrentUserProfile ? $options.i18n.emptyStatePrimaryButton : null"
+      :primary-button-text="isCurrentUserProfile ? __('New group') : null"
       :primary-button-link="isCurrentUserProfile ? newGroupPath : null"
-      :secondary-button-text="isCurrentUserProfile ? $options.i18n.emptyStateSecondaryButton : null"
+      :secondary-button-text="isCurrentUserProfile ? __('Explore groups') : null"
       :secondary-button-link="isCurrentUserProfile ? exploreGroupsPath : null"
       data-testid="activity-empty-state"
     >
       <template v-if="isCurrentUserProfile" #description>
-        {{ $options.i18n.emptyStateDescription }}
+        {{
+          s__(
+            'UserProfile|Join or create a group to start contributing by commenting on issues or submitting merge requests!',
+          )
+        }}
       </template>
     </gl-empty-state>
   </div>

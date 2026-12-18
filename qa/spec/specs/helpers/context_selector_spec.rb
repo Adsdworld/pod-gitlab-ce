@@ -174,7 +174,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
     context 'with environment set' do
       it 'can apply to contexts or descriptions' do
         group = describe_successfully 'Runs in staging', only: { subdomain: :staging } do
-          it('runs in staging') {}
+          it('runs in staging') { nil }
         end
 
         expect(group.examples[0].execution_result.status).to eq(:passed)
@@ -183,7 +183,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'can apply to contexts or descriptions' do
           group = describe_successfully 'skips staging', except: { subdomain: :staging } do
-            it('skips staging') {}
+            it('skips staging') { nil }
           end
 
           expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -199,7 +199,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'does not run against production' do
         group = describe_successfully 'Runs in staging', :something, only: { subdomain: :staging } do
-          it('runs in staging') {}
+          it('runs in staging') { nil }
         end
 
         expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -208,7 +208,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'runs against production' do
           group = describe_successfully 'Runs in staging', :something, except: { subdomain: :staging } do
-            it('runs in staging') {}
+            it('runs in staging') { nil }
           end
 
           expect(group.examples[0].execution_result.status).to eq(:passed)
@@ -224,7 +224,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'does not run against production' do
         group = describe_successfully 'Runs in staging', :something, only: { subdomain: :staging } do
-          it('runs in staging') {}
+          it('runs in staging') { nil }
         end
 
         expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -233,7 +233,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'runs against production' do
           group = describe_successfully 'Runs in staging', :something, except: { subdomain: :staging } do
-            it('runs in staging') {}
+            it('runs in staging') { nil }
           end
 
           expect(group.examples[0].execution_result.status).to eq(:passed)
@@ -244,10 +244,10 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
   it 'runs only in staging' do
     group = describe_successfully do
-      it('runs in staging', only: { subdomain: :staging }) {}
-      it('doesnt run in staging', only: :production) {}
-      it('runs in staging also', only: { subdomain: %i[release staging] }) {}
-      it('runs in any env') {}
+      it('runs in staging', only: { subdomain: :staging }) { nil }
+      it('doesnt run in staging', only: :production) { nil }
+      it('runs in staging also', only: { subdomain: %i[release staging] }) { nil }
+      it('runs in any env') { nil }
     end
 
     aggregate_failures do
@@ -261,9 +261,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
   context 'when excluding contexts' do
     it 'skips staging' do
       group = describe_successfully do
-        it('skips staging', except: { subdomain: :staging }) {}
-        it('runs in staging', except: :production) {}
-        it('skips staging also', except: { subdomain: %i[release staging] }) {}
+        it('skips staging', except: { subdomain: :staging }) { nil }
+        it('runs in staging', except: :production) { nil }
+        it('skips staging also', except: { subdomain: %i[release staging] }) { nil }
       end
 
       aggregate_failures do
@@ -281,8 +281,8 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
     it 'runs on a custom environment' do
       group = describe_successfully do
-        it('runs on release gitlab net', only: { tld: '.net', subdomain: :release, domain: 'gitlab' }) {}
-        it('does not run on release', only: :production) {}
+        it('runs on release gitlab net', only: { tld: '.net', subdomain: :release, domain: 'gitlab' }) { nil }
+        it('does not run on release', only: :production) { nil }
       end
 
       aggregate_failures do
@@ -294,8 +294,8 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
     context 'when excluding contexts' do
       it 'skips a custom environment' do
         group = describe_successfully do
-          it('skips release gitlab net', except: { tld: '.net', subdomain: :release, domain: 'gitlab' }) {}
-          it('runs on release', except: :production) {}
+          it('skips release gitlab net', except: { tld: '.net', subdomain: :release, domain: 'gitlab' }) { nil }
+          it('runs on release', except: :production) { nil }
         end
 
         aggregate_failures do
@@ -313,8 +313,8 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
     it 'runs on staging-ref' do
       group = describe_successfully do
-        it('does not run in staging', only: { subdomain: :staging }) {}
-        it('runs in staging-ref', only: { subdomain: /^staging-ref./ }) {}
+        it('does not run in staging', only: { subdomain: :staging }) { nil }
+        it('runs in staging-ref', only: { subdomain: /^staging-ref./ }) { nil }
       end
 
       aggregate_failures do
@@ -330,7 +330,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       stub_env('CI_JOB_NAME', nil)
 
       group = describe_successfully 'Runs locally', :local do
-        it('runs locally') {}
+        it('runs locally') { nil }
       end
 
       expect(group.examples[0].execution_result.status).to eq(:passed)
@@ -341,7 +341,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       stub_env('CI_JOB_NAME', 'ee:instance-image')
 
       group = describe_successfully 'Does not run in CI' do
-        it('does not run in CI', only: :local) {}
+        it('does not run in CI', only: :local) { nil }
       end
 
       expect(group.examples[0].execution_result.status).to eq(:pending)
@@ -356,9 +356,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
     it 'runs on production' do
       group = describe_successfully do
-        it('runs on prod', only: :production) {}
-        it('does not run in prod', only: { subdomain: :staging }) {}
-        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'gitlab' }) {}
+        it('runs on prod', only: :production) { nil }
+        it('does not run in prod', only: { subdomain: :staging }) { nil }
+        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'gitlab' }) { nil }
       end
 
       aggregate_failures do
@@ -371,9 +371,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
     context 'when excluding contexts' do
       it 'skips production' do
         group = describe_successfully do
-          it('skips prod', except: :production) {}
-          it('runs on prod', except: { subdomain: :staging }) {}
-          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'gitlab' }) {}
+          it('skips prod', except: :production) { nil }
+          it('runs on prod', except: { subdomain: :staging }) { nil }
+          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'gitlab' }) { nil }
         end
 
         aggregate_failures do
@@ -393,9 +393,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
     it 'runs on production' do
       group = describe_successfully do
-        it('runs on prod', only: :production) {}
-        it('does not run in prod', only: { subdomain: :staging }) {}
-        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'jihulab' }) {}
+        it('runs on prod', only: :production) { nil }
+        it('does not run in prod', only: { subdomain: :staging }) { nil }
+        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'jihulab' }) { nil }
       end
 
       aggregate_failures do
@@ -408,9 +408,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
     context 'when excluding contexts' do
       it 'skips production' do
         group = describe_successfully do
-          it('skips prod', except: :production) {}
-          it('runs on prod', except: { subdomain: :staging }) {}
-          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'jihulab' }) {}
+          it('skips prod', except: :production) { nil }
+          it('runs on prod', except: { subdomain: :staging }) { nil }
+          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'jihulab' }) { nil }
         end
 
         aggregate_failures do
@@ -430,9 +430,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
     it 'runs on production' do
       group = describe_successfully do
-        it('runs on prod', only: :production) {}
-        it('does not run in prod', only: { subdomain: :staging }) {}
-        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'gitlab' }) {}
+        it('runs on prod', only: :production) { nil }
+        it('does not run in prod', only: { subdomain: :staging }) { nil }
+        it('runs in prod and staging', only: { subdomain: /(staging.)?/, domain: 'gitlab' }) { nil }
       end
 
       aggregate_failures do
@@ -445,9 +445,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
     context 'when excluding contexts' do
       it 'skips production' do
         group = describe_successfully do
-          it('skips prod', except: :production) {}
-          it('runs on prod', except: { subdomain: :staging }) {}
-          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'gitlab' }) {}
+          it('skips prod', except: :production) { nil }
+          it('runs on prod', except: { subdomain: :staging }) { nil }
+          it('skips prod and staging', except: { subdomain: /(staging.)?/, domain: 'gitlab' }) { nil }
         end
 
         aggregate_failures do
@@ -461,7 +461,7 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
   it 'outputs a message for invalid environments' do
     group = describe_successfully do
-      it('skips', only: :production) {}
+      it('skips', only: :production) { nil }
     end
 
     expect(group.examples.first.execution_result.pending_message).to match(/[Tt]est.*not compatible.*environment/)
@@ -475,8 +475,8 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'runs on any pipeline' do
         group = describe_successfully do
-          it('runs given a single named pipeline', only: { pipeline: :nightly }) {}
-          it('runs given an array of pipelines', only: { pipeline: [:canary, :not_nightly] }) {}
+          it('runs given a single named pipeline', only: { pipeline: :nightly }) { nil }
+          it('runs given an array of pipelines', only: { pipeline: [:canary, :not_nightly] }) { nil }
         end
 
         aggregate_failures do
@@ -488,8 +488,8 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'runs in any pipeline' do
           group = describe_successfully do
-            it('runs given a single named pipeline', except: { pipeline: :nightly }) {}
-            it('runs given an array of pipelines', except: { pipeline: [:canary, :not_nightly] }) {}
+            it('runs given a single named pipeline', except: { pipeline: :nightly }) { nil }
+            it('runs given an array of pipelines', except: { pipeline: [:canary, :not_nightly] }) { nil }
           end
 
           aggregate_failures do
@@ -508,9 +508,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'runs on default branch pipelines' do
         group = describe_successfully do
-          it('runs on main pipeline given a single pipeline', only: { pipeline: :main }) {}
-          it('runs in main given an array of pipelines', only: { pipeline: [:canary, :main] }) {}
-          it('does not run in non-default pipelines', only: { pipeline: [:nightly, :not_nightly, :not_main] }) {}
+          it('runs on main pipeline given a single pipeline', only: { pipeline: :main }) { nil }
+          it('runs in main given an array of pipelines', only: { pipeline: [:canary, :main] }) { nil }
+          it('does not run in non-default pipelines', only: { pipeline: [:nightly, :not_nightly, :not_main] }) { nil }
         end
 
         aggregate_failures do
@@ -523,9 +523,9 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'skips default branch pipelines' do
           group = describe_successfully do
-            it('skips main pipeline given a single pipeline', except: { pipeline: :main }) {}
-            it('skips main given an array of pipelines', except: { pipeline: [:canary, :main] }) {}
-            it('runs non-default pipelines', except: { pipeline: [:nightly, :not_nightly, :not_main] }) {}
+            it('skips main pipeline given a single pipeline', except: { pipeline: :main }) { nil }
+            it('skips main given an array of pipelines', except: { pipeline: [:canary, :main] }) { nil }
+            it('runs non-default pipelines', except: { pipeline: [:nightly, :not_nightly, :not_main] }) { nil }
           end
 
           aggregate_failures do
@@ -544,10 +544,10 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'runs on designated pipeline' do
         group = describe_successfully do
-          it('runs on nightly', only: { pipeline: :nightly }) {}
-          it('does not run in not_nightly', only: { pipeline: :not_nightly }) {}
-          it('runs on nightly given an array', only: { pipeline: [:canary, :nightly] }) {}
-          it('does not run in not_nightly given an array', only: { pipeline: [:not_nightly, :canary] }) {}
+          it('runs on nightly', only: { pipeline: :nightly }) { nil }
+          it('does not run in not_nightly', only: { pipeline: :not_nightly }) { nil }
+          it('runs on nightly given an array', only: { pipeline: [:canary, :nightly] }) { nil }
+          it('does not run in not_nightly given an array', only: { pipeline: [:not_nightly, :canary] }) { nil }
         end
 
         aggregate_failures do
@@ -561,10 +561,10 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'skips designated pipeline' do
           group = describe_successfully do
-            it('skips nightly', except: { pipeline: :nightly }) {}
-            it('runs in not_nightly', except: { pipeline: :not_nightly }) {}
-            it('skips on nightly given an array', except: { pipeline: [:canary, :nightly] }) {}
-            it('runs in not_nightly given an array', except: { pipeline: [:not_nightly, :canary] }) {}
+            it('skips nightly', except: { pipeline: :nightly }) { nil }
+            it('runs in not_nightly', except: { pipeline: :not_nightly }) { nil }
+            it('skips on nightly given an array', except: { pipeline: [:canary, :nightly] }) { nil }
+            it('runs in not_nightly given an array', except: { pipeline: [:not_nightly, :canary] }) { nil }
           end
 
           aggregate_failures do
@@ -585,10 +585,10 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
       it 'runs on designated pipeline' do
         group = describe_successfully do
-          it('runs on nightly', only: { pipeline: :nightly }) {}
-          it('does not run in not_nightly', only: { pipeline: :not_nightly }) {}
-          it('runs on nightly given an array', only: { pipeline: [:canary, :nightly] }) {}
-          it('does not run in not_nightly given an array', only: { pipeline: [:not_nightly, :canary] }) {}
+          it('runs on nightly', only: { pipeline: :nightly }) { nil }
+          it('does not run in not_nightly', only: { pipeline: :not_nightly }) { nil }
+          it('runs on nightly given an array', only: { pipeline: [:canary, :nightly] }) { nil }
+          it('does not run in not_nightly given an array', only: { pipeline: [:not_nightly, :canary] }) { nil }
         end
 
         aggregate_failures do
@@ -602,10 +602,10 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'skips designated pipeline' do
           group = describe_successfully do
-            it('skips nightly', except: { pipeline: :nightly }) {}
-            it('runs in not_nightly', except: { pipeline: :not_nightly }) {}
-            it('skips on nightly given an array', except: { pipeline: [:canary, :nightly] }) {}
-            it('runs in not_nightly given an array', except: { pipeline: [:not_nightly, :canary] }) {}
+            it('skips nightly', except: { pipeline: :nightly }) { nil }
+            it('runs in not_nightly', except: { pipeline: :not_nightly }) { nil }
+            it('skips on nightly given an array', except: { pipeline: [:canary, :nightly] }) { nil }
+            it('runs in not_nightly given an array', except: { pipeline: [:not_nightly, :canary] }) { nil }
           end
 
           aggregate_failures do
@@ -628,11 +628,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'runs in any job' do
           group = describe_successfully do
-            it('runs given a single named job', except: { job: 'ee:instance-image' }) {}
-            it('runs given a single regex pattern', except: { job: '.*:instance-image' }) {}
-            it('runs given an array of jobs', except: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('runs given an array of regex patterns', except: { job: %w[ee:.* qa-schedules-browser_ui.*] }) {}
-            it('runs given a mix of strings and regex patterns', except: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) {}
+            it('runs given a single named job', except: { job: 'ee:instance-image' }) { nil }
+            it('runs given a single regex pattern', except: { job: '.*:instance-image' }) { nil }
+            it('runs given an array of jobs', except: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('runs given an array of regex patterns', except: { job: %w[ee:.* qa-schedules-browser_ui.*] }) { nil }
+            it('runs given a mix of strings and regex patterns', except: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do
@@ -646,11 +646,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when including only specific contexts' do
         it 'runs in any job' do
           group = describe_successfully do
-            it('runs given a single named job', only: { job: 'ee:instance-image' }) {}
-            it('runs given a single regex pattern', only: { job: '.*:instance-image' }) {}
-            it('runs given an array of jobs', only: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('runs given an array of regex patterns', only: { job: %w[ee:.* qa-schedules-browser_ui.*] }) {}
-            it('runs given a mix of strings and regex patterns', only: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) {}
+            it('runs given a single named job', only: { job: 'ee:instance-image' }) { nil }
+            it('runs given a single regex pattern', only: { job: '.*:instance-image' }) { nil }
+            it('runs given an array of jobs', only: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('runs given an array of regex patterns', only: { job: %w[ee:.* qa-schedules-browser_ui.*] }) { nil }
+            it('runs given a mix of strings and regex patterns', only: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do
@@ -670,11 +670,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when excluding contexts' do
         it 'does not run in the specified job' do
           group = describe_successfully do
-            it('skips given a single named job', except: { job: 'ee:instance-image' }) {}
-            it('skips given a single regex pattern', except: { job: '.*:instance-image' }) {}
-            it('skips given an array of jobs', except: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('skips given an array of regex patterns', except: { job: %w[ee:.* qa-schedules-browser_ui.*] }) {}
-            it('skips given a mix of strings and regex patterns', except: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) {}
+            it('skips given a single named job', except: { job: 'ee:instance-image' }) { nil }
+            it('skips given a single regex pattern', except: { job: '.*:instance-image' }) { nil }
+            it('skips given an array of jobs', except: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('skips given an array of regex patterns', except: { job: %w[ee:.* qa-schedules-browser_ui.*] }) { nil }
+            it('skips given a mix of strings and regex patterns', except: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do
@@ -686,11 +686,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
         it 'runs in jobs that do not match' do
           group = describe_successfully do
-            it('runs given a single named job', except: { job: 'ce:instance-image' }) {}
-            it('runs given a single regex pattern', except: { job: '.*:instance-image-quarantine' }) {}
-            it('runs given an array of jobs', except: { job: %w[ce:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('runs given an array of regex patterns', except: { job: %w[ce:.* qa-schedules-browser_ui.*] }) {}
-            it('runs given a mix of strings and regex patterns', except: { job: %w[ce:instance-image qa-schedules-browser_ui.*] }) {}
+            it('runs given a single named job', except: { job: 'ce:instance-image' }) { nil }
+            it('runs given a single regex pattern', except: { job: '.*:instance-image-quarantine' }) { nil }
+            it('runs given an array of jobs', except: { job: %w[ce:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('runs given an array of regex patterns', except: { job: %w[ce:.* qa-schedules-browser_ui.*] }) { nil }
+            it('runs given a mix of strings and regex patterns', except: { job: %w[ce:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do
@@ -704,11 +704,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
       context 'when including only specific contexts' do
         it 'runs only in the specified jobs' do
           group = describe_successfully do
-            it('runs given a single named job', only: { job: 'ee:instance-image' }) {}
-            it('runs given a single regex pattern', only: { job: '.*:instance-image' }) {}
-            it('runs given an array of jobs', only: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('runs given an array of regex patterns', only: { job: %w[ee:.* qa-schedules-browser_ui.*] }) {}
-            it('runs given a mix of strings and regex patterns', only: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) {}
+            it('runs given a single named job', only: { job: 'ee:instance-image' }) { nil }
+            it('runs given a single regex pattern', only: { job: '.*:instance-image' }) { nil }
+            it('runs given an array of jobs', only: { job: %w[ee:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('runs given an array of regex patterns', only: { job: %w[ee:.* qa-schedules-browser_ui.*] }) { nil }
+            it('runs given a mix of strings and regex patterns', only: { job: %w[ee:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do
@@ -720,11 +720,11 @@ RSpec.describe QA::Specs::Helpers::ContextSelector do
 
         it 'does not run in jobs that do not match' do
           group = describe_successfully do
-            it('skips given a single named job', only: { job: 'ce:instance-image' }) {}
-            it('skips given a single regex pattern', only: { job: '.*:instance-image-quarantine' }) {}
-            it('skips given an array of jobs', only: { job: %w[ce:instance-image qa-schedules-browser_ui-3_create] }) {}
-            it('skips given an array of regex patterns', only: { job: %w[ce:.* qa-schedules-browser_ui.*] }) {}
-            it('skips given a mix of strings and regex patterns', only: { job: %w[ce:instance-image qa-schedules-browser_ui.*] }) {}
+            it('skips given a single named job', only: { job: 'ce:instance-image' }) { nil }
+            it('skips given a single regex pattern', only: { job: '.*:instance-image-quarantine' }) { nil }
+            it('skips given an array of jobs', only: { job: %w[ce:instance-image qa-schedules-browser_ui-3_create] }) { nil }
+            it('skips given an array of regex patterns', only: { job: %w[ce:.* qa-schedules-browser_ui.*] }) { nil }
+            it('skips given a mix of strings and regex patterns', only: { job: %w[ce:instance-image qa-schedules-browser_ui.*] }) { nil }
           end
 
           aggregate_failures do

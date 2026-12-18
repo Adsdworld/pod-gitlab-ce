@@ -56,6 +56,7 @@ end
 
 RSpec.shared_examples 'checking mutable tag rules on a container repository' do
   let(:has_tags) { true }
+
   before do
     allow(repository).to receive(:has_tags?).and_return(has_tags)
   end

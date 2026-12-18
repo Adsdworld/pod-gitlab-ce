@@ -14,7 +14,7 @@ module Gitlab
   # and Gitlab::Metrics is an explicit Zeitwerk namespace (lib/gitlab/metrics.rb
   # defines methods on it). Defining it early would stop Zeitwerk from loading
   # that file, breaking Gitlab::Metrics.client and friends. Gitlab itself is
-  # loaded explicitly via `require_dependency` in config/application.rb, so
+  # loaded explicitly via `require` in config/application.rb, so
   # pre-defining it here is safe.
   #
   # See https://github.com/Shopify/bootsnap for the event semantics:

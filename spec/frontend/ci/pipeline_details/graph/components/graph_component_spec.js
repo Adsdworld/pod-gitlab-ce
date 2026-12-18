@@ -1,5 +1,6 @@
 import { nextTick } from 'vue';
 import mockPipelineResponse from 'test_fixtures/pipelines/pipeline_details.json';
+import linkedPipelineResponse from 'test_fixtures/pipelines/pipeline_details_with_linked_pipelines.json';
 import { shallowMountExtended, mountExtended } from 'helpers/vue_test_utils_helper';
 import { stubComponent } from 'helpers/stub_component';
 import {
@@ -14,8 +15,9 @@ import LinkedPipelinesColumn from '~/ci/pipeline_details/graph/components/linked
 import StageColumnComponent from '~/ci/pipeline_details/graph/components/stage_column_component.vue';
 import { calculatePipelineLayersInfo } from '~/ci/pipeline_details/graph/utils';
 import LinksLayer from '~/ci/common/private/job_links_layer.vue';
+import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 
-import { generateResponse, pipelineWithUpstreamDownstream } from '../mock_data';
+import { generateResponse } from '../mock_data';
 
 describe('graph component', () => {
   let wrapper;
@@ -31,7 +33,6 @@ describe('graph component', () => {
 
   const pipeline = generateResponse(mockPipelineResponse, 'root/fungi-xoxo');
   const userPermissions = {
-    122: { updatePipeline: false },
     [pipeline.id]: { updatePipeline: true },
   };
   const defaultProps = {
@@ -151,10 +152,19 @@ describe('graph component', () => {
   });
 
   describe('when linked pipelines are present', () => {
+    const { upstream, downstream } = linkedPipelineResponse.data.project.pipeline;
+    const linkedPipeline = generateResponse(linkedPipelineResponse, upstream.project.fullPath);
+    const linkedPipelinePermissions = {
+      [linkedPipeline.id]: { updatePipeline: true },
+      [getIdFromGraphQLId(upstream.id)]: { updatePipeline: false },
+    };
+    const findColumnByType = (type) =>
+      findLinkedColumns().wrappers.find((column) => column.props('type') === type);
+
     beforeEach(async () => {
       createComponent({
         mountFn: mountExtended,
-        props: { pipeline: pipelineWithUpstreamDownstream(mockPipelineResponse) },
+        props: { pipeline: linkedPipeline, userPermissions: linkedPipelinePermissions },
       });
 
       await nextTick();
@@ -165,13 +175,27 @@ describe('graph component', () => {
     });
 
     it('should provide user permissions', () => {
-      expect(findLinkedColumns().at(0).props('userPermissions')).toEqual(userPermissions);
+      expect(findColumnByType(UPSTREAM).props('userPermissions')).toEqual(
+        linkedPipelinePermissions,
+      );
+      expect(findColumnByType(DOWNSTREAM).props('userPermissions')).toEqual(
+        linkedPipelinePermissions,
+      );
+    });
+
+    it('passes the matching pipeline IDs to each linked column', () => {
+      const pipelineIdsFor = (type) =>
+        findColumnByType(type)
+          .props('linkedPipelines')
+          .map(({ id }) => id);
+
+      expect(pipelineIdsFor(UPSTREAM)).toEqual([getIdFromGraphQLId(upstream.id)]);
+      expect(pipelineIdsFor(DOWNSTREAM).sort()).toEqual(
+        downstream.nodes.map(({ id }) => getIdFromGraphQLId(id)).sort(),
+      );
     });
 
     describe('when a job is hovered', () => {
-      const findColumnByType = (type) =>
-        findLinkedColumns().wrappers.find((column) => column.props('type') === type);
-
       beforeEach(async () => {
         findStageColumns().at(0).vm.$emit('job-hover', 'trigger_job');
         await nextTick();
@@ -201,22 +225,6 @@ describe('graph component', () => {
 
     it('displays the stage name on the job', () => {
       expect(findStageNameInJob().exists()).toBe(true);
-    });
-  });
-
-  describe('downstream pipelines', () => {
-    beforeEach(() => {
-      createComponent({
-        mountFn: mountExtended,
-        props: {
-          pipeline: pipelineWithUpstreamDownstream(mockPipelineResponse),
-        },
-      });
-    });
-
-    it('filters pipelines spawned from the same trigger job', () => {
-      expect(wrapper.findComponent(LinkedPipelinesColumn).exists()).toBe(true);
-      expect(wrapper.findComponent(LinkedPipelinesColumn).props('linkedPipelines')).toHaveLength(1);
     });
   });
 

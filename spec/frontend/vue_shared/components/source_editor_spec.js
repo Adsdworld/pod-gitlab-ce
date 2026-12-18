@@ -119,21 +119,34 @@ describe('Source Editor component', () => {
       expect(mockInstance.onDidChangeModelContent).toHaveBeenCalledWith(expect.any(Function));
     });
 
-    it('emits input event when the blob content is changed', () => {
+    it('does not emit input event before the blob content is changed', () => {
       expect(wrapper.emitted().input).toBeUndefined();
-
-      triggerChangeContent(value);
-
-      expect(wrapper.emitted().input).toEqual([[value]]);
     });
 
-    it('emits EDITOR_READY_EVENT event when the Source Editor is ready', async () => {
-      const el = wrapper.findComponent({ ref: 'editor' }).element;
+    describe('when the blob content is changed', () => {
+      beforeEach(() => {
+        triggerChangeContent(value);
+      });
+
+      it('emits input event', () => {
+        expect(wrapper.emitted().input).toEqual([[value]]);
+      });
+    });
+
+    it('does not emit EDITOR_READY_EVENT event before the Source Editor is ready', () => {
       expect(wrapper.emitted(EDITOR_READY_EVENT)).toBeUndefined();
+    });
 
-      await el.dispatchEvent(new Event(EDITOR_READY_EVENT));
+    describe('when the Source Editor is ready', () => {
+      beforeEach(async () => {
+        const el = wrapper.findComponent({ ref: 'editor' }).element;
 
-      expect(wrapper.emitted(EDITOR_READY_EVENT)).toBeDefined();
+        await el.dispatchEvent(new Event(EDITOR_READY_EVENT));
+      });
+
+      it('emits EDITOR_READY_EVENT event', () => {
+        expect(wrapper.emitted(EDITOR_READY_EVENT)).toBeDefined();
+      });
     });
 
     it('component API `getEditor()` returns the editor instance', () => {
@@ -164,20 +177,28 @@ describe('Source Editor component', () => {
       });
     });
 
-    it('applies the v-dynamic-height directive to the editor element when useDynamicHeight is true', () => {
-      createComponent({ useDynamicHeight: true });
+    describe('when useDynamicHeight is true', () => {
+      beforeEach(() => {
+        createComponent({ useDynamicHeight: true });
+      });
 
-      const editorDiv = wrapper.find('[data-testid="source-editor-container"]');
+      it('applies the v-dynamic-height directive to the editor element', () => {
+        const editorDiv = wrapper.find('[data-testid="source-editor-container"]');
 
-      expect(editorDiv.attributes('dynamicheight')).toBeDefined();
+        expect(editorDiv.attributes('dynamicheight')).toBeDefined();
+      });
     });
 
-    it('does not the v-dynamic-height directive to the editor element when useDynamicHeight is false', () => {
-      createComponent({ useDynamicHeight: false });
+    describe('when useDynamicHeight is false', () => {
+      beforeEach(() => {
+        createComponent({ useDynamicHeight: false });
+      });
 
-      const editorDiv = wrapper.find('[data-testid="source-editor-container"]');
+      it('does not apply the v-dynamic-height directive to the editor element', () => {
+        const editorDiv = wrapper.find('[data-testid="source-editor-container"]');
 
-      expect(editorDiv.attributes('dynamicheight')).toBeUndefined();
+        expect(editorDiv.attributes('dynamicheight')).toBeUndefined();
+      });
     });
   });
 });

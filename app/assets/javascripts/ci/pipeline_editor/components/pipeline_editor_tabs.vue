@@ -60,11 +60,6 @@ export default {
       type: String,
       required: true,
     },
-    commitSha: {
-      type: String,
-      required: false,
-      default: '',
-    },
     showHelpDrawer: {
       type: Boolean,
       required: true,
@@ -160,7 +155,7 @@ export default {
         :show-job-assistant-drawer="showJobAssistantDrawer"
         v-on="glListeners()"
       />
-      <text-editor :commit-sha="commitSha" :value="ciFileContent" v-on="glListeners()" />
+      <text-editor :value="ciFileContent" v-on="glListeners()" />
     </editor-tab>
     <editor-tab
       class="gl-mb-3"

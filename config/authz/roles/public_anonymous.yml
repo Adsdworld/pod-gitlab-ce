@@ -105,6 +105,8 @@ project:
   - read_pipeline
   - read_pipeline_bridge
   - read_pipeline_job
+  - read_pipeline_test_report
+  - read_pipeline_test_report_summary
   - read_project
   - read_project_for_iids
   - read_project_member
@@ -128,6 +130,7 @@ project:
   - read_snippet_note
   - read_snippet_note_award_emoji
   - read_starring_user
+  - read_swift_package
   - read_upload
   - read_wiki
   - read_wiki_page_meta_note
@@ -151,6 +154,7 @@ group:
   - read_epic_note
   - read_epic_note_award_emoji
   - read_epic_state_event
+  - read_event
   - read_group
   - read_issue_statistic
   - read_markdown_upload

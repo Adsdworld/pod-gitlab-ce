@@ -67,4 +67,44 @@ RSpec.describe 'getting the container tag protection rules linked to a project',
       expect(protection_rules).to be_empty
     end
   end
+
+  context 'with a fine-grained personal access token' do
+    let_it_be(:tag_protection_rule) { create(:container_registry_protection_tag_rule, project: project) }
+
+    let(:query) do
+      graphql_query_for(:project, { full_path: project.full_path },
+        query_nodes(:containerProtectionTagRules,
+          'id tagNamePattern userPermissions { destroyContainerRegistryProtectionTagRule }'))
+    end
+
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:read_project, :read_container_registry_protection_tag_rule]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project containerProtectionTagRules] }
+    end
+
+    context 'when the token can read the tag protection rules' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: %w[read_project read_container_registry_protection_tag_rule])
+      end
+
+      it 'returns the tag protection rules' do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(protection_rules).to contain_exactly(
+          hash_including(
+            'tagNamePattern' => tag_protection_rule.tag_name_pattern,
+            'userPermissions' => { 'destroyContainerRegistryProtectionTagRule' => true }
+          )
+        )
+      end
+    end
+  end
 end

@@ -7,7 +7,7 @@ module Gitlab
     attr_reader :categories
 
     def self.default
-      @default ||= self.load_from_yaml
+      @default ||= load_from_yaml
     end
 
     def self.load_from_yaml

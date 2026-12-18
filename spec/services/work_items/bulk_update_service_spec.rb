@@ -119,7 +119,7 @@ RSpec.describe WorkItems::BulkUpdateService, :clean_gitlab_redis_rate_limiting, 
             expect(service_result[:updated_work_item_count]).to eq(2)
           end
 
-          it 'preloads the namespace route to avoid N+1 queries' do
+          it 'preloads the namespace route to avoid N+1 queries', :request_store do
             # Create new work items to prevent a warm cache from previous specs from subverting the test
             single_item, *multiple_items = create_list(:work_item, 3, :group_level, namespace: group)
 

@@ -59,6 +59,14 @@ BODY
       post '/auth/crowd', nil, post_env
       expect(last_response).to be_ok
     end
+
+    it 'should store the submitted credentials in the session' do
+      body = "authenticity_token=#{escaped_token}&username=foo&password=ba"
+      post '/auth/crowd', nil, post_env.merge('rack.input' => StringIO.new(body))
+
+      expect(last_response).to be_redirect
+      expect(last_request.env['rack.session']['omniauth.crowd']).to eq('username' => 'foo', 'password' => 'ba')
+    end
   end
 
   describe 'GET /auth/crowd/callback without any credentials' do

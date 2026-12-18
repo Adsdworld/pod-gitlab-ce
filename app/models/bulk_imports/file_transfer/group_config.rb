@@ -17,3 +17,5 @@ module BulkImports
     end
   end
 end
+
+::BulkImports::FileTransfer::GroupConfig.prepend_mod_with('BulkImports::FileTransfer::GroupConfig')

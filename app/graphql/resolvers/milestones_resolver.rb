@@ -72,8 +72,8 @@ module Resolvers
       object
     end
 
-    def parent_id_parameters(args)
-      raise NotImplementedError
+    def parent_id_parameters(_args)
+      raise Gitlab::AbstractMethodError
     end
 
     def parse_gids(gids)

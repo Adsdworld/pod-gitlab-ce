@@ -110,11 +110,11 @@ RSpec.describe WikiHelper, feature_category: :wiki do
     let(:wiki) { build_stubbed(:project_wiki) }
 
     before do
-      @wiki = wiki
+      assign(:wiki, wiki)
     end
 
     it 'returns the upload endpoint for project wikis' do
-      expect(helper.wiki_attachment_upload_url).to end_with("/api/v4/projects/#{@wiki.project.id}/wikis/attachments")
+      expect(helper.wiki_attachment_upload_url).to end_with("/api/v4/projects/#{wiki.project.id}/wikis/attachments")
     end
 
     it 'raises an exception for unsupported wiki containers' do
@@ -176,6 +176,28 @@ RSpec.describe WikiHelper, feature_category: :wiki do
         container_full_path: page.wiki.container.full_path
       )
     end
+
+    it 'points wiki_path at the wiki index' do
+      expect(helper.send(:wiki_page_info, page)).to include(
+        wiki_path: "/#{project.full_path}/-/wikis"
+      )
+    end
+
+    it 'exposes the saved page admission decision' do
+      expect(helper.send(:wiki_page_info, page)).to include(collaborative_editing_eligible: true)
+    end
+
+    context 'with an oversized saved page' do
+      let(:page) { create(:wiki_page, project: project, content: 'x' * 32769) }
+
+      it 'keeps the ordinary editor data and disables collaborative admission' do
+        expect(helper.send(:wiki_page_info, page)).to include(
+          collaborative_editing_eligible: false,
+          persisted: true,
+          content: 'x' * 32769
+        )
+      end
+    end
   end
 
   describe '#wiki_page_tracking_context' do
@@ -220,25 +242,6 @@ RSpec.describe WikiHelper, feature_category: :wiki do
 
       expect(helper.wiki_page_render_api_endpoint(page))
         .to end_with("/api/v4/projects/#{project.id}/wikis/previous/slug?version=#{old_page.version.id}")
-    end
-  end
-
-  describe '#wiki_sidebar_toggle_button' do
-    let(:wiki) { build_stubbed(:project_wiki) }
-
-    subject { helper.wiki_sidebar_toggle_button }
-
-    before do
-      @wiki = wiki
-      allow(Pajamas::ButtonComponent).to receive(:new).and_call_original
-    end
-
-    it 'shows the sidebar icon' do
-      subject
-
-      expect(Pajamas::ButtonComponent).to have_received(:new) do |**kwargs|
-        expect(kwargs[:icon]).to eq('sidebar')
-      end
     end
   end
 end

@@ -7,7 +7,6 @@ module API
 
     after_validation do
       authenticate!
-      authorize_admin_package!
     end
 
     params do
@@ -28,6 +27,8 @@ module API
         end
         route_setting :authorization, permissions: :read_package_protection_rule, boundary_type: :project
         get do
+          authorize! :read_package_protection_rule, user_project
+
           present user_project.package_protection_rules, with: Entities::Projects::Packages::Protection::Rule
         end
 
@@ -65,6 +66,8 @@ module API
         end
         route_setting :authorization, permissions: :create_package_protection_rule, boundary_type: :project
         post do
+          authorize_admin_package!
+
           params = declared_params
           params.except!(:minimum_access_level_for_delete) if Feature.disabled?(:packages_protected_packages_delete,
             user_project)
@@ -115,6 +118,8 @@ module API
           end
           route_setting :authorization, permissions: :update_package_protection_rule, boundary_type: :project
           patch do
+            authorize_admin_package!
+
             package_protection_rule = user_project.package_protection_rules.find(params[:package_protection_rule_id])
 
             params = declared_params(include_missing: false)
@@ -144,6 +149,8 @@ module API
           end
           route_setting :authorization, permissions: :delete_package_protection_rule, boundary_type: :project
           delete do
+            authorize_admin_package!
+
             package_protection_rule = user_project.package_protection_rules.find(params[:package_protection_rule_id])
 
             destroy_conditionally!(package_protection_rule) do |package_protection_rule|

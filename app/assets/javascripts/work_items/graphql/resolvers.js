@@ -28,6 +28,7 @@ import {
   CUSTOM_FIELDS_TYPE_SINGLE_SELECT,
   CUSTOM_FIELDS_TYPE_MULTI_SELECT,
   CUSTOM_FIELDS_TYPE_TEXT,
+  CUSTOM_FIELDS_TYPE_DATE,
   WIDGET_TYPE_STATUS,
 } from '../constants';
 import workItemByIidQuery from './work_item_by_iid.query.graphql';
@@ -120,6 +121,9 @@ const updateCustomFieldsWidget = (sourceData, draftData, customField) => {
       if (field.customField.fieldType === CUSTOM_FIELDS_TYPE_TEXT) {
         return { ...field, value: customField.textValue };
       }
+      if (field.customField.fieldType === CUSTOM_FIELDS_TYPE_DATE) {
+        return { ...field, value: customField.dateValue };
+      }
       return { ...field, value: customField.numberValue };
     }
     return field;
@@ -159,7 +163,6 @@ export const updateNewWorkItemCache = (input, cache) => {
     const variables = {
       fullPath: newWorkItemFullPath(fullPath, workItemType),
       iid: NEW_WORK_ITEM_IID,
-      useWorkItemFeatures: true,
     };
 
     cache.updateQuery({ query, variables }, (sourceData) =>

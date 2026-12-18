@@ -59,7 +59,7 @@ module QA
 
       def wait_until_shell_command(cmd, **kwargs)
         sleep_interval = kwargs.delete(:sleep_interval) || 1
-        stream_progress = kwargs.delete(:stream_progress).then { |arg| arg.nil? ? true : false }
+        stream_progress = kwargs.delete(:stream_progress) != false
 
         Support::Waiter.wait_until(sleep_interval: sleep_interval, **kwargs) do
           shell(cmd, stream_progress: stream_progress) do |line|

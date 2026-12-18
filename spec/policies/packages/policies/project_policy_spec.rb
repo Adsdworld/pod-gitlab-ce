@@ -15,30 +15,6 @@ RSpec.describe Packages::Policies::ProjectPolicy, feature_category: :package_reg
     it { is_expected.to delegate_to(ProjectPolicy) }
   end
 
-  describe 'deploy token access' do
-    let!(:project_deploy_token) do
-      create(:project_deploy_token, project: project, deploy_token: deploy_token)
-    end
-
-    subject { described_class.new(deploy_token, project.packages_policy_subject) }
-
-    context 'when a deploy token with read_package_registry scope' do
-      let(:deploy_token) { create(:deploy_token, read_package_registry: true) }
-
-      it { is_expected.to be_allowed(:read_package) }
-
-      it_behaves_like 'package access with repository disabled'
-    end
-
-    context 'when a deploy token with write_package_registry scope' do
-      let(:deploy_token) { create(:deploy_token, write_package_registry: true) }
-
-      it { is_expected.to be_allowed(:read_package) }
-
-      it_behaves_like 'package access with repository disabled'
-    end
-  end
-
   describe 'read_package', :enable_admin_mode do
     using RSpec::Parameterized::TableSyntax
 
@@ -97,28 +73,11 @@ RSpec.describe Packages::Policies::ProjectPolicy, feature_category: :package_reg
         project.project_feature.update!(package_registry_access_level: package_registry_access_level)
 
         if expect_to_be_allowed
-          is_expected.to be_allowed(:read_package)
+          expect_allowed(:read_package)
         else
-          is_expected.to be_disallowed(:read_package)
+          expect_disallowed(:read_package)
         end
       end
-    end
-
-    context 'when allow_guest_plus_roles_to_pull_packages is disabled' do
-      let(:project) { private_project }
-      let(:current_user) { guest }
-
-      before do
-        stub_feature_flags(allow_guest_plus_roles_to_pull_packages: false)
-      end
-
-      it { is_expected.to be_disallowed(:read_package) }
-    end
-
-    context 'with admin' do
-      let(:current_user) { admin }
-
-      it_behaves_like 'package access with repository disabled'
     end
 
     context 'with package_registry_allow_anyone_to_pull_option disabled' do
@@ -138,9 +97,9 @@ RSpec.describe Packages::Policies::ProjectPolicy, feature_category: :package_reg
 
         it 'allows anonymous read_package only for public projects' do
           if expect_to_be_allowed
-            is_expected.to be_allowed(:read_package)
+            expect_allowed(:read_package)
           else
-            is_expected.to be_disallowed(:read_package)
+            expect_disallowed(:read_package)
           end
         end
       end

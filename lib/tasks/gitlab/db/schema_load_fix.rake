@@ -18,7 +18,7 @@
 # TODO: Remove this file after upgrading to Rails >= 8.1.0
 
 if Rails.gem_version < Gem::Version.new('8.1.0')
-  %w[main ci sec].each do |db_name|
+  %w[main ci sec pm].each do |db_name|
     schema_load_task_name = "db:schema:load:#{db_name}"
     test_purge_task_name = "db:test:purge:#{db_name}"
 

@@ -28,7 +28,8 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
     end
 
     shared_examples 'granular token permissions authorizable' do |permission, expected_success_status: :success|
-      it_behaves_like 'authorizing granular token permissions', permission, expected_success_status: expected_success_status do
+      it_behaves_like 'authorizing granular token permissions', permission,
+        expected_success_status: expected_success_status do
         let(:container) { private_container }
         let(:boundary_object) { private_container }
         let(:headers) { basic_auth_header(user.username, pat.token) }
@@ -72,7 +73,10 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
     describe 'GET projects/:id/packages/debian/dists/*distribution/:component/binary-:architecture/Packages' do
       let(:target_component_file) { component_file }
       let(:target_component_name) { component.name }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/binary-#{architecture.name}/Packages" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "binary-#{architecture.name}/Packages"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /Description: This is an incomplete Packages file/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -81,16 +85,23 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
     end
 
     describe 'GET projects/:id/packages/debian/dists/*distribution/:component/binary-:architecture/Packages.gz' do
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{component.name}/binary-#{architecture.name}/Packages.gz" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{component.name}/" \
+          "binary-#{architecture.name}/Packages.gz"
+      end
 
       it_behaves_like 'Debian packages read endpoint', 'GET', :not_found, /Format gz is not supported/
     end
 
-    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/binary-:architecture/by-hash/SHA256/:file_sha256' do
+    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/binary-:architecture/by-hash/SHA256/' \
+      ':file_sha256' do
       let(:target_component_file) { component_file_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -101,7 +112,10 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
     describe 'GET projects/:id/packages/debian/dists/*distribution/:component/source/Sources' do
       let(:target_component_file) { component_file_sources }
       let(:target_component_name) { component.name }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/Sources" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/" \
+          "Sources"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /^Description: This is an incomplete Sources file$/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -113,7 +127,10 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
       let(:target_component_file) { component_file_sources_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/source/" \
+          "by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -121,10 +138,14 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
       it_behaves_like 'granular token permissions authorizable', :download_debian_distribution_packages_index
     end
 
-    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/Packages' do
+    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/' \
+      'binary-:architecture/Packages' do
       let(:target_component_file) { component_file_di }
       let(:target_component_name) { component.name }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/debian-installer/binary-#{architecture.name}/Packages" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "debian-installer/binary-#{architecture.name}/Packages"
+      end
 
       it_behaves_like 'Debian packages index endpoint', /Description: This is an incomplete D-I Packages file/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -132,17 +153,26 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
       it_behaves_like 'granular token permissions authorizable', :download_debian_distribution_packages_index
     end
 
-    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/Packages.gz' do
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{component.name}/debian-installer/binary-#{architecture.name}/Packages.gz" }
+    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/' \
+      'Packages.gz' do
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{component.name}/" \
+          "debian-installer/binary-#{architecture.name}/Packages.gz"
+      end
 
       it_behaves_like 'Debian packages read endpoint', 'GET', :not_found, /Format gz is not supported/
     end
 
-    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/binary-:architecture/by-hash/SHA256/:file_sha256' do
+    describe 'GET projects/:id/packages/debian/dists/*distribution/:component/debian-installer/' \
+      'binary-:architecture/by-hash/SHA256/' \
+      ':file_sha256' do
       let(:target_component_file) { component_file_di_older_sha256 }
       let(:target_component_name) { component.name }
       let(:target_sha256) { target_component_file.file_sha256 }
-      let(:url) { "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/debian-installer/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/dists/#{distribution.codename}/#{target_component_name}/" \
+          "debian-installer/binary-#{architecture.name}/by-hash/SHA256/#{target_sha256}"
+      end
 
       it_behaves_like 'Debian packages index sha256 endpoint', /^Other SHA256$/
       it_behaves_like 'accept GET request on private project with access to package registry for everyone'
@@ -153,7 +183,11 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
     describe 'GET projects/:id/packages/debian/pool/:codename/:letter/:package_name/:package_version/:file_name' do
       using RSpec::Parameterized::TableSyntax
 
-      let(:url) { "/projects/#{container.id}/packages/debian/pool/#{package.distribution.codename}/#{letter}/#{package.name}/#{package.version}/#{file_name}" }
+      let(:url) do
+        "/projects/#{container.id}/packages/debian/pool/#{package.distribution.codename}/#{letter}/#{package.name}/" \
+          "#{package.version}/#{file_name}"
+      end
+
       let(:file_name) { params[:file_name] }
 
       where(:file_name, :success_body) do
@@ -178,6 +212,16 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
 
       it_behaves_like 'accept GET request on private project with access to package registry for everyone' do
         let(:file_name) { 'sample_1.2.3~alpha2.dsc' }
+      end
+
+      context 'with a deploy token' do
+        let(:visibility_level) { :private }
+        let(:container) { private_container }
+        let(:file_name) { 'sample_1.2.3~alpha2.dsc' }
+        let(:deploy_token) { create(:deploy_token, read_package_registry: true, projects: [container]) }
+        let(:auth_headers) { basic_auth_header(deploy_token.username, deploy_token.token) }
+
+        it_behaves_like 'Debian packages GET request', :success, /^Format: 3.0 \(native\)/
       end
 
       it_behaves_like 'authorizing granular token permissions', :download_debian_package do
@@ -241,6 +285,18 @@ RSpec.describe API::DebianProjectPackages, feature_category: :package_registry d
         let(:file_name) { 'sample_1.2.3~alpha2_amd64.changes' }
 
         it_behaves_like 'Debian packages write endpoint', 'upload', :created, nil
+      end
+
+      context 'with a deploy token' do
+        let(:container) { private_container }
+        let(:file_name) { 'libsample0_1.2.3~alpha2_amd64.deb' }
+        let(:deploy_token) do
+          create(:deploy_token, read_package_registry: true, write_package_registry: true, projects: [container])
+        end
+
+        let(:auth_headers) { basic_auth_header(deploy_token.username, deploy_token.token) }
+
+        it_behaves_like 'Debian packages GET request', :created
       end
 
       it_behaves_like 'updating personal access token last used' do

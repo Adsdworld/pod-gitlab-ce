@@ -127,7 +127,7 @@ RSpec.describe Clusters::Agents::Authorizations::UserAccess::GroupAuthorization,
   end
 
   describe '#config_project' do
-    let(:record) { create(:agent_user_access_group_authorization) }
+    let(:record) { build_stubbed(:agent_user_access_group_authorization) }
 
     it { expect(record.config_project).to eq(record.agent.project) }
   end

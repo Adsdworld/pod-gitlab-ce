@@ -27,5 +27,10 @@
       = f.number_field :push_event_activities_limit, class: 'form-control gl-form-input'
       .form-text.gl-text-subtle
         = _('Maximum number of changes (branches or tags) in a single push above which a bulk push event is created (default is 3). Setting to 0 does not disable throttling.')
+    .form-group
+      = f.label :max_refs_per_push, class: 'label-bold'
+      = f.number_field :max_refs_per_push, min: 0, class: 'form-control gl-form-input'
+      .form-text.gl-text-subtle
+        = _('Maximum number of changes (branches or tags) in a single push above which the push is rejected. Set to 0 for unlimited.')
 
   = f.submit _('Save changes'), pajamas_button: true

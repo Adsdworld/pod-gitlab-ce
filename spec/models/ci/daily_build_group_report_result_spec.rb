@@ -6,9 +6,10 @@ RSpec.describe Ci::DailyBuildGroupReportResult, feature_category: :continuous_in
   let(:daily_build_group_report_result) { build(:ci_daily_build_group_report_result) }
 
   describe 'associations' do
-    it 'belongs to last_pipeline as a Ci::Pipeline via last_pipeline_id' do
+    it 'belongs to last_pipeline through composite keys, as the inverse of its daily_build_group_report_results' do
       is_expected.to belong_to(:last_pipeline).class_name('Ci::Pipeline')
-        .with_foreign_key(:last_pipeline_id).inverse_of(:daily_build_group_report_results)
+        .with_query_constraints([:last_pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:daily_build_group_report_results)
     end
 
     it { is_expected.to belong_to(:project) }
@@ -107,6 +108,21 @@ RSpec.describe Ci::DailyBuildGroupReportResult, feature_category: :continuous_in
       end
     end
 
+    describe '.excluding_projects' do
+      let_it_be(:other_project) { create(:project, group: group) }
+      let!(:other_build_group_report_result) do
+        create(:ci_daily_build_group_report_result, project: other_project, group: group)
+      end
+
+      subject { described_class.excluding_projects([project.id]) }
+
+      it 'returns records not belonging to the given projects' do
+        recent_build_group_report_result
+
+        expect(subject).to contain_exactly(other_build_group_report_result)
+      end
+    end
+
     describe '.by_group' do
       subject { described_class.by_group(group) }
 
@@ -182,20 +198,5 @@ RSpec.describe Ci::DailyBuildGroupReportResult, feature_category: :continuous_in
     let!(:model) { create(:ci_daily_build_group_report_result) }
 
     let!(:parent) { model.project }
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let(:pipeline) { create(:ci_pipeline) }
-    let(:daily_build_group_report_result) { create(:ci_daily_build_group_report_result, last_pipeline: pipeline) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that pipeline has' do
-      expect(daily_build_group_report_result.partition_id).to eq(ci_testing_partition_id)
-    end
   end
 end

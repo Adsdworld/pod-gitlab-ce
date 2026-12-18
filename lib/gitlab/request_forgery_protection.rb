@@ -6,6 +6,8 @@
 
 module Gitlab
   module RequestForgeryProtection
+    SAFE_REQUEST_METHODS = %w[GET HEAD].freeze
+
     class Controller < BaseActionController
       protect_from_forgery with: :exception, prepend: true
 
@@ -31,6 +33,10 @@ module Gitlab
     end
 
     def self.verified?(env)
+      # ActionController's verified_request? is unconditionally true for GET and HEAD, so
+      # returning early skips a controller dispatch on every request without a token.
+      return true if SAFE_REQUEST_METHODS.include?(env['REQUEST_METHOD'])
+
       minimal_env = env.slice('REQUEST_METHOD', 'rack.session', 'HTTP_X_CSRF_TOKEN')
                       .merge('rack.input' => StringIO.new(''))
 

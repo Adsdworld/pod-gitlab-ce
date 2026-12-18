@@ -112,7 +112,7 @@ If you're an administrator, you can link a Kerberos account to an
 existing GitLab account. To do so:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Select a user, then select the **Identities** tab.
 1. From the **Provider** dropdown list, select **Kerberos**.
 1. Make sure the **Identifier** corresponds to the Kerberos username.
@@ -153,7 +153,7 @@ With that information at hand:
 
       1. As an administrator, you can confirm the new, blocked account:
          1. In the upper-right corner, select **Admin**.
-         1. In the left sidebar, select **Overview** > **Users** and review the **Blocked** tab.
+         1. In the left sidebar, select **Instance overview** > **Users** and review the **Blocked** tab.
       1. You can enable the user.
    1. If `block_auto_created_users` is false, the Kerberos user is
       authenticated and is signed in to GitLab.

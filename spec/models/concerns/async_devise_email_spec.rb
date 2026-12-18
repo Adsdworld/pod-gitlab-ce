@@ -47,8 +47,7 @@ RSpec.describe AsyncDeviseEmail, feature_category: :system_access do
 
     context 'when the user cannot receive notifications' do
       before do
-        allow(Ability).to receive(:allowed?).with(user, :receive_notifications).and_return(false)
-        allow(Ability).to receive(:allowed?).with(user, :receive_confirmation_instructions).and_return(false)
+        stub_ability(user, :global, receive_notifications: false, receive_confirmation_instructions: false)
       end
 
       it 'does not send the notification' do
@@ -61,7 +60,7 @@ RSpec.describe AsyncDeviseEmail, feature_category: :system_access do
 
       context 'when the user can only receive confirmation instructions' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :receive_confirmation_instructions).and_return(true)
+          stub_ability(user, :global, receive_confirmation_instructions: true)
         end
 
         it 'sends confirmation instructions' do
@@ -83,8 +82,7 @@ RSpec.describe AsyncDeviseEmail, feature_category: :system_access do
 
       context 'when the user can receive notifications but not confirmation instructions' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :receive_notifications).and_return(true)
-          allow(Ability).to receive(:allowed?).with(user, :receive_confirmation_instructions).and_return(false)
+          stub_ability(user, :global, receive_notifications: true, receive_confirmation_instructions: false)
         end
 
         it 'sends confirmation instructions' do

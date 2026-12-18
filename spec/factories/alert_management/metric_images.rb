@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :alert_metric_image, class: 'AlertManagement::MetricImage' do
-    association :alert, factory: :alert_management_alert
+    alert { association(:alert_management_alert, **@overrides.slice(:project).compact) }
     url { generate(:url) }
     project_id { alert&.project_id }
 

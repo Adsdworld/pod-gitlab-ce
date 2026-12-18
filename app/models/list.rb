@@ -41,12 +41,10 @@ class List < ApplicationRecord
   end
 
   def as_json(options = {})
-    super(options).tap do |json|
+    super.tap do |json|
       json[:collapsed] = false
 
-      if options.key?(:collapsed)
-        json[:collapsed] = collapsed?(options[:current_user])
-      end
+      json[:collapsed] = collapsed?(options[:current_user]) if options.key?(:collapsed)
 
       if options.key?(:label)
         json[:label] = label.as_json(

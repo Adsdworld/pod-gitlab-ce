@@ -41,7 +41,7 @@ module TokenAuthenticatable
         end
       end
 
-      define_singleton_method("encode") do |token|
+      define_singleton_method(:encode) do |token|
         strategy.encode(token)
       end
 

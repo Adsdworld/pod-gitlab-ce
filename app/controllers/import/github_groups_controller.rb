@@ -34,7 +34,7 @@ module Import
     end
 
     def client
-      @client ||= Gitlab::GithubImport::Client.new(session[access_token_key])
+      @client ||= Gitlab::GithubImport::Client.new(github_access_token)
     end
 
     def pagination_options

@@ -6,7 +6,7 @@ module RapidDiffs
 
     delegate :discussions_endpoint, :user_permissions, :noteable_type,
       :preview_markdown_endpoint, :markdown_docs_path, :register_path, :sign_in_path,
-      :report_abuse_path, to: :presenter
+      :report_abuse_path, :new_comment_template_paths, to: :presenter
 
     def initialize(presenter)
       @presenter = presenter
@@ -23,7 +23,8 @@ module RapidDiffs
         register_path: register_path,
         sign_in_path: sign_in_path,
         report_abuse_path: report_abuse_path,
-        markdown_docs_path: markdown_docs_path
+        markdown_docs_path: markdown_docs_path,
+        new_comment_template_paths: new_comment_template_paths
       }
     end
 

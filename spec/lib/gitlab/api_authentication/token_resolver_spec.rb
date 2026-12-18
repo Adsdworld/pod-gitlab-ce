@@ -7,7 +7,12 @@ RSpec.describe Gitlab::APIAuthentication::TokenResolver, feature_category: :syst
   let_it_be_with_reload(:project) { create(:project, :public) }
   let_it_be(:personal_access_token) { create(:personal_access_token, user: user) }
   let_it_be(:ci_job) { create(:ci_build, project: project, user: user, status: :running) }
-  let_it_be(:ci_job_done) { create(:ci_build, project: project, user: user, status: :success) }
+  # Issued while the job ran: a stopped job no longer exposes its token.
+  let_it_be(:ci_job_done_token) do
+    job = create(:ci_build, project: project, user: user, status: :running)
+    job.token.tap { job.update!(status: :success) }
+  end
+
   let_it_be(:deploy_token) { create(:deploy_token, read_package_registry: true, write_package_registry: true) }
   let_it_be(:oauth_application) { create(:oauth_application, owner: user) }
   let_it_be(:oauth_token) do
@@ -91,7 +96,7 @@ RSpec.describe Gitlab::APIAuthentication::TokenResolver, feature_category: :syst
       end
 
       context 'when the job is not running' do
-        let(:raw) { username_and_password(Gitlab::Auth::CI_JOB_USER, ci_job_done.token) }
+        let(:raw) { username_and_password(Gitlab::Auth::CI_JOB_USER, ci_job_done_token) }
 
         it_behaves_like 'an unauthorized request'
       end
@@ -160,7 +165,7 @@ RSpec.describe Gitlab::APIAuthentication::TokenResolver, feature_category: :syst
       end
 
       context 'when the job is not running' do
-        let(:raw) { username_and_password(nil, ci_job_done.token) }
+        let(:raw) { username_and_password(nil, ci_job_done_token) }
 
         it_behaves_like 'an unauthorized request'
       end
@@ -216,7 +221,7 @@ RSpec.describe Gitlab::APIAuthentication::TokenResolver, feature_category: :syst
       end
 
       context 'when the job is not running' do
-        let(:raw) { username_and_password_from_jwt(ci_job_done.token) }
+        let(:raw) { username_and_password_from_jwt(ci_job_done_token) }
 
         it_behaves_like 'an unauthorized request'
       end
@@ -251,6 +256,87 @@ RSpec.describe Gitlab::APIAuthentication::TokenResolver, feature_category: :syst
         let(:raw) { username_and_password(nil, 'invalid') }
 
         it_behaves_like 'an unauthorized request'
+      end
+
+      context 'with an IAM-issued token' do
+        include_context 'with IAM authentication setup'
+
+        let(:iam_token) do
+          create_iam_access_token(user: user, issuer: iam_issuer, private_key: private_key, kid: kid, scopes: %w[api])
+        end
+
+        let(:raw) { username_and_password(nil, iam_token) }
+
+        it 'returns the IAM token for the user' do
+          expect(resolve).to be_a(::Authn::Tokens::IamOauthToken)
+          expect(resolve.user).to eq(user)
+        end
+
+        it 'links the composite identity without a Doorkeeper lookup' do
+          expect(OauthAccessToken).not_to receive(:by_token)
+          expect(::Gitlab::Auth::Identity).to receive(:link_from_oauth_token)
+            .with(an_instance_of(::Authn::Tokens::IamOauthToken))
+
+          resolve
+        end
+
+        context 'when the token is signed by an unknown key' do
+          let(:iam_token) do
+            create_iam_access_token(user: user, issuer: iam_issuer, private_key: OpenSSL::PKey::RSA.new(2048),
+              kid: kid, scopes: %w[api])
+          end
+
+          it_behaves_like 'an unauthorized request'
+        end
+      end
+
+      context 'with a composite identity token', :request_store do
+        include_context 'with IAM authentication setup'
+
+        let_it_be(:service_account) { create(:user, :service_account, composite_identity_enforced: true) }
+        let_it_be(:human) { create(:user) }
+        let_it_be(:other_service_account) { create(:user, :service_account, composite_identity_enforced: true) }
+
+        let(:scopes) { ['api', "user:#{scoped_user.id}"] }
+        let(:doorkeeper_token) do
+          create(:oauth_access_token, application_id: oauth_application.id, resource_owner_id: service_account.id,
+            scopes: scopes.join(' '))
+        end
+
+        let(:iam_token) do
+          create_iam_access_token(user: service_account, issuer: iam_issuer, private_key: private_key, kid: kid,
+            scopes: scopes)
+        end
+
+        context 'when the scoped user is a human' do
+          let(:scoped_user) { human }
+
+          it 'resolves a Doorkeeper token' do
+            expect(described_class.new(type).resolve(username_and_password(nil, doorkeeper_token.plaintext_token)))
+              .to eq(doorkeeper_token)
+          end
+
+          it 'resolves an IAM token' do
+            expect(described_class.new(type).resolve(username_and_password(nil, iam_token)))
+              .to be_a(::Authn::Tokens::IamOauthToken)
+          end
+        end
+
+        context 'when the scoped user also enforces composite identity' do
+          let(:scoped_user) { other_service_account }
+
+          context 'with a Doorkeeper token' do
+            let(:raw) { username_and_password(nil, doorkeeper_token.plaintext_token) }
+
+            it_behaves_like 'an unauthorized request'
+          end
+
+          context 'with an IAM token' do
+            let(:raw) { username_and_password(nil, iam_token) }
+
+            it_behaves_like 'an unauthorized request'
+          end
+        end
       end
     end
   end

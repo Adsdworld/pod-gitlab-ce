@@ -6,7 +6,6 @@ import CiTemplates from './ci_templates.vue';
 export default {
   name: 'PipelinesCiTemplates',
   i18n: {
-    title: s__('Pipelines|Get started with GitLab CI/CD'),
     learnBasics: {
       title: s__('Pipelines|Learn the basics of pipelines and .yml files'),
       subtitle: s__(
@@ -29,7 +28,7 @@ export default {
 
 <template>
   <div>
-    <h2 class="gl-text-size-h2">{{ $options.i18n.title }}</h2>
+    <h2 class="gl-text-size-h2">{{ s__('Pipelines|Get started with GitLab CI/CD') }}</h2>
 
     <div class="gl-mb-8">
       <h3 class="gl-text-lg">{{ $options.i18n.learnBasics.title }}</h3>

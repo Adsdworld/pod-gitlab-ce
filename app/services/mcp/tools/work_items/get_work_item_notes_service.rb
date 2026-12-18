@@ -16,7 +16,7 @@ module Mcp
           true
         end
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
           description: 'Get all comments (notes) for a specific work item',
           input_schema: {
@@ -63,11 +63,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

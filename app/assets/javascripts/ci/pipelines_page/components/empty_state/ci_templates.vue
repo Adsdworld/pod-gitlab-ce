@@ -33,7 +33,12 @@ export default {
       .map(({ name, logo, title }) => {
         return {
           name: title || name,
-          description: sprintf(this.$options.i18n.description, { name: title || name }),
+          description: sprintf(
+            s__(
+              'Pipelines|Continuous integration and deployment template to test and deploy your %{name} project.',
+            ),
+            { name: title || name },
+          ),
           isPng: logo.endsWith('png'),
           logo,
           link: mergeUrlParams({ template: name }, this.pipelineEditorPath),
@@ -53,12 +58,6 @@ export default {
     logoStyle(template) {
       return template.isPng ? { objectFit: 'contain' } : '';
     },
-  },
-  i18n: {
-    description: s__(
-      'Pipelines|Continuous integration and deployment template to test and deploy your %{name} project.',
-    ),
-    cta: s__('Pipelines|Use template'),
   },
   AVATAR_SHAPE_OPTION_RECT,
 };
@@ -99,7 +98,7 @@ export default {
           data-testid="template-link"
           @click="trackEvent(template.name)"
         >
-          {{ $options.i18n.cta }}
+          {{ s__('Pipelines|Use template') }}
         </gl-button>
       </div>
     </li>

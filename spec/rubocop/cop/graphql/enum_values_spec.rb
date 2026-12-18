@@ -4,6 +4,8 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/graphql/enum_values'
 
 RSpec.describe RuboCop::Cop::Graphql::EnumValues, feature_category: :api do
+  let(:msg) { 'Enum values must either be an uppercase string literal or uppercased with the `upcase` method. See https://docs.gitlab.com/development/api_graphql_styleguide/#enums' }
+
   it 'adds an offense when enum value is not uppercase' do
     expect_offense(<<~RUBY)
       module Types
@@ -11,7 +13,7 @@ RSpec.describe RuboCop::Cop::Graphql::EnumValues, feature_category: :api do
           graphql_name 'Fake'
 
           value 'downcase', description: "Downcase."
-                ^^^^^^^^^^ #{described_class::MSG}
+                ^^^^^^^^^^ #{msg}
         end
       end
     RUBY
@@ -28,7 +30,7 @@ RSpec.describe RuboCop::Cop::Graphql::EnumValues, feature_category: :api do
 
             VALUES.each do |val|
               value val, description: "Dynamic value."
-                    ^^^ #{described_class::MSG}
+                    ^^^ #{msg}
             end
           end
         end

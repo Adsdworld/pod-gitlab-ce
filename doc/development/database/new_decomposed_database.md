@@ -260,27 +260,42 @@ registry. Add `foo` to each:
 - `app/workers/loose_foreign_keys/cleanup_worker.rb`: the turbo mode list. Also
   add a `loose_foreign_keys_turbo_mode_foo` ops feature flag next to
   `config/feature_flags/ops/loose_foreign_keys_turbo_mode_sec.yml`.
+- `lib/gitlab/database/partitioning.rb`: the `case` in
+  `database_blocking_feature_flag`. Add a `foo` branch, and a
+  `partition_manager_sync_partitions_foo` ops feature flag, enabled by default,
+  next to `config/feature_flags/ops/partition_manager_sync_partitions_sec.yml`.
+  Without them, partition sync on `foo` can be stopped only with the
+  `partition_manager_sync_partitions` flag, which stops it on every database.
 - `lib/gitlab/sidekiq_limits.rb`: the per-database duration limits. Add an entry
-  for `foo`, following `sec_db_duration_limit_per_worker`. Then, in
-  `lib/gitlab/application_rate_limiter/labkit_adapter/supported_rate_limits.rb`,
-  add a `foo_db_duration_limit_per_worker` rule next to the `sec` rule, and add the
-  key to `cost_mode_keys`. Without the rule, the Sidekiq resource usage and
-  throttling middlewares raise `KeyError` for every job when their feature flags
-  are on. Without the `cost_mode_keys` entry, the limit never applies.
+  for `foo`, following `sec_db_duration_limit_per_worker`. The new
+  `foo_db_duration_limit_per_worker` key also requires entries in these files:
+  - `lib/gitlab/application_rate_limiter/labkit_adapter/supported_rate_limits.rb`:
+    a rule next to the `sec` rule, and the key in `cost_mode_keys`. Without the
+    rule, the Sidekiq resource usage and throttling middlewares raise `KeyError`
+    for every job when their feature flags are on. Without the `cost_mode_keys`
+    entry, the limit never applies.
+  - `config/rate_limits/unowned.yaml`: an `applimiter_foo_db_duration_limit_per_worker`
+    entry with the `worker_name` property, next to the `sec` entry. Without the
+    entry, `spec/lib/gitlab/rate_limit/rule_document_spec.rb` fails.
+  - `spec/lib/gitlab/application_rate_limiter/labkit_adapter/supported_rate_limits_spec.rb`:
+    the key in the `cost_mode_keys` list and in the Sidekiq database duration rules
+    examples. Without the examples, the `rspec:coverage` job reports the `limit`
+    and `period` blocks of the new rule as not covered.
 - `lib/gitlab/database/retention_policy.rb`: `ELIGIBLE_SCHEMAS` or
   `EXCLUDED_SCHEMAS`. Add `gitlab_foo`, and `gitlab_foo_cell_local` if you created
   it, in the same merge request as the first `db/docs` entry that uses each one.
   `spec/db/retention_policy_definitions_spec.rb` fails when a `db/docs` schema is
   in neither list. In EE, it also fails when a listed schema has no tables.
 - `lib/gitlab/database/health_status/indicators/prometheus_alert_indicator.rb`:
-  the special case that gives `sec` its own Prometheus queries, or the `main`
-  queries if it has none. Without a `foo` case, or `foo` queries in the
-  `prometheus_alert_db_indicators_settings` application setting, the indicator
-  returns an unknown signal for `foo`. The shared examples in
+  the list in `main_fallback_connection?` of databases that use their own
+  Prometheus queries, or the `main` queries if they have none. Add `foo`. Without
+  it, or `foo` queries in the `prometheus_alert_db_indicators_settings`
+  application setting, the indicator returns an unknown signal for `foo`. The
+  shared examples in
   `spec/support/shared_examples/database_health_status_indicators/prometheus_alert_based_shared_examples.rb`
-  loop over every configured database and skip only `sec`. Handle `foo` there too,
-  or the indicator specs fail with `NoMethodError` after `foo` has its own
-  connection.
+  loop over every configured database and skip the databases in
+  `main_fallback_databases`. Add `foo` there too, or the indicator specs fail with
+  `NoMethodError` after `foo` has its own connection.
 - The background migration and background operation workers. Each database runs
   its own, so copy the `sec` workers and rename them for `foo`:
   - `app/workers/database/batched_background_migration/sec_database_worker.rb` and
@@ -295,7 +310,7 @@ registry. Add `foo` to each:
   `bin/rake gitlab:sidekiq:all_queues_yml:generate`. Without these workers, batched
   background migrations and background operations queued on `foo` never run.
 
-  Two more places name `sec` literally for these workers:
+  More places name the `sec` workers literally:
 
   - `EXEMPT_WORKER_NAMES` in `lib/gitlab/sidekiq_middleware/size_limiter/validator.rb`
     lists `Database::BatchedBackgroundMigration::SecDatabaseWorker`. Add
@@ -304,6 +319,15 @@ registry. Add `foo` to each:
     `spec/support/shared_examples/workers/batched_background_migration_worker_shared_examples.rb`
     has no branch for `foo`. Add one, or the copied worker spec fails with
     `NoMethodError` after `foo` has its own connection.
+  - The retries list in `spec/workers/every_sidekiq_worker_spec.rb`. Add the `foo`
+    execution and orchestrator workers with `0` retries, like the `sec` workers.
+  - `expected_jobs` in `spec/initializers/1_settings_spec.rb` and
+    `ee/spec/initializers/1_settings_spec.rb`. Add the three `foo` cron jobs.
+- `lib/gitlab/org_mover/manifest.rb`: `MIGRATED_SCHEMAS`, the schemas whose tables
+  Org Mover moves with an organization. Add `gitlab_foo` when its tables hold
+  organization data. Without it, the manifest leaves those tables out.
+  `spec/lib/gitlab/org_mover/manifest_spec.rb` fails only when one of them has an
+  object storage or Gitaly handler, so the omission can go unnoticed.
 
 ## Reuse the shared migrations and `structure.sql`
 
@@ -458,6 +482,12 @@ Check these things when you move a table:
   single `restrict_gitlab_migration`. Split it, or move the cross-database part to
   application code. See
   [Migrations for multiple databases](migrations_for_multiple_databases.md).
+- Migration specs roll back through every later migration. A `down` that locks the
+  moving table together with a table that stays raises a cross-join. Adding or
+  removing a foreign key between them takes that lock. Wrap the `down` in
+  `Gitlab::Database.allow_cross_joins_across_databases` with the issue URL.
+  Upgrades never run `down`. Migrations like this can land on the default branch
+  while your merge request is open, so check again after each rebase.
 - If `config/initializers/postgres_partitioning.rb` registers the table through
   `register_tables` with `limit_connection_names: %i[main]`, make partition sync
   reach `foo` where it's configured, and keep `main` where it isn't. For example:
@@ -632,6 +662,9 @@ For each installation method:
 - GitLab.com legacy cell: The split is a scheduled production change.
   For the `sec` split, see
   [production change request 19581](https://gitlab.com/gitlab-com/gl-infra/production/-/issues/19581).
+  After the split, add `foo` to `DATABASES_WITH_OWN_CLUSTER` in
+  `keeps/cleanup_unused_indexes/instance_cluster_mapper.rb`, so the unused index
+  keep reads index usage from the `patroni-foo` cluster.
 
 Docker installations use the Linux package, and the GitLab Operator uses the GitLab Helm chart.
 They need no separate change.
@@ -712,6 +745,14 @@ and emptied both within a year. CI does not run these checks for a listed spec
 file, for any database, so new violations in that file go unnoticed. Treat the
 list as a backlog and work through it until it is empty. Foreign keys have no
 per-file list, so they always go in `allowed_cross_database_foreign_keys`.
+
+The lists name spec files by path, so check them after each rebase. When the
+default branch splits or moves a listed spec, the new files fail, and the old
+entry matches no file. Code that rescues errors can also hide a cross-join behind
+another failure. For example, the merge train refresh rescues a cross-join and drops
+the merge request from the train. The queries that the drop runs then exceed the
+worker's query limit, so the spec fails on the limit instead of the cross-join. Check
+what the code rescued before you treat a failure as unrelated.
 
 These allowlists cover only the three schema checks. `GitlabSchemasValidateConnection`
 does not read them, so it still raises on allowlisted cross-joins after the new

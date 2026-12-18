@@ -173,20 +173,22 @@ describe('Filtered Search Manager', () => {
       expect(FilteredSearchManager.prototype.search).not.toHaveBeenCalled();
     });
 
-    it('should call search when there is state', () => {
-      const e = {
-        preventDefault: () => {},
-        currentTarget: {
-          blur: () => {},
-          dataset: {
-            state: 'opened',
+    describe('when there is state', () => {
+      beforeEach(() => {
+        manager.searchState({
+          preventDefault: () => {},
+          currentTarget: {
+            blur: () => {},
+            dataset: {
+              state: 'opened',
+            },
           },
-        },
-      };
+        });
+      });
 
-      manager.searchState(e);
-
-      expect(FilteredSearchManager.prototype.search).toHaveBeenCalledWith('opened');
+      it('should call search', () => {
+        expect(FilteredSearchManager.prototype.search).toHaveBeenCalledWith('opened');
+      });
     });
   });
 
@@ -280,28 +282,36 @@ describe('Filtered Search Manager', () => {
       initializeManager();
     });
 
-    it('should render placeholder when there is no input', () => {
+    it('should render placeholder for an empty input', () => {
       expect(input.placeholder).toEqual(placeholder);
     });
 
-    it('should not render placeholder when there is input', () => {
-      input.value = 'test words';
+    describe('when there is input', () => {
+      beforeEach(() => {
+        input.value = 'test words';
 
-      const event = new Event('input');
-      input.dispatchEvent(event);
+        const event = new Event('input');
+        input.dispatchEvent(event);
+      });
 
-      expect(input.placeholder).toEqual('');
+      it('should not render placeholder', () => {
+        expect(input.placeholder).toEqual('');
+      });
     });
 
-    it('should not render placeholder when there are tokens and no input', () => {
-      tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-        FilteredSearchSpecHelper.createFilterVisualTokenHTML('label', '=', '~bug'),
-      );
+    describe('when there are tokens and no input', () => {
+      beforeEach(() => {
+        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+          FilteredSearchSpecHelper.createFilterVisualTokenHTML('label', '=', '~bug'),
+        );
 
-      const event = new Event('input');
-      input.dispatchEvent(event);
+        const event = new Event('input');
+        input.dispatchEvent(event);
+      });
 
-      expect(input.placeholder).toEqual('');
+      it('should not render placeholder', () => {
+        expect(input.placeholder).toEqual('');
+      });
     });
   });
 
@@ -335,16 +345,20 @@ describe('Filtered Search Manager', () => {
       });
     });
 
-    it('does not remove token or change input when there is existing input', () => {
-      jest.spyOn(FilteredSearchVisualTokens, 'removeLastTokenPartial');
-      jest.spyOn(FilteredSearchVisualTokens, 'getLastTokenPartial');
+    describe('when there is existing input', () => {
+      beforeEach(() => {
+        jest.spyOn(FilteredSearchVisualTokens, 'removeLastTokenPartial');
+        jest.spyOn(FilteredSearchVisualTokens, 'getLastTokenPartial');
 
-      input.value = 'text';
-      dispatchDeleteEvent(input, 'keyup');
+        input.value = 'text';
+        dispatchDeleteEvent(input, 'keyup');
+      });
 
-      expect(FilteredSearchVisualTokens.removeLastTokenPartial).not.toHaveBeenCalled();
-      expect(FilteredSearchVisualTokens.getLastTokenPartial).not.toHaveBeenCalled();
-      expect(input.value).toEqual('text');
+      it('does not remove token or change input', () => {
+        expect(FilteredSearchVisualTokens.removeLastTokenPartial).not.toHaveBeenCalled();
+        expect(FilteredSearchVisualTokens.getLastTokenPartial).not.toHaveBeenCalled();
+        expect(input.value).toEqual('text');
+      });
     });
 
     it('does not remove previous token on single backspace press', () => {
@@ -391,20 +405,18 @@ describe('Filtered Search Manager', () => {
         tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
           FilteredSearchSpecHelper.createFilterVisualTokenHTML('label', '=', '~bug'),
         );
-      });
-
-      it('does not remove token or change input via alt-backspace when there is existing input', () => {
         input = manager.filteredSearchInput;
         input.value = 'text';
+      });
+
+      it('does not remove token or change input via alt-backspace', () => {
         dispatchAltBackspaceEvent(input, 'keydown');
 
         expect(FilteredSearchVisualTokens.removeLastTokenPartial).not.toHaveBeenCalled();
         expect(input.value).toEqual('text');
       });
 
-      it('does not remove token or change input via ctrl-backspace when there is existing input', () => {
-        input = manager.filteredSearchInput;
-        input.value = 'text';
+      it('does not remove token or change input via ctrl-backspace', () => {
         dispatchCtrlBackspaceEvent(input, 'keydown');
 
         expect(FilteredSearchVisualTokens.removeLastTokenPartial).not.toHaveBeenCalled();
@@ -439,14 +451,18 @@ describe('Filtered Search Manager', () => {
       initializeManager();
     });
 
-    it('removes token even when it is already selected', () => {
-      tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-        FilteredSearchSpecHelper.createFilterVisualTokenHTML('milestone', '=', 'none', true),
-      );
+    describe('when the token is already selected', () => {
+      beforeEach(() => {
+        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+          FilteredSearchSpecHelper.createFilterVisualTokenHTML('milestone', '=', 'none', true),
+        );
 
-      tokensContainer.querySelector('.js-visual-token .remove-token').click();
+        tokensContainer.querySelector('.js-visual-token .remove-token').click();
+      });
 
-      expect(tokensContainer.querySelector('.js-visual-token')).toEqual(null);
+      it('removes the token', () => {
+        expect(tokensContainer.querySelector('.js-visual-token')).toEqual(null);
+      });
     });
 
     describe('unselected token', () => {
@@ -459,7 +475,7 @@ describe('Filtered Search Manager', () => {
         tokensContainer.querySelector('.js-visual-token .remove-token').click();
       });
 
-      it('removes token when remove button is selected', () => {
+      it('removes the token', () => {
         expect(tokensContainer.querySelector('.js-visual-token')).toEqual(null);
       });
 
@@ -477,7 +493,7 @@ describe('Filtered Search Manager', () => {
       );
     });
 
-    it('removes selected token when the backspace key is pressed', () => {
+    it('removes the selected token on backspace keydown', () => {
       expect(getVisualTokens()).toHaveLength(1);
 
       dispatchBackspaceEvent(document, 'keydown');
@@ -485,7 +501,7 @@ describe('Filtered Search Manager', () => {
       expect(getVisualTokens()).toHaveLength(0);
     });
 
-    it('removes selected token when the delete key is pressed', () => {
+    it('removes the selected token on delete keydown', () => {
       expect(getVisualTokens()).toHaveLength(1);
 
       dispatchDeleteEvent(document, 'keydown');
@@ -602,21 +618,33 @@ describe('Filtered Search Manager', () => {
       initializeManager();
     });
 
-    it('correctly modifies params when custom modifier is passed', () => {
-      const modifedParams = manager.getAllParams.call(
-        {
-          modifyUrlParams: (params) => params.reverse(),
-        },
-        [].concat(paramsArr),
-      );
+    describe('when custom modifier is passed', () => {
+      let modifedParams;
 
-      expect(modifedParams[0]).toBe(paramsArr[1]);
+      beforeEach(() => {
+        modifedParams = manager.getAllParams.call(
+          {
+            modifyUrlParams: (params) => params.reverse(),
+          },
+          [].concat(paramsArr),
+        );
+      });
+
+      it('correctly modifies params', () => {
+        expect(modifedParams[0]).toBe(paramsArr[1]);
+      });
     });
 
-    it('does not modify params when no custom modifier is passed', () => {
-      const modifedParams = manager.getAllParams.call({}, paramsArr);
+    describe('when no custom modifier is passed', () => {
+      let modifedParams;
 
-      expect(modifedParams[1]).toBe(paramsArr[1]);
+      beforeEach(() => {
+        modifedParams = manager.getAllParams.call({}, paramsArr);
+      });
+
+      it('does not modify params', () => {
+        expect(modifedParams[1]).toBe(paramsArr[1]);
+      });
     });
   });
 });

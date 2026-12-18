@@ -4,6 +4,6 @@ feature_issue_url: https://gitlab.com/gitlab-org/gitlab/-/issues/524326
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/185103
 rollout_issue_url: https://gitlab.com/gitlab-org/gitlab/-/issues/527280
 milestone: '17.11'
-group: group::platform insights
+group: group::optimize
 type: ops
 default_enabled: true

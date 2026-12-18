@@ -28,7 +28,7 @@ export const initBulkImportDetails = () => {
     return null;
   }
 
-  const { id, entityId, fullPath } = el.dataset;
+  const { id, entityId, entityType, fullPath } = el.dataset;
 
   return initVueApp({
     el,
@@ -37,6 +37,7 @@ export const initBulkImportDetails = () => {
     props: {
       id,
       entityId,
+      entityType,
       fullPath,
     },
   });

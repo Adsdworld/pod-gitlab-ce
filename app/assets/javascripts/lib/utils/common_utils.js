@@ -3,7 +3,8 @@
  */
 
 import $ from 'jquery';
-import { escape, isFunction, partial, toLower } from 'lodash-es';
+import { escape, partial, toLower } from 'lodash-es';
+import { convertObjectProps } from '@gitlab/frontend-utils';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
 import Cookies from '~/lib/utils/cookies';
 import { TYPENAME_USER } from '~/graphql_shared/constants';
@@ -12,9 +13,15 @@ import { SCOPED_LABEL_DELIMITER } from '~/sidebar/components/labels/labels_selec
 import { NO_SCROLL_TO_HASH_CLASS } from '~/lib/utils/constants';
 import { getCoveringElement, observeIntersectionOnce } from '~/lib/utils/viewport';
 import { scrollPastCoveringElements } from '~/lib/utils/sticky';
-import { convertToCamelCase, convertToSnakeCase } from './text_utility';
-import { isObject } from './type_utility';
+import { convertToCamelCase } from './text_utility';
 import { getLocationHash } from './url_utility';
+
+export {
+  convertObjectProps,
+  convertObjectPropsToCamelCase,
+  convertObjectPropsToSnakeCase,
+  roundToNearestHalf,
+} from '@gitlab/frontend-utils';
 
 export const getPagePath = (index = 0) => {
   const { page = '' } = document.body.dataset;
@@ -445,83 +452,6 @@ export const spriteIconElement = (icon, className = '') => {
 };
 
 /**
- * @callback ConversionFunction
- * @param {string} prop
- */
-
-/**
- * This function takes a conversion function as the first parameter
- * and applies this function to each prop in the provided object.
- *
- * This method also supports additional params in `options` object
- *
- * @param {ConversionFunction} conversionFunction - Function to apply to each prop of the object.
- * @param {Object} obj - Object to be converted.
- * @param {Object} options - Object containing additional options.
- * @param {boolean} [options.deep] - Flag to allow deep object converting
- * @param {Array[]} [options.dropKeys] - List of properties to discard while building new object
- * @param {Array[]} [options.ignoreKeyNames] - List of properties to leave intact (as snake_case) while building new object
- */
-export const convertObjectProps = (conversionFunction, obj = {}, options = {}) => {
-  if (!isFunction(conversionFunction) || obj === null) {
-    return {};
-  }
-
-  const { deep = false, dropKeys = [], ignoreKeyNames = [] } = options;
-
-  const isObjParameterArray = Array.isArray(obj);
-  const initialValue = isObjParameterArray ? [] : {};
-
-  return Object.keys(obj).reduce((acc, prop) => {
-    const val = obj[prop];
-
-    // Drop properties from new object if
-    // there are any mentioned in options
-    if (dropKeys.indexOf(prop) > -1) {
-      return acc;
-    }
-
-    // Skip converting properties in new object
-    // if there are any mentioned in options
-    if (ignoreKeyNames.indexOf(prop) > -1) {
-      acc[prop] = val;
-      return acc;
-    }
-
-    if (deep && (isObject(val) || Array.isArray(val))) {
-      if (isObjParameterArray) {
-        acc[prop] = convertObjectProps(conversionFunction, val, options);
-      } else {
-        acc[conversionFunction(prop)] = convertObjectProps(conversionFunction, val, options);
-      }
-    } else if (isObjParameterArray) {
-      acc[prop] = val;
-    } else {
-      acc[conversionFunction(prop)] = val;
-    }
-    return acc;
-  }, initialValue);
-};
-
-/**
- * This method takes in object with snake_case property names
- * and returns a new object with camelCase property names
- *
- * Reasoning for this method is to ensure consistent property
- * naming conventions across JS code.
- *
- * This method also supports additional params in `options` object
- *
- * @param {Object} obj - Object to be converted.
- * @param {Object} options - Object containing additional options.
- * @param {boolean} [options.deep] - Flag to allow deep object converting
- * @param {Array[]} [options.dropKeys] - List of properties to discard while building new object
- * @param {Array[]} [options.ignoreKeyNames] - List of properties to leave intact (as snake_case) while building new object
- */
-export const convertObjectPropsToCamelCase = (obj = {}, options = {}) =>
-  convertObjectProps(convertToCamelCase, obj, options);
-
-/**
  * This method returns a new object with lowerCase property names
  *
  * Reasoning for this method is to ensure consistent access for some
@@ -536,20 +466,6 @@ export const convertObjectPropsToCamelCase = (obj = {}, options = {}) =>
  * @param {Array[]} [options.ignoreKeyNames] - List of properties to leave intact while building new object
  */
 export const convertObjectPropsToLowerCase = partial(convertObjectProps, toLower);
-
-/**
- * Converts all the object keys to snake case
- *
- * This method also supports additional params in `options` object
- *
- * @param {Object} obj - Object to be converted.
- * @param {Object} options - Object containing additional options.
- * @param {boolean} [options.deep] - Flag to allow deep object converting
- * @param {Array[]} [options.dropKeys] - List of properties to discard while building new object
- * @param {Array[]} [options.ignoreKeyNames] - List of properties to leave intact (as snake_case) while building new object
- */
-export const convertObjectPropsToSnakeCase = (obj = {}, options = {}) =>
-  convertObjectProps(convertToSnakeCase, obj, options);
 
 export const addSelectOnFocusBehaviour = (selector = '.js-select-on-focus') => {
   // Click a .js-select-on-focus field, select the contents
@@ -579,19 +495,6 @@ export const roundOffFloat = (number, precision = 0) => {
   const multiplier = 10 ** precision;
   return Math.round(number * multiplier) / multiplier;
 };
-
-/**
- * Method to round values to the nearest half (0.5)
- *
- * Eg; roundToNearestHalf(3.141592) = 3, roundToNearestHalf(3.41592) = 3.5
- *
- * Refer to spec/frontend/lib/utils/common_utils_spec.js for
- * more supported examples.
- *
- * @param {Float} number
- * @returns {Float|Number}
- */
-export const roundToNearestHalf = (num) => Math.round(num * 2).toFixed() / 2;
 
 /**
  * Method to round down values with decimal places

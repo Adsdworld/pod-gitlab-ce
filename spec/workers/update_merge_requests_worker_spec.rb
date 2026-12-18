@@ -11,6 +11,9 @@ RSpec.describe UpdateMergeRequestsWorker, feature_category: :code_review_workflo
 
   let(:worker) { described_class.new }
 
+  it_behaves_like 'a worker with a concurrency limit scope',
+    type: :root_namespace, max_percentage: 0.04, feature_flag: :update_merge_requests_worker_concurrency_limit_scope
+
   describe '#perform' do
     subject { worker.perform(project.id, user.id, oldrev, newrev, ref) }
 

@@ -17,10 +17,11 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.3"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir['lib/**/*.rb']
+  spec.files = Dir['lib/**/*.{rb,json}']
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "gitlab-glaz", "~> 2.0"
+  spec.add_dependency "gitlab-glaz", "~> 2.3"
+  spec.add_dependency "re2", "~> 2.15"
 
   spec.add_development_dependency "gitlab-styles"
   spec.add_development_dependency "rspec", "~> 3.12"

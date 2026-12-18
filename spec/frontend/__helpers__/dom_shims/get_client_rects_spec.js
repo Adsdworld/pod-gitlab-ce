@@ -20,10 +20,8 @@ describe('DOM patch for getClientRects', () => {
   });
 
   describe('toBeVisible matcher', () => {
-    describe('when not attached to document', () => {
-      it('does not match', () => {
-        expect(el).not.toBeVisible();
-      });
+    it('does not match a detached element', () => {
+      expect(el).not.toBeVisible();
     });
 
     describe('when attached to document', () => {
@@ -54,16 +52,24 @@ describe('DOM patch for getClientRects', () => {
         ${{ display: 'none' }}
         ${{ visibility: 'hidden' }}
       `('with style $style', ({ style }) => {
-        it('does not match when applied to element', () => {
-          Object.assign(el.style, style);
+        describe('when applied to element', () => {
+          beforeEach(() => {
+            Object.assign(el.style, style);
+          });
 
-          expect(el).not.toBeVisible();
+          it('does not match', () => {
+            expect(el).not.toBeVisible();
+          });
         });
 
-        it('does not match when applied to parent', () => {
-          Object.assign(parentEl.style, style);
+        describe('when applied to parent', () => {
+          beforeEach(() => {
+            Object.assign(parentEl.style, style);
+          });
 
-          expect(el).not.toBeVisible();
+          it('does not match', () => {
+            expect(el).not.toBeVisible();
+          });
         });
       });
     });

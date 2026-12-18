@@ -1,6 +1,6 @@
 ---
-source_checksum: 84f01b481e0719dc
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: cf67a20c3b976119
+distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -54,12 +54,14 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Use `boundary_type: :project | :group | :user | :instance` for single-boundary endpoints; use the `boundaries` array for endpoints that support multiple boundary types.
 - Use the `boundary` option (a callable returning the boundary object) only when the boundary cannot be determined through standard parameter lookup.
 - Use `boundary_param` when the request parameter containing the boundary identifier is not the default `:id`.
-- When using the `boundaries` array, include a `boundary_type` key in each entry and optionally a `boundary_param`; every resolvable boundary is evaluated in priority order (`project` > `group` > `user` > `instance`) and access is granted when the token's scopes satisfy all required permissions on any one of them.
+- Set `boundary_type` on every entry in `boundaries`, including entries that use a `boundary` callable. For standard lookup, use `boundary_param` if the identifier is not in `:id`. If standard lookup cannot determine the object, use a `boundary` callable instead of `boundary_param`.
+- Skip entries whose boundary does not resolve. Check the resolved boundaries in priority order (`project` > `group` > `user` > `instance`) and grant access as soon as the token has all required permissions on one boundary.
 - Use `assignable_when: [:admin]` (or other conditions) on the `route_setting :authorization` decorator when the endpoint restricts access beyond membership (e.g., `authenticated_as_admin!`); update the corresponding assignable permission YAML in the same merge request.
 - Use `skip_granular_token_authorization: :<reason>` (a symbol naming the reason, e.g., `:public_endpoint`) only for endpoints that are publicly accessible, authenticate by means other than PATs, or where authentication is optional; DO NOT use it to bypass permission checks on authenticated endpoints, and DO NOT pass `true` — the reason must be a key defined in `lib/tasks/gitlab/permissions/routes/skip_reasons.rb` (add a new key with a human-readable label if no existing reason fits).
 - Use `todo: '<issue-link-or-reason>'` (a non-empty string) to defer granular token authorization when you have not yet decided how it should work for an endpoint; granular PATs receive `403 Forbidden` while legacy PATs are unaffected. Replace `todo` with `permissions` + `boundary_type` (or `skip_granular_token_authorization`) once the decision is made. DO NOT leave `todo` blank — the validation task fails on a blank value.
-- Add permissions that represent read-only access to publicly visible data to `config/authz/roles/public_anonymous.yml` under the matching `project:` or `group:` boundary so that granular PATs without an explicit scope can access them on public resources; DO NOT add `user` or `instance` boundary permissions to this file.
+- Add a permission to `config/authz/roles/public_anonymous.yml` under the matching `project:` or `group:` boundary, so that granular PATs without an explicit scope can use it on public resources, only when it represents read-only access to data already visible to anonymous callers on a public project or group and is gated behind a `ProjectFeature` (for example, `repository` or `issues`) so that disabling the feature still blocks access; DO NOT add `user` or `instance` boundary permissions to this file.
 - Treat a request admitted only through public-access fallback as anonymous, even when the token owner is a member: REST `current_user` is `nil`, and an endpoint requiring authentication denies it with `insufficient_granular_scope`, not `401 Unauthorized`. In GraphQL, `context[:current_user]` is `nil` for the reached object and its descendants; logs and activity tracking still identify the token owner.
+- Pass `allow_public_access: true` to `Authz::Tokens::AuthorizeGranularScopesService` from callers other than REST and GraphQL (token-authenticated web requests such as feeds, calendars, and design images; Action Cable channels; MCP tools) only when the caller serves the request as anonymous or returns the same data to every reader (for example, Git, LFS, repository archive, or release link downloads anonymous users could make); otherwise the service returns an error for a request that only the public-access bypass admitted.
 
 ### Testing
 
@@ -70,6 +72,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Pass `legacy_token_scopes:` as a keyword argument when the endpoint requires legacy token scopes other than the default `%w[api]`.
 - Ensure the `request` block supplies valid `params` and that any resource the request path references exists, so the "granting access" assertion receives a real success response.
 - Add a second shared example invocation with a public project or group as `boundary_object` when the existing `describe` block uses a private one and anonymous users can reach the GET endpoint on a public one; the public-resource comparison runs only for public boundary objects, so otherwise a permission missing from `public_anonymous.yml` fails no spec.
+- When the public-resource comparison fails because only the anonymous request succeeds, check the `public_anonymous.yml` opt-in criteria above (read-only, already visible to anonymous callers, and gated behind a `ProjectFeature`) before adding the permission (the role also grants it to anonymous users); if the permission does not meet them, raise it with your reviewer instead.
 
 ### Documentation and Validation
 

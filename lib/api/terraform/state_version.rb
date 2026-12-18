@@ -79,7 +79,7 @@ module API
           route_setting :authorization, permissions: :delete_terraform_state_version, boundary_type: :project,
             job_token_policies: :admin_terraform_state
           delete do
-            authorize! :admin_terraform_state, user_project
+            authorize! :delete_terraform_state, user_project
 
             find_version(params[:serial]) do |version|
               version.destroy!

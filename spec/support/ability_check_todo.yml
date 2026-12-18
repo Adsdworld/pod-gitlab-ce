@@ -45,7 +45,6 @@ GlobalPolicy:
 - update_max_pages_size
 GroupPolicy:
 - admin_merge_request
-- change_push_rules
 - manage_owners
 IssuePolicy:
 - create_test_case
@@ -60,10 +59,10 @@ PersonalSnippetPolicy:
 ProjectMemberPolicy:
 - override_project_member
 ProjectPolicy:
-- admin_feature_flags_issue_links
 - admin_vulnerability
 - create_requirement
 - create_test_case
+- read_feature_flag_issue_link
 - read_group_saml_identity
 UserPolicy:
 - admin_terraform_state

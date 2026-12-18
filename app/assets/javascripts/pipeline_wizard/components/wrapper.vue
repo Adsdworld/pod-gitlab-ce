@@ -1,4 +1,5 @@
 <script>
+import { markRaw } from 'vue';
 import { GlProgressBar } from '@gitlab/ui';
 import { Document } from 'yaml';
 import { uniqueId } from 'lodash-es';
@@ -109,7 +110,8 @@ export default {
       this.highlightPath = null;
     },
     onUpdate(compiled) {
-      this.compiled = compiled;
+      // Steps mutate the Document in place, which Vue 3 can't track, so pass the editor a new copy
+      this.compiled = markRaw(compiled.clone());
       this.showPlaceholder = false;
     },
     onEditorUpdate(blob) {

@@ -187,7 +187,7 @@ The hook is either a `->(resource:)` lambda or an object that responds to
 
 ```ruby
 on_session_created: ->(resource:) do
-  ::MergeRequests::RiskAssessment.ensure_for!(resource)
+  DoSomethingWithResource.call(resource)
 end
 ```
 
@@ -267,6 +267,19 @@ A session that finishes has not necessarily done what the flow asked of it. An a
 complete its run without writing the record the flow depends on. So `on_session_finished`
 must check for that record instead of assuming it exists.
 
+#### Run code when a triggered run ends
+
+`on_run_finished` is called once per run that returns, so a flow can report a run that
+never became a session, or report one before its session does anything. It is either a
+`->(project:, resource:, response:, workflow:)` lambda or a class that responds to
+`call` with those keywords. `workflow` is `nil` when no session was created.
+
+The hook runs in the caller's process, so keep it cheap. It is report-only: GitLab
+tracks an error it raises and returns the run's own response. It receives every
+refusal, so check `response.reason` before reporting anything. Runs that never reach
+`Ai::FlowTriggers::RunService`, such as API-started runs, never call the hook. A trigger
+can accept the same event again, so make the hook idempotent.
+
 ### Limit a flow to one session per resource
 
 By default, every request starts a new session, even when a session of the same flow already
@@ -314,8 +327,10 @@ For a refused session, `CreateWorkflowService` returns an error response with th
 HTTP status. Its payload contains the `session_in_flight` reason and, when one is known, the ID
 of the live session as `workflow_id`. `Ai::DuoWorkflows::CreateAndStartWorkflowService` returns
 only the message and the `session_in_flight` reason, without the `conflict` status or the
-`workflow_id`. The REST API returns the message with the `400` status, and GraphQL returns only
-the message.
+`workflow_id`. The `POST /ai/duo_workflows/workflows` and
+`POST /ai/duo_workflows/workflows/:workflow_id/restart` REST endpoints return the message and the
+`session_in_flight` reason with the `409` status. `POST /ai/duo_workflows/agent_workflows`
+returns the message with the `400` status, and GraphQL returns only the message.
 
 Pick `live_statuses` for how the flow runs:
 
@@ -378,8 +393,8 @@ For example, this flow grants read, write, and start-flow privileges but pre-app
 
 ```ruby
 {
-  display_name: "Slack Assistant",
-  foundational_flow_reference: "slack_assistant/v1",
+  display_name: "Example Assistant",
+  foundational_flow_reference: "example_assistant/v1",
   agent_privileges: [
     ::Ai::DuoWorkflows::Workflow::AgentPrivileges::READ_ONLY_GITLAB,
     ::Ai::DuoWorkflows::Workflow::AgentPrivileges::READ_WRITE_GITLAB,
@@ -401,8 +416,9 @@ The `coding_environment: "none"` value means the flow needs no prepared reposito
 On the background surface, a flow does not start when an administrator denies every tool in a privilege group that the flow requires.
 `required_agent_privileges` sets which privileges the flow requires, and must not name a privilege that `agent_privileges` does not grant.
 When `required_agent_privileges` is `nil`, it falls back to `agent_privileges`, so every granted privilege is required.
-Set `required_agent_privileges` when a flow grants privileges that its own toolset does not use.
-For example, the Developer flow grants GitLab and Git privileges to its workspace subagents, but requires only `READ_WRITE_FILES` and `RUN_COMMANDS`.
+Set `required_agent_privileges` when a flow grants privileges it does not use, or can run without.
+For example, the Developer flow requires only `READ_WRITE_FILES`.
+If `run_command` is denied, the flow runs without it.
 
 ### Triggers
 

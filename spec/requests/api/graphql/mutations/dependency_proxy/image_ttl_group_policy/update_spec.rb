@@ -36,7 +36,7 @@ RSpec.describe 'Updating the dependency proxy image ttl policy', feature_categor
 
   shared_examples 'returning no response' do
     it 'returns no response', :aggregate_failures do
-      subject
+      result
 
       expect(response).to have_gitlab_http_status(:success)
       expect(mutation_response).to be_nil
@@ -44,7 +44,7 @@ RSpec.describe 'Updating the dependency proxy image ttl policy', feature_categor
   end
 
   describe 'post graphql mutation' do
-    subject { post_graphql_mutation(mutation, current_user: user) }
+    subject(:result) { post_graphql_mutation(mutation, current_user: user) }
 
     let_it_be_with_reload(:ttl_policy) { create(:image_ttl_group_policy) }
     let_it_be_with_reload(:group) { ttl_policy.group }
@@ -60,7 +60,7 @@ RSpec.describe 'Updating the dependency proxy image ttl policy', feature_categor
         end
 
         it 'returns the updated dependency proxy image ttl policy', :aggregate_failures do
-          subject
+          result
 
           expect(response).to have_gitlab_http_status(:success)
           expect(mutation_response['errors']).to be_empty
@@ -78,6 +78,16 @@ RSpec.describe 'Updating the dependency proxy image ttl policy', feature_categor
           end
 
           let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+        end
+
+        it 'returns the policy to a granular token that can update the dependency proxy', :aggregate_failures do
+          pat = create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(group),
+            permissions: %w[update_dependency_proxy])
+
+          post_graphql_mutation(mutation, token: { personal_access_token: pat })
+
+          expect_graphql_errors_to_be_empty
+          expect(ttl_policy_response).to include('enabled' => false, 'ttl' => 2)
         end
       end
 

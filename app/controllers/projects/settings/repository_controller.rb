@@ -12,10 +12,10 @@ module Projects
 
       before_action do
         push_frontend_ability(ability: :admin_project, resource: @project, user: current_user)
-        push_frontend_ability(ability: :admin_protected_branch, resource: @project, user: current_user)
+        push_frontend_ability(ability: :update_protected_branch, resource: @project, user: current_user)
       end
 
-      feature_category :source_code_management, [:show, :cleanup, :update]
+      feature_category :repository_services, [:show, :cleanup, :update]
       feature_category :continuous_delivery, [:create_deploy_token]
       urgency :low, [:show, :create_deploy_token]
 
@@ -157,9 +157,17 @@ module Projects
           :autoclose_referenced_issues
         ]
 
+        project_setting_attributes = []
+
         if can?(current_user, :update_git_rate_limit, project)
-          attributes << { project_setting_attributes: ProjectSetting::GIT_THROTTLE_COLUMNS.values }
+          project_setting_attributes.concat(ProjectSetting::GIT_THROTTLE_COLUMNS.values)
         end
+
+        if Feature.enabled?(:ignore_negated_issue_closing_keywords, project)
+          project_setting_attributes << :ignore_negated_closing_keywords
+        end
+
+        attributes << { project_setting_attributes: project_setting_attributes } if project_setting_attributes.any?
 
         attributes
       end

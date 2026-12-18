@@ -56,7 +56,7 @@ module TimeboxesHelper
       when :closed
         issues.closed
       else
-        raise ArgumentError, _("invalid milestone state `%{state}`") % { state: state }
+        raise ArgumentError, Kernel.format(_("invalid milestone state `%{state}`"), state: state)
       end
 
     issues.size
@@ -68,7 +68,7 @@ module TimeboxesHelper
     if has_issues
       [
         _('Progress'),
-        _("%{percent}%% complete") % { percent: milestone.percent_complete }
+        Kernel.format(_("%{percent}%% complete"), percent: milestone.percent_complete)
       ].join('<br />')
     else
       _('Progress')
@@ -78,7 +78,8 @@ module TimeboxesHelper
   def milestone_progress_bar(milestone)
     render Pajamas::ProgressComponent.new(
       value: milestone.percent_complete,
-      variant: :primary
+      variant: :primary,
+      aria_label: _('Milestone progress')
     )
   end
 
@@ -115,9 +116,9 @@ module TimeboxesHelper
 
     content = []
 
-    content << (n_("1 open issue", "%{issues} open issues", opened) % { issues: opened }) if opened > 0
+    content << Kernel.format(n_("1 open issue", "%{issues} open issues", opened), issues: opened) if opened > 0
 
-    content << (n_("1 closed issue", "%{issues} closed issues", closed) % { issues: closed }) if closed > 0
+    content << Kernel.format(n_("1 closed issue", "%{issues} closed issues", closed), issues: closed) if closed > 0
 
     content.join('<br />').html_safe
   end
@@ -130,30 +131,24 @@ module TimeboxesHelper
     content = []
 
     if merge_requests.opened.any?
-      content << (
-        n_(
-          "1 open merge request", "%{merge_requests} open merge requests",
-          merge_requests.opened.count
-        ) % { merge_requests: merge_requests.opened.count }
-      )
+      content << Kernel.format(n_(
+        "1 open merge request", "%{merge_requests} open merge requests",
+        merge_requests.opened.count
+      ), merge_requests: merge_requests.opened.count)
     end
 
     if merge_requests.closed.any?
-      content << (
-        n_(
-          "1 closed merge request", "%{merge_requests} closed merge requests",
-          merge_requests.closed.count
-        ) % { merge_requests: merge_requests.closed.count }
-      )
+      content << Kernel.format(n_(
+        "1 closed merge request", "%{merge_requests} closed merge requests",
+        merge_requests.closed.count
+      ), merge_requests: merge_requests.closed.count)
     end
 
     if merge_requests.merged.any?
-      content << (
-        n_(
-          "1 merged merge request", "%{merge_requests} merged merge requests",
-          merge_requests.merged.count
-        ) % { merge_requests: merge_requests.merged.count }
-      )
+      content << Kernel.format(n_(
+        "1 merged merge request", "%{merge_requests} merged merge requests",
+        merge_requests.merged.count
+      ), merge_requests: merge_requests.merged.count)
     end
 
     content.join('<br />').html_safe
@@ -164,7 +159,7 @@ module TimeboxesHelper
 
     return _("Releases") if count == 0
 
-    n_("%{releases} release", "%{releases} releases", count) % { releases: count }
+    Kernel.format(n_("%{releases} release", "%{releases} releases", count), releases: count)
   end
 
   def recent_releases_with_counts(milestone, user)
@@ -192,33 +187,23 @@ module TimeboxesHelper
 
   def timebox_date_range(timebox)
     if timebox.start_date && timebox.due_date
-      s_("DateRange|%{start_date}–%{end_date}") % {
-        start_date: l(timebox.start_date, format: Date::DATE_FORMATS[:medium]),
-        end_date: l(timebox.due_date, format: Date::DATE_FORMATS[:medium])
-      }
+      Kernel.format(s_("DateRange|%{start_date}–%{end_date}"),
+        start_date: l(timebox.start_date, format: Date::DATE_FORMATS[:medium]), end_date: l(timebox.due_date, format: Date::DATE_FORMATS[:medium]))
     elsif timebox.due_date
       if timebox.due_date.past?
-        _("expired on %{timebox_due_date}") % {
-          timebox_due_date: l(timebox.due_date,
-            format: Date::DATE_FORMATS[:medium])
-        }
+        Kernel.format(_("expired on %{timebox_due_date}"), timebox_due_date: l(timebox.due_date,
+          format: Date::DATE_FORMATS[:medium]))
       else
-        _("expires on %{timebox_due_date}") % {
-          timebox_due_date: l(timebox.due_date,
-            format: Date::DATE_FORMATS[:medium])
-        }
+        Kernel.format(_("expires on %{timebox_due_date}"), timebox_due_date: l(timebox.due_date,
+          format: Date::DATE_FORMATS[:medium]))
       end
     elsif timebox.start_date
       if timebox.start_date.past?
-        _("started on %{timebox_start_date}") % {
-          timebox_start_date: l(timebox.start_date,
-            format: Date::DATE_FORMATS[:medium])
-        }
+        Kernel.format(_("started on %{timebox_start_date}"), timebox_start_date: l(timebox.start_date,
+          format: Date::DATE_FORMATS[:medium]))
       else
-        _("starts on %{timebox_start_date}") % {
-          timebox_start_date: l(timebox.start_date,
-            format: Date::DATE_FORMATS[:medium])
-        }
+        Kernel.format(_("starts on %{timebox_start_date}"), timebox_start_date: l(timebox.start_date,
+          format: Date::DATE_FORMATS[:medium]))
       end
     end
   end
@@ -250,9 +235,9 @@ module TimeboxesHelper
     end
   end
 
-  def can_admin_group_milestones?
-    strong_memoize(:can_admin_group_milestones) do
-      can?(current_user, :admin_milestone, @project.group)
+  def can_promote_group_milestones?
+    strong_memoize(:can_promote_group_milestones) do
+      can?(current_user, :promote_milestone, @project.group)
     end
   end
 
@@ -266,7 +251,7 @@ module TimeboxesHelper
     total_count = count > limit ? "#{limit}+" : count.to_s
     link_options = { milestone_title: @milestone.title }
 
-    message = _('Showing %{limit} of %{total_count} items. ') % { limit: limit, total_count: total_count }
+    message = Kernel.format(_('Showing %{limit} of %{total_count} items. '), limit: limit, total_count: total_count)
     message += link_to(_('View all'), milestones_issues_path(link_options))
 
     message.html_safe

@@ -130,6 +130,23 @@ RSpec.describe Admin::O11yServiceSettingsController, :enable_admin_mode, feature
       end
     end
 
+    context 'when GitLab-hosted rows have a non-gitlab-o11y service URL' do
+      before do
+        allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(true)
+        create(:observability_group_o11y_setting)
+      end
+
+      it 'does not load a route per setting' do
+        get admin_o11y_service_settings_path
+
+        control = ActiveRecord::QueryRecorder.new { get admin_o11y_service_settings_path }
+
+        create_list(:observability_group_o11y_setting, 2)
+
+        expect { get admin_o11y_service_settings_path }.not_to exceed_query_limit(control)
+      end
+    end
+
     context 'when o11y service settings exist' do
       let_it_be(:group1) { create(:group) }
       let_it_be(:group2) { create(:group) }
@@ -143,6 +160,40 @@ RSpec.describe Admin::O11yServiceSettingsController, :enable_admin_mode, feature
           expect(assigns(:o11y_service_settings)).to include(o11y_setting1, o11y_setting2)
           expect(response).to have_gitlab_http_status(:success)
           expect(response).to render_template(:index)
+        end
+      end
+
+      context 'when the service is self-hosted' do
+        before do
+          allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(false)
+        end
+
+        it 'renders the service URL column header and values' do
+          make_request
+
+          aggregate_failures do
+            expect(response.body).to include('Service URL')
+            expect(response.body).not_to include('Service name')
+            expect(response.body).to include(o11y_setting1.o11y_service_url)
+            expect(response.body).to include(o11y_setting2.o11y_service_url)
+          end
+        end
+      end
+
+      context 'when the service is GitLab-hosted' do
+        before do
+          allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(true)
+        end
+
+        it 'renders the service name column header and values' do
+          make_request
+
+          aggregate_failures do
+            expect(response.body).to include('Service name')
+            expect(response.body).not_to include('Service URL')
+            expect(response.body).to include(o11y_setting1.o11y_service_name)
+            expect(response.body).to include(o11y_setting2.o11y_service_name)
+          end
         end
       end
 
@@ -683,6 +734,50 @@ RSpec.describe Admin::O11yServiceSettingsController, :enable_admin_mode, feature
       end
 
       it_behaves_like 'returns 404 when setting is not found'
+    end
+
+    context 'when updating a setting with a non-gitlab-o11y service URL on the hosted service' do
+      let_it_be_with_reload(:legacy_setting) do
+        create(:observability_group_o11y_setting, group: group, o11y_service_url: 'https://o11y.example.com')
+      end
+
+      before do
+        allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(true)
+      end
+
+      it 'leaves the service name field blank on edit and keeps the stored service URL on save',
+        :aggregate_failures do
+        get edit_admin_o11y_service_setting_path(legacy_setting)
+        name = Nokogiri::HTML(response.body)
+          .at_css('input[name="observability_group_o11y_setting[o11y_service_name]"]')['value']
+
+        expect(name).to be_nil
+
+        patch admin_o11y_service_setting_path(legacy_setting),
+          params: {
+            observability_group_o11y_setting: {
+              o11y_service_name: name.to_s,
+              o11y_service_user_email: 'new@example.com'
+            }
+          }
+
+        expect(response).to redirect_to(admin_o11y_service_settings_path)
+        expect(legacy_setting.reload).to have_attributes(
+          o11y_service_url: 'https://o11y.example.com',
+          o11y_service_user_email: 'new@example.com'
+        )
+      end
+
+      it 'updates the service URL when an explicit service name is submitted' do
+        patch admin_o11y_service_setting_path(legacy_setting),
+          params: {
+            observability_group_o11y_setting: {
+              o11y_service_name: 'custom-tenant'
+            }
+          }
+
+        expect(legacy_setting.reload.o11y_service_url).to eq('https://custom-tenant.gitlab-o11y.com')
+      end
     end
   end
 

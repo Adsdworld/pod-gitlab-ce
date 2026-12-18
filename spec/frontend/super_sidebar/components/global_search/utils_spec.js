@@ -73,4 +73,13 @@ describe('getFormattedItem', () => {
       });
     },
   );
+
+  it('passes the icon and target through', () => {
+    const item = getFormattedItem(
+      { category: 'Arcade', label: 'Cherry Pick', icon: 'joystick', target: '_blank' },
+      {},
+    );
+
+    expect(item).toMatchObject({ icon: 'joystick', target: '_blank' });
+  });
 });

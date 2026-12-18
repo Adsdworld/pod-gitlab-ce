@@ -3,17 +3,22 @@ package duoworkflow
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	pb "gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/clients/gopb/contract"
+	"google.golang.org/protobuf/proto"
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/testhelper"
 )
@@ -95,9 +100,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, "req-123", result.GetActionResponse().RequestID)
 		require.JSONEq(t, `{"id": 123, "name": "test-project"}`, result.GetActionResponse().GetHttpResponse().Body)
@@ -131,9 +135,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			clientName: "gitlab-mobile-ios",
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.Equal(t, int32(200), result.GetActionResponse().GetHttpResponse().StatusCode)
 	})
 
@@ -162,9 +165,7 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		_, err := handler.Execute(context.Background(), action)
-
-		require.NoError(t, err)
+		handler.Execute(context.Background(), action)
 	})
 
 	t.Run("successful request without body", func(t *testing.T) {
@@ -198,9 +199,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, "req-456", result.GetActionResponse().RequestID)
 		require.JSONEq(t, `[{"id": 123, "name": "test-project"}]`, result.GetActionResponse().GetHttpResponse().Body)
@@ -237,9 +237,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 
 		hook := newLogHook(t)
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Len(t, entriesWithPrefix(hook, "HTTP action response truncated"), 1, "the truncation should be logged once, however many writes it drops")
 		require.Equal(t, "req-456", result.GetActionResponse().RequestID)
@@ -270,38 +269,11 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, int32(500), result.GetActionResponse().GetHttpResponse().StatusCode)
 		require.JSONEq(t, `{"error": "internal server error"}`, result.GetActionResponse().GetHttpResponse().Body)
-	})
-
-	t.Run("invalid request URL", func(t *testing.T) {
-		action := &pb.Action{
-			RequestID: "req-invalid",
-			Action: &pb.Action_RunHTTPRequest{
-				RunHTTPRequest: &pb.RunHTTPRequest{
-					Method: "GET",
-					Path:   ":%invalid",
-				},
-			},
-		}
-
-		handler := &runHTTPActionHandler{
-			backend: http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}),
-			token:   "test-token",
-			session: newSession(&http.Request{}),
-		}
-
-		result, err := handler.Execute(context.Background(), action)
-
-		// Note: This test still expects an error because the URL parsing happens
-		// before the HTTP request, in url.Parse() and http.NewRequestWithContext()
-		// which are not covered by our HTTP error handling changes
-		require.Error(t, err)
-		require.Nil(t, result)
 	})
 
 	t.Run("forwards X-Gitlab-Duo-Workflow-Id when workflowID is set", func(t *testing.T) {
@@ -331,8 +303,7 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: sess,
 		}
 
-		_, err := handler.Execute(context.Background(), action)
-		require.NoError(t, err)
+		handler.Execute(context.Background(), action)
 	})
 
 	t.Run("omits X-Gitlab-Duo-Workflow-Id when workflowID is empty", func(t *testing.T) {
@@ -360,8 +331,7 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		_, err := handler.Execute(context.Background(), action)
-		require.NoError(t, err)
+		handler.Execute(context.Background(), action)
 	})
 
 	t.Run("request with query parameters", func(t *testing.T) {
@@ -390,9 +360,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, int32(200), result.GetActionResponse().GetHttpResponse().StatusCode)
 	})
@@ -425,9 +394,8 @@ func TestRunHttpActionHandler_Execute(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.Equal(t, int32(200), result.GetActionResponse().GetHttpResponse().StatusCode)
 		require.Equal(t, "chunk-chunk-chunk-", result.GetActionResponse().GetHttpResponse().Body)
 	})
@@ -545,9 +513,8 @@ func TestRunHttpActionHandler_Execute_RelativeURLRoot(t *testing.T) {
 			session:         newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, int32(http.StatusOK), result.GetActionResponse().GetHttpResponse().StatusCode)
 		require.JSONEq(t, `{"data": {}}`, result.GetActionResponse().GetHttpResponse().Body)
@@ -577,9 +544,8 @@ func TestRunHttpActionHandler_Execute_RelativeURLRoot(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, int32(http.StatusNotFound), result.GetActionResponse().GetHttpResponse().StatusCode)
 	})
@@ -659,6 +625,44 @@ func TestServeHTTPSafe(t *testing.T) {
 	})
 }
 
+func TestRunHttpActionHandler_Execute_InvalidRequest(t *testing.T) {
+	testhelper.ConfigureSecret()
+
+	tests := []struct {
+		name, method, path, wantErr string
+	}{
+		{name: "invalid method", method: "GET X", path: "/api/v4/user", wantErr: "invalid method"},
+		{name: "invalid escape in the path", method: http.MethodGet, path: "/api/v4/projects/%zz", wantErr: "invalid URL escape"},
+		{name: "path that is not a URL", method: http.MethodGet, path: ":%invalid", wantErr: "missing protocol scheme"},
+		{name: "control character in the path", method: http.MethodGet, path: "/api/v4/user\x7f", wantErr: "invalid control character"},
+		{name: "invalid path with a query string", method: http.MethodGet, path: "/api/v4/projects/%zz/search?search=secret", wantErr: "invalid URL escape"},
+		{name: "control character in the query string", method: http.MethodGet, path: "/api/v4/search?search=secret\x7f", wantErr: "invalid control character"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			backendCalled := false
+			handler := &runHTTPActionHandler{
+				backend: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { backendCalled = true }),
+				session: newSession(httptest.NewRequest(http.MethodGet, "/ws", nil)),
+			}
+			action := &pb.Action{
+				RequestID: "req-invalid",
+				Action: &pb.Action_RunHTTPRequest{
+					RunHTTPRequest: &pb.RunHTTPRequest{Method: tt.method, Path: tt.path},
+				},
+			}
+
+			result := handler.Execute(context.Background(), action)
+
+			require.False(t, backendCalled)
+			require.Equal(t, "req-invalid", result.GetActionResponse().GetRequestID())
+			require.Contains(t, result.GetActionResponse().GetHttpResponse().GetError(), tt.wantErr)
+			require.NotContains(t, result.GetActionResponse().GetHttpResponse().GetError(), "secret")
+		})
+	}
+}
+
 func TestRunHttpActionHandler_Execute_ContextCancelled(t *testing.T) {
 	t.Run("sends error to dws instead of panicking or erroring when context is canceled", func(t *testing.T) {
 		testhelper.ConfigureSecret()
@@ -693,9 +697,8 @@ func TestRunHttpActionHandler_Execute_ContextCancelled(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		result, err := handler.Execute(ctx, action)
+		result := handler.Execute(ctx, action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.NotEmpty(t, result.GetActionResponse().GetHttpResponse().Error)
 	})
@@ -740,9 +743,8 @@ func TestRunHttpActionHandler_Execute_Timeout(t *testing.T) {
 		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 		defer cancel()
 
-		result, err := handler.Execute(ctx, makeAction())
+		result := handler.Execute(ctx, makeAction())
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, errRequestTimedOut.Error(), result.GetActionResponse().GetHttpResponse().Error)
 	})
@@ -764,9 +766,8 @@ func TestRunHttpActionHandler_Execute_Timeout(t *testing.T) {
 			shouldTimeoutHTTPRequests: false,
 		}
 
-		result, err := handler.Execute(context.Background(), makeAction())
+		result := handler.Execute(context.Background(), makeAction())
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Empty(t, result.GetActionResponse().GetHttpResponse().Error)
 		require.Equal(t, int32(http.StatusOK), result.GetActionResponse().GetHttpResponse().StatusCode)
@@ -789,9 +790,8 @@ func TestRunHttpActionHandler_Execute_Timeout(t *testing.T) {
 			shouldTimeoutHTTPRequests: true,
 		}
 
-		result, err := handler.Execute(context.Background(), makeAction())
+		result := handler.Execute(context.Background(), makeAction())
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Empty(t, result.GetActionResponse().GetHttpResponse().Error)
 		require.Equal(t, int32(http.StatusOK), result.GetActionResponse().GetHttpResponse().StatusCode)
@@ -825,9 +825,8 @@ func TestHeaderParsing(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 
 		headers := result.GetActionResponse().GetHttpResponse().Headers
@@ -862,9 +861,8 @@ func TestHeaderParsing(t *testing.T) {
 			session: newSession(&http.Request{}),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 
 		headers := result.GetActionResponse().GetHttpResponse().Headers
@@ -903,9 +901,8 @@ func TestHeaderParsing(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 
 		// X-Forwarded-For should contain prior values plus the new client IP
@@ -941,13 +938,50 @@ func TestHeaderParsing(t *testing.T) {
 			session: newSession(originalReq),
 		}
 
-		result, err := handler.Execute(context.Background(), action)
+		result := handler.Execute(context.Background(), action)
 
-		require.NoError(t, err)
 		require.NotNil(t, result)
 
 		// X-Forwarded-For should contain only the client IP
 		require.Equal(t, "192.0.2.1", capturedHeaders.Get("X-Forwarded-For"))
+	})
+
+	t.Run("X-Forwarded-For header with a client IP from Rails", func(t *testing.T) {
+		var capturedHeaders http.Header
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			capturedHeaders = r.Header
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `{}`)
+		}))
+		defer server.Close()
+
+		action := &pb.Action{
+			RequestID: "req-forwarded-client-ip",
+			Action: &pb.Action_RunHTTPRequest{
+				RunHTTPRequest: &pb.RunHTTPRequest{
+					Method: "GET",
+					Path:   "/api/test",
+				},
+			},
+		}
+
+		originalReq := httptest.NewRequest("GET", "/ws", nil)
+		originalReq.RemoteAddr = testRemoteAddr
+		originalReq.Header.Set("X-Forwarded-For", "10.0.0.1, 10.0.0.2")
+
+		handler := &runHTTPActionHandler{
+			backend: createBackendHandler(server.Client(), server.Listener.Addr().String()),
+			token:   "test-token",
+			session: newSessionWithClientIP(originalReq, "203.0.113.7"),
+		}
+
+		result := handler.Execute(context.Background(), action)
+
+		require.NotNil(t, result)
+
+		// The incoming chain is replaced, not appended to
+		require.Equal(t, "203.0.113.7", capturedHeaders.Get("X-Forwarded-For"))
 	})
 }
 
@@ -957,13 +991,9 @@ func TestRunHttpActionHandler_buildRequest_Body(t *testing.T) {
 	handler := &runHTTPActionHandler{session: newSession(httptest.NewRequest("GET", "/ws", nil))}
 
 	buildRequest := func(body *string) *http.Request {
-		action := &pb.Action{
-			Action: &pb.Action_RunHTTPRequest{
-				RunHTTPRequest: &pb.RunHTTPRequest{Method: "POST", Path: "/api/v4/projects", Body: body},
-			},
-		}
+		request := &pb.RunHTTPRequest{Method: "POST", Path: "/api/v4/projects", Body: body}
 
-		req, err := handler.buildRequest(context.Background(), action)
+		req, err := handler.buildRequest(context.Background(), request)
 		require.NoError(t, err)
 
 		return req
@@ -985,5 +1015,122 @@ func TestRunHttpActionHandler_buildRequest_Body(t *testing.T) {
 
 		require.Zero(t, req.ContentLength)
 		require.Equal(t, http.NoBody, req.Body)
+	})
+}
+
+func TestRunHttpActionHandler_InvalidUTF8(t *testing.T) {
+	testhelper.ConfigureSecret()
+
+	run := func(t *testing.T, backend http.Handler) (*pb.ClientEvent, *pb.HttpResponse) {
+		t.Helper()
+
+		handler := &runHTTPActionHandler{
+			backend: backend,
+			token:   "test-token",
+			session: newSession(&http.Request{}),
+		}
+		action := &pb.Action{
+			RequestID: "req-utf8",
+			Action: &pb.Action_RunHTTPRequest{
+				RunHTTPRequest: &pb.RunHTTPRequest{Method: "GET", Path: "/api/v4/projects/1/jobs/2/trace"},
+			},
+		}
+
+		// The session context carries http.ServerContextKey in production, which makes
+		// httputil.ReverseProxy abort on the short write at the size limit.
+		ctx := context.WithValue(context.Background(), http.ServerContextKey, &http.Server{})
+		result := handler.Execute(ctx, action)
+		resp := result.GetActionResponse().GetHttpResponse()
+		require.NotNil(t, resp)
+		require.True(t, utf8.ValidString(resp.Body))
+
+		_, err := proto.Marshal(result)
+		require.NoError(t, err)
+
+		return result, resp
+	}
+
+	bodyBackend := func(body []byte) http.Handler {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(body)
+		}))
+		t.Cleanup(server.Close)
+
+		target, err := url.Parse(server.URL)
+		require.NoError(t, err)
+
+		return httputil.NewSingleHostReverseProxy(target)
+	}
+
+	sizeLimitError := fmt.Sprintf("%v (%d bytes)", errResponseBodySizeLimitExceeded, ActionResponseBodyLimit)
+
+	t.Run("truncated multi-byte character at the end", func(t *testing.T) {
+		_, resp := run(t, bodyBackend([]byte("ok \xe2\x9c")))
+
+		require.Equal(t, "ok \uFFFD", resp.Body)
+		require.Empty(t, resp.Error)
+	})
+
+	t.Run("continuation bytes at the start", func(t *testing.T) {
+		_, resp := run(t, bodyBackend([]byte("\x9c\x93 passed")))
+
+		require.Equal(t, "\uFFFD passed", resp.Body)
+	})
+
+	t.Run("binary body", func(t *testing.T) {
+		_, resp := run(t, bodyBackend([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xff\xfe")))
+
+		require.Empty(t, resp.Error)
+		require.Equal(t, "\uFFFDPNG\r\n\x1a\n\x00\x00\x00\rIHDR\uFFFD", resp.Body)
+	})
+
+	t.Run("valid multi-byte body is unchanged", func(t *testing.T) {
+		body := "✓ passed\n┌──┐\n│ok│\n└──┘ 🎉 é"
+		_, resp := run(t, bodyBackend([]byte(body)))
+
+		require.Equal(t, body, resp.Body)
+		require.Empty(t, resp.Error)
+	})
+
+	t.Run("invalid body at the size limit stays within the message limit", func(t *testing.T) {
+		hook := newLogHook(t)
+
+		// Each invalid byte is its own run, so every 2 bytes grow to 4 after replacement.
+		result, resp := run(t, bodyBackend(bytes.Repeat([]byte{0xff, 'a'}, ActionResponseBodyLimit/2)))
+
+		require.LessOrEqual(t, len(resp.Body), ActionResponseBodyLimit)
+		require.Equal(t, sizeLimitError, resp.Error)
+		require.Len(t, entriesWithPrefix(hook, "HTTP action response truncated"), 1)
+		require.LessOrEqual(t, proto.Size(result), MaxMessageSize)
+	})
+
+	t.Run("multi-byte body over the size limit ends on a rune boundary", func(t *testing.T) {
+		// The leading byte offsets the 3-byte runes so the limit falls mid-rune.
+		body := "a" + strings.Repeat("✓", ActionResponseBodyLimit/3+10)
+		_, resp := run(t, bodyBackend([]byte(body)))
+
+		require.LessOrEqual(t, len(resp.Body), ActionResponseBodyLimit)
+		require.True(t, strings.HasSuffix(resp.Body, "✓"))
+		require.Equal(t, body[:len(resp.Body)], resp.Body)
+		require.Equal(t, sizeLimitError, resp.Error)
+	})
+
+	t.Run("invalid header value", func(t *testing.T) {
+		backend := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("X-Custom", "a\xffb")
+			w.WriteHeader(http.StatusOK)
+		})
+
+		_, resp := run(t, backend)
+
+		require.Equal(t, "a\uFFFDb", resp.Headers["X-Custom"])
+	})
+
+	t.Run("invalid error text", func(t *testing.T) {
+		h := &runHTTPActionHandler{}
+		resp := h.buildResponse(&nullResponseWriter{header: make(http.Header)}, "", errors.New("bad \xff error"))
+
+		require.Equal(t, "bad \uFFFD error", resp.Error)
 	})
 }

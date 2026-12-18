@@ -90,15 +90,15 @@ describe('NoteableDiscussion', () => {
   });
 
   describe('discussion navigation data attributes', () => {
-    it('sets data-discussion-resolvable when discussion is resolvable', () => {
+    it('sets data-discussion-resolvable to true when discussion is resolvable', () => {
       createComponent({
         props: { discussion: createDiscussion({ resolvable: true, resolved: false }) },
       });
       expect(wrapper.attributes('data-discussion-resolvable')).toBe('true');
-      expect(wrapper.attributes('data-discussion-resolved')).toBeUndefined();
+      expect(wrapper.attributes('data-discussion-resolved')).toBe('false');
     });
 
-    it('sets data-discussion-resolved when discussion is resolved', () => {
+    it('sets data-discussion-resolved to true when discussion is resolved', () => {
       createComponent({
         props: { discussion: createDiscussion({ resolvable: true, resolved: true }) },
       });
@@ -106,11 +106,17 @@ describe('NoteableDiscussion', () => {
       expect(wrapper.attributes('data-discussion-resolved')).toBe('true');
     });
 
-    it('does not set data-discussion-resolvable when discussion is not resolvable', () => {
+    it('sets data-discussion-resolvable to false when discussion is not resolvable', () => {
       createComponent({
         props: { discussion: createDiscussion({ resolvable: false }) },
       });
-      expect(wrapper.attributes('data-discussion-resolvable')).toBeUndefined();
+      expect(wrapper.attributes('data-discussion-resolvable')).toBe('false');
+    });
+
+    it('sets both attributes to false when the discussion has no resolvable fields', () => {
+      createComponent();
+      expect(wrapper.attributes('data-discussion-resolvable')).toBe('false');
+      expect(wrapper.attributes('data-discussion-resolved')).toBe('false');
     });
   });
 

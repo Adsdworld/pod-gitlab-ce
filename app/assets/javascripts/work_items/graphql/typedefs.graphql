@@ -44,6 +44,7 @@ input LocalIterationInput {
   startDate: String
   dueDate: String
   webUrl: String
+  webPath: String
   updatedAt: String
   iterationCadence: [LocalIterationCadence]
 }
@@ -54,7 +55,6 @@ input LocalMilestoneInput {
   title: String
   state: String
   dueDate: String
-  webUrl: String
   webPath: String
 }
 
@@ -92,6 +92,7 @@ input LocalCustomFieldInput {
   type: String!
   numberValue: Float
   textValue: String
+  dateValue: String
   selectedOptions: [LocalCustomFieldSelectOptionInput]
 }
 

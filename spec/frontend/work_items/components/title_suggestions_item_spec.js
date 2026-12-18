@@ -27,12 +27,14 @@ describe('Issue title suggestions item component', () => {
           createdAt: getDate(3),
           updatedAt: getDate(2),
           confidential: false,
+          webPath: '/test/issue/1',
           webUrl: `${TEST_HOST}/test/issue/1`,
           title: 'Test issue',
           author: {
             avatarUrl: `${TEST_HOST}/avatar`,
             name: 'Author Name',
             username: 'author.username',
+            webPath: '/author',
             webUrl: `${TEST_HOST}/author`,
           },
           ...suggestion,
@@ -53,10 +55,10 @@ describe('Issue title suggestions item component', () => {
     expect(wrapper.text()).toContain('Test issue');
   });
 
-  it('renders issue link', () => {
+  it('renders issue link with the `webPath`', () => {
     createComponent();
 
-    expect(findLink().attributes('href')).toBe(`${TEST_HOST}/test/issue/1`);
+    expect(findLink().attributes('href')).toBe('/test/issue/1');
   });
 
   it('renders IID', () => {
@@ -107,6 +109,12 @@ describe('Issue title suggestions item component', () => {
 
       expect(findAuthorLink().text()).toContain('Author Name');
       expect(findAuthorLink().text()).toContain('@author.username');
+    });
+
+    it('renders author link with the `webPath`', () => {
+      createComponent();
+
+      expect(findAuthorLink().attributes('href')).toBe('/author');
     });
 
     it('renders author image', () => {

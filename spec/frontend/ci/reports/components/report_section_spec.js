@@ -197,28 +197,40 @@ describe('ReportSection component', () => {
       });
     };
 
-    it('only renders success slot when status is "SUCCESS"', () => {
-      createComponentWithSlots('SUCCESS');
+    describe('when status is "SUCCESS"', () => {
+      beforeEach(() => {
+        createComponentWithSlots('SUCCESS');
+      });
 
-      expect(wrapper.text()).toContain('This is a success');
-      expect(wrapper.text()).not.toContain('This is an error');
-      expect(wrapper.text()).not.toContain('This is loading');
+      it('only renders success slot', () => {
+        expect(wrapper.text()).toContain('This is a success');
+        expect(wrapper.text()).not.toContain('This is an error');
+        expect(wrapper.text()).not.toContain('This is loading');
+      });
     });
 
-    it('only renders error slot when status is "ERROR"', () => {
-      createComponentWithSlots('ERROR');
+    describe('when status is "ERROR"', () => {
+      beforeEach(() => {
+        createComponentWithSlots('ERROR');
+      });
 
-      expect(wrapper.text()).toContain('This is an error');
-      expect(wrapper.text()).not.toContain('This is a success');
-      expect(wrapper.text()).not.toContain('This is loading');
+      it('only renders error slot', () => {
+        expect(wrapper.text()).toContain('This is an error');
+        expect(wrapper.text()).not.toContain('This is a success');
+        expect(wrapper.text()).not.toContain('This is loading');
+      });
     });
 
-    it('only renders loading slot when status is "LOADING"', () => {
-      createComponentWithSlots('LOADING');
+    describe('when status is "LOADING"', () => {
+      beforeEach(() => {
+        createComponentWithSlots('LOADING');
+      });
 
-      expect(wrapper.text()).toContain('This is loading');
-      expect(wrapper.text()).not.toContain('This is an error');
-      expect(wrapper.text()).not.toContain('This is a success');
+      it('only renders loading slot', () => {
+        expect(wrapper.text()).toContain('This is loading');
+        expect(wrapper.text()).not.toContain('This is an error');
+        expect(wrapper.text()).not.toContain('This is a success');
+      });
     });
   });
 

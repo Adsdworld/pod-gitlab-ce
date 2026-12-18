@@ -31,13 +31,8 @@ describe('unit_format/formatter_factory', () => {
       expect(formatNumber(12.345, 4)).toBe('12.3450');
     });
 
-    it('formats a large integer with a max length - using legacy positional argument', () => {
-      expect(formatNumber(10 ** 7, undefined)).toBe('10,000,000');
-      expect(formatNumber(10 ** 7, undefined, 9)).toBe('1.00e+7');
-      expect(formatNumber(10 ** 7, undefined, 10)).toBe('10,000,000');
-    });
-
     it('formats a large integer with a max length', () => {
+      expect(formatNumber(10 ** 7, undefined)).toBe('10,000,000');
       expect(formatNumber(10 ** 7, undefined, { maxLength: 9 })).toBe('1.00e+7');
       expect(formatNumber(10 ** 7, undefined, { maxLength: 10 })).toBe('10,000,000');
     });
@@ -118,11 +113,6 @@ describe('unit_format/formatter_factory', () => {
       expect(formatSuffix(10, 0, { unitSeparator: ' x ' })).toBe('10 x pop.');
     });
 
-    it('formats a large integer with a max length - using legacy positional argument', () => {
-      expect(formatSuffix(10 ** 7, undefined, 10)).toBe('1.00e+7pop.');
-      expect(formatSuffix(10 ** 10, undefined, 10)).toBe('1.00e+10pop.');
-    });
-
     it('formats a large integer with a max length', () => {
       expect(formatSuffix(10 ** 7, undefined, { maxLength: 10 })).toBe('1.00e+7pop.');
       expect(formatSuffix(10 ** 10, undefined, { maxLength: 10 })).toBe('1.00e+10pop.');
@@ -195,10 +185,6 @@ describe('unit_format/formatter_factory', () => {
 
       it('formats bytes using a unit separator', () => {
         expect(formatGigaBytes(1, undefined, { unitSeparator: ' ' })).toBe('1 GB');
-      });
-
-      it('formats long byte numbers with max length - using legacy positional argument', () => {
-        expect(formatGigaBytes(1, 8, 7)).toBe('1.00e+0GB');
       });
 
       it('formats long byte numbers with max length', () => {

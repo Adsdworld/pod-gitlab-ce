@@ -113,7 +113,7 @@ export default {
   beforeUpdate() {
     this.setupAutoComplete();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const $input = $(this.$refs.input);
     // eslint-disable-next-line @gitlab/no-global-event-off
     $input.off('shown-issues.atwho');

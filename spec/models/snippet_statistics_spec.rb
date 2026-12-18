@@ -93,7 +93,7 @@ RSpec.describe SnippetStatistics do
         expect(statistics).not_to receive(:update_repository_size)
         expect(statistics).not_to receive(:save!)
         expect(Namespaces::ScheduleAggregationWorker)
-          .not_to receive(:perform_async)
+          .not_to receive(:schedule_for)
 
         statistics.refresh!
       end
@@ -106,7 +106,7 @@ RSpec.describe SnippetStatistics do
     shared_examples 'personal snippet statistics updates' do
       it 'schedules a namespace statistics worker' do
         expect(Namespaces::ScheduleAggregationWorker)
-          .to receive(:perform_async).once
+          .to receive(:schedule_for).once
 
         statistics.save!
       end

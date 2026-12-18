@@ -8,6 +8,10 @@ module Types
         class ComponentType < BaseObject
           graphql_name 'CiCatalogResourceComponent'
 
+          include ::Types::Ci::Catalog::ComponentInputs
+
+          authorize_granular_token parent_authorizes: :read_catalog_resource
+
           field :id, ::Types::GlobalIDType[::Ci::Catalog::Resources::Component], null: false,
             description: 'ID of the component.'
 
@@ -29,39 +33,6 @@ module Types
 
           def description
             object.spec['description']
-          end
-
-          def inputs
-            ::Ci::Inputs::Builder
-              .new(object.ordered_inputs.with_indifferent_access)
-              .all_inputs
-              .map { |input| input_hash(input) }
-          end
-
-          private
-
-          def input_hash(input)
-            {
-              name: input.name,
-              required?: input.required?,
-              default: input.default,
-              options: (input.options if input.options.is_a?(Array)),
-              description: input.description,
-              regex: input.regex,
-              type: input.type,
-              rules: rules_for(input)
-            }
-          end
-
-          def rules_for(input)
-            rules = input.spec['rules']
-            return unless rules.is_a?(Array)
-
-            rules.filter_map do |rule|
-              next unless rule.is_a?(Hash)
-
-              rule['options'].is_a?(Array) ? rule : rule.except('options')
-            end
           end
         end
       end

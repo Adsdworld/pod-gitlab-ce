@@ -7,6 +7,8 @@ module Types
       graphql_name 'TestReportTotal'
       description 'Total test report statistics.'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_test_report_summary
+
       field :time, GraphQL::Types::Float, null: true,
         description: 'Total duration of the tests.'
 

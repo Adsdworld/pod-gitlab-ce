@@ -1,3 +1,25 @@
+import {
+  FILTERED_SEARCH_TERM,
+  OPERATORS_IS,
+  TOKEN_TITLE_ASSIGNEE,
+  TOKEN_TITLE_AUTHOR,
+  TOKEN_TITLE_LABEL,
+  TOKEN_TITLE_MILESTONE,
+  TOKEN_TITLE_SOURCE_BRANCH,
+  TOKEN_TITLE_TARGET_BRANCH,
+  TOKEN_TYPE_ASSIGNEE,
+  TOKEN_TYPE_AUTHOR,
+  TOKEN_TYPE_LABEL,
+  TOKEN_TYPE_MILESTONE,
+  TOKEN_TYPE_SOURCE_BRANCH,
+  TOKEN_TYPE_TARGET_BRANCH,
+} from '~/vue_shared/components/filtered_search_bar/constants';
+import BranchToken from '~/vue_shared/components/filtered_search_bar/tokens/branch_token.vue';
+import LabelToken from '~/vue_shared/components/filtered_search_bar/tokens/label_token.vue';
+import MilestoneToken from '~/vue_shared/components/filtered_search_bar/tokens/milestone_token.vue';
+import UserToken from '~/vue_shared/components/filtered_search_bar/tokens/user_token.vue';
+import { FILTERED_SEARCH_MAX_LABELS } from '~/explore/analytics_dashboards/components/constants';
+
 export const mockEmptyDashboardsListResponse = {
   customDashboards: {
     nodes: [],
@@ -306,4 +328,203 @@ const mockDashboardWithPanelViews = {
 
 export const mockDashboardWithPanelViewsResponse = {
   customDashboard: mockDashboardWithPanelViews,
+};
+
+export const mockMilestoneToken = {
+  icon: 'milestone',
+  title: TOKEN_TITLE_MILESTONE,
+  type: TOKEN_TYPE_MILESTONE,
+  token: MilestoneToken,
+  unique: true,
+  symbol: '%',
+};
+
+export const mockLabelToken = {
+  icon: 'labels',
+  title: TOKEN_TITLE_LABEL,
+  type: TOKEN_TYPE_LABEL,
+  token: LabelToken,
+  unique: false,
+  symbol: '~',
+  maxSuggestions: FILTERED_SEARCH_MAX_LABELS,
+};
+
+export const mockAuthorToken = {
+  icon: 'pencil',
+  title: TOKEN_TITLE_AUTHOR,
+  type: TOKEN_TYPE_AUTHOR,
+  token: UserToken,
+  dataType: 'user',
+  unique: true,
+};
+
+export const mockAssigneeToken = {
+  icon: 'user',
+  title: TOKEN_TITLE_ASSIGNEE,
+  type: TOKEN_TYPE_ASSIGNEE,
+  token: UserToken,
+  dataType: 'user',
+  unique: false,
+};
+
+export const mockSourceBranchToken = {
+  icon: 'branch',
+  title: TOKEN_TITLE_SOURCE_BRANCH,
+  type: TOKEN_TYPE_SOURCE_BRANCH,
+  token: BranchToken,
+  unique: true,
+  operators: OPERATORS_IS,
+};
+
+export const mockTargetBranchToken = {
+  icon: 'branch',
+  title: TOKEN_TITLE_TARGET_BRANCH,
+  type: TOKEN_TYPE_TARGET_BRANCH,
+  token: BranchToken,
+  unique: true,
+  operators: OPERATORS_IS,
+};
+
+export const mockFilteredSearchFilters = [
+  {
+    type: TOKEN_TYPE_AUTHOR,
+    value: {
+      data: 'root',
+      operator: '=',
+    },
+    id: 'token-14',
+  },
+  {
+    type: TOKEN_TYPE_MILESTONE,
+    value: {
+      data: 'Any',
+      operator: '=',
+    },
+    id: 'token-16',
+  },
+  {
+    type: TOKEN_TYPE_LABEL,
+    value: {
+      data: 'Afterpod',
+      operator: '=',
+    },
+    id: 'token-18',
+  },
+  {
+    type: TOKEN_TYPE_ASSIGNEE,
+    value: {
+      data: 'root',
+      operator: '=',
+    },
+    id: 'token-20',
+  },
+  {
+    type: TOKEN_TYPE_ASSIGNEE,
+    value: {
+      data: 'vsm-user-1-1737989060',
+      operator: '!=',
+    },
+    id: 'token-24',
+  },
+  {
+    id: 'token-25',
+    type: FILTERED_SEARCH_TERM,
+    value: {
+      data: '',
+    },
+  },
+];
+
+export const mockFilteredSearchChangePayload = {
+  [TOKEN_TYPE_ASSIGNEE]: [
+    {
+      operator: '=',
+      value: 'root',
+    },
+    {
+      operator: '!=',
+      value: 'vsm-user-1-1737989060',
+    },
+  ],
+  [TOKEN_TYPE_AUTHOR]: [
+    {
+      operator: '=',
+      value: 'root',
+    },
+  ],
+  [TOKEN_TYPE_LABEL]: [
+    {
+      operator: '=',
+      value: 'Afterpod',
+    },
+  ],
+  [TOKEN_TYPE_MILESTONE]: [
+    {
+      operator: '=',
+      value: 'Any',
+    },
+  ],
+};
+
+export const mockLabel1 = {
+  id: 'gid://gitlab/GroupLabel/121',
+  title: 'UX',
+  color: '#F0AD4E',
+  textColor: '#FFFFFF',
+  description: null,
+};
+
+export const mockLabel2 = {
+  id: 'gid://gitlab/GroupLabel/122',
+  title: 'frontend',
+  color: '#F0AD4E',
+  textColor: '#FFFFFF',
+  description: null,
+};
+
+export const mockProjectLabelsResponse = {
+  data: {
+    project: {
+      id: 'gid://gitlab/Project/1',
+      labels: {
+        nodes: [mockLabel1, mockLabel2],
+      },
+      __typename: 'Project',
+    },
+  },
+};
+
+export const mockGroupLabelsResponse = {
+  data: {
+    group: {
+      id: 'gid://gitlab/Group/1',
+      labels: {
+        nodes: [mockLabel1, mockLabel2],
+      },
+      __typename: 'Group',
+    },
+  },
+};
+
+export const mockRepositoryBranchNamesResponse = {
+  data: {
+    project: {
+      id: 'gid://gitlab/Project/34',
+      repository: {
+        branchNames: [
+          'master',
+          "'test'",
+          '2-mb-file',
+          'Amfunc-Trynt-320',
+          'Aquafunc-Panapod-382',
+          'NDC-Sosync-649',
+          'Onesync-DNF-249',
+          'Phant-Techbalt-941',
+          'Phest-Phieck-278',
+          'Phiestwood-Phyckwood-340',
+        ],
+        __typename: 'Repository',
+      },
+    },
+  },
 };

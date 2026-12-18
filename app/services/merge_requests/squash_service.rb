@@ -19,7 +19,9 @@ module MergeRequests
         return success(squash_sha: merge_request.diff_head_sha)
       end
 
-      return error(s_("MergeRequests|Squashing not allowed: This project doesn't allow you to squash commits when merging.")) if squash_forbidden?
+      if squash_forbidden?
+        return error(s_("MergeRequests|Squashing not allowed: This project doesn't allow you to squash commits when merging."))
+      end
 
       squash!
     end

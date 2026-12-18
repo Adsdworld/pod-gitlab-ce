@@ -43,7 +43,7 @@ export default {
   <div id="peek-view-add-request" class="view gl-flex">
     <gl-form class="gl-flex gl-items-center gl-gap-4" @submit.prevent="addRequest">
       <gl-button
-        v-gl-tooltip.viewport
+        v-gl-tooltip
         class="!gl-text-neutral-0"
         category="tertiary"
         variant="link"
@@ -63,7 +63,7 @@ export default {
           @keyup.esc="clearForm"
         />
         <gl-button
-          v-gl-tooltip.viewport
+          v-gl-tooltip
           category="tertiary"
           type="submit"
           variant="link"

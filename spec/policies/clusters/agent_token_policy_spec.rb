@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Clusters::AgentTokenPolicy do
+RSpec.describe Clusters::AgentTokenPolicy, feature_category: :deployment_management do
   let(:user) { build_stubbed(:user) }
   let(:record) { build_stubbed(:cluster_agent_token) }
 

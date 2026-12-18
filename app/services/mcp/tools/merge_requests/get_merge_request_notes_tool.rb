@@ -6,6 +6,7 @@ module Mcp
       class GetMergeRequestNotesTool < Mcp::Tools::Base::GraphqlTool
         extend Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
+        include Mcp::Tools::Concerns::SuggestionIdUnwrapping
         include Mcp::Tools::Concerns::CursorPagination
 
         DEFAULT_NOTES_PAGE_SIZE = 100
@@ -15,15 +16,18 @@ module Mcp
         end
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: build_query
         }
 
+        def governed_containers
+          [resolve_target.first]
+        end
+
         def build_variables
-          full_path, iid = resolve_target
+          project, iid = resolve_target
 
           {
-            fullPath: full_path,
+            fullPath: project.full_path,
             iid: iid.to_s,
             **resolve_pagination_direction
           }.compact
@@ -37,26 +41,27 @@ module Mcp
         end
 
         def resolve_target
-          if params[:url].present?
-            match = ::MergeRequest.link_reference_pattern.match(params[:url])
-            raise ArgumentError, "Invalid merge request URL: #{params[:url]}" unless match
+          @resolve_target ||=
+            if params[:url].present?
+              match = ::MergeRequest.link_reference_pattern.match(params[:url].to_s)
+              raise ArgumentError, "Invalid merge request URL: #{params[:url]}" unless match
 
-            [find_project!("#{match[:namespace]}/#{match[:project]}").full_path, match[:merge_request]]
-          else
-            iid = params[:merge_request_iid]
-            project_id = params[:project_id]
+              [find_project!("#{match[:namespace]}/#{match[:project]}"), match[:merge_request]]
+            else
+              iid = params[:merge_request_iid]
+              project_id = params[:project_id]
 
-            raise ArgumentError, 'Provide either url, or project_id and merge_request_iid' unless iid && project_id
+              raise ArgumentError, 'Provide either url, or project_id and merge_request_iid' unless iid && project_id
 
-            [find_project!(project_id).full_path, iid]
-          end
+              [find_project!(project_id), iid]
+            end
         end
 
         def process_result(result)
           processed_result = super
           return processed_result if processed_result[:isError]
 
-          merge_request = processed_result[:structuredContent]['mergeRequest']
+          merge_request = unwrap_suggestion_ids(processed_result[:structuredContent]['mergeRequest'])
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(merge_request) }]
           ::Mcp::Tools::Base::Response.success(formatted_content, merge_request)
         end

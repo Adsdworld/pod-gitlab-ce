@@ -29,7 +29,7 @@ module Packages
           class_name: "Packages::Debian::#{container_type.capitalize}Component",
           foreign_key: :distribution_id,
           inverse_of: :distribution,
-          dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent
+          dependent: :destroy # rubocop:disable Cop/ActiveRecordDependent -- Files must be destroyed by Ruby code to remove carrierwave uploads
         has_many :component_files,
           through: :components,
           source: :files,
@@ -84,7 +84,9 @@ module Packages
         scope :with_container, ->(subject) { where(container_type => subject) }
         scope :with_codename, ->(codename) { where(codename: codename) }
         scope :with_suite, ->(suite) { where(suite: suite) }
-        scope :with_codename_or_suite, ->(codename_or_suite) { with_codename(codename_or_suite).or(with_suite(codename_or_suite)) }
+        scope :with_codename_or_suite, ->(codename_or_suite) {
+          with_codename(codename_or_suite).or(with_suite(codename_or_suite))
+        }
 
         mount_file_store_uploader Packages::Debian::DistributionReleaseFileUploader
         mount_file_store_uploader Packages::Debian::DistributionReleaseFileUploader, file_field: :signed_file

@@ -259,7 +259,7 @@ module API
         desc 'Run a job' do
           detail 'Runs a specified job. For a job in manual status, triggers an action to start the job. If the ' \
             'manual job run rate limit is exceeded, returns `429 Too Many Requests` with a `Retry-After` header.'
-          success code: 200, model: Entities::Ci::JobBasic
+          success [{ code: 200, model: Entities::Ci::Job }, { code: 200, model: Entities::Ci::Bridge }]
           failure [
             { code: 400, message: 'Bad request' },
             { code: 401, message: 'Unauthorized' },
@@ -343,7 +343,7 @@ module API
         desc 'List all GitLab agents for Kubernetes by job token' do
           detail 'Retrieves the job that generated the specified `CI_JOB_TOKEN`, along with a list of the GitLab ' \
             'agents for Kubernetes the job is allowed to access.'
-          success code: 200, model: Entities::Ci::Job
+          success code: 200, model: Entities::Ci::AllowedAgents
           failure [
             { code: 400, message: 'Bad request' },
             { code: 401, message: 'Unauthorized' },

@@ -7,6 +7,8 @@ module Types
       class AllowlistType < BaseObject
         graphql_name 'CiJobTokenScopeAllowlist'
 
+        authorize_granular_token parent_authorizes: :read_job_token_scope_allowlist
+
         field :groups_allowlist,
           Types::Ci::JobTokenScope::AllowlistEntryType.connection_type,
           null: true,

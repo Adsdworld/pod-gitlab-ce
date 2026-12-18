@@ -19,6 +19,18 @@ replication_targets:
         filters:
           - column: type
             value: Project
+    consistency_checks:
+      - identifier: namespaces
+        columns:
+          - id
+          - name
+          - organization_id
+          - parent_id
+          - path
+          - state
+          - type
+          - updated_at
+          - visibility_level
   - name: gcs_parquet_consumer
     dedup_by:
       - id

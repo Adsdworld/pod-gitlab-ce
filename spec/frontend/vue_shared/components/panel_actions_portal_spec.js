@@ -96,4 +96,87 @@ describe('PanelActionsPortal', () => {
       expect(findMountingPortal().attributes('mount-to')).toBe('#my-existing-id');
     });
   });
+
+  describe('when trailing', () => {
+    beforeEach(() => {
+      setHTMLFixture(`
+        <div class="js-paneled-view">
+          <div class="js-panel-actions-portal-target" id="page-actions"></div>
+          <div class="js-panel-actions-trailing-portal-target" id="trailing-actions"></div>
+          <div id="mount-here"></div>
+        </div>
+      `);
+      createComponent($('#mount-here'), { propsData: { trailing: true } });
+    });
+
+    it('mounts to the trailing target, after the page actions', () => {
+      expect(findMountingPortal().attributes('mount-to')).toBe('#trailing-actions');
+    });
+  });
+
+  describe('page actions landmark', () => {
+    const findLandmark = () => $('.js-panel-actions-landmark');
+
+    const setupLandmark = ({
+      serverActions = '',
+      portalContent = '',
+      trailingPortalContent = '',
+    } = {}) => {
+      setHTMLFixture(`
+        <div class="js-paneled-view">
+          <section class="js-panel-actions-landmark" data-label="Page actions">
+            ${serverActions}
+            <div class="js-panel-actions-portal-target">${portalContent}</div>
+            <div class="js-panel-actions-trailing-portal-target">${trailingPortalContent}</div>
+          </section>
+          <div id="mount-here"></div>
+        </div>
+      `);
+    };
+
+    describe('when it has content to mount', () => {
+      beforeEach(() => {
+        setupLandmark();
+        createComponent($('#mount-here'));
+      });
+
+      it('labels the landmark', () => {
+        expect(findLandmark().getAttribute('aria-label')).toBe('Page actions');
+      });
+    });
+
+    it('does not label the landmark without content to mount', () => {
+      setupLandmark();
+      createComponent($('#mount-here'), { slots: {} });
+
+      expect(findLandmark().hasAttribute('aria-label')).toBe(false);
+    });
+
+    describe('when the last actions unmount', () => {
+      beforeEach(() => {
+        setupLandmark();
+        createComponent($('#mount-here'));
+
+        wrapper.destroy();
+      });
+
+      it('removes the label', () => {
+        expect(findLandmark().hasAttribute('aria-label')).toBe(false);
+      });
+    });
+
+    it.each`
+      description                   | fixture
+      ${'another portal'}           | ${{ portalContent: '<div>Other portal content</div>' }}
+      ${'a trailing portal'}        | ${{ trailingPortalContent: '<div>Trailing content</div>' }}
+      ${'the server-rendered slot'} | ${{ serverActions: '<button>Server action</button>' }}
+    `('keeps the label on unmount while $description still has actions', ({ fixture }) => {
+      setupLandmark(fixture);
+      createComponent($('#mount-here'));
+
+      wrapper.destroy();
+
+      expect(findLandmark().getAttribute('aria-label')).toBe('Page actions');
+    });
+  });
 });

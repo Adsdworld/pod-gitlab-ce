@@ -85,5 +85,32 @@ RSpec.describe 'Rack::Attack safelisted once Labkit fully enforces',
       expect(response.headers['RateLimit-Observed']).to eq('1')
       expect(response.headers['RateLimit-Remaining']).to eq('0')
     end
+
+    context 'when the request comes from an allowlisted user' do
+      let(:token) { create(:personal_access_token) }
+
+      before do
+        stub_env('GITLAB_THROTTLE_USER_ALLOWLIST', token.user_id.to_s)
+        Gitlab::RackAttack.configure_user_allowlist
+        # The allowlist is baked into the memoized rule set; rebuild it after stubbing.
+        Gitlab::RackAttack::LabkitRateLimit::Limiters.reset!
+      end
+
+      after do
+        stub_env('GITLAB_THROTTLE_USER_ALLOWLIST', nil)
+        Gitlab::RackAttack.configure_user_allowlist
+        Gitlab::RackAttack::LabkitRateLimit::Limiters.reset!
+      end
+
+      it 'records throttle_user_allowlist as the safelist, not labkit_fully_enforced' do
+        allow(Gitlab::Instrumentation::Throttle).to receive(:safelist=).and_call_original
+
+        get '/api/v4/projects', headers: { 'REMOTE_ADDR' => ip, 'PRIVATE-TOKEN' => token.token }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(Gitlab::Instrumentation::Throttle).to have_received(:safelist=).with('throttle_user_allowlist')
+        expect(Gitlab::Instrumentation::Throttle).not_to have_received(:safelist=).with('labkit_fully_enforced')
+      end
+    end
   end
 end

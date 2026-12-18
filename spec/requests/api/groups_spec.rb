@@ -6,6 +6,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
   include GroupAPIHelpers
   include UploadHelpers
   include WorkhorseHelpers
+  include PaginationHelpers
 
   let_it_be(:user1) { create(:user, can_create_group: false) }
   let_it_be(:user2) { create(:user) }
@@ -735,7 +736,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       let_it_be(:project5) { create(:project, namespace: group1, path: 'test2', visibility_level: Gitlab::VisibilityLevel::PRIVATE) }
 
       before do
-        # Stub to prevent cascading settings queries from automatic_review_available? and depth_settings_available?
+        # Stub to prevent cascading settings queries from automatic_review_available? and level_settings_available?
         # These queries are unrelated to what this N+1 spec is testing.
         # Added in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/216006
         # TODO: Remove this workaround once https://gitlab.com/gitlab-org/gitlab/-/issues/442164 is addressed
@@ -743,7 +744,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
           allow(::Gitlab::Duo::CodeReview).to receive_messages(
             decisions_settings_available?: false,
             automatic_review_available?: false,
-            depth_settings_available?: false
+            level_settings_available?: false
           )
         end
       end
@@ -758,7 +759,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
       it "returns one of user1's groups", :aggregate_failures do
         # TODO remove this in https://gitlab.com/gitlab-org/gitlab/-/issues/545723.
-        # 112 -> 117: resolve_project_access_from_memberships looks up memberships and shares (!263762).
+        # 112 -> 117: resolving project access looks up memberships and shares (!263762).
         allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(117)
 
         project = create(:project, namespace: group2, path: 'Foo')
@@ -1001,7 +1002,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       let_it_be(:group_link_1) { create(:group_group_link, shared_group: shared_group, shared_with_group: group1) }
       let_it_be(:group_link_2) { create(:group_group_link, shared_group: shared_group, shared_with_group: group2_sub) }
 
-      subject(:shared_with_groups) { json_response['shared_with_groups'].map { _1['group_id'] } }
+      subject(:shared_with_groups) { json_response['shared_with_groups'].map { |group| group['group_id'] } }
 
       context 'when authenticated as admin' do
         it 'returns all groups that share the group', :aggregate_failures do
@@ -1032,8 +1033,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
         end
 
         it 'returns private group if inherited member', :aggregate_failures do
-          inherited_guest_member = create(:user)
-          group2.add_guest(inherited_guest_member)
+          inherited_guest_member = create(:user, guest_of: group2)
 
           get api("/groups/#{shared_group.id}", inherited_guest_member)
 
@@ -1091,6 +1091,42 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
           expect(json_response['marked_for_deletion_on']).to eq(deleting_group.deletion_scheduled_at.to_date.iso8601)
         end
+      end
+    end
+
+    context 'marked_for_deletion attribute' do
+      let_it_be(:owner) { create(:user) }
+      let_it_be(:scheduled_group) { create(:group_with_deletion_schedule, :deletion_scheduled, owners: owner) }
+      let_it_be(:subgroup) { create(:group, parent: scheduled_group) }
+
+      it 'is false for a group that is not pending deletion' do
+        get api("/groups/#{group1.id}", user1)
+
+        expect(json_response['marked_for_deletion']).to be(false)
+      end
+
+      it 'is true for a group scheduled for deletion', :aggregate_failures do
+        get api("/groups/#{scheduled_group.id}", owner)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['marked_for_deletion']).to be(true)
+        expect(json_response['marked_for_deletion_on']).to eq(scheduled_group.deletion_scheduled_at.to_date.iso8601)
+      end
+
+      it 'is true for a subgroup whose ancestor is scheduled for deletion', :aggregate_failures do
+        get api("/groups/#{subgroup.id}", owner)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['marked_for_deletion']).to be(true)
+        expect(json_response['marked_for_deletion_on']).to be_nil
+      end
+
+      it 'is not returned in a group list', :aggregate_failures do
+        get api("/groups/#{scheduled_group.id}/subgroups", owner)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.pluck('id')).to contain_exactly(subgroup.id)
+        expect(json_response.first).not_to have_key('marked_for_deletion')
       end
     end
 
@@ -1248,6 +1284,33 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       stub_application_setting(update_namespace_name_rate_limit: 1)
     end
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_update do
+      let(:current_user) { user1 }
+
+      def request
+        put api("/groups/#{group1.id}", user1), params: { description: 'New description' }
+      end
+
+      def request_with_second_scope
+        put api("/groups/#{group1.id}", create(:user, owner_of: group1)), params: { description: 'New description' }
+      end
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        put api("/groups/#{group1.id}", user1), params: { description: 'New description' }
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespace_update, anything)
+      end
+    end
+
     it_behaves_like 'authorizing granular token permissions', :update_group do
       let(:boundary_object) { group1 }
       let(:user) { user1 }
@@ -1295,7 +1358,8 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
     context 'a name is not passed in' do
       it 'does not mark name update throttling' do
-        expect(::Gitlab::ApplicationRateLimiter).not_to receive(:throttled?)
+        allow(::Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
+        expect(::Gitlab::ApplicationRateLimiter).not_to receive(:throttled?).with(:update_namespace_name, any_args)
 
         put api("/groups/#{group1.id}", user1), params: { path: 'another/path' }
       end
@@ -1303,7 +1367,8 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
     context 'an empty name is passed in' do
       it 'does not mark name update throttling' do
-        expect(::Gitlab::ApplicationRateLimiter).not_to receive(:throttled?)
+        allow(::Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
+        expect(::Gitlab::ApplicationRateLimiter).not_to receive(:throttled?).with(:update_namespace_name, any_args)
 
         put api("/groups/#{group1.id}", user1), params: { name: '' }
       end
@@ -1747,6 +1812,294 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       end
     end
 
+    describe 'total count cache', :use_clean_rails_memory_store_caching do
+      # Enough projects that page 3 is never the last page, which always recounts
+      let_it_be(:group) { create(:group, :public, owners: user1) }
+      let_it_be(:public_projects) { create_list(:project, 4, :public, namespace: group) }
+      let_it_be(:private_project) { create(:project, :private, namespace: group) }
+
+      let(:count_query) { /SELECT COUNT\(\*\) FROM \(SELECT 1 AS one FROM .*"projects"/ }
+
+      def list_projects(as: user1, **params)
+        ActiveRecord::QueryRecorder.new do
+          get api("/groups/#{group.id}/projects", as), params: { per_page: 1, **params }
+        end.log
+      end
+
+      it 'reuses the count from an earlier request for the same query' do
+        list_projects(page: 2)
+        total = response.headers['X-Total']
+
+        expect(list_projects(page: 3)).not_to include(a_string_matching(count_query))
+        expect(response.headers['X-Total']).to eq(total)
+      end
+
+      it 'reuses the count when only serialization params change' do
+        list_projects(page: 2)
+
+        expect(list_projects(page: 3, simple: true)).not_to include(a_string_matching(count_query))
+      end
+
+      it 'counts again on the first page' do
+        list_projects(page: 2)
+
+        expect(list_projects).to include(a_string_matching(count_query))
+      end
+
+      it 'counts again for another user or other filters' do
+        list_projects(page: 2)
+
+        expect(list_projects(as: user2, page: 3)).to include(a_string_matching(count_query))
+        expect(list_projects(visibility: 'public', page: 3)).to include(a_string_matching(count_query))
+      end
+
+      context 'when cache_total_count_on_group_projects_api is disabled' do
+        before do
+          stub_feature_flags(cache_total_count_on_group_projects_api: false)
+        end
+
+        it 'counts on every request' do
+          list_projects(page: 2)
+
+          expect(list_projects(page: 3)).to include(a_string_matching(count_query))
+        end
+      end
+    end
+
+    context 'with keyset pagination' do
+      let_it_be(:keyset_subgroup) { create(:group, parent: group1) }
+      let_it_be(:subgroup_project) { create(:project, namespace: keyset_subgroup) }
+      let_it_be(:shared_project) do
+        create(:project, :public).tap { |project| create(:project_group_link, project: project, group: group1) }
+      end
+
+      let(:path) { "/groups/#{group1.id}/projects" }
+      let(:keyset_params) { { pagination: 'keyset', order_by: 'id', sort: 'asc', per_page: 1 } }
+
+      def offset_project_ids(extra_params = {})
+        get api(path, user1), params: { order_by: 'id', sort: 'asc', per_page: 100, **extra_params }
+
+        json_response.pluck('id')
+      end
+
+      it 'returns the first project and a link to the next page' do
+        first_id = offset_project_ids.first
+
+        get api(path, user1), params: keyset_params
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.pluck('id')).to eq([first_id])
+        expect(response.header['Link']).to include('pagination=keyset', "id_after=#{first_id}")
+        expect(response.header).not_to include('X-Total')
+      end
+
+      it 'returns the lowest id when rows are stored out of id order' do
+        first_id = offset_project_ids(include_subgroups: true).first
+        # An update writes a new row version at the end of the table.
+        Project.id_in(first_id).update_all(updated_at: Time.current)
+
+        get api(path, user1), params: keyset_params.merge(include_subgroups: true)
+
+        expect(json_response.pluck('id')).to eq([first_id])
+      end
+
+      where(:extra_params) do
+        [
+          [{}],
+          [{ include_subgroups: true }],
+          [{ include_subgroups: true, archived: false }],
+          [{ include_subgroups: true, include_ancestor_groups: true }],
+          [{ with_shared: false }]
+        ]
+      end
+
+      with_them do
+        it 'returns the same projects as offset pagination when following the links' do
+          expected_ids = offset_project_ids(extra_params)
+          ids = []
+          params = keyset_params.merge(extra_params)
+
+          expected_ids.size.times do
+            get api(path, user1), params: params
+            ids.concat(json_response.pluck('id'))
+            params = keyset_params.merge(extra_params, id_after: ids.last)
+          end
+
+          expect(ids).to eq(expected_ids)
+        end
+      end
+
+      it 'returns ancestor projects across pages for a subgroup' do
+        subgroup_path = "/groups/#{keyset_subgroup.id}/projects"
+        params = { include_subgroups: true, include_ancestor_groups: true }
+
+        get api(subgroup_path, user1), params: { order_by: 'id', sort: 'asc', per_page: 100, **params }
+        expected_ids = json_response.pluck('id')
+        ids = []
+        page_params = keyset_params.merge(params)
+
+        expected_ids.size.times do
+          get api(subgroup_path, user1), params: page_params
+          ids.concat(json_response.pluck('id'))
+          page_params = keyset_params.merge(params, id_after: ids.last)
+        end
+
+        expect(ids).to eq(expected_ids)
+        expect(ids).to include(project1.id, subgroup_project.id)
+      end
+
+      it 'follows id_before links when sorted in descending order' do
+        expected_ids = offset_project_ids.reverse
+        ids = []
+        params = keyset_params.merge(sort: 'desc')
+
+        expected_ids.size.times do
+          get api(path, user1), params: params
+          ids.concat(json_response.pluck('id'))
+          expect(response.header['Link']).to include("id_before=#{ids.last}") if ids.size < expected_ids.size
+          params = keyset_params.merge(sort: 'desc', id_before: ids.last)
+        end
+
+        expect(ids).to eq(expected_ids)
+      end
+
+      it 'runs the page query once' do
+        recorder = ActiveRecord::QueryRecorder.new do
+          get api(path, user1), params: keyset_params.merge(include_subgroups: true)
+        end
+
+        page_queries = recorder.log.grep(/ORDER BY "projects"."id"/)
+        expect(page_queries.size).to eq(1)
+      end
+
+      context 'when the current user cannot see every project' do
+        let_it_be(:public_subgroup_project) { create(:project, :public, namespace: keyset_subgroup) }
+
+        def keyset_project_ids(user, extra_params = {})
+          ids = []
+          params = keyset_params.merge(extra_params)
+
+          10.times do
+            get api(path, user), params: params
+            break if json_response.empty?
+
+            ids.concat(json_response.pluck('id'))
+            params = keyset_params.merge(extra_params, id_after: ids.last)
+          end
+
+          ids
+        end
+
+        where(:cached) { [false, true] }
+
+        with_them do
+          before do
+            create(:namespace_descendants, namespace: group1) if cached
+          end
+
+          it 'returns only the projects a non-member can see, like offset pagination' do
+            get api(path, user3), params: { order_by: 'id', sort: 'asc', per_page: 100, include_subgroups: true }
+            expected_ids = json_response.pluck('id')
+
+            ids = keyset_project_ids(user3, include_subgroups: true)
+
+            expect(ids).to eq(expected_ids)
+            expect(ids).to include(public_subgroup_project.id)
+            expect(ids).not_to include(project3.id, subgroup_project.id)
+          end
+
+          it 'returns only public projects to an anonymous user' do
+            ids = keyset_project_ids(nil, include_subgroups: true)
+
+            expect(ids).to include(public_subgroup_project.id)
+            expect(ids).not_to include(project3.id, subgroup_project.id)
+          end
+        end
+      end
+
+      it 'stays on keyset pages when following the next link' do
+        expected_ids = offset_project_ids
+        ids = []
+        params = keyset_params
+
+        expected_ids.size.times do
+          get api(path, user1), params: params
+          expect(response.header).not_to include('X-Total')
+          ids.concat(json_response.pluck('id'))
+          params = pagination_params_from_next_url(response)
+          break unless params
+        end
+
+        expect(ids).to eq(expected_ids)
+      end
+
+      it 'returns offset pages when the request also sends page' do
+        get api(path, user1), params: keyset_params.merge(page: 2)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.header).to include('X-Total', 'X-Page' => '2')
+        expect(response.header['Link'].to_s).not_to include('id_after')
+      end
+
+      it 'returns offset pages when ordered by a column other than id' do
+        get api(path, user1), params: keyset_params.merge(order_by: 'name')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.header).to include('X-Total')
+      end
+
+      it 'returns offset pages when order_by is not sent' do
+        get api(path, user1), params: keyset_params.except(:order_by)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.header).to include('X-Total')
+      end
+
+      it 'returns offset pages when the request sends page 1 without a cursor' do
+        get api(path, user1), params: keyset_params.merge(page: 1)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.header).to include('X-Total', 'X-Page' => '1')
+      end
+
+      it 'stays on keyset pages when following the next link in descending order' do
+        expected_ids = offset_project_ids.reverse
+        ids = []
+        params = keyset_params.merge(sort: 'desc')
+
+        expected_ids.size.times do
+          get api(path, user1), params: params
+          expect(response.header).not_to include('X-Total')
+          ids.concat(json_response.pluck('id'))
+          params = pagination_params_from_next_url(response)
+          break unless params
+        end
+
+        expect(ids).to eq(expected_ids)
+      end
+
+      it 'returns offset pages when the request sends a page above 1 with a cursor' do
+        get api(path, user1), params: keyset_params.merge(page: 2, id_after: offset_project_ids.first)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.header).to include('X-Total', 'X-Page' => '2')
+      end
+
+      context 'when the keyset_pagination_on_group_projects_api flag is disabled' do
+        before do
+          stub_feature_flags(keyset_pagination_on_group_projects_api: false)
+        end
+
+        it 'falls back to offset pagination' do
+          get api(path, user1), params: keyset_params
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.header).to include('X-Total')
+          expect(response.header['Link']).not_to include('id_after')
+        end
+      end
+    end
+
     context "when authenticated as user" do
       context 'with min access level' do
         it 'returns projects with min access level or higher' do
@@ -2017,7 +2370,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
         end
 
         before do
-          # Stub to prevent cascading settings queries from automatic_review_available? and depth_settings_available?
+          # Stub to prevent cascading settings queries from automatic_review_available? and level_settings_available?
           # These queries are unrelated to what this N+1 spec is testing.
           # Added in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/216006
           # TODO: Remove this workaround once https://gitlab.com/gitlab-org/gitlab/-/issues/442164 is addressed
@@ -2025,7 +2378,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
             allow(::Gitlab::Duo::CodeReview).to receive_messages(
               decisions_settings_available?: false,
               automatic_review_available?: false,
-              depth_settings_available?: false
+              level_settings_available?: false
             )
           end
         end
@@ -2196,6 +2549,34 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       create(:project_group_link, project: project4, group: group1)
     end
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_relations_api do
+      let(:current_user) { user1 }
+
+      def request
+        get api("/groups/#{group1.id}/projects/shared", user1)
+      end
+
+      def request_with_second_scope
+        get api("/groups/#{group1.id}/projects/shared", user2)
+      end
+    end
+
+    context 'when the group_hierarchy_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_hierarchy_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("/groups/#{group1.id}/projects/shared", user1)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespace_relations_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
     context 'when authenticated as user' do
       it_behaves_like 'authorizing granular token permissions', :read_shared_project do
         let(:boundary_object) { group1 }
@@ -2217,10 +2598,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
       end
 
       it 'returns shared projects with min access level or higher', :aggregate_failures do
-        user = create(:user)
-
-        project2.add_guest(user)
-        project4.add_reporter(user)
+        user = create(:user, guest_of: project2, reporter_of: project4)
 
         get api(path, user), params: { min_access_level: Gitlab::Access::REPORTER }
 
@@ -2996,6 +3374,34 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
     let_it_be(:subgroup2) { create(:group, :private, parent: group1) }
     let_it_be(:subgroup3) { create(:group, :private, parent: group2) }
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_tree_api do
+      let(:current_user) { user1 }
+
+      def request
+        get api("/groups/#{group1.id}/subgroups", user1)
+      end
+
+      def request_with_second_scope
+        get api("/groups/#{group1.id}/subgroups", user2)
+      end
+    end
+
+    context 'when the group_hierarchy_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_hierarchy_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("/groups/#{group1.id}/subgroups", user1)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :group_tree_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
     context 'when unauthenticated' do
       it 'returns only public subgroups', :aggregate_failures do
         get api("/groups/#{group1.id}/subgroups")
@@ -3169,6 +3575,34 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
     let_it_be(:sub_child_group2) { create(:group, :private, parent: child_group2) }
 
     let(:response_groups) { json_response.map { |group| group['name'] } }
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_tree_api do
+      let(:current_user) { user1 }
+
+      def request
+        get api("/groups/#{group1.id}/descendant_groups", user1)
+      end
+
+      def request_with_second_scope
+        get api("/groups/#{group1.id}/descendant_groups", user2)
+      end
+    end
+
+    context 'when the group_hierarchy_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_hierarchy_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("/groups/#{group1.id}/descendant_groups", user1)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :group_tree_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
 
     context 'when unauthenticated' do
       it 'returns only public descendants', :aggregate_failures do
@@ -3846,6 +4280,16 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
         expect(group.self_deletion_scheduled_deletion_created_on).to be_nil
         expect(group.deleting_user).to be_nil
       end
+
+      it 'returns the group as marked for deletion through its ancestor', :aggregate_failures do
+        api_request
+
+        get api("/groups/#{group.id}", user)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['marked_for_deletion']).to be(true)
+        expect(json_response['marked_for_deletion_on']).to be_nil
+      end
     end
 
     context 'when permanently_remove param is true' do
@@ -3922,6 +4366,33 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
     subject { post api("/groups/#{group.id}/restore", user) }
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_restore do
+      let(:current_user) { user1 }
+
+      def request
+        post api("/groups/#{group.id}/restore", user1)
+      end
+
+      def request_with_second_scope
+        post api("/groups/#{group.id}/restore", create(:user, owner_of: group))
+      end
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        post api("/groups/#{group.id}/restore", user1)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespace_restore, anything)
+      end
+    end
+
     context 'when authenticated as owner' do
       context 'restoring is successful' do
         it 'restores the group to original state' do
@@ -3929,6 +4400,37 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
           expect(response).to have_gitlab_http_status(:created)
           expect(json_response['marked_for_deletion_on']).to be_falsey
+        end
+
+        it 'returns the group as no longer marked for deletion', :aggregate_failures do
+          subject
+
+          expect(response).to have_gitlab_http_status(:created)
+          expect(json_response['marked_for_deletion']).to be(false)
+
+          get api("/groups/#{group.id}", user)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['marked_for_deletion']).to be(false)
+          expect(json_response['marked_for_deletion_on']).to be_nil
+        end
+
+        context 'with a subgroup' do
+          let_it_be(:subgroup) { create(:group, parent: group) }
+
+          it 'returns the subgroup as no longer marked for deletion', :aggregate_failures do
+            get api("/groups/#{subgroup.id}", user)
+
+            expect(json_response['marked_for_deletion']).to be(true)
+
+            subject
+
+            get api("/groups/#{subgroup.id}", user)
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['marked_for_deletion']).to be(false)
+            expect(json_response['marked_for_deletion_on']).to be_nil
+          end
         end
 
         it_behaves_like 'authorizing granular token permissions', :restore_group do
@@ -3972,6 +4474,38 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
     before do
       allow_next_instance_of(Projects::TransferService) do |instance|
         allow(instance).to receive(:execute).and_return(true)
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :project_transfer do
+      let(:current_user) { admin }
+
+      def request
+        post api("/groups/#{group1.id}/projects/#{project.id}", admin, admin_mode: true)
+      end
+
+      def request_with_second_scope
+        post api("/groups/#{group1.id}/projects/#{project.id}", create(:admin), admin_mode: true)
+      end
+    end
+
+    context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_transfer_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post api("/groups/#{group1.id}/projects/#{project.id}", admin, admin_mode: true)
+
+        expect(rate_limit_state)
+          .to include('applimiter_project_transfer:limit_project_transfers_by_user_log:allow')
       end
     end
 
@@ -4044,6 +4578,34 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
     subject(:request) do
       get api("/groups/#{source_group.id}/transfer_locations", user), params: params
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :transfer_locations_api do
+      let(:current_user) { user }
+
+      def request
+        get api("/groups/#{source_group.id}/transfer_locations", user)
+      end
+
+      def request_with_second_scope
+        get api("/groups/#{source_group.id}/transfer_locations", create(:user))
+      end
+    end
+
+    context 'when the group_hierarchy_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_hierarchy_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("/groups/#{source_group.id}/transfer_locations", user)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :transfer_locations_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
     end
 
     context 'when the user has rights to transfer the group' do
@@ -4140,13 +4702,45 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
     end
   end
 
-  describe 'POST /groups/:id/transfer' do
+  describe 'POST /groups/:id/transfer', :clean_gitlab_redis_rate_limiting do
     let_it_be(:user) { create(:user) }
     let_it_be_with_reload(:new_parent_group) { create(:group, :private, owners: user) }
     let_it_be_with_reload(:group, freeze: false) { create(:group, :nested, :private, owners: user) }
 
     def make_request(user)
       post api("/groups/#{group.id}/transfer", user), params: params
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_transfer do
+      let(:current_user) { user }
+
+      def request
+        post api("/groups/#{group.id}/transfer", user), params: {}
+      end
+
+      def request_with_second_scope
+        post api("/groups/#{group.id}/transfer", create(:user, owner_of: group)), params: {}
+      end
+    end
+
+    context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_transfer_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post api("/groups/#{group.id}/transfer", user), params: {}
+
+        expect(rate_limit_state)
+          .to include('applimiter_group_transfer:limit_group_transfers_by_user_log:allow')
+      end
     end
 
     it_behaves_like 'authorizing granular token permissions', :transfer_group do
@@ -4158,7 +4752,7 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
 
     context 'when promoting a subgroup to a root group' do
       context 'when no group_id is specified' do
-        let(:params) {}
+        let(:params) { nil }
 
         it 'schedules async transfer and returns success' do
           make_request(user)
@@ -4253,10 +4847,42 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
     end
   end
 
-  describe 'POST /groups/:id/transfer_to_organization' do
+  describe 'POST /groups/:id/transfer_to_organization', :clean_gitlab_redis_rate_limiting do
     let_it_be(:organization) { create(:organization) }
     let_it_be(:group_to_transfer) { create(:group, :private, owners: user1) }
     let_it_be(:subgroup) { create(:group, :private, parent: group_to_transfer) }
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_transfer do
+      let(:current_user) { user1 }
+
+      def request
+        post api("/groups/#{group_to_transfer.id}/transfer_to_organization", user1), params: { organization_id: organization.id }
+      end
+
+      def request_with_second_scope
+        post api("/groups/#{group_to_transfer.id}/transfer_to_organization", create(:user, owner_of: group_to_transfer)), params: { organization_id: organization.id }
+      end
+    end
+
+    context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_transfer_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post api("/groups/#{group_to_transfer.id}/transfer_to_organization", user1), params: { organization_id: organization.id }
+
+        expect(rate_limit_state)
+          .to include('applimiter_group_transfer:limit_group_transfers_by_user_log:allow')
+      end
+    end
 
     context 'when authenticated as group owner' do
       it 'initiates the transfer' do
@@ -4348,6 +4974,45 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
   end
 
   describe "POST /groups/:id/share" do
+    context 'for the group link rate limit' do
+      # The limit is checked after the shared group is found, so user1 needs to see group2.
+      before_all do
+        group2.add_guest(user1)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :group_link_mutation do
+        let(:current_user) { user1 }
+
+        def request
+          post api("/groups/#{group1.id}/share", user1), params: { group_id: group2.id, group_access: Gitlab::Access::DEVELOPER }
+        end
+
+        def request_with_second_scope
+          post api("/groups/#{group1.id}/share", user2), params: { group_id: group2.id, group_access: Gitlab::Access::DEVELOPER }
+        end
+      end
+
+      context 'when the group_link_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(group_link_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          post api("/groups/#{group1.id}/share", user1), params: { group_id: group2.id, group_access: Gitlab::Access::DEVELOPER }
+
+          expect(rate_limit_state)
+            .to include('applimiter_group_link_mutation:limit_group_link_changes_by_user_log:allow')
+        end
+      end
+    end
+
     context 'when the group is scheduled for deletion' do
       let_it_be(:group_owner) { create(:user) }
       let_it_be_with_reload(:pending_deletion_group) { create(:group, owners: group_owner) }
@@ -4467,6 +5132,38 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
   end
 
   describe 'DELETE /groups/:id/share/:group_id' do
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_link_mutation do
+      let(:current_user) { user1 }
+
+      def request
+        delete api("/groups/#{group1.id}/share/#{non_existing_record_id}", user1)
+      end
+
+      def request_with_second_scope
+        delete api("/groups/#{group1.id}/share/#{non_existing_record_id}", user2)
+      end
+    end
+
+    context 'when the group_link_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_link_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        delete api("/groups/#{group1.id}/share/#{non_existing_record_id}", user1)
+
+        expect(rate_limit_state)
+          .to include('applimiter_group_link_mutation:limit_group_link_changes_by_user_log:allow')
+      end
+    end
+
     shared_examples 'deletes group share' do
       let_it_be(:admin_mode) { false }
 
@@ -4666,6 +5363,38 @@ RSpec.describe API::Groups, :with_current_organization, feature_category: :group
         delete api("/groups/#{non_existing_record_id}/shared_projects/#{source_project.id}", user1)
 
         expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :group_link_mutation do
+      let(:current_user) { user1 }
+
+      def request
+        delete api("/groups/#{group1.id}/shared_projects/#{non_existing_record_id}", user1)
+      end
+
+      def request_with_second_scope
+        delete api("/groups/#{group1.id}/shared_projects/#{non_existing_record_id}", user2)
+      end
+    end
+
+    context 'when the group_link_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(group_link_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        delete api("/groups/#{group1.id}/shared_projects/#{non_existing_record_id}", user1)
+
+        expect(rate_limit_state)
+          .to include('applimiter_group_link_mutation:limit_group_link_changes_by_user_log:allow')
       end
     end
   end

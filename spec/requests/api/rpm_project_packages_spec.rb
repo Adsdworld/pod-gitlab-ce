@@ -27,12 +27,10 @@ RSpec.describe API::RpmProjectPackages, feature_category: :package_registry do
   shared_examples 'rejects rpm packages access' do |status|
     it_behaves_like 'returning response status', status
 
-    if status == :unauthorized
-      it 'has the correct response header' do
-        subject
+    it 'has the correct response header', if: status == :unauthorized do
+      subject
 
-        expect(response.headers['WWW-Authenticate']).to eq 'Basic realm="GitLab Packages Registry"'
-      end
+      expect(response.headers['WWW-Authenticate']).to eq 'Basic realm="GitLab Packages Registry"'
     end
   end
 
@@ -64,9 +62,12 @@ RSpec.describe API::RpmProjectPackages, feature_category: :package_registry do
     context 'with job token headers' do
       let(:headers) { basic_auth_header(::Gitlab::Auth::CI_JOB_USER, job.token) }
 
+      before_all do
+        project.add_developer(user)
+      end
+
       before do
         project.update_column(:visibility_level, Gitlab::VisibilityLevel::PRIVATE)
-        project.add_developer(user)
       end
 
       context 'with valid token' do
@@ -239,7 +240,7 @@ RSpec.describe API::RpmProjectPackages, feature_category: :package_registry do
       end
 
       context 'when user can upload file' do
-        before do
+        before_all do
           project.add_developer(user)
         end
 

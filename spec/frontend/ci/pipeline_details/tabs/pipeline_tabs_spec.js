@@ -2,6 +2,7 @@ import { GlTab } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking, unmockTracking } from 'helpers/tracking_helper';
+import { stubComponent } from 'helpers/stub_component';
 import PipelineTabs from '~/ci/pipeline_details/tabs/pipeline_tabs.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
 import { TRACKING_CATEGORIES } from '~/ci/constants';
@@ -41,7 +42,7 @@ describe('The Pipeline Tabs', () => {
         ...provide,
       },
       stubs: {
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
         RouterView: true,
         ...stubs,
       },
@@ -65,16 +66,24 @@ describe('The Pipeline Tabs', () => {
     });
 
     describe('Manual Pipeline Variables tab', () => {
-      it('does not render the tab when displayPipelineVariables is `false`', () => {
-        createComponent();
+      describe('when displayPipelineVariables is `false`', () => {
+        beforeEach(() => {
+          createComponent();
+        });
 
-        expect(findManualVariablesTab().exists()).toBe(false);
+        it('does not render the tab', () => {
+          expect(findManualVariablesTab().exists()).toBe(false);
+        });
       });
 
-      it('does not render the tab when displayPipelineVariables is `true` despite permissions', () => {
-        createComponent({ canReadVariables: true });
+      describe('when displayPipelineVariables is `false` despite permissions', () => {
+        beforeEach(() => {
+          createComponent({ canReadVariables: true });
+        });
 
-        expect(findManualVariablesTab().exists()).toBe(false);
+        it('does not render the tab', () => {
+          expect(findManualVariablesTab().exists()).toBe(false);
+        });
       });
 
       it('does not render the tab while the manual variable count given by backend is invalid', () => {
@@ -83,28 +92,40 @@ describe('The Pipeline Tabs', () => {
         expect(findManualVariablesTab().exists()).toBe(false);
       });
 
-      it('renders manual variables tab when displayPipelineVariables is `true`', () => {
-        createComponent({ displayPipelineVariables: true, canReadVariables: true });
-
-        expect(findManualVariablesTab().exists()).toBe(true);
-      });
-
-      it('renders manual variables tab without a badge when the variables file is missing', () => {
-        createComponent({
-          manualVariablesCount: NaN,
-          manualVariablesFileMissing: true,
-          displayPipelineVariables: true,
-          canReadVariables: true,
+      describe('when displayPipelineVariables is `true`', () => {
+        beforeEach(() => {
+          createComponent({ displayPipelineVariables: true, canReadVariables: true });
         });
 
-        expect(findManualVariablesTab().exists()).toBe(true);
-        expect(findManualVariablesBadge().exists()).toBe(false);
+        it('renders manual variables tab', () => {
+          expect(findManualVariablesTab().exists()).toBe(true);
+        });
       });
 
-      it('does not renders manual variables tab when unauthorized', () => {
-        createComponent({ displayPipelineVariables: true });
+      describe('when the variables file is missing', () => {
+        beforeEach(() => {
+          createComponent({
+            manualVariablesCount: NaN,
+            manualVariablesFileMissing: true,
+            displayPipelineVariables: true,
+            canReadVariables: true,
+          });
+        });
 
-        expect(findManualVariablesTab().exists()).toBe(false);
+        it('renders manual variables tab without a badge', () => {
+          expect(findManualVariablesTab().exists()).toBe(true);
+          expect(findManualVariablesBadge().exists()).toBe(false);
+        });
+      });
+
+      describe('when unauthorized', () => {
+        beforeEach(() => {
+          createComponent({ displayPipelineVariables: true });
+        });
+
+        it('does not render manual variables tab', () => {
+          expect(findManualVariablesTab().exists()).toBe(false);
+        });
       });
     });
 

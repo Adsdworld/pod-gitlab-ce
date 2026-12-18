@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, feature_category: :database do
+RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, :clean_gitlab_redis_shared_state,
+  feature_category: :database do
   include Database::PartitioningHelpers
   include Database::TableSchemaHelpers
 
@@ -48,15 +49,95 @@ RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, 
     Gitlab::Database::PostgresPartition.for_identifier("#{schema}.#{name}").exists?
   end
 
-  def pg_partition(name)
-    Gitlab::Database::PostgresPartition.for_identifier("#{schema}.#{name}").first
-  end
-
   def schedule_drop(name)
     Postgresql::DetachedPartition.create!(table_name: name, drop_after: 1.week.from_now)
   end
 
   describe '#perform' do
+    context 'when another DDL action holds the lease of the database' do
+      let(:lease_key) { 'gitlab/database/asyncddl/actions/main' }
+
+      before do
+        mark_pending_detach("#{parent_table}_100")
+        schedule_drop("#{parent_table}_100")
+        Gitlab::ExclusiveLease.new(lease_key, timeout: 1.minute).try_obtain
+      end
+
+      it 'warns and leaves the partition pending' do
+        expect(Gitlab::AppJsonLogger).to receive(:warn).with(hash_including(lease_key: lease_key))
+
+        finalizer.perform
+
+        expect(pending?("#{parent_table}_100")).to be(true)
+      end
+    end
+
+    context 'when another DDL action holds the lease of the ci database' do
+      let(:lease_key) { 'gitlab/database/asyncddl/actions/ci' }
+
+      before do
+        skip_if_shared_database(:ci)
+
+        Gitlab::ExclusiveLease.new(lease_key, timeout: 1.minute).try_obtain
+      end
+
+      it 'warns with the lease key of the database it runs on' do
+        expect(Gitlab::AppJsonLogger).to receive(:warn).with(hash_including(lease_key: lease_key))
+
+        Gitlab::Database::SharedModel.using_connection(Ci::ApplicationRecord.connection) { finalizer.perform }
+      end
+    end
+
+    context 'when two pending partitions of one parent table have scheduled drops' do
+      before do
+        %W[#{parent_table}_100 #{parent_table}_101].each do |name|
+          mark_pending_detach(name)
+          schedule_drop(name)
+        end
+      end
+
+      # The second FINALIZE takes the lease of the parent table that the first one released
+      it 'finalizes both' do
+        finalizer.perform
+
+        expect(attached?("#{parent_table}_100")).to be(false)
+        expect(attached?("#{parent_table}_101")).to be(false)
+      end
+    end
+
+    context 'when the run ends' do
+      let(:lease_keys) do
+        ['gitlab/database/asyncddl/actions/main',
+          Gitlab::Database::Partitioning::PartitionManager::MANAGEMENT_LEASE_KEY % parent_table]
+      end
+
+      before do
+        mark_pending_detach("#{parent_table}_100")
+        schedule_drop("#{parent_table}_100")
+      end
+
+      def lease_free?(key)
+        Gitlab::ExclusiveLease.new(key, timeout: 1.minute).try_obtain.present?
+      end
+
+      it 'releases both leases after finalizing' do
+        finalizer.perform
+
+        expect(lease_keys).to all(satisfy { |key| lease_free?(key) })
+      end
+
+      it 'releases both leases when FINALIZE fails' do
+        allow(connection).to receive(:execute).and_call_original
+        allow(connection).to receive(:execute).with(/DETACH PARTITION .* FINALIZE/m)
+          .and_raise(ActiveRecord::StatementInvalid, 'boom')
+
+        finalizer.perform
+
+        expect(pending?("#{parent_table}_100")).to be(true)
+        expect(lease_keys).to all(satisfy { |key| lease_free?(key) })
+      end
+    end
+
     context 'when a pending partition has a scheduled drop' do
       before do
         mark_pending_detach("#{parent_table}_100")
@@ -98,9 +179,9 @@ RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, 
         schedule_drop("#{parent_table}_100")
         schedule_drop("#{referenced_table}_101")
 
-        allow(finalizer).to receive(:finalize).and_call_original
-        allow(finalizer).to receive(:finalize)
-          .with(having_attributes(name: "#{parent_table}_100"))
+        allow(connection).to receive(:execute).and_call_original
+        allow(connection).to receive(:execute)
+          .with(/DETACH PARTITION "#{schema}"\."#{parent_table}_100" FINALIZE/)
           .and_raise(ActiveRecord::StatementInvalid, 'boom')
       end
 
@@ -117,38 +198,88 @@ RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, 
         expect(attached?("#{referenced_table}_101")).to be(false)
       end
     end
-  end
 
-  describe '#finalize' do
-    before do
-      mark_pending_detach("#{parent_table}_100")
-    end
+    context 'when finalizing a partition' do
+      before do
+        mark_pending_detach("#{parent_table}_100")
+        schedule_drop("#{parent_table}_100")
+      end
 
-    it 'locks the referenced tables, then the parent, before finalizing' do
-      allow(connection).to receive(:execute).and_call_original
+      it 'locks the referenced tables, then the parent, before finalizing' do
+        allow(connection).to receive(:execute).and_call_original
 
-      expect(connection).to receive(:execute)
-        .with(/LOCK TABLE "public"\."#{referenced_table}" IN SHARE ROW EXCLUSIVE MODE/).ordered.and_call_original
-      expect(connection).to receive(:execute)
-        .with(/LOCK TABLE ONLY "public"\."#{parent_table}" IN SHARE UPDATE EXCLUSIVE MODE/).ordered.and_call_original
-      expect(connection).to receive(:execute).with(/DETACH PARTITION .* FINALIZE/m).ordered.and_call_original
+        expect(connection).to receive(:execute)
+          .with(/LOCK TABLE "public"\."#{referenced_table}" IN SHARE ROW EXCLUSIVE MODE/).ordered.and_call_original
+        expect(connection).to receive(:execute)
+          .with(/LOCK TABLE ONLY "public"\."#{parent_table}" IN SHARE UPDATE EXCLUSIVE MODE/).ordered.and_call_original
+        expect(connection).to receive(:execute).with(/DETACH PARTITION .* FINALIZE/m).ordered.and_call_original
 
-      finalizer.finalize(pg_partition("#{parent_table}_100"))
+        finalizer.perform
 
-      expect(attached?("#{parent_table}_100")).to be(false)
-    end
+        expect(attached?("#{parent_table}_100")).to be(false)
+      end
 
-    it 'logs the finalized partition' do
-      allow(Gitlab::AppLogger).to receive(:info)
-      expect(Gitlab::AppLogger).to receive(:info)
-        .with(message: 'Finalized a pending detach partition', partition_name: "#{parent_table}_100")
+      it 'logs the finalized partition' do
+        allow(Gitlab::AppLogger).to receive(:info)
+        expect(Gitlab::AppLogger).to receive(:info)
+          .with(message: 'Finalized a pending detach partition', partition_name: "#{parent_table}_100")
 
-      finalizer.finalize(pg_partition("#{parent_table}_100"))
+        finalizer.perform
+      end
+
+      context 'when the partition manager holds the lease of the parent table' do
+        before do
+          lease_key = Gitlab::Database::Partitioning::PartitionManager::MANAGEMENT_LEASE_KEY % parent_table
+          Gitlab::ExclusiveLease.new(lease_key, timeout: 1.minute).try_obtain
+        end
+
+        it 'warns and leaves the partition pending' do
+          allow(Gitlab::AppLogger).to receive(:warn)
+          expect(Gitlab::AppLogger).to receive(:warn).with(hash_including(
+            'message' => 'Skipped finalizing a pending detach partition: ' \
+              'the partition manager holds the lease of its parent table',
+            'partition_name' => "#{parent_table}_100"
+          ))
+
+          finalizer.perform
+
+          expect(pending?("#{parent_table}_100")).to be(true)
+        end
+      end
+
+      context 'when another process finalized it while we waited for the locks' do
+        before do
+          finalized_elsewhere = false
+
+          # Another process finalizes the partition once we have listed it as pending
+          allow(Gitlab::Database::PostgresPartition).to receive(:pending_detach).and_wrap_original do |method|
+            method.call.tap do |partitions|
+              next if finalized_elsewhere
+
+              partitions.load
+              connection.exec_query(
+                "ALTER TABLE #{parent_table} DETACH PARTITION #{schema}.#{parent_table}_100 FINALIZE"
+              )
+              finalized_elsewhere = true
+            end
+          end
+        end
+
+        it 'skips the FINALIZE without an error' do
+          expect(connection).not_to receive(:execute).with(/FINALIZE/)
+          expect(Gitlab::AppLogger).not_to receive(:info)
+            .with(hash_including(message: 'Finalized a pending detach partition'))
+          expect(Gitlab::AppLogger).not_to receive(:error)
+
+          finalizer.perform
+        end
+      end
     end
 
     context 'when the partition references no other table' do
       before do
         mark_pending_detach("#{referenced_table}_100")
+        schedule_drop("#{referenced_table}_100")
       end
 
       it 'locks only the parent before finalizing' do
@@ -158,42 +289,9 @@ RSpec.describe Gitlab::Database::Partitioning::PendingDetachPartitionFinalizer, 
         expect(connection).to receive(:execute)
           .with(/LOCK TABLE ONLY "public"\."#{referenced_table}" IN SHARE UPDATE EXCLUSIVE MODE/).and_call_original
 
-        finalizer.finalize(pg_partition("#{referenced_table}_100"))
+        finalizer.perform
 
         expect(attached?("#{referenced_table}_100")).to be(false)
-      end
-    end
-
-    context 'when another process finalized it while we waited for the locks' do
-      let!(:stale_partition) { pg_partition("#{parent_table}_100") }
-
-      before do
-        connection.execute(<<~SQL)
-          ALTER TABLE #{parent_table} DETACH PARTITION #{schema}.#{parent_table}_100 FINALIZE
-        SQL
-      end
-
-      it 'skips the FINALIZE without an error' do
-        expect(connection).not_to receive(:execute).with(/FINALIZE/)
-        expect(Gitlab::AppLogger).not_to receive(:info)
-          .with(hash_including(message: 'Finalized a pending detach partition'))
-
-        expect { finalizer.finalize(stale_partition) }.not_to raise_error
-      end
-    end
-
-    context 'when ci_finalize_pending_detach_partitions_daily is disabled' do
-      before do
-        stub_feature_flags(ci_finalize_pending_detach_partitions_daily: false)
-      end
-
-      it 'finalizes without taking the locks first' do
-        allow(connection).to receive(:execute).and_call_original
-        expect(connection).not_to receive(:execute).with(/LOCK TABLE/)
-
-        finalizer.finalize(pg_partition("#{parent_table}_100"))
-
-        expect(attached?("#{parent_table}_100")).to be(false)
       end
     end
   end

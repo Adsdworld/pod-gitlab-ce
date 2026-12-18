@@ -33,5 +33,5 @@ RSpec.describe AuthorizedProjectUpdate::UserRefreshWithLowUrgencyWorker, feature
     feature_flag: :defer_primary_auth_refresh_on_wal_rate,
     gitlab_schema: :gitlab_main_org,
     delay_by: 1.minute,
-    indicators: [Gitlab::Database::HealthStatus::Indicators::WalRate]
+    indicators: Gitlab::Database::HealthStatus::GLOBAL_INDICATORS
 end

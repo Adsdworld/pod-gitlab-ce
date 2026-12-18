@@ -150,4 +150,30 @@ RSpec.describe 'Importing Jira Users', feature_category: :importers do
 
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
   end
+
+  context 'when a granular token holds the permission to create Jira imports' do
+    let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+
+    let(:pat) do
+      create(:granular_pat, user: maintainer, boundary: ::Authz::Boundary.for(project),
+        permissions: [::Authz::PermissionGroups::Assignable.preferred_for_permission(:create_jira_import).name])
+    end
+
+    let(:mutation) do
+      graphql_mutation(:jira_import_users, { project_path: project.full_path }, 'jiraUsers { jiraAccountId }')
+    end
+
+    before do
+      users = [{ jira_account_id: '12a', jira_display_name: 'user 1' }]
+      allow(JiraImport::UsersImporter).to receive(:new)
+        .and_return(instance_double(JiraImport::UsersImporter, execute: ServiceResponse.success(payload: users)))
+    end
+
+    it 'returns the Jira users', :aggregate_failures do
+      post_graphql_mutation(mutation, token: { personal_access_token: pat })
+
+      expect_graphql_errors_to_be_empty
+      expect(graphql_data_at(:jira_import_users, :jira_users, :jira_account_id)).to eq(['12a'])
+    end
+  end
 end

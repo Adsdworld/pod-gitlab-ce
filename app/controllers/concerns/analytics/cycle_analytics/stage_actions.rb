@@ -6,6 +6,9 @@ module Analytics
       include Gitlab::Utils::StrongMemoize
       extend ActiveSupport::Concern
 
+      # The page goes straight into an OFFSET, so deep pages scan every row before them.
+      MAX_RECORDS_PAGE = 100
+
       included do
         extend ::Gitlab::Utils::Override
         include CycleAnalyticsParams
@@ -33,6 +36,8 @@ module Analytics
       end
 
       def records
+        return render json: [] if request_params.page.to_i > MAX_RECORDS_PAGE
+
         serialized_records = data_collector.serialized_records do |relation|
           add_pagination_headers(relation)
         end
@@ -59,7 +64,7 @@ module Analytics
           request_context: self,
           per_page: relation.limit_value,
           page: relation.current_page,
-          next_page: relation.next_page,
+          next_page: relation.current_page >= MAX_RECORDS_PAGE ? nil : relation.next_page,
           prev_page: relation.prev_page,
           params: permitted_cycle_analytics_params
         ).execute(exclude_total_headers: true, data_without_counts: true)

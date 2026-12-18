@@ -9,7 +9,7 @@ RSpec.describe GitlabSchema.types['PackagesProtectionRule'], feature_category: :
 
   specify { expect(described_class.description).to be_present }
 
-  specify { expect(described_class).to require_graphql_authorizations(:admin_package) }
+  specify { expect(described_class).to require_graphql_authorizations(:read_package_protection_rule) }
 
   describe 'id' do
     subject { described_class.fields['id'] }

@@ -3,6 +3,26 @@
 require 'spec_helper'
 
 RSpec.describe Namespaces::Descendants, feature_category: :database do
+  describe 'scopes' do
+    let_it_be(:cache) { create(:namespace_descendants) }
+    let_it_be_with_reload(:other_cache) { create(:namespace_descendants) }
+
+    describe '.for_namespace' do
+      it 'returns the cache of the given namespace' do
+        expect(described_class.for_namespace(cache.namespace)).to contain_exactly(cache)
+      end
+    end
+
+    describe '.calculated' do
+      it 'leaves out rows that were never built' do
+        other_cache.update!(calculated_at: nil)
+
+        expect(described_class.calculated).to include(cache)
+        expect(described_class.calculated).not_to include(other_cache)
+      end
+    end
+  end
+
   describe 'associations' do
     it { is_expected.to belong_to(:namespace) }
   end

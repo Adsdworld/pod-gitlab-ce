@@ -23,6 +23,10 @@ RSpec.describe Gitlab::Ci::DecompressedGzipSizeValidator, feature_category: :imp
         expect(subject.valid?).to be(true)
       end
 
+      it 'returns the decompressed size' do
+        expect(subject.decompressed_size).to eq('Hello World!'.bytesize)
+      end
+
       it 'caps the decompressed output at max_bytes + 1' do
         expect(Open3).to receive(:pipeline_r).and_wrap_original do |original, *cmds, **opts|
           expect(cmds).to include(['head', '-c', (max_bytes + 1).to_s])
@@ -46,6 +50,26 @@ RSpec.describe Gitlab::Ci::DecompressedGzipSizeValidator, feature_category: :imp
 
       it 'returns false' do
         expect(subject.valid?).to be(false)
+      end
+
+      it 'does not return a decompressed size' do
+        expect(subject.decompressed_size).to be_nil
+      end
+    end
+
+    context 'when the archive is truncated' do
+      let(:filepath) { File.join(Dir.mktmpdir, 'truncated.gz') }
+
+      before do
+        File.binwrite(filepath, ActiveSupport::Gzip.compress('Hello World!')[0..-9])
+      end
+
+      after do
+        FileUtils.rm_rf(File.dirname(filepath))
+      end
+
+      it 'does not return a decompressed size' do
+        expect(subject.decompressed_size).to be_nil
       end
     end
 

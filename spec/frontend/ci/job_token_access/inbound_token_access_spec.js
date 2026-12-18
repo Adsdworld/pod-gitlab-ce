@@ -235,19 +235,23 @@ describe('TokenAccess component', () => {
         });
       });
 
-      it('when mutation is successful, renders toast message', async () => {
-        await createComponent([
-          [inboundGetCIJobTokenScopeQuery, inboundJobTokenScopeEnabledResponseHandler],
-          [inboundUpdateCIJobTokenScopeMutation, inboundUpdateScopeSuccessResponseHandler],
-        ]);
+      describe('when mutation is successful', () => {
+        beforeEach(async () => {
+          await createComponent([
+            [inboundGetCIJobTokenScopeQuery, inboundJobTokenScopeEnabledResponseHandler],
+            [inboundUpdateCIJobTokenScopeMutation, inboundUpdateScopeSuccessResponseHandler],
+          ]);
 
-        findSaveChangesBtn().vm.$emit('click');
+          findSaveChangesBtn().vm.$emit('click');
 
-        await waitForPromises();
+          await waitForPromises();
+        });
 
-        expect(mockToastShow).toHaveBeenCalledWith(
-          `CI/CD job token permissions for 'Test project' were successfully updated.`,
-        );
+        it('renders toast message', () => {
+          expect(mockToastShow).toHaveBeenCalledWith(
+            `CI/CD job token permissions for 'Test project' were successfully updated.`,
+          );
+        });
       });
 
       it('handles an update error correctly', async () => {
@@ -316,33 +320,40 @@ describe('TokenAccess component', () => {
       expect(findNamespaceForm().exists()).toBe(false);
     });
 
+    it('renders the namespace form after selecting "Add group or project"', async () => {
+      expect(findNamespaceForm().exists()).toBe(false);
+
+      findFormSelector().vm.$emit('select', JOB_TOKEN_FORM_ADD_GROUP_OR_PROJECT);
+      await nextTick();
+
+      expect(findNamespaceForm().exists()).toBe(true);
+    });
+
     describe('when Add group or project button is clicked', () => {
-      it('renders the namespace form when clicking "Add group or project option"', async () => {
-        expect(findNamespaceForm().exists()).toBe(false);
-
+      beforeEach(async () => {
         findFormSelector().vm.$emit('select', JOB_TOKEN_FORM_ADD_GROUP_OR_PROJECT);
         await nextTick();
-
-        expect(findNamespaceForm().exists()).toBe(true);
       });
 
-      it('closes form when form emits close event', async () => {
-        findFormSelector().vm.$emit('select', JOB_TOKEN_FORM_ADD_GROUP_OR_PROJECT);
-        await nextTick();
+      describe('when form emits close event', () => {
+        beforeEach(async () => {
+          findNamespaceForm().vm.$emit('close');
+          await nextTick();
+        });
 
-        findNamespaceForm().vm.$emit('close');
-        await nextTick();
-
-        expect(findNamespaceForm().exists()).toBe(false);
+        it('closes form', () => {
+          expect(findNamespaceForm().exists()).toBe(false);
+        });
       });
 
-      it('refetches groups and projects when form emits saved event', async () => {
-        findFormSelector().vm.$emit('select', JOB_TOKEN_FORM_ADD_GROUP_OR_PROJECT);
-        await nextTick();
+      describe('when form emits saved event', () => {
+        beforeEach(() => {
+          findNamespaceForm().vm.$emit('saved');
+        });
 
-        findNamespaceForm().vm.$emit('saved');
-
-        expect(ciJobTokenScopeAllowlistResponseHandler).toHaveBeenCalledTimes(2);
+        it('refetches groups and projects', () => {
+          expect(ciJobTokenScopeAllowlistResponseHandler).toHaveBeenCalledTimes(2);
+        });
       });
     });
   });

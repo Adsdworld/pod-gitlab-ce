@@ -1,5 +1,4 @@
 <script>
-import { s__ } from '~/locale';
 import NoteableWarning from '~/vue_shared/components/notes/noteable_warning.vue';
 import EmailParticipantsWarning from './email_participants_warning.vue';
 
@@ -7,14 +6,6 @@ const ATTACHMENT_REGEXP = /!?\[.*?\]\(\/uploads\/[0-9a-f]{32}\/.*?\)/;
 
 export default {
   name: 'CommentFieldLayout',
-  i18n: {
-    attachmentWarning: s__(
-      'Notes|Attachments are sent by email. Attachments over 10 MB are sent as links to your GitLab instance, and only accessible to project members.',
-    ),
-    confidentialAttachmentWarning: s__(
-      'Notes|Uploaded files will be accessible to anyone with the file URL. Use caution when sharing file URLs.',
-    ),
-  },
   components: {
     EmailParticipantsWarning,
     NoteableWarning,
@@ -91,19 +82,27 @@ export default {
     <slot></slot>
     <div
       v-if="hasWarningBelow"
-      class="-gl-mt-3 gl-rounded-lg gl-rounded-t-none gl-bg-orange-50 gl-pb-1 gl-pt-4 gl-text-orange-600"
+      class="-gl-mt-3 gl-rounded-lg gl-rounded-t-none gl-bg-feedback-warning gl-pb-1 gl-pt-4 gl-text-orange-600"
     >
       <div
         v-if="showConfidentialAttachmentWarning"
         class="gl-border-b gl-border-b-white gl-px-4 gl-py-2 last:gl-border-none"
       >
-        {{ $options.i18n.confidentialAttachmentWarning }}
+        {{
+          s__(
+            'Notes|Uploaded files will be accessible to anyone with the file URL. Use caution when sharing file URLs.',
+          )
+        }}
       </div>
       <div
         v-if="showAttachmentWarning"
         class="gl-border-b gl-border-b-white gl-px-4 gl-py-2 last:gl-border-none"
       >
-        {{ $options.i18n.attachmentWarning }}
+        {{
+          s__(
+            'Notes|Attachments are sent by email. Attachments over 10 MB are sent as links to your GitLab instance, and only accessible to project members.',
+          )
+        }}
       </div>
       <email-participants-warning
         v-if="showEmailParticipantsWarning"

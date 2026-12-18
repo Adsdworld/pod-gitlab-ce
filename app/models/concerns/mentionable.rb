@@ -26,9 +26,7 @@ module Mentionable
       []
     end
 
-    if self < Participable
-      participant ->(user, ext) { all_references(user, extractor: ext) }
-    end
+    participant ->(user, ext) { all_references(user, extractor: ext) } if self < Participable
   end
 
   # Returns the text used as the body of a Note when this object is referenced
@@ -62,10 +60,11 @@ module Mentionable
       options = options.merge(
         cache_key: [self, attr],
         author: author,
+        record: self,
         skip_project_check: skip_project_check?
       ).merge(mentionable_params)
 
-      cached_html = self.try(:updated_cached_html_for, attr.to_sym)
+      cached_html = try(:updated_cached_html_for, attr.to_sym)
       options[:rendered] = cached_html if cached_html
 
       extractor.analyze(text, options)
@@ -110,7 +109,7 @@ module Mentionable
   end
 
   # Extract GFM references to other Mentionables from this Mentionable. Always excludes its #local_reference.
-  def referenced_mentionables(current_user = self.author)
+  def referenced_mentionables(current_user = author)
     return [] unless matches_cross_reference_regex?
 
     refs = all_references(current_user)
@@ -136,7 +135,7 @@ module Mentionable
   end
 
   # Create a cross-reference Note for each GFM reference to another Mentionable found in the +mentionable_attrs+.
-  def create_cross_references!(author = self.author, without = [], apply_budget: true)
+  def create_cross_references!(author = self.author, without = [], apply_budget: true, note_author: nil)
     refs = referenced_mentionables(author)
 
     # We're using this method instead of Array diffing because that requires
@@ -147,7 +146,7 @@ module Mentionable
     refs.reject! { |ref| cross_reference_exists?(ref) }
 
     refs.each do |ref|
-      SystemNoteService.cross_reference(ref, local_reference, author)
+      SystemNoteService.cross_reference(ref, local_reference, author, note_author: note_author)
     end
   end
 

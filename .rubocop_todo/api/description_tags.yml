@@ -11,5 +11,3 @@ API/DescriptionTags:
     - 'ee/lib/gitlab_subscriptions/api/internal/users.rb'
     - 'lib/api/internal/coverage.rb'
     - 'lib/api/internal/kubernetes.rb'
-    - 'lib/api/internal/lfs.rb'
-    - 'lib/api/internal/pages.rb'

@@ -37,10 +37,16 @@ RSpec.describe Admin::Organizations::UsersController, feature_category: :organiz
         expect(response.body).to include('js-admin-add-organization-users')
       end
 
-      it 'renders the Cohorts tab scoped to the organization' do
+      it 'does not render the Cohorts tab' do
         request
 
-        expect(response.body).to include(organization_admin_cohorts_path(organization))
+        expect(response.body).not_to include(organization_admin_cohorts_path(organization))
+      end
+
+      it 'does not redirect the cohorts tab parameter' do
+        get organization_admin_users_path(organization, tab: 'cohorts')
+
+        expect(response).to have_gitlab_http_status(:ok)
       end
 
       it 'renders the search bar without filter tokens' do
@@ -67,11 +73,27 @@ RSpec.describe Admin::Organizations::UsersController, feature_category: :organiz
             .and_return(false)
         end
 
-        it 'does not render the invite organization user button' do
+        it 'does not render the invite organization user button', :aggregate_failures do
           request
 
+          expect(response).to have_gitlab_http_status(:ok)
           expect(response.body).not_to include('js-admin-add-organization-users')
         end
+      end
+    end
+
+    context 'when the organization is the default organization' do
+      before do
+        allow(Organizations::Organization).to receive(:default?).and_call_original
+        allow(Organizations::Organization).to receive(:default?).with(organization.id).and_return(true)
+        sign_in(organization_owner)
+      end
+
+      it 'does not render the invite organization user button', :aggregate_failures do
+        request
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.body).not_to include('js-admin-add-organization-users')
       end
     end
 

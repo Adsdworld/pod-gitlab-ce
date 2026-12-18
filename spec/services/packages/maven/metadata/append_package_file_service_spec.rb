@@ -3,18 +3,18 @@
 require 'spec_helper'
 
 RSpec.describe ::Packages::Maven::Metadata::AppendPackageFileService, feature_category: :package_registry do
-  let_it_be(:package, freeze: false) { create(:maven_package, version: nil) }
+  let_it_be_with_reload(:package) { create(:maven_package, version: nil) }
 
   let(:service) { described_class.new(package: package, metadata_content: content) }
   let(:content) { 'test' }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:response) { service.execute }
 
     context 'with some content' do
       it 'creates all the related package files', :aggregate_failures do
-        expect { subject }.to change { package.package_files.count }.by(5)
-        expect(subject).to be_success
+        expect { response }.to change { package.package_files.count }.by(5)
+        expect(response).to be_success
 
         expect_file(metadata_file_name, with_content: content, with_content_type: 'application/xml')
         expect_file("#{metadata_file_name}.md5")
@@ -25,8 +25,8 @@ RSpec.describe ::Packages::Maven::Metadata::AppendPackageFileService, feature_ca
 
       context 'with FIPS mode', :fips_mode do
         it 'does not generate file_md5' do
-          expect { subject }.to change { package.package_files.count }.by(4)
-          expect(subject).to be_success
+          expect { response }.to change { package.package_files.count }.by(4)
+          expect(response).to be_success
 
           expect_file(metadata_file_name, with_content: content, with_content_type: 'application/xml', fips: true)
           expect_file("#{metadata_file_name}.sha1", fips: true)
@@ -64,9 +64,9 @@ RSpec.describe ::Packages::Maven::Metadata::AppendPackageFileService, feature_ca
         expect(package_file.file_md5).to be_present
       end
 
-      if with_content
-        expect(package_file.file.read).to eq(with_content)
-      end
+      return unless with_content
+
+      expect(package_file.file.read).to eq(with_content)
     end
 
     def metadata_file_name

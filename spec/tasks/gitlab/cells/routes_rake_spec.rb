@@ -101,6 +101,10 @@ RSpec.describe 'gitlab:cells:routes rake tasks', feature_category: :cell do
       it 'points at a rebase, since the drift may have come from master' do
         expect { rake_task }.to raise_error(%r{git rebase origin/master})
       end
+
+      it 'explains drift from merge requests ahead in a merge train' do
+        expect { rake_task }.to raise_error(/In a merge train, the diff can also come from merge requests ahead/)
+      end
     end
 
     context 'when the snapshot was deleted and regenerated as an untracked file' do

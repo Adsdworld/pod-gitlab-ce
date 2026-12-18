@@ -103,7 +103,7 @@ module Gitlab
       def mark_issues_as_seen_in_product(issues)
         return unless issues && issue_ids_cache.count(issue_ids_cache_key) < CACHE_MAX_SET_SIZE
 
-        ids = issues.map { _1['id'] }
+        ids = issues.map { |issue| issue['id'] }
 
         issue_ids_cache.write(issue_ids_cache_key, ids)
       end

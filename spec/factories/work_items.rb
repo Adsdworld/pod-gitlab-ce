@@ -35,7 +35,9 @@ FactoryBot.define do
 
     trait :closed_as_duplicate do
       closed
-      association :duplicated_to, factory: :work_item
+      duplicated_to do
+        project ? association(:work_item, project: project) : association(:work_item, namespace: namespace)
+      end
     end
 
     trait :group_level do

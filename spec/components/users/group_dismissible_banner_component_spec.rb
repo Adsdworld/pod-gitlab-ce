@@ -9,9 +9,8 @@ RSpec.describe Users::GroupDismissibleBannerComponent, feature_category: :acquis
     let(:dismissal_method) { :dismissed_callout_for_group? }
     let(:dismiss_options) { { user: user, feature_id: feature_id, group: group } }
     let(:dismiss_endpoint) { group_callouts_path }
-    let(:resource_data_attribute) { { key: :group, name: 'group-id' } }
 
-    it_behaves_like 'dismissible banner component' do
+    it_behaves_like 'dismissible banner component', resource_data_attribute: { key: :group, name: 'group-id' } do
       context 'when group is missing' do
         let(:dismiss_options) { super().merge(group: nil) }
 

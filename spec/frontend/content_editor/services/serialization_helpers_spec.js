@@ -1,4 +1,8 @@
-import { tableCellAsTaskTableItem } from '~/content_editor/services/serialization_helpers';
+import {
+  buffer,
+  capture,
+  tableCellAsTaskTableItem,
+} from '~/content_editor/services/serialization_helpers';
 import { builders } from '../serialization_utils';
 
 const { paragraph, tableCell, taskList, taskItem } = builders;
@@ -32,5 +36,39 @@ describe('tableCellAsTaskTableItem', () => {
     const cell = tableCell(taskList(taskItem(paragraph(), paragraph())));
 
     expect(tableCellAsTaskTableItem(cell)).toBeNull();
+  });
+});
+
+const write = (state, text) => {
+  state.out += text;
+  state.last = text;
+};
+
+describe('capture', () => {
+  it('gives the action only the tail of the output', () => {
+    const state = { out: 'earlier output\n> ', last: '> ' };
+    let seen;
+
+    capture(state, () => {
+      seen = state.out;
+    });
+
+    expect(seen).toBe('> ');
+  });
+
+  it('appends what the action wrote and returns it', () => {
+    const state = { out: 'earlier output\n> ', last: '> ' };
+
+    expect(capture(state, () => write(state, 'more'))).toBe('more');
+    expect(state).toEqual({ out: 'earlier output\n> more', last: 'more' });
+  });
+});
+
+describe('buffer', () => {
+  it('returns what the action wrote and restores the output', () => {
+    const state = { out: 'earlier output\n> ', last: '> ' };
+
+    expect(buffer(state, () => write(state, 'more\n'))).toBe('more\n');
+    expect(state).toEqual({ out: 'earlier output\n> ', last: '> ' });
   });
 });

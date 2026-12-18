@@ -157,6 +157,7 @@ class ApplicationSettingsAnalysis
       identity_verification_settings
       import_sources
       importers
+      instance_uuid
       integrations
       invisible_captcha_enabled
       issues_create_limit

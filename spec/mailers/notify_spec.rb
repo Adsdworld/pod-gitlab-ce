@@ -728,12 +728,7 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
 
         it_behaves_like 'it should have Gmail Actions links'
 
-        # Two tests with flakiness:1 are coming from this test:
-        #
-        # 1. https://gitlab.com/gitlab-org/gitlab/-/issues/464578
-        # 2. https://gitlab.com/gitlab-org/gitlab/-/issues/464577
-        it 'is sent to the given recipient as the author',
-          quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/464578' do
+        it 'is sent to the given recipient as the author', :clean_gitlab_redis_rate_limiting do
           aggregate_failures do
             expect_sender(note_author)
             expect(subject).to deliver_to(recipient.notification_email_or_default)
@@ -1068,12 +1063,7 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
 
         it_behaves_like 'it should have Gmail Actions links'
 
-        # Two tests with flakiness:1 are coming from this test:
-        #
-        # 1. https://gitlab.com/gitlab-org/gitlab/-/issues/464579
-        # 2. https://gitlab.com/gitlab-org/gitlab/-/issues/464580
-        it 'is sent to the given recipient as the author',
-          quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/464579' do
+        it 'is sent to the given recipient as the author', :clean_gitlab_redis_rate_limiting do
           aggregate_failures do
             expect_sender(note_author)
             expect(subject).to deliver_to(recipient.notification_email_or_default)
@@ -1222,6 +1212,10 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
             settings.update!(custom_email_enabled: true)
           end
 
+          after(:context) do
+            project.reset
+          end
+
           it 'uses custom email and service bot name in "from" header' do
             expect_sender(support_bot, sender_email: 'supersupport@example.com')
           end
@@ -1342,6 +1336,10 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
             settings.update!(custom_email_enabled: true)
           end
 
+          after(:context) do
+            project.reset
+          end
+
           it 'uses custom email and author\'s name in "from" header' do
             expect_sender(first_note.author, sender_email: project.service_desk_setting.custom_email)
           end
@@ -1446,6 +1444,10 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
             settings.update!(custom_email_enabled: true)
           end
 
+          after(:context) do
+            project.reset
+          end
+
           it 'uses custom email and service bot name in "from" header' do
             expect_sender(support_bot, sender_email: 'supersupport@example.com')
           end
@@ -1509,6 +1511,10 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
             verification.mark_as_finished!
             project.reset
             settings.update!(custom_email_enabled: true)
+          end
+
+          after(:context) do
+            project.reset
           end
 
           it 'uses custom email and author\'s name in "from" header' do
@@ -2085,6 +2091,43 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
       it_behaves_like 'mailer for an issue'
     end
 
+    describe 'project visibility indicator in note emails' do
+      let_it_be(:note) { create(:note, noteable: issue, project: project) }
+
+      subject { described_class.note_issue_email(recipient.id, note.id) }
+
+      context 'when the project is private' do
+        it 'includes a private project indicator', :aggregate_failures do
+          expect(subject.html_part.body.decoded).to include('Private project')
+          expect(subject.text_part.body.decoded).to include('[Private project]')
+        end
+      end
+
+      context 'when the project is internal' do
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::INTERNAL)
+        end
+
+        it 'includes an internal project indicator', :aggregate_failures do
+          expect(subject.html_part.body.decoded).to include('Internal project')
+          expect(subject.text_part.body.decoded).to include('[Internal project]')
+        end
+      end
+
+      context 'when the project is public' do
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
+        end
+
+        it 'does not include a project visibility indicator', :aggregate_failures do
+          expect(subject.html_part.body.decoded).not_to include('Private project')
+          expect(subject.html_part.body.decoded).not_to include('Internal project')
+          expect(subject.text_part.body.decoded).not_to include('[Private project]')
+          expect(subject.text_part.body.decoded).not_to include('[Internal project]')
+        end
+      end
+    end
+
     context 'when issue belongs to a group' do
       let_it_be_with_reload(:issue) do
         create(
@@ -2526,6 +2569,11 @@ RSpec.describe Notify, feature_category: :code_review_workflow do
       review.notes.each do |note|
         is_expected.to have_body_text note.note
       end
+    end
+
+    it 'shows the project visibility indicator once', :aggregate_failures do
+      expect(subject.html_part.body.decoded.scan('Private project').size).to eq(1)
+      expect(subject.text_part.body.decoded.scan('[Private project]').size).to eq(1)
     end
 
     context 'with a summary note' do

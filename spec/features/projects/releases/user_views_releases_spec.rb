@@ -85,13 +85,13 @@ RSpec.describe 'User views releases', :js, feature_category: :continuous_deliver
     end
 
     context 'sorting' do
-      def sort_page(by:, direction:)
+      def sort_page_ascending(by:)
         within_testid 'releases-sort' do
           find_by_testid('base-dropdown-toggle').click
 
           find('li.gl-new-dropdown-item', text: by).click
 
-          find('.sorting-direction-button').click if direction == :ascending
+          find('.sorting-direction-button').click
         end
       end
 
@@ -115,7 +115,7 @@ RSpec.describe 'User views releases', :js, feature_category: :continuous_deliver
         let(:expected_releases) { [release_v2, release_v1, release_v3] }
 
         before do
-          sort_page by: 'Created date', direction: :ascending
+          sort_page_ascending by: 'Created date'
         end
 
         it_behaves_like 'releases sort order'

@@ -220,7 +220,7 @@ RSpec.describe 'Merge request > Batch comments', :js, feature_category: :code_re
     let!(:active_discussion) { create(:diff_note_on_merge_request, :resolved, noteable: merge_request, project: project).to_discussion }
 
     before do
-      active_discussion.resolve!(@current_user)
+      active_discussion.resolve!(user)
 
       visit_diffs
 
@@ -302,13 +302,9 @@ RSpec.describe 'Merge request > Batch comments', :js, feature_category: :code_re
 
     fill_in('note[note]', with: text)
 
-    if resolve
-      page.check('Resolve thread')
-    end
+    page.check('Resolve thread') if resolve
 
-    if unresolve
-      page.check('Reopen thread')
-    end
+    page.check('Reopen thread') if unresolve
 
     click_button(button_text)
 

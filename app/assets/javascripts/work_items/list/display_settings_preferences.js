@@ -38,8 +38,17 @@ export const saveSignedOutDisplaySettings = (namespace, displaySettings) => {
   }
 };
 
-export const applicableMetadataFields = ({ isServiceDeskList, viewMode, hasAiSessions = false }) =>
+export const applicableMetadataFields = ({
+  isServiceDeskList,
+  viewMode,
+  hasAiSessions = false,
+  isFeatureLicensed = () => false,
+}) =>
   WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS_SORTED.filter((item) => {
+    // A field gets no toggle when the namespace doesn't have its feature, as in the Table view.
+    if (item.licensedFeature && !isFeatureLicensed(item.licensedFeature)) {
+      return false;
+    }
     if (item.key === METADATA_KEYS.AI_SESSION) {
       return viewMode === VIEW_MODE_BOARD && hasAiSessions;
     }

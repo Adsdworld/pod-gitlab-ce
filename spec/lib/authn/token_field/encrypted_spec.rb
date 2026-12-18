@@ -45,6 +45,7 @@ RSpec.describe Authn::TokenField::Encrypted, feature_category: :system_access do
 
     shared_examples 'finds the resource with/without setting require_prefix_for_validation' do
       let(:standard_runner_token_prefix) { 'GR1348941' }
+
       it_behaves_like 'finds the resource'
 
       context 'when a require_prefix_for_validation is provided' do

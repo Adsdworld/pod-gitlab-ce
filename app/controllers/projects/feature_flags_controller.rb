@@ -6,7 +6,7 @@ class Projects::FeatureFlagsController < Projects::ApplicationController
   before_action :authorize_read_feature_flag!
   before_action :authorize_create_feature_flag!, only: [:new, :create]
   before_action :authorize_update_feature_flag!, only: [:edit, :update]
-  before_action :authorize_destroy_feature_flag!, only: [:destroy]
+  before_action :authorize_delete_feature_flag!, only: [:destroy]
 
   before_action :feature_flag, only: [:edit, :update, :destroy]
 

@@ -8,7 +8,7 @@ module ProfilesHelper
     verified_emails = user.verified_emails - [private_email]
 
     [
-      [_('Use primary email (%{email})') % { email: user.email }, ''],
+      [format(_('Use primary email (%{email})'), email: user.email), ''],
       [
         safe_format(s_("Profiles|Use a private email - %{email}"), email: private_email),
         Gitlab::PrivateCommitEmail::TOKEN
@@ -19,12 +19,12 @@ module ProfilesHelper
 
   def attribute_provider_label(attribute)
     user_synced_attributes_metadata = current_user.user_synced_attributes_metadata
-    if user_synced_attributes_metadata&.synced?(attribute)
-      if user_synced_attributes_metadata.provider
-        Gitlab::Auth::OAuth::Provider.label_for(user_synced_attributes_metadata.provider)
-      else
-        'LDAP'
-      end
+    return unless user_synced_attributes_metadata&.synced?(attribute)
+
+    if user_synced_attributes_metadata.provider
+      Gitlab::Auth::OAuth::Provider.label_for(user_synced_attributes_metadata.provider)
+    else
+      'LDAP'
     end
   end
 
@@ -81,7 +81,7 @@ module ProfilesHelper
                                         ''
                                       end,
 
-      cropper_css_path: ActionController::Base.helpers.stylesheet_path('lazy_bundles/cropper.css'),
+      cropper_css_path: universal_path_to_stylesheet('lazy_bundles/cropper'),
       user_path: user_path(current_user),
       timezones: timezone_data_with_unique_identifiers.to_json,
       user_timezone: user.timezone,

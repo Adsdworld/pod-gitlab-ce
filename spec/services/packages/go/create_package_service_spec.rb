@@ -12,21 +12,21 @@ RSpec.describe Packages::Go::CreatePackageService, feature_category: :package_re
 
   shared_examples 'creates a package' do |files:|
     it "returns a valid package with #{files ? files.to_s : 'no'} file(s)" do
-      expect(subject).to be_valid
-      expect(subject.name).to eq(version.mod.name)
-      expect(subject.version).to eq(version.name)
-      expect(subject.package_type).to eq('golang')
-      expect(subject.created_at).to eq(version.commit.committed_date)
-      expect(subject.package_files.count).to eq(files)
+      expect(package).to be_valid
+      expect(package.name).to eq(version.mod.name)
+      expect(package.version).to eq(version.name)
+      expect(package.package_type).to eq('golang')
+      expect(package.created_at).to eq(version.commit.committed_date)
+      expect(package.package_files.count).to eq(files)
     end
   end
 
   shared_examples 'creates a package file' do |type|
     it "returns a package with a #{type} file" do
       file_name = "#{version.name}.#{type}"
-      expect(subject.package_files.map(&:file_name)).to include(file_name)
+      expect(package.package_files.map(&:file_name)).to include(file_name)
 
-      file = subject.package_files.with_file_name(file_name).first
+      file = package.package_files.with_file_name(file_name).first
       expect(file).not_to be_nil
       expect(file.file).not_to be_nil
       expect(file.size).to eq(file.file.size)
@@ -39,9 +39,9 @@ RSpec.describe Packages::Go::CreatePackageService, feature_category: :package_re
     context 'with FIPS mode', :fips_mode do
       it 'does not generate file_md5' do
         file_name = "#{version.name}.#{type}"
-        expect(subject.package_files.map(&:file_name)).to include(file_name)
+        expect(package.package_files.map(&:file_name)).to include(file_name)
 
-        file = subject.package_files.with_file_name(file_name).first
+        file = package.package_files.with_file_name(file_name).first
         expect(file).not_to be_nil
         expect(file.file).not_to be_nil
         expect(file.size).to eq(file.file.size)
@@ -54,7 +54,7 @@ RSpec.describe Packages::Go::CreatePackageService, feature_category: :package_re
   end
 
   describe '#execute' do
-    subject { described_class.new(project, nil, version: version).execute }
+    subject(:package) { described_class.new(project, nil, version: version).execute }
 
     let(:version) { create :go_module_version, :tagged, mod: mod, name: 'v1.0.0' }
 
@@ -64,7 +64,7 @@ RSpec.describe Packages::Go::CreatePackageService, feature_category: :package_re
       it_behaves_like 'creates a package file', :zip
 
       it 'creates a new package' do
-        expect { subject }
+        expect { package }
           .to change { ::Packages::Go::Package.for_projects(project).count }.by(1)
           .and change { Packages::PackageFile.count }.by(2)
       end
@@ -80,7 +80,7 @@ RSpec.describe Packages::Go::CreatePackageService, feature_category: :package_re
       it_behaves_like 'creates a package file', :zip
 
       it 'does not create a package or files' do
-        expect { subject }
+        expect { package }
           .to not_change { ::Packages::Go::Package.for_projects(project).count }
           .and not_change { Packages::PackageFile.count }
       end

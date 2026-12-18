@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.statement_timeout_unlimited
 description: Whether statement_timeout is set to 0 for GitLab's own connection, allowing a query to run with no limit.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

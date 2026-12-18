@@ -6,6 +6,8 @@ module Types
       graphql_name 'CiJobAnalyticsStatistics'
       description 'Statistics for CI/CD job analytics'
 
+      authorize_granular_token parent_authorizes: :read_ci_cd_analytics
+
       field :count, GraphQL::Types::BigInt,
         null: true,
         description: 'Count of jobs, optionally filtered by status.' do

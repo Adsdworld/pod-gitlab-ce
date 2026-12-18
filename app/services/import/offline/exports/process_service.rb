@@ -15,11 +15,11 @@ module Import
         def execute
           return unless offline_export
           return if offline_export.completed?
-          return offline_export.fail_op! if all_relation_exports_failed?
+          return transition_unless_completed { offline_export.fail_op! } if all_relation_exports_failed?
 
           if offline_export.started? && all_relation_exports_finished?
             WriteMetadataService.new(offline_export).execute
-            return offline_export.finish!
+            return transition_unless_completed { offline_export.finish! }
           end
 
           return re_enqueue if max_concurrent_exports_exceeded?
@@ -32,11 +32,22 @@ module Import
 
         attr_reader :offline_export
 
-        def process_offline_export
-          if offline_export.created?
-            create_descendant_self_relations
-            offline_export.start!
+        def transition_unless_completed
+          offline_export.with_lock do
+            yield unless offline_export.completed?
           end
+        end
+
+        def process_offline_export
+          create_descendant_self_relations if offline_export.created?
+
+          process_export = offline_export.with_lock do
+            next false if offline_export.completed?
+
+            offline_export.start! if offline_export.created?
+            true
+          end
+          return unless process_export
 
           self_relation_exports.for_status(::BulkImports::Export::PENDING).each do |self_relation_export|
             response = ::BulkImports::ExportService.new(
@@ -115,6 +126,10 @@ module Import
         end
 
         def re_enqueue
+          # rubocop:disable Cop/ActiveRecordAssociationReload -- Reload the model, not an association.
+          return if offline_export.reload.completed?
+          # rubocop:enable Cop/ActiveRecordAssociationReload
+
           Import::Offline::ExportWorker.perform_in(PERFORM_DELAY, offline_export.id)
         end
       end

@@ -11,7 +11,7 @@ RSpec.describe Projects::OpenMergeRequestsCountService, :use_clean_rails_memory_
 
   describe '#count' do
     it 'returns the number of open merge requests' do
-      create(:merge_request, :opened, source_project: project, target_project: project)
+      create(:merge_request, :skip_diff_creation, :opened, source_project: project, target_project: project)
 
       expect(subject.count).to eq(1)
     end
@@ -20,8 +20,11 @@ RSpec.describe Projects::OpenMergeRequestsCountService, :use_clean_rails_memory_
       let(:banned_user) { create(:user, :banned) }
 
       before do
-        create(:merge_request, :opened, source_project: project, target_project: project, source_branch: 'user-branch')
-        create(:merge_request, :opened, source_project: project, target_project: project,
+        create(
+          :merge_request, :skip_diff_creation,
+          :opened, source_project: project, target_project: project, source_branch: 'user-branch'
+        )
+        create(:merge_request, :skip_diff_creation, :opened, source_project: project, target_project: project,
           source_branch: 'banned-user-branch', author: banned_user)
       end
 

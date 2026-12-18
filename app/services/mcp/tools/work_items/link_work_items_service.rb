@@ -16,8 +16,9 @@ module Mcp
           end
         end
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'Link a work item to other work items.',
           description:
             'Link a work item to other work items with a relationship type (relates_to)',
           annotations: {
@@ -76,11 +77,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

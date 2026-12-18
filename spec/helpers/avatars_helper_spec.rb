@@ -21,6 +21,16 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
       expect(helper.avatar_icon_for(nil, email).to_s)
         .to eq(another_user.avatar_url)
     end
+
+    it 'returns the default avatar path without a user or email' do
+      expect(helper.avatar_icon_for(nil, nil)).to match_asset_path(described_class::DEFAULT_AVATAR_PATH)
+    end
+
+    it 'returns the absolute default avatar URL without a user or email when only_path is false' do
+      expect(helper.avatar_icon_for(nil, nil, only_path: false)).to eq(
+        URI.join(Gitlab.config.gitlab.url, ActionController::Base.helpers.image_path('no_avatar.png')).to_s
+      )
+    end
   end
 
   describe '#avatar_icon_for_email', :clean_gitlab_redis_cache do
@@ -38,7 +48,7 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
 
         context 'when a private email is used' do
           it 'calls gravatar_icon' do
-            expect(helper).to receive(:gravatar_icon).with(user.commit_email, 20, 2)
+            expect(helper).to receive(:gravatar_icon).with(user.commit_email, 20, 2, only_path: true)
 
             helper.avatar_icon_for_email(user.commit_email, 20, 2)
           end
@@ -54,7 +64,7 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
 
         context 'when no user exists for the email' do
           it 'calls gravatar_icon' do
-            expect(helper).to receive(:gravatar_icon).with('foo@example.com', 20, 2)
+            expect(helper).to receive(:gravatar_icon).with('foo@example.com', 20, 2, only_path: true)
 
             helper.avatar_icon_for_email('foo@example.com', 20, 2)
           end
@@ -143,7 +153,7 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
 
     context 'without a user object passed' do
       it 'calls gravatar_icon' do
-        expect(helper).to receive(:gravatar_icon).with(nil, 20, 2)
+        expect(helper).to receive(:gravatar_icon).with(nil, 20, 2, only_path: true)
 
         helper.avatar_icon_for_user(nil, 20, 2)
       end
@@ -160,6 +170,12 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
 
       it 'returns a generic avatar' do
         expect(helper.gravatar_icon(user_email)).to match_asset_path(described_class::DEFAULT_AVATAR_PATH)
+      end
+
+      it 'returns an absolute URL for the generic avatar when only_path is false' do
+        expect(helper.gravatar_icon(user_email, only_path: false)).to eq(
+          URI.join(Gitlab.config.gitlab.url, ActionController::Base.helpers.image_path('no_avatar.png')).to_s
+        )
       end
     end
 
@@ -241,7 +257,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
       is_expected.to eq tag.img(
         alt: "#{user.name}'s avatar",
         src: avatar_icon_for_user(user, 16),
-        data: { container: 'body' },
         class: 'avatar s16 has-tooltip',
         title: user.name
       )
@@ -254,7 +269,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
         is_expected.to eq tag.img(
           alt: "#{user.name}'s avatar",
           src: avatar_icon_for_user(user, 16),
-          data: { container: 'body' },
           class: "avatar s16 #{options[:css_class]} has-tooltip",
           title: user.name
         )
@@ -268,7 +282,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
         is_expected.to eq tag.img(
           alt: "#{user.name}'s avatar",
           src: avatar_icon_for_user(user, options[:size]),
-          data: { container: 'body' },
           class: "avatar s#{options[:size]} has-tooltip",
           title: user.name
         )
@@ -282,7 +295,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
         is_expected.to eq tag.img(
           alt: "#{user.name}'s avatar",
           src: options[:url],
-          data: { container: 'body' },
           class: "avatar s16 has-tooltip",
           title: user.name
         )
@@ -296,7 +308,7 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
         is_expected.to eq tag.img(
           alt: "#{user.name}'s avatar",
           src: LazyImageTagHelper.placeholder_image,
-          data: { container: 'body', src: avatar_icon_for_user(user, 16) },
+          data: { src: avatar_icon_for_user(user, 16) },
           class: "avatar s16 has-tooltip lazy",
           title: user.name
         )
@@ -311,7 +323,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
           is_expected.to eq tag.img(
             alt: "#{user.name}'s avatar",
             src: avatar_icon_for_user(user, 16),
-            data: { container: 'body' },
             class: "avatar s16 has-tooltip",
             title: user.name
           )
@@ -342,7 +353,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
           is_expected.to eq tag.img(
             alt: "#{user.name}'s avatar",
             src: avatar_icon_for_user(user, 16),
-            data: { container: 'body' },
             class: "avatar s16 has-tooltip",
             title: user.name
           )
@@ -353,7 +363,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
         is_expected.to eq tag.img(
           alt: "#{options[:user_name]}'s avatar",
           src: helper.avatar_icon_for_email(options[:user_email], 16),
-          data: { container: 'body' },
           class: "avatar s16 has-tooltip",
           title: options[:user_name]
         )
@@ -370,7 +379,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
           is_expected.to eq tag.img(
             alt: "#{user_with_avatar.name}'s avatar",
             src: avatar_icon_for_user(user_with_avatar, 16, only_path: false),
-            data: { container: 'body' },
             class: "avatar s16 has-tooltip",
             title: user_with_avatar.name
           )
@@ -384,7 +392,6 @@ RSpec.describe AvatarsHelper, feature_category: :source_code_management do
           is_expected.to eq tag.img(
             alt: "#{user_with_avatar.username}'s avatar",
             src: helper.avatar_icon_for_email(user_with_avatar.email, 16, only_path: false),
-            data: { container: 'body' },
             class: "avatar s16 has-tooltip",
             title: user_with_avatar.username
           )

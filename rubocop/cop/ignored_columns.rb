@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../../tooling/lib/tooling/domains'
+
 module RuboCop
   module Cop
     # Cop that flags the usage of `ActiveRecord::Base.ignored_columns=` directly
@@ -42,17 +44,11 @@ module RuboCop
       PATTERN
 
       def on_send(node)
-        if ignored_columns_add?(node)
-          add_offense(node.loc.selector, message: USE_CONCERN_ADD_MSG)
-        end
+        add_offense(node.loc.selector, message: USE_CONCERN_ADD_MSG) if ignored_columns_add?(node)
 
-        if ignored_columns_set?(node)
-          add_offense(node.loc.selector, message: USE_CONCERN_SET_MSG)
-        end
+        add_offense(node.loc.selector, message: USE_CONCERN_SET_MSG) if ignored_columns_set?(node)
 
-        if using_ignore_columns?(node) && used_in_wrong_model?
-          add_offense(node, message: WRONG_MODEL_MSG)
-        end
+        add_offense(node, message: WRONG_MODEL_MSG) if using_ignore_columns?(node) && used_in_wrong_model?
       end
 
       private
@@ -64,7 +60,7 @@ module RuboCop
       end
 
       def ee_model?(path)
-        path.match?(%r{\A#{Regexp.escape(rails_root)}/(?:domains/[^/]+/)?ee/})
+        path.match?(%r{\A#{Regexp.escape(rails_root)}/#{Tooling::Domains::PATH_PREFIX}ee/})
       end
 
       def rails_root

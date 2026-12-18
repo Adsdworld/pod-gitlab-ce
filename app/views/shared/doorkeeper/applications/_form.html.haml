@@ -29,7 +29,7 @@
     = f.label :scopes, class: 'label-bold'
     = render 'shared/tokens/scopes_form', prefix: 'authn_oauth_application', token: @application, scopes: @scopes, f: f
 
-  - picker_data = oauth_application_granular_scopes_picker_data(local_assigns[:granular_scopes_owner], granular_scope_inputs)
+  - picker_data = oauth_application_granular_scopes_picker_data(local_assigns[:granular_scopes_owner], granular_scope_inputs, @application)
   - if picker_data
     .form-group
       #js-oauth-application-granular-scopes{ data: picker_data }

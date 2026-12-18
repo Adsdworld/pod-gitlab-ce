@@ -144,9 +144,9 @@ Before setting up Google Cloud Logging streaming audit events, you must:
 
 1. Enable [Cloud Logging API](https://console.cloud.google.com/marketplace/product/google/logging.googleapis.com) on your Google Cloud project.
 1. Create a service account for Google Cloud with the appropriate credentials and permissions. This account is used to configure audit log streaming authentication.
-   For more information, see [Creating and managing service accounts in the Google Cloud documentation](https://cloud.google.com/iam/docs/service-accounts-create#creating).
-1. Enable the **Logs Writer** role for the service account to enable logging on Google Cloud. For more information, see [Access control with IAM](https://cloud.google.com/logging/docs/access-control#logging.logWriter).
-1. Create a JSON key for the service account. For more information, see [Creating a service account key](https://cloud.google.com/iam/docs/keys-create-delete#creating).
+   For more information, see [Creating and managing service accounts in the Google Cloud documentation](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating).
+1. Enable the **Logs Writer** role for the service account to enable logging on Google Cloud. For more information, see [Access control with IAM](https://docs.cloud.google.com/logging/docs/access-control#logging.logWriter).
+1. Create a JSON key for the service account. For more information, see [Creating a service account key](https://docs.cloud.google.com/iam/docs/keys-create-delete#creating).
 
 ### Add a new Google Cloud Logging destination
 
@@ -305,6 +305,7 @@ The destination resumes receiving audit events immediately.
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/591588) in GitLab 19.1 as a beta.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/work_items/644696) to require AI Governance in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `ai_governance_session_gate`. Disabled by default.
 
 {{< /history >}}
 
@@ -334,7 +335,21 @@ When AI audit event streaming:
 - Is turned off, GitLab does not send AI audit events to any external destination.
   Other audit event types continue to stream according to each destination's configuration.
 
+When the `ai_governance_session_gate` feature flag is enabled, GitLab streams AI audit events
+only from groups and projects with [AI Governance turned on](../../user/ai-governance/externally-connected-agents.md#turn-on-ai-governance).
+Events from external agents also require {{< ui text="AiGovernance|Enable external agents dashboard" >}}.
+
 ### Turn on AI audit event streaming
+
+{{< history >}}
+
+- Setting [moved](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278068) to the **AI Governance** section of the **Security and compliance** settings in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `ai_governance_settings_page`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The location of this setting is controlled by a feature flag.
+> For more information, see the history.
 
 Prerequisites:
 
@@ -342,11 +357,31 @@ Prerequisites:
 
 To turn on AI audit event streaming:
 
+{{< tabs >}}
+
+{{< tab title="Feature flag disabled" >}}
+
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **GitLab Duo**.
 1. Select **Change configuration**.
 1. Select the **Enable AI audit event streaming** checkbox.
 1. Select **Save changes**.
+
+{{< /tab >}}
+
+{{< tab title="Feature flag enabled" >}}
+
+1. In the upper-right corner, select **Admin**.
+1. In the left sidebar, select **Settings** > **Security and compliance**.
+1. Expand {{< ui text="AiGovernance|AI Governance" >}}.
+1. If it is not already on, turn on the {{< ui text="AiGovernance|Enable AI Governance" >}} toggle.
+1. Turn on the {{< ui text="AiGovernance|Enable AI audit event streaming" >}} toggle.
+
+Each toggle is saved immediately.
+
+{{< /tab >}}
+
+{{< /tabs >}}
 
 ### Turn off AI audit event streaming
 
@@ -356,11 +391,30 @@ Prerequisites:
 
 To turn off AI audit event streaming:
 
+{{< tabs >}}
+
+{{< tab title="Feature flag disabled" >}}
+
 1. In the upper-right corner, select **Admin**.
 1. In the left sidebar, select **GitLab Duo**.
 1. Select **Change configuration**.
 1. Clear the **Enable AI audit event streaming** checkbox.
 1. Select **Save changes**.
+
+{{< /tab >}}
+
+{{< tab title="Feature flag enabled" >}}
+
+1. In the upper-right corner, select **Admin**.
+1. In the left sidebar, select **Settings** > **Security and compliance**.
+1. Expand {{< ui text="AiGovernance|AI Governance" >}}.
+1. Turn off the {{< ui text="AiGovernance|Enable AI audit event streaming" >}} toggle.
+
+The setting is saved immediately.
+
+{{< /tab >}}
+
+{{< /tabs >}}
 
 AI audit events stop streaming immediately. GitLab continues to save them to the
 database.

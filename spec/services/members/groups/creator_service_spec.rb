@@ -39,6 +39,21 @@ RSpec.describe Members::Groups::CreatorService, feature_category: :groups_and_pr
       let_it_be(:member_type) { GroupMember }
     end
 
+    context 'when the current user cannot create group members' do
+      let_it_be(:owner) { create(:user, owner_of: source) }
+
+      before do
+        stub_ability(owner, source, create_group_member: false)
+      end
+
+      it 'does not create the member' do
+        member = described_class.add_member(source, user, :developer, current_user: owner)
+
+        expect(member).not_to be_persisted
+        expect(member.errors.full_messages).to include(/not authorized to create member/)
+      end
+    end
+
     context 'when there is a pending invite for the same email' do
       let_it_be_with_reload(:pending_invite) do
         create(:group_member, :invited, source: source, invite_email: user.email)

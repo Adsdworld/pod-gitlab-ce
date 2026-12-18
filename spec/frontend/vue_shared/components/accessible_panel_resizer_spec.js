@@ -45,14 +45,24 @@ describe('AccessiblePanelResizer', () => {
       expect(el.getAttribute('tabindex')).toBe('0');
     });
 
-    it('reports defaultSize as aria-valuenow when value is null', () => {
-      createComponent({ value: null });
-      expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('500');
+    describe('when value is null', () => {
+      beforeEach(() => {
+        createComponent({ value: null });
+      });
+
+      it('reports defaultSize as aria-valuenow', () => {
+        expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('500');
+      });
     });
 
-    it('reports the controlled value as aria-valuenow when value is set', () => {
-      createComponent({ value: 720 });
-      expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('720');
+    describe('when value is set', () => {
+      beforeEach(() => {
+        createComponent({ value: 720 });
+      });
+
+      it('reports the controlled value as aria-valuenow', () => {
+        expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('720');
+      });
     });
 
     it('reflects minSize and maxSize on aria-valuemin / aria-valuemax', () => {
@@ -62,25 +72,34 @@ describe('AccessiblePanelResizer', () => {
       expect(el.getAttribute('aria-valuemax')).toBe('900');
     });
 
-    it('clamps aria-valuenow to maxSize when the stored value exceeds the current ceiling', () => {
-      // Reproduces: user dragged to 800 on a wide viewport, maximized,
-      // shrank the window (so maxSize is now 600), then un-maximized.
-      // CSS clamp would mask the visual symptom; the ARIA contract requires
-      // aria-valuenow ∈ [aria-valuemin, aria-valuemax] regardless.
-      createComponent({ value: 800, maxSize: 600 });
-      expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('600');
+    describe('when the stored value exceeds the current ceiling', () => {
+      beforeEach(() => {
+        // Reproduces: user dragged to 800 on a wide viewport, maximized,
+        // shrank the window (so maxSize is now 600), then un-maximized.
+        // CSS clamp would mask the visual symptom; the ARIA contract requires
+        // aria-valuenow ∈ [aria-valuemin, aria-valuemax] regardless.
+        createComponent({ value: 800, maxSize: 600 });
+      });
+
+      it('clamps aria-valuenow to maxSize', () => {
+        expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('600');
+      });
+
+      it('passes a clamped start-size to PanelResizer', () => {
+        // PanelResizer's start-size also derives from currentSize, so the next
+        // drag begins from the visible width, not the stale stored preference.
+        expect(findPanelResizer().props('startSize')).toBe(600);
+      });
     });
 
-    it('clamps aria-valuenow to minSize when the stored value is below the floor', () => {
-      createComponent({ value: 200, minSize: 400 });
-      expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('400');
-    });
+    describe('when the stored value is below the floor', () => {
+      beforeEach(() => {
+        createComponent({ value: 200, minSize: 400 });
+      });
 
-    it('passes a clamped start-size to PanelResizer even when value exceeds maxSize', () => {
-      createComponent({ value: 800, maxSize: 600 });
-      // PanelResizer's start-size also derives from currentSize, so the next
-      // drag begins from the visible width, not the stale stored preference.
-      expect(findPanelResizer().props('startSize')).toBe(600);
+      it('clamps aria-valuenow to minSize', () => {
+        expect(findPanelResizer().element.getAttribute('aria-valuenow')).toBe('400');
+      });
     });
   });
 
@@ -111,13 +130,13 @@ describe('AccessiblePanelResizer', () => {
       expect(lastInput()).toBe(START - DEFAULT_LARGE_STEP_PX);
     });
 
-    it('clamps to minSize when keypress would shrink below floor', async () => {
+    it('clamps to minSize for a keypress that would shrink below the floor', async () => {
       createComponent({ value: 410 });
       await triggerKey('ArrowRight'); // 410 - 24 = 386, clamp to 400
       expect(lastInput()).toBe(400);
     });
 
-    it('clamps to maxSize when keypress would exceed ceiling', async () => {
+    it('clamps to maxSize for a keypress that would exceed the ceiling', async () => {
       createComponent({ value: 950 });
       await triggerKey('ArrowLeft'); // 950 + 24 = 974, clamp to 960
       expect(lastInput()).toBe(960);
@@ -167,12 +186,12 @@ describe('AccessiblePanelResizer', () => {
       createComponent({ value: START, side: 'right' });
     });
 
-    it('ArrowLeft narrows when handle is on the right edge (LTR)', async () => {
+    it('ArrowLeft narrows the panel in LTR', async () => {
       await triggerKey('ArrowLeft');
       expect(lastInput()).toBe(START - DEFAULT_STEP_PX);
     });
 
-    it('ArrowRight widens when handle is on the right edge (LTR)', async () => {
+    it('ArrowRight widens the panel in LTR', async () => {
       await triggerKey('ArrowRight');
       expect(lastInput()).toBe(START + DEFAULT_STEP_PX);
     });
@@ -211,14 +230,25 @@ describe('AccessiblePanelResizer', () => {
       expect(lastInput()).toBeNull();
     });
 
+    it.each(['resize-start', 'resize-end'])('re-emits %s from the child', (event) => {
+      createComponent({ value: 500 });
+      findPanelResizer().vm.$emit(event, 640);
+      expect(wrapper.emitted(event)).toEqual([[640]]);
+    });
+
     it('passes currentSize down as start-size', () => {
       createComponent({ value: 640 });
       expect(findPanelResizer().props('startSize')).toBe(640);
     });
 
-    it('falls back to defaultSize for start-size when value is null', () => {
-      createComponent({ value: null, defaultSize: 500 });
-      expect(findPanelResizer().props('startSize')).toBe(500);
+    describe('when value is null', () => {
+      beforeEach(() => {
+        createComponent({ value: null, defaultSize: 500 });
+      });
+
+      it('falls back to defaultSize for start-size', () => {
+        expect(findPanelResizer().props('startSize')).toBe(500);
+      });
     });
   });
 
@@ -246,7 +276,6 @@ describe('AccessiblePanelResizer', () => {
       createComponent({ customClass: 'consumer-class' });
       const passed = findPanelResizer().props('customClass');
       expect(passed).toContain('gl-z-1');
-      expect(passed).toContain('focus-visible:gl-focus');
       expect(passed).toContain('consumer-class');
     });
   });

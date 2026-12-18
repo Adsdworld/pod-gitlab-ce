@@ -21,6 +21,7 @@ import {
   DEFAULT_PLATFORM,
   EXECUTORS_HELP_URL,
   SERVICE_COMMANDS_HELP_URL,
+  INSTALL_HELP_URL,
   CREATION_STATE_STARTED,
   CREATION_STATE_FINISHED,
   RUNNER_REGISTRATION_POLLING_INTERVAL_MS,
@@ -85,7 +86,6 @@ describe('RegistrationInstructions', () => {
       propsData: {
         runnerId: mockRunnerId,
         platform: DEFAULT_PLATFORM,
-        isWidget: false,
         ...props,
       },
       stubs: {
@@ -112,49 +112,65 @@ describe('RegistrationInstructions', () => {
   });
 
   describe('platform selection', () => {
-    it('emits `select-platform` when the platforms radio group changes', () => {
-      createComponent();
+    describe('when the platforms radio group changes', () => {
+      beforeEach(() => {
+        createComponent();
 
-      findPlatformsRadioGroup().vm.$emit('input', WINDOWS_PLATFORM);
-
-      expect(wrapper.emitted('select-platform')).toEqual([[WINDOWS_PLATFORM]]);
-    });
-
-    it('emits `select-platform` when a cloud option changes', () => {
-      createComponent({
-        stubs: { GlSprintf, RunnerGoogleCloudOptions: true, RunnerPlatformsRadioGroup },
+        findPlatformsRadioGroup().vm.$emit('input', WINDOWS_PLATFORM);
       });
 
-      findGoogleCloudOptions().vm.$emit('input', GOOGLE_CLOUD_PLATFORM);
+      it('emits `select-platform`', () => {
+        expect(wrapper.emitted('select-platform')).toEqual([[WINDOWS_PLATFORM]]);
+      });
+    });
 
-      expect(wrapper.emitted('select-platform')).toEqual([[GOOGLE_CLOUD_PLATFORM]]);
+    describe('when a cloud option changes', () => {
+      beforeEach(() => {
+        createComponent({
+          stubs: { GlSprintf, RunnerGoogleCloudOptions: true, RunnerPlatformsRadioGroup },
+        });
+
+        findGoogleCloudOptions().vm.$emit('input', GOOGLE_CLOUD_PLATFORM);
+      });
+
+      it('emits `select-platform`', () => {
+        expect(wrapper.emitted('select-platform')).toEqual([[GOOGLE_CLOUD_PLATFORM]]);
+      });
     });
   });
 
   describe('heading', () => {
-    it('when runner is loaded, shows heading', async () => {
-      createComponent();
-      await waitForPromises();
-
-      expect(findHeading().text()).toContain(mockRunner.description);
-    });
-
-    it('when runner is loaded, shows heading safely', async () => {
-      mockResolvedRunner({
-        ...mockRunner,
-        description: '<script>hacked();</script>',
+    describe('when runner is loaded', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
       });
 
-      createComponent();
-      await waitForPromises();
-
-      expect(findHeading().text()).toBe('Register "<script>hacked();</script>" runner');
-      expect(findHeading().element.innerHTML).toBe(
-        'Register "&lt;script&gt;hacked();&lt;/script&gt;" runner',
-      );
+      it('shows heading', () => {
+        expect(findHeading().text()).toContain(mockRunner.description);
+      });
     });
 
-    it('when runner is loading, shows default heading', () => {
+    describe('when the runner description contains a script tag', () => {
+      beforeEach(async () => {
+        mockResolvedRunner({
+          ...mockRunner,
+          description: '<script>hacked();</script>',
+        });
+
+        createComponent();
+        await waitForPromises();
+      });
+
+      it('escapes the description in the heading #security', () => {
+        expect(findHeading().text()).toBe('Register "<script>hacked();</script>" runner');
+        expect(findHeading().element.innerHTML).toBe(
+          'Register "&lt;script&gt;hacked();&lt;/script&gt;" runner',
+        );
+      });
+    });
+
+    it('shows the default heading while the runner is loading', () => {
       createComponent();
 
       expect(findHeading().text()).toBe('Register runner');
@@ -162,17 +178,51 @@ describe('RegistrationInstructions', () => {
   });
 
   describe('platform installation drawer instructions', () => {
+    const findHowToInstallLink = () => wrapper.findComponentByTestId('how-to-install-btn');
+    const clickHowToInstallLink = async (eventInit = {}) => {
+      const event = new MouseEvent('click', { button: 0, ...eventInit });
+      jest.spyOn(event, 'preventDefault');
+
+      await findHowToInstallLink().vm.$emit('click', event);
+      return event;
+    };
+
+    it('links to the GitLab Runner installation docs', () => {
+      createComponent();
+
+      expect(findHowToInstallLink().attributes('href')).toBe(INSTALL_HELP_URL);
+    });
+
     it('opens and closes the drawer', async () => {
       createComponent();
 
       expect(findPlatformsDrawer().props('open')).toBe(false);
 
-      await wrapper.findComponentByTestId('how-to-install-btn').vm.$emit('click');
+      const event = await clickHowToInstallLink();
+      expect(event.preventDefault).toHaveBeenCalled();
       expect(findPlatformsDrawer().props('open')).toBe(true);
 
       await findPlatformsDrawer().vm.$emit('close');
       expect(findPlatformsDrawer().props('open')).toBe(false);
     });
+
+    describe.each(['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])(
+      'when %s is pressed',
+      (modifier) => {
+        let event;
+
+        beforeEach(async () => {
+          createComponent();
+
+          event = await clickHowToInstallLink({ [modifier]: true });
+        });
+
+        it('follows the link instead of opening the drawer', () => {
+          expect(event.preventDefault).not.toHaveBeenCalled();
+          expect(findPlatformsDrawer().props('open')).toBe(false);
+        });
+      },
+    );
   });
 
   describe('step 1', () => {
@@ -238,47 +288,61 @@ describe('RegistrationInstructions', () => {
         expect(mockRunnerQuery).toHaveBeenCalledTimes(3);
       });
 
-      it('when runner is online, stops polling and announces runner is registered', async () => {
+      it('does not announce that the runner is registered', () => {
         expect(wrapper.emitted('runner-registered')).toBeUndefined();
-
-        mockResolvedRunner({ ...mockRunner, creationState: CREATION_STATE_FINISHED });
-        await waitForPolling();
-
-        expect(wrapper.emitted('runner-registered')).toHaveLength(1);
-
-        expect(mockRunnerQuery).toHaveBeenCalledTimes(2);
-        await waitForPolling();
-
-        expect(wrapper.emitted('runner-registered')).toHaveLength(1);
-        expect(mockRunnerQuery).toHaveBeenCalledTimes(2);
       });
 
-      it('when token is no longer visible in the API, it is still visible in the UI', async () => {
-        mockResolvedRunner(mockRunnerWithoutToken);
-        await waitForPolling();
+      describe('when runner is online', () => {
+        beforeEach(async () => {
+          mockResolvedRunner({ ...mockRunner, creationState: CREATION_STATE_FINISHED });
+          await waitForPolling();
+        });
 
-        const step1 = findStepAt(0);
-        expect(step1.findComponent(CliCommand).props('command')).toEqual([
-          'gitlab-runner register',
-          `  --url ${TEST_HOST}`,
-          `  --token ${mockAuthenticationToken}`,
-        ]);
-        expect(step1.findByTestId('runner-token').text()).toBe(mockAuthenticationToken);
-        expect(step1.findComponent(ClipboardButton).props('text')).toBe(mockAuthenticationToken);
+        it('stops polling and announces runner is registered', async () => {
+          expect(wrapper.emitted('runner-registered')).toHaveLength(1);
+
+          expect(mockRunnerQuery).toHaveBeenCalledTimes(2);
+          await waitForPolling();
+
+          expect(wrapper.emitted('runner-registered')).toHaveLength(1);
+          expect(mockRunnerQuery).toHaveBeenCalledTimes(2);
+        });
       });
 
-      it('when runner is not available (e.g. deleted), the UI does not update', async () => {
-        mockResolvedRunner(null);
-        await waitForPolling();
+      describe('when token is no longer visible in the API', () => {
+        beforeEach(async () => {
+          mockResolvedRunner(mockRunnerWithoutToken);
+          await waitForPolling();
+        });
 
-        const step1 = findStepAt(0);
-        expect(step1.findComponent(CliCommand).props('command')).toEqual([
-          'gitlab-runner register',
-          `  --url ${TEST_HOST}`,
-          `  --token ${mockAuthenticationToken}`,
-        ]);
-        expect(step1.findByTestId('runner-token').text()).toBe(mockAuthenticationToken);
-        expect(step1.findComponent(ClipboardButton).props('text')).toBe(mockAuthenticationToken);
+        it('keeps the token visible in the UI', () => {
+          const step1 = findStepAt(0);
+          expect(step1.findComponent(CliCommand).props('command')).toEqual([
+            'gitlab-runner register',
+            `  --url ${TEST_HOST}`,
+            `  --token ${mockAuthenticationToken}`,
+          ]);
+          expect(step1.findByTestId('runner-token').text()).toBe(mockAuthenticationToken);
+          expect(step1.findComponent(ClipboardButton).props('text')).toBe(mockAuthenticationToken);
+        });
+      });
+
+      describe('when runner is not available (e.g. deleted)', () => {
+        beforeEach(async () => {
+          mockResolvedRunner(null);
+          await waitForPolling();
+        });
+
+        it('does not update the UI', () => {
+          const step1 = findStepAt(0);
+          expect(step1.findComponent(CliCommand).props('command')).toEqual([
+            'gitlab-runner register',
+            `  --url ${TEST_HOST}`,
+            `  --token ${mockAuthenticationToken}`,
+          ]);
+          expect(step1.findByTestId('runner-token').text()).toBe(mockAuthenticationToken);
+          expect(step1.findComponent(ClipboardButton).props('text')).toBe(mockAuthenticationToken);
+        });
       });
     });
   });
@@ -322,18 +386,16 @@ describe('RegistrationInstructions', () => {
         expect(wrapper.text()).not.toContain('🎉');
       });
 
-      describe('when the page is closing', () => {
-        it('warns the user against closing', () => {
-          const { event, preventDefault, returnValueSetter } = mockBeforeunload();
+      it('warns the user against closing the page', () => {
+        const { event, preventDefault, returnValueSetter } = mockBeforeunload();
 
-          expect(preventDefault).not.toHaveBeenCalled();
-          expect(returnValueSetter).not.toHaveBeenCalled();
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(returnValueSetter).not.toHaveBeenCalled();
 
-          window.dispatchEvent(event);
+        window.dispatchEvent(event);
 
-          expect(preventDefault).toHaveBeenCalledWith();
-          expect(returnValueSetter).toHaveBeenCalledWith(expect.any(String));
-        });
+        expect(preventDefault).toHaveBeenCalledWith();
+        expect(returnValueSetter).toHaveBeenCalledWith(expect.any(String));
       });
     });
 
@@ -351,23 +413,21 @@ describe('RegistrationInstructions', () => {
         expect(wrapper.text()).toContain("You've registered a new runner!");
       });
 
-      describe('when the page is closing', () => {
-        it('does not warn the user against closing', () => {
-          const { event, preventDefault, returnValueSetter } = mockBeforeunload();
+      it('does not warn the user against closing the page', () => {
+        const { event, preventDefault, returnValueSetter } = mockBeforeunload();
 
-          expect(preventDefault).not.toHaveBeenCalled();
-          expect(returnValueSetter).not.toHaveBeenCalled();
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(returnValueSetter).not.toHaveBeenCalled();
 
-          window.dispatchEvent(event);
+        window.dispatchEvent(event);
 
-          expect(preventDefault).not.toHaveBeenCalled();
-          expect(returnValueSetter).not.toHaveBeenCalled();
-        });
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(returnValueSetter).not.toHaveBeenCalled();
       });
     });
   });
 
-  describe('when using Google Cloud registration method', () => {
+  describe('with the Google Cloud registration method', () => {
     const findGoogleCloudRegistrationInstructions = () =>
       wrapper.findComponent(GoogleCloudRegistrationInstructions);
 
@@ -407,21 +467,25 @@ describe('RegistrationInstructions', () => {
       });
     });
 
-    it('does not show google instructions when on another platform', async () => {
-      createComponent({
-        props: {
-          platform: WINDOWS_PLATFORM,
-          projectPath: 'mock/project/path',
-        },
+    describe('when on another platform', () => {
+      beforeEach(async () => {
+        createComponent({
+          props: {
+            platform: WINDOWS_PLATFORM,
+            projectPath: 'mock/project/path',
+          },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findGoogleCloudRegistrationInstructions().exists()).toBe(false);
+      it('does not show google instructions', () => {
+        expect(findGoogleCloudRegistrationInstructions().exists()).toBe(false);
+      });
     });
   });
 
-  describe('when using GKE registration method', () => {
+  describe('with the GKE registration method', () => {
     const findGkeRegistrationInstructions = () =>
       wrapper.findComponent(GkeRegistrationInstructions);
 
@@ -461,17 +525,21 @@ describe('RegistrationInstructions', () => {
       });
     });
 
-    it('does not show google instructions when on another platform', async () => {
-      createComponent({
-        props: {
-          platform: WINDOWS_PLATFORM,
-          projectPath: 'mock/project/path',
-        },
+    describe('when on another platform', () => {
+      beforeEach(async () => {
+        createComponent({
+          props: {
+            platform: WINDOWS_PLATFORM,
+            projectPath: 'mock/project/path',
+          },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findGkeRegistrationInstructions().exists()).toBe(false);
+      it('does not show google instructions', () => {
+        expect(findGkeRegistrationInstructions().exists()).toBe(false);
+      });
     });
   });
 });

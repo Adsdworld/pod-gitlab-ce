@@ -8,11 +8,11 @@ if Gitlab::Metrics.prometheus_metrics_enabled? && Gitlab::Runtime.application?
 
   # These are manually require'd so the classes are registered properly with
   # ActiveSupport.
-  require_dependency 'gitlab/metrics/subscribers/action_cable'
-  require_dependency 'gitlab/metrics/subscribers/action_view'
-  require_dependency 'gitlab/metrics/subscribers/active_record'
-  require_dependency 'gitlab/metrics/subscribers/rails_cache'
-  require_dependency 'gitlab/metrics/subscribers/ldap'
+  require 'gitlab/metrics/subscribers/action_cable'
+  require 'gitlab/metrics/subscribers/action_view'
+  require 'gitlab/metrics/subscribers/active_record'
+  require 'gitlab/metrics/subscribers/rails_cache'
+  require 'gitlab/metrics/subscribers/ldap'
 
   Gitlab::Application.configure do |config|
     # We want to track certain metrics during the Load Balancing host resolving process.

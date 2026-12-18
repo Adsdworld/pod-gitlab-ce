@@ -7,12 +7,11 @@ RSpec.describe 'merge requests discussions', feature_category: :source_code_mana
   describe 'GET /:namespace/:project/-/merge_requests/:iid/discussions' do
     let(:project) { create(:project, :repository, :public) }
     let(:owner) { project.first_owner }
-    let(:user) { create(:user) }
+    let(:user) { create(:user, developer_of: project) }
     let(:merge_request) { create(:merge_request_with_diffs, target_project: project, source_project: project) }
 
     before do
       project.add_maintainer(owner)
-      project.add_developer(user)
       login_as(user)
     end
 

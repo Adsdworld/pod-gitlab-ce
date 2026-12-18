@@ -20,7 +20,7 @@ RSpec.describe 'seed production admin', :enable_admin_mode, feature_category: :o
 
       admin = User.admins.order(:id).last
       expect(admin.username).to eq('root')
-      expect(default_organization.owner?(admin)).to be(true)
+      expect(::Organizations::OrganizationUser.owner?(default_organization, admin)).to be(true)
     end
   end
 
@@ -40,7 +40,7 @@ RSpec.describe 'seed production admin', :enable_admin_mode, feature_category: :o
       expect(admin.username).to match(/\Aroot-cell-2-\h{8}\z/)
       expect(organization).not_to be_default
       expect(organization.path).to match(/\Aadmin-org-cell-2-\h{8}\z/)
-      expect(organization.owner?(admin)).to be(true)
+      expect(::Organizations::OrganizationUser.owner?(organization, admin)).to be(true)
     end
 
     context 'when the admin env vars are set' do

@@ -209,8 +209,8 @@ export default {
       // stay unescaped: the live region renders as text, and sprintf's default
       // HTML-escaping would read entities aloud.
       const message = item.status?.text
-        ? this.$options.i18n.announcementWithStatus
-        : this.$options.i18n.announcement;
+        ? s__('FocusCarousel|Item %{current} of %{total}: %{title}, %{status}')
+        : s__('FocusCarousel|Item %{current} of %{total}: %{title}');
       this.announcement = sprintf(
         message,
         {
@@ -334,13 +334,6 @@ export default {
       this.onOpen();
     },
   },
-  i18n: {
-    roleDescription: s__('FocusCarousel|carousel'),
-    upNext: s__('FocusCarousel|Up next'),
-    counter: s__('FocusCarousel|%{current} of %{total}'),
-    announcement: s__('FocusCarousel|Item %{current} of %{total}: %{title}'),
-    announcementWithStatus: s__('FocusCarousel|Item %{current} of %{total}: %{title}, %{status}'),
-  },
 };
 </script>
 
@@ -348,7 +341,7 @@ export default {
   <div
     role="group"
     :aria-label="regionLabel"
-    :aria-roledescription="isNavigable ? $options.i18n.roleDescription : null"
+    :aria-roledescription="isNavigable ? s__('FocusCarousel|carousel') : null"
     :tabindex="isNavigable ? 0 : null"
     :aria-busy="loading ? 'true' : null"
     class="focus-carousel gl-flex gl-h-full gl-flex-col gl-overflow-y-auto gl-px-2"
@@ -467,7 +460,7 @@ export default {
         <span
           v-if="nextItems.length"
           class="gl-block gl-text-xs gl-font-semibold gl-uppercase gl-tracking-wider gl-text-subtle"
-          >{{ $options.i18n.upNext }}</span
+          >{{ s__('FocusCarousel|Up next') }}</span
         >
 
         <transition :name="transitionName" :css="!prefersReducedMotion" mode="out-in">
@@ -505,7 +498,7 @@ export default {
           class="gl-mt-5 gl-block gl-text-right gl-text-sm gl-tabular-nums gl-text-subtle"
           data-testid="focus-carousel-counter"
         >
-          <gl-sprintf :message="$options.i18n.counter">
+          <gl-sprintf :message="s__('FocusCarousel|%{current} of %{total}')">
             <template #current>{{ focusIdx + 1 }}</template>
             <template #total>{{ items.length }}</template>
           </gl-sprintf>

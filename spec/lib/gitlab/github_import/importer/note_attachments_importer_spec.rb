@@ -121,6 +121,65 @@ RSpec.describe Gitlab::GithubImport::Importer::NoteAttachmentsImporter, feature_
       let(:record) { create(:issue, project: project, description: text) }
 
       it_behaves_like 'updates record description'
+
+      context 'with a reuse_upload callable' do
+        subject(:importer) { described_class.new(note_text, project, client, reuse_upload: reuse_upload) }
+
+        let(:reused_link) { '/uploads/0123456789abcdef0123456789abcdef/git-cheat-sheet.txt' }
+        let(:reused_urls) { [] }
+        let(:reuse_upload) do
+          ->(attachment) do
+            reused_urls << attachment.url
+            reused_link if attachment.url == doc_url
+          end
+        end
+
+        it 'uses the returned link instead of downloading the attachment' do
+          expect(Gitlab::GithubImport::AttachmentsDownloader).not_to receive(:new)
+            .with(doc_url, options: options, web_endpoint: web_endpoint)
+
+          importer.execute
+
+          expect(record.reload.description).to include("[special-doc](#{reused_link})")
+        end
+
+        it 'downloads the attachment when the callable returns nil' do
+          expect(Gitlab::GithubImport::AttachmentsDownloader).to receive(:new)
+            .with(image_url, options: options, web_endpoint: web_endpoint)
+            .and_return(downloader_stub)
+
+          importer.execute
+
+          expect(record.reload.description).to include('![image.jpeg](/uploads/')
+          expect(record.description).not_to include(image_url)
+        end
+
+        it 'is not called for project blob links or links to other projects' do
+          importer.execute
+
+          expect(reused_urls).to contain_exactly(doc_url, image_url, image_tag_url, user_attachment_url)
+        end
+      end
+
+      context 'with a record_upload callable' do
+        subject(:importer) do
+          described_class.new(note_text, project, client,
+            reuse_upload: ->(attachment) { reused_link if attachment.url == doc_url },
+            record_upload: ->(attachment, upload) { recorded[attachment.url] = upload })
+        end
+
+        let(:reused_link) { '/uploads/0123456789abcdef0123456789abcdef/a.txt' }
+        let(:recorded) { {} }
+
+        it 'receives each downloaded attachment with its upload' do
+          importer.execute
+
+          expect(recorded.keys).to contain_exactly(image_url, image_tag_url, user_attachment_url)
+          expect(recorded.values).to all(be_a(Upload).and(be_persisted))
+          upload_links = recorded.values.map { |upload| File.join('/uploads', upload.secret) }
+          expect(record.reload.description).to include(*upload_links)
+        end
+      end
     end
 
     context 'when importing merge request attachments' do

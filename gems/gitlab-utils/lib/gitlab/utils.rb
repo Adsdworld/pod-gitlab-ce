@@ -357,7 +357,7 @@ module Gitlab
         rand = SecureRandom.random_bytes(10)
         rand.setbyte(0, (rand.getbyte(0) & 0x0f) | 0x70) # version
         rand.setbyte(2, (rand.getbyte(2) & 0x3f) | 0x80) # variant
-        format("%08x-%04x-%s", (ms & 0x0000_ffff_ffff_0000) >> 16, (ms & 0x0000_0000_0000_ffff),
+        format("%08x-%04x-%s", (ms & 0x0000_ffff_ffff_0000) >> 16, ms & 0x0000_0000_0000_ffff,
           rand.unpack("H4H4H12").join("-"))
 
       when 12 # max timestamp precision
@@ -366,7 +366,7 @@ module Gitlab
         extra_bits = ns * 4096 / 1_000_000
         rand = SecureRandom.random_bytes(8)
         rand.setbyte(0, (rand.getbyte(0) & 0x3f) | 0x80) # variant
-        format("%08x-%04x-7%03x-%s", (ms & 0x0000_ffff_ffff_0000) >> 16, (ms & 0x0000_0000_0000_ffff), extra_bits,
+        format("%08x-%04x-7%03x-%s", (ms & 0x0000_ffff_ffff_0000) >> 16, ms & 0x0000_0000_0000_ffff, extra_bits,
           rand.unpack("H4H12").join("-"))
 
       when (0..12) # the generic version is slower than the special cases above
@@ -375,7 +375,7 @@ module Gitlab
         ms, ns = Process.clock_gettime(Process::CLOCK_REALTIME, :nanosecond)
                    .divmod(1_000_000)
         format("%08x-%04x-%04x-%04x-%04x%08x",
-          (ms & 0x0000_ffff_ffff_0000) >> 16, (ms & 0x0000_0000_0000_ffff), 0x7000 |
+          (ms & 0x0000_ffff_ffff_0000) >> 16, ms & 0x0000_0000_0000_ffff, 0x7000 |
             ((ns * (1 << extra_timestamp_bits) / 1_000_000) << rand_mask_bits) |
             (rand_a & ((1 << rand_mask_bits) - 1)), 0x8000 | (rand_b1 & 0x3fff), rand_b2, rand_b3)
 

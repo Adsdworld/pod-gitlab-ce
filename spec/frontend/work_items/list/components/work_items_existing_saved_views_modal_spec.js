@@ -178,7 +178,7 @@ describe('WorkItemsExistingSavedViewsModal', () => {
   const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findNoPermissionAlert = () => wrapper.findByTestId('no-permission-alert');
   const findLoadMoreButton = () => wrapper.findComponentByTestId('load-more-button');
-  const findWarningMessage = () => wrapper.find('.gl-bg-orange-50');
+  const findWarningMessage = () => wrapper.find('.gl-bg-feedback-warning');
   const findWarningIcon = () => findWarningMessage().findComponent(GlIcon);
   const findLearnMoreLink = () => findWarningMessage().findComponent(GlLink);
 

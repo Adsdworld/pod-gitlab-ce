@@ -51,7 +51,7 @@ module API
 
       desc 'Retrieve a template of a particular type' do
         detail 'Retrieves a template of a specified type for a project.'
-        success Entities::License
+        success [{ code: 200, model: Entities::License }, { code: 200, model: Entities::Template }]
         tags ['project_templates']
         failure [
           { code: 401, message: 'Unauthorized' },

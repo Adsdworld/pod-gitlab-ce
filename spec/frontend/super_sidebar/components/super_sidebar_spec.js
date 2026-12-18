@@ -29,6 +29,7 @@ import {
   isCollapsed,
 } from '~/super_sidebar/super_sidebar_collapsed_state_manager';
 import { trackContextAccess } from '~/super_sidebar/utils';
+import { initSpotlightHover } from '~/super_sidebar/spotlight_hover';
 import { stubComponent } from 'helpers/stub_component';
 import { sidebarData as mockSidebarData, loggedOutSidebarData } from '../mock_data';
 
@@ -38,6 +39,7 @@ const { lg, xl } = breakpoints;
 const initialSidebarState = { ...sidebarState };
 
 jest.mock('~/super_sidebar/super_sidebar_collapsed_state_manager');
+jest.mock('~/super_sidebar/spotlight_hover');
 jest.mock('~/super_sidebar/utils', () => ({
   ...jest.requireActual('~/super_sidebar/utils'),
   trackContextAccess: jest.fn(),
@@ -54,6 +56,7 @@ describe('SuperSidebar component', () => {
 
   const findSidebar = () => wrapper.findByTestId('super-sidebar');
   const findNavContainer = () => wrapper.findByTestId('nav-container');
+  const findContextualNav = () => wrapper.find('.contextual-nav');
   const findHelpCenter = () => wrapper.findComponent(HelpCenter);
   const findSettingsDisclosureTarget = () =>
     wrapper
@@ -135,7 +138,6 @@ describe('SuperSidebar component', () => {
       it('is not rendered when hideUnpinnedSidebarItems is disabled', () => {
         createWrapper();
         expect(findSettingsDisclosureTarget()).toBeUndefined();
-        expect(findSidebarMenu().props('settingsInHeader')).toBe(false);
       });
 
       it('is rendered when hideUnpinnedSidebarItems is enabled', () => {
@@ -143,15 +145,15 @@ describe('SuperSidebar component', () => {
         expect(findSettingsDisclosureTarget()).not.toBeUndefined();
       });
 
-      it('renders in the context header when the sidebar is expanded', () => {
+      it('renders below the nav, not in the context header, when expanded', () => {
         createWrapper({ provide: { glFeatures: { hideUnpinnedSidebarItems: true } } });
 
-        expect(findContextHeaderPortalTarget().exists()).toBe(true);
+        expect(findContextHeader().exists()).toBe(true);
+        expect(findContextHeaderPortalTarget().exists()).toBe(false);
         expect(wrapper.findAllComponents(PortalTarget)).toHaveLength(1);
-        expect(findSidebarMenu().props('settingsInHeader')).toBe(true);
       });
 
-      it('renders outside the context header when the sidebar is icon-only', () => {
+      it('renders a single target when the sidebar is icon-only', () => {
         createWrapper({
           provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
           sidebarState: { isIconOnly: true },
@@ -159,10 +161,10 @@ describe('SuperSidebar component', () => {
 
         expect(findContextHeader().exists()).toBe(false);
         expect(findSettingsDisclosureTarget()).not.toBeUndefined();
-        expect(findSidebarMenu().props('settingsInHeader')).toBe(false);
+        expect(wrapper.findAllComponents(PortalTarget)).toHaveLength(1);
       });
 
-      it('still renders a target when expanded but the panel has no context header', () => {
+      it('still renders a target when the panel has no context header', () => {
         createWrapper({
           sidebarData: { ...mockSidebarData, current_context_header: null },
           provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
@@ -170,7 +172,61 @@ describe('SuperSidebar component', () => {
 
         expect(findContextHeader().exists()).toBe(false);
         expect(findSettingsDisclosureTarget()).not.toBeUndefined();
-        expect(findSidebarMenu().props('settingsInHeader')).toBe(false);
+      });
+
+      // The target sits outside the scrollable nav container, at the top of
+      // the footer, so settings stays put as the nav scrolls.
+      it('renders outside the scrolling nav container, at the top of the footer', () => {
+        createWrapper({ provide: { glFeatures: { hideUnpinnedSidebarItems: true } } });
+
+        const target = findSettingsDisclosureTarget();
+
+        expect(findNavContainer().findComponent(PortalTarget).exists()).toBe(false);
+        expect(target.element.nextElementSibling).toBe(findHelpCenter().element);
+      });
+
+      it.each([false, true])(
+        'pads the target like the nav sections when isMobile is %s',
+        (isMobile) => {
+          createWrapper({
+            provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
+            sidebarState: { isMobile },
+          });
+
+          expect(findSettingsDisclosureTarget().classes()).toContain('gl-px-3');
+        },
+      );
+
+      it('pads the mobile Help wrapper like the nav sections', () => {
+        createWrapper({
+          provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
+          sidebarState: { isMobile: true },
+        });
+
+        expect(findHelpCenter().element.closest('.gl-px-3')).not.toBe(null);
+      });
+
+      // The trial widget and Manage organization button sit between Settings
+      // and Help when present, so Settings leads the footer rather than
+      // always sitting directly above Help.
+      it('stays at the top of the footer, above the trial and organization blocks', () => {
+        createWrapper({
+          sidebarData: { ...mockSidebarData, manage_organization_link: '/o/my-org/admin' },
+          provide: { glFeatures: { hideUnpinnedSidebarItems: true }, showTrialWidget: true },
+        });
+
+        const siblings = [...wrapper.find('.contextual-nav').element.children];
+        const positionOf = (element) => siblings.indexOf(element.closest('.contextual-nav > *'));
+
+        expect(positionOf(findSettingsDisclosureTarget().element)).toBeLessThan(
+          positionOf(findTrialWidget().element),
+        );
+        expect(positionOf(findTrialWidget().element)).toBeLessThan(
+          positionOf(findManageOrganizationButton().element),
+        );
+        expect(positionOf(findManageOrganizationButton().element)).toBeLessThan(
+          positionOf(findHelpCenter().element),
+        );
       });
     });
 
@@ -626,6 +682,52 @@ describe('SuperSidebar component', () => {
 
     it('allows overflow with scroll scrim', () => {
       expect(findNavContainer().element.tagName).toContain('SCROLL-SCRIM');
+    });
+  });
+
+  describe('spotlight hover', () => {
+    describe('when the hideUnpinnedSidebarItems flag is disabled', () => {
+      beforeEach(() => {
+        createWrapper();
+      });
+
+      it('does not set up the spotlight', () => {
+        expect(initSpotlightHover).not.toHaveBeenCalled();
+        expect(findContextualNav().element.classList).not.toContain('super-sidebar-spotlight');
+      });
+    });
+
+    describe('when the hideUnpinnedSidebarItems flag is enabled', () => {
+      const destroySpotlightHover = jest.fn();
+
+      beforeEach(() => {
+        initSpotlightHover.mockReturnValue(destroySpotlightHover);
+        createWrapper({ provide: { glFeatures: { hideUnpinnedSidebarItems: true } } });
+      });
+
+      it('sets up the spotlight on the element that contains the nav items', () => {
+        expect(initSpotlightHover).toHaveBeenCalledTimes(1);
+        expect(initSpotlightHover).toHaveBeenCalledWith(findContextualNav().element);
+      });
+
+      it('enables the spotlight styles', () => {
+        expect(findContextualNav().element.classList).toContain('super-sidebar-spotlight');
+      });
+
+      it('tears the spotlight down when unmounted', () => {
+        wrapper.destroy();
+
+        expect(destroySpotlightHover).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('does not set up the spotlight when the sidebar has no menu items', () => {
+      createWrapper({
+        provide: { glFeatures: { hideUnpinnedSidebarItems: true } },
+        sidebarData: { ...mockSidebarData, current_menu_items: [] },
+      });
+
+      expect(initSpotlightHover).not.toHaveBeenCalled();
     });
   });
 

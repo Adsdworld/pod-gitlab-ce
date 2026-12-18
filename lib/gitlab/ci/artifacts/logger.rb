@@ -60,6 +60,31 @@ module Gitlab
             Gitlab::AppLogger.info(payload)
           end
         end
+
+        def self.log_duplicate_upload(
+          job, existing_artifact, outcome:, file_type:, incoming_sha256:, incoming_size:, metadata_sha256_match: nil
+        )
+          payload = Gitlab::ApplicationContext.current.merge(
+            message: 'Duplicate artifact upload',
+            duplicate_outcome: outcome.to_s,
+            file_type: file_type.to_s,
+            job_artifact_id: existing_artifact&.id,
+            build_id: job.id,
+            Labkit::Fields::GL_PROJECT_ID => job.project_id,
+            runner_type: job.runner&.runner_type,
+            existing_sha256: existing_artifact&.file_sha256,
+            incoming_sha256: incoming_sha256,
+            existing_size: existing_artifact&.size,
+            incoming_size: incoming_size,
+            metadata_sha256_match: metadata_sha256_match
+          )
+
+          if outcome == :conflict
+            Gitlab::AppLogger.warn(payload)
+          else
+            Gitlab::AppLogger.info(payload)
+          end
+        end
       end
     end
   end

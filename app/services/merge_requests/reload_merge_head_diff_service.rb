@@ -4,8 +4,9 @@ module MergeRequests
   class ReloadMergeHeadDiffService
     include BaseServiceUtility
 
-    def initialize(merge_request)
+    def initialize(merge_request, skip_rebuild: false)
       @merge_request = merge_request
+      @skip_rebuild = skip_rebuild
     end
 
     def execute
@@ -20,17 +21,11 @@ module MergeRequests
 
     private
 
-    attr_reader :merge_request
+    attr_reader :merge_request, :skip_rebuild
 
     def recreate_merge_head_diff
       merge_request.merge_head_diff&.destroy!
-
-      # n+1: https://gitlab.com/gitlab-org/gitlab/-/issues/19377
-      Gitlab::GitalyClient.allow_n_plus_1_calls do
-        merge_head_diff = merge_request.build_merge_head_diff
-        merge_head_diff.preload_gitaly_data
-        merge_head_diff.save!
-      end
+      create_merge_head_diff unless skip_rebuild
 
       # Reset the merge request so it won't load the merge head diff as the
       # MergeRequest#merge_request_diff.
@@ -42,6 +37,15 @@ module MergeRequests
 
       Gitlab::AppLogger.error(message: message, merge_request_id: merge_request.id)
       message
+    end
+
+    def create_merge_head_diff
+      # n+1: https://gitlab.com/gitlab-org/gitlab/-/issues/19377
+      Gitlab::GitalyClient.allow_n_plus_1_calls do
+        merge_head_diff = merge_request.build_merge_head_diff
+        merge_head_diff.preload_gitaly_data
+        merge_head_diff.save!
+      end
     end
   end
 end

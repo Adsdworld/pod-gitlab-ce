@@ -2,7 +2,7 @@
 stage: none
 group: unassigned
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
-description: Learn about the rate limits that apply to GitLab.com, including the limits proposed for each subscription plan.
+description: Learn about the rate limits that apply to GitLab.com, including the limits for each subscription plan.
 title: GitLab.com rate limits
 ---
 
@@ -23,13 +23,13 @@ of the instance controls. If you do not use GitLab.com, see
 ## Rate limits by plan
 
 > [!note]
-> The limits in this section are proposed and are not in effect yet. The limits in
-> [current rate limits](#current-rate-limits) apply today and continue to apply after these
-> changes take effect. GitLab announces specific dates in advance. Before a limit is enforced,
-> GitLab runs scheduled brownout windows, when the new limit is briefly active so you can see how
-> the new limit affects your workloads.
+> The Free limits and the limits for unauthenticated traffic are in effect.
+> [Current rate limits](#current-rate-limits) also apply.
+> The Premium and Ultimate limits and the limits for a top-level group are not in effect.
+> Before a limit is enforced, GitLab runs scheduled brownout windows when the new limit
+> is briefly active so you can see how the new limit affects your workloads.
 
-Rate limits are becoming tier-aware. Instead of a single number for everyone, limits reflect your
+Rate limits are tier-aware. Instead of a single number for everyone, limits reflect your
 plan and apply for each user and for each top-level group. Authenticated requests receive your
 plan's full allowance. Anonymous requests receive a much lower allowance, in line with similar
 platforms.
@@ -49,6 +49,10 @@ Requests at the burst limit reach the sustained limit in approximately 50 minute
 
 These limits apply to API requests, web requests, and authenticated Git over HTTPS requests.
 Each Git clone, fetch, or push counts as one request, and so does each Git LFS transfer.
+Package registry API requests, such as package installs and uploads, do not count against these
+limits, for authenticated or unauthenticated users. Package requests to the
+[dependency proxy for packages](../packages/package_registry/dependency_proxy/_index.md) still count
+against these limits.
 Some unauthenticated requests do not count against the unauthenticated limit of 60 requests
 each hour from an IP address:
 
@@ -76,12 +80,22 @@ each hour from an IP address:
   [redirects to a GitLab Self-Managed or GitLab Dedicated instance](../../administration/settings/jira_cloud_app.md#gitlabcom-handling-of-branch-creation)
 - Requests from the [GitLab for Slack app](../project/integrations/gitlab_slack_application.md)
 - Requests that [trigger a pipeline with a pipeline trigger token](../../ci/triggers/_index.md)
+- Webhook deliveries that GitHub sends to a project with GitHub continuous sync enabled
+- API requests that list or download
+  [GitLab-maintained CI/CD components](../../ci/components/_index.md#verified-component-creators)
 - [Alerts](../../operations/incident_management/integrations.md) that monitoring tools send to an
   alert integration endpoint
 
 These requests stay subject to the [current limits](#current-rate-limits). The GitLab for Slack
 app also has its own limit for an IP address of 1,000 requests each hour and 100 requests each
 minute.
+
+Unauthenticated GraphQL requests (`/api/graphql`) have a separate limit of 240 requests each hour
+from an IP address, and do not count against the limit of 60.
+Each page you view while signed out can send several GraphQL requests, so the GraphQL limit is
+higher.
+When you exceed this limit, the `429` response has the header
+`RateLimit-Name: unauthenticated_graphql_traffic_per_ip`.
 
 ### Sustained limits
 
@@ -90,6 +104,7 @@ minute.
 | Authenticated traffic for a user           | 5,000 each hour | 15,000 each hour | 25,000 each hour |
 | Traffic for a top-level group              | 5,000 each hour | Not yet confirmed | Not yet confirmed |
 | Unauthenticated traffic from an IP address | 60 each hour    | 60 each hour     | 60 each hour     |
+| Unauthenticated GraphQL traffic from an IP address | 240 each hour | 240 each hour | 240 each hour |
 
 ### Burst limits
 
@@ -142,8 +157,6 @@ If you reach a limit regularly, you have several options, from least to most com
    gives you your plan's full limits.
 1. Upgrade your plan. Premium and Ultimate carry higher limits.
 
-Advanced Capacity will provide the option to raise the limits for a top-level group.
-
 ### Advanced Capacity
 
 {{< details >}}
@@ -178,8 +191,8 @@ For more information, see [GitLab pricing](https://about.gitlab.com/pricing/).
 
 ## Current rate limits
 
-These limits are in effect on GitLab.com today, and they continue to apply after
-[rate limits by plan](#rate-limits-by-plan) are introduced.
+These limits are in effect on GitLab.com, and they apply in addition to
+[rate limits by plan](#rate-limits-by-plan).
 
 GitLab checks your plan's limits first, then the limits in this table. Whichever limit is lower
 applies. A limit in this table can be lower than your plan's limit, so you might reach it first.
@@ -195,6 +208,8 @@ the burst limit is also 2,000 requests each minute, so the two limits are the sa
 | Raw endpoint traffic for a project, commit, or file path                                                      | 300 requests each minute        |
 | Unauthenticated raw endpoint traffic for a project                                                            | 800 requests each minute        |
 | Unauthenticated traffic from an IP address                                                                    | 500 requests each minute        |
+| Requests with an expired OAuth access token, for each token                                                   | 60 requests each hour           |
+| Requests with expired OAuth access tokens from an IP address                                                  | 1,200 requests each hour        |
 | Authenticated API traffic for a user                                                                          | 2,000 requests each minute      |
 | Authenticated non-API HTTP traffic for a user                                                                 | 1,000 requests each minute      |
 | Authenticated Git HTTPS traffic for a user                                                                    | 10,000 requests each minute     |
@@ -211,6 +226,8 @@ the burst limit is also 2,000 requests each minute, so the two limits are the sa
 | GitLab Pages requests for a GitLab Pages domain                                                               | 5,000 requests every 10 seconds |
 | GitLab Pages TLS connections for an IP address                                                                | 1,000 requests every 50 seconds |
 | GitLab Pages TLS connections for a GitLab Pages domain                                                        | 400 requests every 10 seconds   |
+| [GitLab Pages custom domain creation](../../administration/settings/pages_domain_rate_limits.md) for a user   | 50 domains each day             |
+| GitLab Pages custom domain verification for a user                                                            | 5 requests each minute          |
 | Pipeline creation requests for a project, user, or commit                                                     | 25 requests each minute         |
 | Pipeline creation requests for a user                                                                         | 2,000 requests each minute      |
 | [CI Lint](../../ci/yaml/lint.md) requests for a user                                                          | 400 requests each minute        |
@@ -250,6 +267,25 @@ More details are available on the rate limits for
 
 GitLab can rate-limit requests at several layers. These limits are the most
 restrictive for each IP address.
+
+### Expired OAuth access tokens
+
+An API request with an expired OAuth 2.0 access token does not count
+against the unauthenticated limit of 60 requests each hour.
+GitLab responds with `401 Unauthorized`, so your client can refresh the access token.
+
+These requests have their own limits:
+
+- 60 requests each hour for each expired access token.
+- 1,200 requests each hour from an IP address, for all expired access tokens.
+
+These limits also apply to requests to `/oauth/userinfo`, and to `/oauth/token/info`,
+which [retrieves the token information](../../api/oauth2.md#retrieve-the-token-information).
+When a client exceeds a limit, GitLab responds with `429 Too Many Requests`
+instead of `401 Unauthorized`.
+
+Requests that do not count against the unauthenticated limit, such as requests that register
+a runner, do not count against these limits either.
 
 ## Virtual registry rate limits
 
@@ -301,31 +337,48 @@ a top-level group can send each hour and each day:
 For details, see
 [Service Desk email rate limit](../../administration/instance_limits.md#service-desk-email-rate-limit).
 
-### Limits for new paid top-level groups
+## Service Desk external participant limit
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265987) in GitLab 19.6 [with a flag](../../administration/feature_flags/_index.md) named `service_desk_paid_namespace_probation`. Enabled on GitLab.com.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268802) in GitLab 19.7 [with a flag](../../administration/feature_flags/_index.md) named `service_desk_external_participant_limit`. Disabled by default.
 
 {{< /history >}}
 
 > [!flag]
-> The availability of this feature is controlled by a feature flag.
+> The availability of this limit is controlled by a feature flag.
 > For more information, see the history.
 
-When a top-level group moves to a paid plan, the Free plan limits apply to its Service Desk emails for seven days.
-After seven days, the limits for the group's plan apply.
-These reduced limits also apply to groups on the Ultimate and Ultimate trial paid customer plans,
-which otherwise have no limit.
+GitLab.com limits by plan the number of new [external participants](../project/service_desk/external_participants.md)
+a top-level group can add each day:
 
-The seven days start when the group moves to a paid plan, including from a Premium trial or Ultimate trial:
+| Plan                                   | Daily limit |
+| -------------------------------------- | ----------- |
+| Free, Premium trial, Ultimate trial    | 20          |
+| Premium, Open Source                   | 50          |
+| Ultimate, Ultimate trial paid customer | 150         |
 
-- Renewing a subscription does not restart the seven days.
-- If a group moves back to the Free plan and later to a paid plan again, the seven days start again.
+The limit applies to email addresses added with:
 
-Groups on the Open Source, Premium trial, or Ultimate trial plans keep the limits for their plan.
+- The [`/add_email` quick action](../project/quick_actions.md#add_email).
+- The [`/convert_to_ticket` quick action](../project/quick_actions.md#convert_to_ticket).
+- The `Cc` header of an email to Service Desk, if you
+  [add external participants from the `Cc` header](../project/service_desk/external_participants.md#add-external-participants-from-the-cc-header).
 
-To request an exception for a top-level group, contact [GitLab Support](https://support.gitlab.com).
+All projects and subgroups in the top-level group share the limit.
+The sender of the email that creates a Service Desk ticket does not count against the limit.
+
+Each day lasts 24 hours from when the top-level group adds its first new external participant.
+Each email address counts only one time each day, even if you add it to more than one ticket.
+
+When the top-level group reaches the limit:
+
+- GitLab does not add new email addresses with the `/add_email` quick action,
+  and shows an error message.
+- GitLab does not convert an issue to a ticket with the `/convert_to_ticket` quick action,
+  and shows an error message.
+- GitLab does not add new email addresses from the `Cc` header, and adds an internal note to the ticket.
+- GitLab still adds email addresses already counted that day.
 
 ## Group and project import by uploading export files
 
@@ -364,6 +417,9 @@ This limit:
   requests followed by a successful request, followed by 299 more failed authentication requests,
   does not trigger a ban.
 - Does not apply to JWT requests authenticated by `gitlab-ci-token`.
+
+For an IPv6 client, the ban applies to its whole `/64` network.
+A ban blocks every address in the network, including clients with valid credentials.
 
 No response headers are provided.
 

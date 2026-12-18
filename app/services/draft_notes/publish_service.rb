@@ -5,10 +5,12 @@ module DraftNotes
     def execute(draft: nil, executing_user: nil)
       executing_user ||= current_user
 
-      return error('Not allowed to create notes') unless can?(executing_user, :create_note, merge_request)
-      return error('Review not found') if params[:review_id].present? && existing_review.nil?
+      rejection = publish_error(draft: draft, executing_user: executing_user)
+      return rejection if rejection
 
-      check_quick_actions!(draft ? [draft] : draft_notes)
+      drafts = draft ? [draft] : draft_notes
+
+      all_discussions_resolved_before = all_discussions_resolved_before_publish?(drafts)
 
       review = nil
       if draft
@@ -19,11 +21,13 @@ module DraftNotes
         review ||= existing_review
       end
 
+      execute_unresolved_discussion_hooks(all_discussions_resolved_before)
+
       return publish_result(draft, review, nil) if unpublished_drafts[draft]
 
       summary_note = create_summary_note(review)
 
-      handle_notifications(current_user, merge_request, review, summary_note) if notify?(draft, review)
+      handle_notifications(review, summary_note) if notify?(draft, review)
 
       publish_result(draft, review, summary_note)
     rescue ActiveRecord::RecordInvalid => e
@@ -35,6 +39,19 @@ module DraftNotes
     # notify about. Only then does it publish MergeRequests::DraftNotePublishedEvent.
     def publishes_draft_notes?(draft: nil)
       draft.present? || draft_notes.present? || existing_review.present?
+    end
+
+    # @note Writes nothing, so a caller can check it before acting on the review.
+    # @return [Hash, nil] the error #execute would return without publishing
+    # @raise [QuickActions::InterpretService::QuickActionsNotAllowedError] for a quick action the scope does not permit
+    def publish_error(draft: nil, executing_user: nil)
+      executing_user ||= current_user
+
+      return error('Not allowed to create notes') unless Ability.allowed?(executing_user, :create_note, merge_request)
+      return error('Review not found') if params[:review_id].present? && existing_review.nil?
+
+      check_quick_actions!(draft ? [draft] : draft_notes)
+      nil
     end
 
     private
@@ -82,6 +99,12 @@ module DraftNotes
         container: project, current_user: current_user, params: { scope_validator: params[:scope_validator] }
       )
       drafts.each { |draft| service.check_quick_actions!(draft.note, merge_request) }
+    end
+
+    # Read before any draft is published, so the unresolve event does not depend on draft order.
+    # Only a reply can reopen a thread, so skip the queries without one.
+    def all_discussions_resolved_before_publish?(drafts)
+      drafts.any? { |d| d.discussion_id.present? } && merge_request.discussions_resolved?
     end
 
     def notify?(draft, review)
@@ -181,6 +204,8 @@ module DraftNotes
       if draft_note.resolve_discussion && discussion.can_resolve?(current_user)
         discussion.resolve!(current_user)
       else
+        # A reply to a resolved thread is built resolved, so this is the thread's state before the reply.
+        @reopened_discussion ||= discussion.resolved?
         discussion.unresolve!
       end
     end
@@ -211,35 +236,26 @@ module DraftNotes
       end
     end
 
-    # The state the review was submitted with, for the review to-do items;
-    # the controller applies it to the merge request before publishing.
-    def submitted_reviewer_state?
-      MergeRequests::UpdateReviewerStateService::REVIEWER_ASSIGNMENT_STATES.include?(params[:reviewer_state])
-    end
-
     def after_publish
       merge_request.assignees.each(&:invalidate_merge_request_cache_counts)
     end
 
-    def handle_notifications(current_user, merge_request, review, summary_note)
-      create_draft_published_event(merge_request, current_user, review, summary_note)
+    # Sent per publish call, not in handle_notifications, so a chunk with deferred notifications still sends it.
+    def execute_unresolved_discussion_hooks(all_discussions_resolved_before)
+      return unless @reopened_discussion
 
-      MergeRequests::ResolvedDiscussionNotificationService
+      MergeRequests::UnresolvedDiscussionNotificationService
         .new(project: project, current_user: current_user)
-        .execute(merge_request, send_notifications: false)
+        .execute(merge_request, all_discussions_resolved_before: all_discussions_resolved_before)
     end
 
-    def create_draft_published_event(merge_request, current_user, review, summary_note)
-      review_id = review&.id
-      data = { current_user_id: current_user.id, merge_request_id: merge_request.id }
-      data[:review_id] = review_id if review_id
-      data[:summary_note_id] = summary_note.id if review_id && summary_note&.persisted?
-      data[:reviewer_state] = params[:reviewer_state] if submitted_reviewer_state?
-
-      Gitlab::EventStore.publish(
-        MergeRequests::DraftNotePublishedEvent.new(
-          data: data
-        )
+    # @note MergeRequests::SubmitReviewService defers notifications and sends its decision itself.
+    def handle_notifications(review, summary_note)
+      MergeRequests::NotifyReviewPublishedService.new(project: project, current_user: current_user).execute(
+        merge_request,
+        review_id: review&.id,
+        summary_note_id: (summary_note.id if summary_note&.persisted?),
+        reviewer_state: params[:reviewer_state]
       )
     end
   end

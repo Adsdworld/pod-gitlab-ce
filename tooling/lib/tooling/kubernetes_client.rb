@@ -2,7 +2,7 @@
 
 require 'json'
 require 'time'
-require_relative '../../../lib/gitlab/popen' unless defined?(Gitlab::Popen)
+require 'gitlab/popen' unless defined?(Gitlab::Popen)
 
 module Tooling
   class KubernetesClient

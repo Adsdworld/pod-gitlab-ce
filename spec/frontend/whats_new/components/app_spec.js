@@ -23,7 +23,7 @@ describe('App', () => {
     Object.assign(store, stateOverrides);
 
     const mountOptions = {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         versionDigest: 'version-digest',
         initialReadArticles: [1, 2],

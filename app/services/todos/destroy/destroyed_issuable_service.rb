@@ -36,11 +36,7 @@ module Todos
       attr_reader :target_id, :target_type
 
       def invalidate_todos_cache_counts(user_ids)
-        user_ids.each do |id|
-          # Only build a user instance since we only need its ID for
-          # `User#invalidate_todos_cache_counts` to work.
-          User.new(id: id).invalidate_todos_cache_counts
-        end
+        Todos::PendingCountCache.delete_for_user_ids(user_ids)
       end
     end
   end

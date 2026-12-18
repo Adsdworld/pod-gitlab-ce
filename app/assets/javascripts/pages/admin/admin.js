@@ -1,20 +1,16 @@
-import $ from 'jquery';
 import { refreshCurrentPage } from '~/lib/utils/url_utility';
 
 export default function adminInit() {
-  $('input#user_force_random_password').on('change', function randomPasswordClick() {
-    const $elems = $('#user_password, #user_password_confirmation');
-    if ($(this).attr('checked')) {
-      $elems.val('').prop('disabled', true);
-    } else {
-      $elems.prop('disabled', false);
-    }
+  document.querySelectorAll('.js-toggle-colors-link').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      document
+        .querySelectorAll('.js-toggle-colors-container')
+        .forEach((container) => container.classList.toggle('hide'));
+    });
   });
 
-  $('body').on('click', '.js-toggle-colors-link', (e) => {
-    e.preventDefault();
-    $('.js-toggle-colors-container').toggleClass('hide');
-  });
-
-  $('li.project_member, li.group_member').on('ajax:success', refreshCurrentPage);
+  document
+    .querySelectorAll('li.project_member, li.group_member')
+    .forEach((member) => member.addEventListener('ajax:success', refreshCurrentPage));
 }

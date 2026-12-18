@@ -1,6 +1,6 @@
 <script>
 import { GlAlert, GlButton, GlForm, GlFormGroup, GlFormInput } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import { visitUrl } from '~/lib/utils/url_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import MarkdownEditor from '~/vue_shared/components/markdown/markdown_editor.vue';
@@ -60,7 +60,9 @@ export default {
       return this.model.name && noSpacesRegex.test(this.model.name);
     },
     modelNameDescription() {
-      return !this.model.name || this.modelNameIsValid ? this.$options.i18n.nameDescription : '';
+      return !this.model.name || this.modelNameIsValid
+        ? s__('MlModelRegistry|Example: my-model')
+        : '';
     },
   },
   methods: {
@@ -103,18 +105,6 @@ export default {
     id: 'model-description',
     name: 'model-description',
   },
-  i18n: {
-    actionSecondaryText: __('Cancel'),
-    actionPrimaryText: s__('MlModelRegistry|Save changes'),
-    nameDescriptionLabel: s__('MlModelRegistry|Must be unique. May not contain spaces.'),
-    nameDescription: s__('MlModelRegistry|Example: my-model'),
-    nameInvalid: s__('MlModelRegistry|May not contain spaces.'),
-    nameDescriptionPlaceholder: s__('MlModelRegistry|Enter a model description'),
-    title: s__('MlModelRegistry|Edit model'),
-    modelName: s__('MlModelRegistry|Model name'),
-    modelDescription: __('Model description'),
-    optionalText: s__('MlModelRegistry|(Optional)'),
-  },
 };
 </script>
 
@@ -129,16 +119,16 @@ export default {
       >{{ errorMessage }}
     </gl-alert>
 
-    <page-heading :heading="$options.i18n.title" />
+    <page-heading :heading="s__('MlModelRegistry|Edit model')" />
 
     <gl-form>
       <gl-form-group
-        :label="$options.i18n.modelName"
-        :label-description="$options.i18n.nameDescriptionLabel"
+        :label="s__('MlModelRegistry|Model name')"
+        :label-description="s__('MlModelRegistry|Must be unique. May not contain spaces.')"
         label-for="nameId"
         data-testid="nameGroupId"
         :state="modelNameIsValid"
-        :invalid-feedback="$options.i18n.nameInvalid"
+        :invalid-feedback="s__('MlModelRegistry|May not contain spaces.')"
         :description="modelNameDescription"
       >
         <gl-form-input
@@ -151,11 +141,11 @@ export default {
         />
       </gl-form-group>
       <gl-form-group
-        :label="$options.i18n.modelDescription"
+        :label="__('Model description')"
         data-testid="descriptionGroupId"
         label-for="descriptionId"
         optional
-        :optional-text="$options.i18n.optionalText"
+        :optional-text="s__('MlModelRegistry|(Optional)')"
         class="common-note-form gfm-form js-main-target-form new-note gl-grow"
       >
         <markdown-editor
@@ -169,7 +159,7 @@ export default {
           :render-markdown-path="markdownPreviewPath"
           :markdown-docs-path="markdownDocPath"
           :disable-attachments="disableAttachments"
-          :placeholder="$options.i18n.nameDescriptionPlaceholder"
+          :placeholder="s__('MlModelRegistry|Enter a model description')"
           :restricted-tool-bar-items="markdownEditorRestrictedToolBarItems"
           @input="setDescription"
         />
@@ -177,10 +167,10 @@ export default {
 
       <div class="gl-flex gl-gap-3">
         <gl-button data-testid="primary-button" variant="confirm" @click="edit"
-          >{{ $options.i18n.actionPrimaryText }}
+          >{{ s__('MlModelRegistry|Save changes') }}
         </gl-button>
         <gl-button data-testid="secondary-button" variant="default" :href="modelPath"
-          >{{ $options.i18n.actionSecondaryText }}
+          >{{ __('Cancel') }}
         </gl-button>
       </div>
     </gl-form>

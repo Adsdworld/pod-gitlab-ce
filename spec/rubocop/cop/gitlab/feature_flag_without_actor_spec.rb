@@ -5,7 +5,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/feature_flag_without_actor'
 
 RSpec.describe RuboCop::Cop::Gitlab::FeatureFlagWithoutActor, feature_category: :scalability do
-  let(:msg) { described_class::MSG }
+  let(:msg) { 'Do not use feature flags without an explicit actor. See https://docs.gitlab.com/development/feature_flags/#feature-actors' }
 
   context 'when calling Feature.enabled?' do
     it 'registers offense' do

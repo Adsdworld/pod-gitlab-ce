@@ -55,7 +55,7 @@ module Packages
     end
 
     def user_can_delete_package?
-      can?(current_user, :destroy_package, package.project)
+      Ability.allowed?(current_user, :delete_package, package.project)
     end
 
     def track_exception(error)

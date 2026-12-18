@@ -69,10 +69,14 @@ describe('DeleteModelVersionDisclosureDropdownItem', () => {
       expect(findModalNoteTitle().exists()).toBe(true);
     });
 
-    it('emits delete-model-version event when primary action is clicked', () => {
-      findModal().vm.$emit('primary');
+    describe('when primary action is clicked', () => {
+      beforeEach(() => {
+        findModal().vm.$emit('primary');
+      });
 
-      expect(wrapper.emitted('delete-model-version')).toHaveLength(1);
+      it('emits delete-model-version event', () => {
+        expect(wrapper.emitted('delete-model-version')).toHaveLength(1);
+      });
     });
   });
 });

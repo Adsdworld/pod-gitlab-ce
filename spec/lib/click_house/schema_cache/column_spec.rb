@@ -39,5 +39,9 @@ RSpec.describe ClickHouse::SchemaCache::Column, feature_category: :database do
 
       expect(nullable.nullable?).to be(true)
     end
+
+    it 'returns true for LowCardinality(Nullable) types' do
+      expect(described_class.new(name: 'x', type: 'LowCardinality(Nullable(String))').nullable?).to be(true)
+    end
   end
 end

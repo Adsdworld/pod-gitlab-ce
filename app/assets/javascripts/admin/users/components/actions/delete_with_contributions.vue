@@ -1,6 +1,6 @@
 <script>
 import { GlDisclosureDropdownItem, GlLoadingIcon } from '@gitlab/ui';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 import { associationsCount } from '~/api/user_api';
 import { getSoloOwnedOrganizations } from '~/admin/users/utils';
 import { SOLO_OWNED_ORGANIZATIONS_EMPTY } from '~/admin/users/constants';
@@ -8,9 +8,6 @@ import eventHub, { EVENT_OPEN_DELETE_USER_MODAL } from '../modals/delete_user_mo
 
 export default {
   name: 'DeleteWithContributions',
-  i18n: {
-    loading: __('Loading'),
-  },
   components: {
     GlDisclosureDropdownItem,
     GlLoadingIcon,
@@ -108,7 +105,7 @@ export default {
     <template #list-item>
       <div v-if="loading" class="gl-flex gl-items-center">
         <gl-loading-icon class="gl-mr-3" />
-        {{ $options.i18n.loading }}
+        {{ __('Loading') }}
       </div>
       <span v-else>
         <slot></slot>

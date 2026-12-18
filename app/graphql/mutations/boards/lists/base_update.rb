@@ -25,12 +25,12 @@ module Mutations
 
         private
 
-        def update_list(list, args)
-          raise NotImplementedError
+        def update_list(_list, _args)
+          raise Gitlab::AbstractMethodError
         end
 
-        def can_read_list?(list)
-          raise NotImplementedError
+        def can_read_list?(_list)
+          raise Gitlab::AbstractMethodError
         end
       end
     end

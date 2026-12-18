@@ -46,6 +46,39 @@ RSpec.describe 'Create an alert issue from an alert', feature_category: :inciden
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
     end
 
+    context 'when authenticated with a granular personal access token' do
+      let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: permissions.map do |permission|
+            ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+          end)
+      end
+
+      context 'with create_issue, update_alert and read_alert' do
+        let(:permissions) { [:create_issue, :update_alert, :read_alert] }
+
+        it 'returns the alert', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response.dig('alert', 'iid')).to eq(alert.iid.to_s)
+        end
+      end
+
+      context 'with only create_issue and update_alert' do
+        let(:permissions) { [:create_issue, :update_alert] }
+
+        it 'creates the issue without returning the alert', :aggregate_failures do
+          request
+
+          expect_graphql_errors_to_be_empty
+          expect(mutation_response['alert']).to be_nil
+          expect(alert.reload.issue).to be_present
+        end
+      end
+    end
+
     context 'when there is no issue associated with the alert' do
       it 'creates an alert issue' do
         post_graphql_mutation(mutation, current_user: user)

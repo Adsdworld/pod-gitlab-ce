@@ -13,4 +13,15 @@ URL variables.
 
 Managing project webhooks requires administrator access or the Maintainer or Owner role for the
 project. Managing group webhooks requires administrator access or the Owner role for the group.
-Managing system hooks requires administrator access.
+Managing system hooks requires administrator access. Organization administrators who are not
+instance administrators cannot use the system hook endpoints. They can manage system hooks in the
+Organization Admin area.
+
+Each system hook belongs to one organization, and the `organization_id` attribute shows which one.
+System hook endpoints work only with the hooks of the current organization:
+
+- Lists return only hooks in the current organization.
+- New hooks are created in the current organization.
+- Requests for a hook in another organization return `404 Not Found`. These requests include
+  retrieving, updating, deleting, and testing the hook and managing its URL variables and custom
+  headers.

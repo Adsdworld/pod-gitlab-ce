@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: AI usage events
 ---
@@ -19,6 +19,8 @@ title: AI usage events
 - `group` dimension [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/530) in GitLab 19.5.
 - `!=` and `not in` operators on the `event`, `feature`, and `user` filters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
 - `event` parameter on `totalCount` [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/541) in GitLab 19.5.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -35,9 +37,9 @@ GitLab Duo feature usage across your project or group.
 | --------- | --------------------------------------------------------------------------- |
 | `project` | Query AI usage events in a specific project.                                |
 | `group`   | Query AI usage events across all projects in a group, including subgroups.  |
+| `organization` | Query AI usage events across an [organization](_index.md#organization). |
 
-To aggregate AI usage events across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate AI usage events across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -50,8 +52,9 @@ Use these fields in the `query` parameter to filter your results.
 | [Features count](#features-count)    | `featuresCount` | `>`, `<`, `>=`, `<=`      |
 | [Timestamp](#timestamp)              | `timestamp`     | `=`, `>`, `<`, `>=`, `<=` |
 | [User](#user)                        | `user`          | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit)    | `workforceUnit` | `=`, `in`                 |
 
-### Event {#event}
+### Event
 
 **Description**: Filter by the event identifier.
 
@@ -60,12 +63,12 @@ Use these fields in the `query` parameter to filter your results.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - Excluding an event identifier that GitLab does not recognize excludes nothing.
   Validation of event identifiers is proposed in [issue 629846](https://gitlab.com/gitlab-org/gitlab/-/issues/629846).
 
-### Feature {#feature}
+### Feature
 
 **Description**: Filter by the GitLab Duo feature that generated the event. For example,
 `code_suggestions` or `chat`.
@@ -75,19 +78,19 @@ Use these fields in the `query` parameter to filter your results.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - `!=` and `not in` return only events whose feature is known. Events that GitLab could not
   map to a feature are left out, so `feature != "chat"` is not the same as every event except chat.
 
-### Features count {#features-count}
+### Features count
 
 **Description**: Filter by the number of unique features used. This filter is only
 valid when the `featuresCount` metric is also selected.
 
 **Allowed value types**: `Number`
 
-### Timestamp {#timestamp}
+### Timestamp
 
 **Description**: Filter by when the event occurred.
 Use range operators to define a time window.
@@ -98,11 +101,11 @@ Use range operators to define a time window.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
-### User {#user}
+### User
 
 **Description**: Filter by the user who triggered the event.
 
@@ -113,6 +116,37 @@ Use range operators to define a time window.
 
 > [!note]
 > Support for username filtering is being tracked in [issue 599750](https://gitlab.com/gitlab-org/gitlab/-/work_items/599750).
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -134,11 +168,14 @@ Use range operators to define a time window.
 | Total count                 | `totalCount`              | Total number of events, optionally filtered by event. Accepts an optional `event` parameter with one or more event identifiers (the same values as the `event` filter), for example `totalCount(event="publish_duo_code_review_comments")` or `totalCount(event=["request_review_duo_code_review_on_mr_by_author", "request_review_duo_code_review_on_mr_by_non_author"])`. Without the parameter, or with `event=[]`, all events are counted. An event identifier that GitLab does not recognize returns an error. |
 | Users count                 | `usersCount`              | Number of unique users.                                 |
 
-**Notes**:
+**Additional details**:
 
 - The `returningUsersCount` and `previousPeriodUsersCount` metrics compare each `timestamp`
   bucket with the preceding one, so the `timestamp` dimension must also be selected. Without it,
   the query returns an error. A `timestamp` filter alone is not enough.
+  The preceding bucket is the latest earlier bucket that has events, so empty buckets are skipped.
+  The query's filters apply to both buckets, and each combination of the other selected dimensions
+  is compared separately.
 
 ## Sort fields
 
@@ -213,5 +250,19 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = AiUsageEvent and group = "gitlab-org" and timestamp > -30d
   metrics: usersCount as "Users"
+  ```
+  ````
+
+- Feature adoption across an organization:
+
+  ````yaml
+  ```glql
+  title: "GitLab Duo feature adoption across an organization (last 30 days)"
+  display: table
+  mode: analytics
+  query: type = AiUsageEvent and organization = "gid://gitlab/Organizations::Organization/1" and timestamp > -30d
+  dimensions: feature as "Feature"
+  metrics: totalCount as "Total events", usersCount as "Users"
+  sort: usersCount desc
   ```
   ````

@@ -30,6 +30,11 @@ export default {
       required: false,
       default: TYPE_ISSUE,
     },
+    duoCodeReviewDefaultLevel: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   emits: ['assign-self', 'remove-reviewer', 'request-review'],
   computed: {
@@ -84,6 +89,7 @@ export default {
         :can-rerequest="canRerequest"
         :users="sortedReviewers"
         :issuable-type="issuableType"
+        :duo-code-review-default-level="duoCodeReviewDefaultLevel"
         @request-review="requestReview"
         @remove-reviewer="removeReviewer"
       />

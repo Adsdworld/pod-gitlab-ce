@@ -19,12 +19,6 @@ export default {
       s__('Members|An error occurred while loading members, please try again.');
     state.showError = true;
   },
-  [types.RECEIVE_MEMBER_ROLE_ERROR](state, { error }) {
-    state.errorMessage =
-      error.response?.data?.message ||
-      s__("Members|An error occurred while updating the member's role, please try again.");
-    state.showError = true;
-  },
   [types.RECEIVE_MEMBER_EXPIRATION_SUCCESS](state, { memberId, expiresAt }) {
     const member = findMember(state, memberId);
 

@@ -9,9 +9,7 @@ module AwardEmojis
 
       awards = AwardEmojisFinder.new(awardable, name: name, awarded_by: current_user).execute
 
-      if awards.empty?
-        return error("User has not awarded emoji of type #{name} on the awardable", status: :forbidden)
-      end
+      return error("User has not awarded emoji of type #{name} on the awardable", status: :forbidden) if awards.empty?
 
       award = awards.destroy_all.first # rubocop: disable Cop/DestroyAll
       after_destroy(award)

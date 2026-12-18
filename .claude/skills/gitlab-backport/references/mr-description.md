@@ -1,9 +1,9 @@
 # Stable Branch MR description
 
-Copy `.gitlab/merge_request_templates/Stable Branch.md` verbatim to `/tmp/backport-18-X-description.md`, then:
+Copy `.gitlab/merge_request_templates/Stable Branch.md` verbatim to `/tmp/backport-<mr-iid>-18-X-description.md`, then:
 
 - Keep every HTML comment at the top. Danger enforces them.
-- Fill `## What does this MR do and why?` with the backported MR (`!number`), the bug, and whether the cherry-pick was clean or had conflicts and how they were resolved.
+- Fill `## What does this MR do and why?` with the backported MR (`!number`), the bug, and whether the cherry-pick was clean or had conflicts and how they were resolved. If step 3 wrote a new commit message for a multi-commit MR, say so and quote it.
 - Keep all checklist items and reference links.
 - Expand the template's `/label ~backport` line. Quick actions in the description replace the `--assignee`, `--milestone`, and `--label` flags of `glab mr create`.
 

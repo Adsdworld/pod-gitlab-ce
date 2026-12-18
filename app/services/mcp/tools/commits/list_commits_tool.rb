@@ -18,9 +18,12 @@ module Mcp
         end
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('commits/list_commits.query.graphql'),
-          operation_name: 'project'
+          graphql_operation: load_graphql('commits/list_commits.query.graphql')
         }
+
+        def governed_containers
+          [resolve_project]
+        end
 
         def build_variables
           project = resolve_project

@@ -71,9 +71,10 @@ RSpec.describe Gitlab::Repositories::Identifier, feature_category: :source_code_
 
   describe 'design' do
     it_behaves_like 'parsing gl_repository identifier' do
+      let(:design_management_repository) { create(:design_management_repository, project: project) }
       let(:record_id) { project.id }
-      let(:identifier) { "design-#{project.find_or_create_design_management_repository.id}" }
-      let(:expected_container) { project.design_management_repository }
+      let(:identifier) { "design-#{design_management_repository.id}" }
+      let(:expected_container) { design_management_repository }
       let(:expected_type) { Gitlab::GlRepository::DESIGN }
     end
   end

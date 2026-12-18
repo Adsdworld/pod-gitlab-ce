@@ -5,12 +5,6 @@ import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.
 
 export default {
   name: 'GroupListItemPreventDeleteModal',
-  i18n: {
-    title: __("Group can't be be deleted"),
-    message: __(
-      "This group can't be deleted because it is linked to a subscription. To delete this group, %{linkStart}link the subscription%{linkEnd} with a different group.",
-    ),
-  },
   components: {
     GlModal,
     GlSprintf,
@@ -37,12 +31,18 @@ export default {
     :visible="visible"
     :modal-id="modalId"
     :data-testid="modalId"
-    :title="$options.i18n.title"
+    :title="__('Group can\'t be be deleted')"
     size="sm"
     :action-cancel="$options.CANCEL_PROPS"
     @change="$emit('change', $event)"
   >
-    <gl-sprintf :message="$options.i18n.message">
+    <gl-sprintf
+      :message="
+        __(
+          'This group can\'t be deleted because it is linked to a subscription. To delete this group, %{linkStart}link the subscription%{linkEnd} with a different group.',
+        )
+      "
+    >
       <template #link="{ content }">
         <help-page-link
           href="subscriptions/manage_subscription"

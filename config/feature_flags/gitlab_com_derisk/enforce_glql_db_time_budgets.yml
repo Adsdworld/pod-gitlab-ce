@@ -6,5 +6,5 @@ introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267232
 rollout_issue_url: https://gitlab.com/gitlab-org/gitlab/-/work_items/638018
 milestone: '19.6'
 type: gitlab_com_derisk
-group: group::platform insights
+group: group::optimize
 default_enabled: false

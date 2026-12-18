@@ -113,7 +113,8 @@ func TestUploadWithUnknownSizeExceedLimit(t *testing.T) {
 
 	opts := &UploadOpts{LocalTempPath: tmpFolder, MaximumSize: test.ObjectSize - 1}
 	fh, err := Upload(ctx, strings.NewReader(test.ObjectContent), -1, "upload", opts)
-	require.Equal(t, err, ErrEntityTooLarge)
+	require.ErrorIs(t, err, ErrEntityTooLarge)
+	require.EqualError(t, err, fmt.Sprintf("upload exceeded maximum size of %d bytes: entity is too large", opts.MaximumSize))
 	require.Nil(t, fh)
 }
 
@@ -358,7 +359,7 @@ func TestUploadWithS3WorkhorseClient(t *testing.T) {
 				require.NoError(t, err)
 				test.S3ObjectExists(ctx, t, client, s3Config, remoteObject, test.ObjectContent)
 			} else {
-				require.Equal(t, tc.expectedErr, err)
+				require.ErrorIs(t, err, tc.expectedErr)
 				test.S3ObjectDoesNotExist(ctx, t, client, s3Config, remoteObject)
 			}
 		})
@@ -454,6 +455,30 @@ func TestUploadMultipartInBodyFailure(t *testing.T) {
 			requireObjectStoreDeletedAsync(t, 1, osStub)
 		})
 	}
+}
+
+func TestUploadMultipartWithoutLimitExceedParts(t *testing.T) {
+	osStub, ts := test.StartObjectStore()
+	defer ts.Close()
+
+	objectURL := ts.URL + test.ObjectPath
+	opts := UploadOpts{
+		RemoteID:                   testFile,
+		RemoteURL:                  objectURL,
+		PartSize:                   1,
+		PresignedParts:             []string{objectURL + partNumberParam1},
+		PresignedCompleteMultipart: objectURL + CompleteSignatureParam,
+		PresignedDelete:            objectURL + AnotherSignatureParam,
+		Deadline:                   testDeadline(),
+	}
+	osStub.InitiateMultipartUpload(test.ObjectPath)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	fh, err := Upload(ctx, strings.NewReader(test.ObjectContent), -1, "upload", &opts)
+	require.Nil(t, fh)
+	require.Equal(t, ErrEntityTooLarge, err)
 }
 
 func TestUploadRemoteFileWithLimit(t *testing.T) {

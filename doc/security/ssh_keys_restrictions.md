@@ -41,6 +41,7 @@ To configure SSH key restrictions:
    - **ED25519 SSH keys**.
    - **ECDSA_SK SSH keys**.
    - **ED25519_SK SSH keys**.
+   - **MLDSA44_ED25519 SSH keys**.
 1. Select **Save changes**.
 
 If a restriction is imposed on any key type, users cannot upload new SSH keys that don't meet the
@@ -61,6 +62,7 @@ By default, the GitLab.com and GitLab Self-Managed settings for the
 - ED25519 SSH keys are allowed.
 - ECDSA_SK SSH keys are allowed.
 - ED25519_SK SSH keys are allowed.
+- MLDSA44_ED25519 SSH keys are allowed.
 
 ## Override SSH settings on the GitLab server
 

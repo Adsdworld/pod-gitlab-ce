@@ -55,6 +55,21 @@ RSpec.describe 'Update of an existing issue', feature_category: :team_planning d
       expect(mutation_response['issue']).to include('discussionLocked' => true)
     end
 
+    it_behaves_like 'an update mutation checking lockVersion' do
+      let(:issuable) { issue }
+      let(:mutation_name) { :update_issue }
+      let(:object_field) { 'issue' }
+      let(:base_input) { { 'projectPath' => project.full_path, 'iid' => issue.iid.to_s } }
+      let(:update_service_class) { Issues::UpdateService }
+      let(:conflict_message) do
+        'Someone edited this issue at the same time you did. Read it again and reapply your changes.'
+      end
+
+      def description_input(description)
+        { 'description' => description }
+      end
+    end
+
     context 'when setting milestone with a global id' do
       let_it_be(:milestone) { create(:milestone, project: project) }
 
@@ -94,6 +109,28 @@ RSpec.describe 'Update of an existing issue', feature_category: :team_planning d
           issue.reload
         end.to change { issue.work_item_type.base_type }.from('issue').to('incident')
       end
+
+      context 'when the type change is not allowed' do
+        let(:input) { { 'iid' => issue.iid.to_s, 'type' => 'TASK', 'title' => 'Rejected title' } }
+        let(:mutation) do
+          graphql_mutation(:update_issue, input_params) do
+            <<~FIELDS
+              errors
+              issue { title workItemType { name } }
+            FIELDS
+          end
+        end
+
+        it 'returns the persisted issue in the payload' do
+          original_title = issue.title
+
+          post_graphql_mutation(mutation, current_user: current_user)
+
+          response = graphql_mutation_response(:update_issue)
+          expect(response['errors']).to be_present
+          expect(response['issue']).to include('title' => original_title, 'workItemType' => { 'name' => 'Issue' })
+        end
+      end
     end
 
     context 'setting labels' do
@@ -123,7 +160,7 @@ RSpec.describe 'Update of an existing issue', feature_category: :team_planning d
         let(:input_params) { input.merge(extra_params).merge({ addLabelIds: [label1.id, label2.id] }) }
 
         before do
-          stub_const('Issue::MAX_NUMBER_OF_LABELS', 1)
+          stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
         end
 
         it 'returns the error as mutation errors without persisting the labels' do

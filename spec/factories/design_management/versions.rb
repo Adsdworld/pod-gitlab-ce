@@ -87,7 +87,7 @@ FactoryBot.define do
 
       after :create do |version, evaluator|
         project = version.issue.project
-        repository = project.design_repository
+        repository = DesignManagement.repository_for(project)
         repository.create_if_not_exists
 
         designs = version.designs_by_event

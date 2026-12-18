@@ -1,5 +1,5 @@
 ---
-name: CI runners
+name: CI/CD runners
 external_docs: https://docs.gitlab.com/api/runners/
 ---
 > [!warning]
@@ -12,3 +12,12 @@ authentication, reset its authentication token, and unregister it. GitLab Runner
 itself.
 
 To create a runner, or to manage runners that already exist, use the Runners endpoints.
+
+A runner uses two tokens:
+
+- A registration token (legacy) registers the runner. You get it from GitLab.
+- An authentication token authenticates the runner with GitLab. Registering a runner with a
+  registration token returns its authentication token. You can also get one by creating a runner
+  with `POST /user/runners`, or by resetting the runner's authentication token.
+
+After you register a runner, add its authentication token to the runner's configuration file.

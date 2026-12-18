@@ -1,3 +1,4 @@
+- hosted_service = Observability::GroupO11ySetting.hosted_service?
 - page_title s_('Observability|O11y service settings')
 - add_page_specific_style 'page_bundles/settings'
 
@@ -21,7 +22,7 @@
           %tr
             %th= s_('Observability|Namespace ID')
             %th= s_('Observability|Namespace name')
-            %th= s_('Observability|Service name')
+            %th= hosted_service ? s_('Observability|Service name') : s_('Observability|Service URL')
             %th= s_('Observability|User email')
             %th= s_('Observability|Created at')
             %th
@@ -30,7 +31,7 @@
             %tr
               %td{ class: '!gl-align-middle' }= setting.group_id
               %td{ class: '!gl-align-middle' }= setting.namespace.name
-              %td{ class: '!gl-align-middle' }= setting.o11y_service_name
+              %td{ class: '!gl-align-middle' }= hosted_service ? setting.o11y_service_name : setting.o11y_service_url
               %td{ class: '!gl-align-middle' }= setting.o11y_service_user_email
               %td{ class: '!gl-align-middle' }= setting.created_at.strftime('%Y-%m-%d %H:%M')
               %td{ class: '!gl-align-middle' }

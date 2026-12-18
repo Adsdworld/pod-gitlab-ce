@@ -5,7 +5,6 @@ import { GlDisclosureDropdown, GlIcon, GlLabel, GlTooltipDirective } from '@gitl
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { titleInLinkSafeHtmlConfig } from '~/lib/dompurify';
 import SafeHtml from '~/vue_shared/directives/safe_html';
-import TooltipOnTruncate from '~/vue_shared/directives/tooltip_on_truncate';
 import { isScopedLabel } from '~/lib/utils/common_utils';
 import { visitUrl } from '~/lib/utils/url_utility';
 import { s__ } from '~/locale';
@@ -48,12 +47,6 @@ export default {
   titleInLinkSafeHtmlConfig,
   FOCUS_NEXT,
   FOCUS_PREVIOUS,
-  i18n: {
-    actions: s__('WorkItemBoard|Card actions'),
-    moveToStart: s__('WorkItemBoard|Move to start of list'),
-    moveToEnd: s__('WorkItemBoard|Move to end of list'),
-    moveToList: s__('WorkItemBoard|Move to list'),
-  },
   components: {
     GlDisclosureDropdown,
     GlIcon,
@@ -83,7 +76,6 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
     SafeHtml,
-    TooltipOnTruncate,
   },
   props: {
     item: {
@@ -276,13 +268,13 @@ export default {
         groups.push({
           items: [
             {
-              text: this.$options.i18n.moveToStart,
+              text: s__('WorkItemBoard|Move to start of list'),
               icon: 'arrow-up',
               action: () => this.$emit('move-to-start'),
               extraAttrs: { disabled: this.isFirst },
             },
             {
-              text: this.$options.i18n.moveToEnd,
+              text: s__('WorkItemBoard|Move to end of list'),
               icon: 'arrow-down',
               action: () => this.$emit('move-to-end'),
               extraAttrs: { disabled: this.isLast },
@@ -292,7 +284,7 @@ export default {
       }
       if (this.moveTargets.length) {
         groups.push({
-          name: this.$options.i18n.moveToList,
+          name: s__('WorkItemBoard|Move to list'),
           items: this.moveTargets.map((value) => ({
             text: value.name,
             action: () => this.$emit('move-to-list', value),
@@ -360,10 +352,7 @@ export default {
     class="js-board-card gl-group gl-border gl-relative gl-rounded-lg gl-border-section gl-bg-section hover:gl-bg-subtle"
   >
     <div class="gl-flex gl-min-w-0 gl-flex-col gl-gap-2 gl-p-3">
-      <div
-        class="gl-flex gl-min-w-0 gl-items-center gl-gap-2"
-        :class="{ 'gl-pr-6': showActionsMenu }"
-      >
+      <div class="gl-min-w-0" :class="{ 'gl-pr-6': showActionsMenu }">
         <work-item-type-icon
           v-if="item.workItemType"
           :work-item-type="item.workItemType.name"
@@ -371,7 +360,7 @@ export default {
           icon-variant="subtle"
           show-tooltip-on-hover
           tabindex="-1"
-          class="gl-relative gl-z-1"
+          class="gl-relative gl-z-1 gl-float-left gl-mr-2"
         />
         <span
           v-if="item.workItemType"
@@ -388,10 +377,12 @@ export default {
           :aria-label="__('Confidential')"
           name="eye-slash"
           variant="warning"
-          class="gl-relative gl-z-1 gl-shrink-0"
+          class="gl-relative gl-z-1 gl-float-left gl-mr-2 gl-mt-1"
           data-testid="confidential-icon"
         />
-        <h4 class="gl-m-0 gl-min-w-0 gl-text-base gl-font-bold">
+        <h4
+          class="gl-m-0 gl-hyphens-auto gl-break-words gl-text-base gl-font-bold gl-leading-reset"
+        >
           <!-- after: utilities set content: var(--tw-content), and GitLab has no Tailwind preflight to give it a default.
                Without gl-content-[''] the stretched link's ::after, and with it the card focus ring and click area, disappears on focus. -->
           <!-- eslint-disable tailwindcss/no-arbitrary-value -- gl-content-[''] is needed, see the comment above -->
@@ -414,9 +405,8 @@ export default {
           >
             <span
               v-safe-html:[$options.titleInLinkSafeHtmlConfig]="item.titleHtml"
-              v-tooltip-on-truncate="item.title"
               dir="auto"
-              class="gl-relative gl-z-1 gl-block gl-truncate"
+              class="gl-relative gl-z-1 gl-block"
               data-testid="work-item-title"
             ></span>
           </a>
@@ -520,7 +510,7 @@ export default {
     <gl-disclosure-dropdown
       v-if="showActionsMenu"
       :items="actionItems"
-      :toggle-text="$options.i18n.actions"
+      :toggle-text="s__('WorkItemBoard|Card actions')"
       :class="[
         $options.noDragClass,
         'gl-invisible gl-absolute gl-right-3 gl-top-3 group-focus-within:gl-visible group-hover:gl-visible',

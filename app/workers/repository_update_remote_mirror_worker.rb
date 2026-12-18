@@ -11,7 +11,7 @@ class RepositoryUpdateRemoteMirrorWorker
   worker_has_external_dependencies!
 
   sidekiq_options retry: 3, dead: false
-  feature_category :source_code_management
+  feature_category :repository_services
   loggable_arguments 1
   idempotent!
 
@@ -53,9 +53,7 @@ class RepositoryUpdateRemoteMirrorWorker
     current_user = project.creator
     result = Projects::UpdateRemoteMirrorService.new(project, current_user).execute(mirror, tries)
 
-    if result[:status] == :error && mirror.to_retry?
-      schedule_retry(mirror, tries)
-    end
+    schedule_retry(mirror, tries) if result[:status] == :error && mirror.to_retry?
   end
 
   def remote_mirror_update_lock(mirror_id)

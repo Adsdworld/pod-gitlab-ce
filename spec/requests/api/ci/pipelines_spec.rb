@@ -98,6 +98,14 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
         end.not_to exceed_all_query_limit(control)
       end
 
+      it 'reuses the requested project for the pipelines' do
+        path_url = "/projects/#{CGI.escape(project.full_path)}/pipelines"
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { get api(path_url, user) }
+
+        # The request looks the project up by path, so a lookup by id is a pipeline loading it again
+        expect(recorder).not_to load_project_by_id
+      end
+
       context 'when parameter is passed' do
         %w[running pending].each do |target|
           context "when scope is #{target}" do
@@ -368,6 +376,42 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
             expect(json_response.length).to eq(1)
             expect(json_response.first['name']).to eq('Build pipeline')
           end
+
+          context 'when paginating across partitions' do
+            let_it_be(:partitioned_pipeline) do
+              create(:ci_pipeline, project: project, name: 'Build pipeline', partition_id: 101)
+            end
+
+            let_it_be(:other_project_pipeline) { create(:ci_pipeline, project: project2, name: 'Build pipeline') }
+
+            shared_examples 'paginating named pipelines' do
+              it 'preserves the project boundary and pagination totals', :aggregate_failures do
+                get api("/projects/#{project.id}/pipelines", user),
+                  params: { name: 'Build pipeline', per_page: 1, page: 1 }
+
+                expect(response).to have_gitlab_http_status(:ok)
+                expect(json_response.pluck('id')).to eq([partitioned_pipeline.id])
+                expect(response.headers).to include('X-Total' => '2', 'X-Total-Pages' => '2')
+
+                get api("/projects/#{project.id}/pipelines", user),
+                  params: { name: 'Build pipeline', per_page: 1, page: 2 }
+
+                expect(response).to have_gitlab_http_status(:ok)
+                expect(json_response.pluck('id')).to eq([pipeline.id])
+                expect(response.headers).to include('X-Total' => '2', 'X-Total-Pages' => '2')
+              end
+            end
+
+            it_behaves_like 'paginating named pipelines'
+
+            context 'when the feature flag is disabled' do
+              before do
+                stub_feature_flags(pipeline_name_filter: false)
+              end
+
+              it_behaves_like 'paginating named pipelines'
+            end
+          end
         end
 
         context 'when iids are specified' do
@@ -433,6 +477,13 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
 
       it_behaves_like 'an endpoint with mcp route setting', :get_pipeline_jobs,
         expected_params: [:id, :pipeline_id, :per_page, :page]
+
+      it 'keeps the tool it replaces working through an alias' do
+        subject
+
+        endpoint = request.env['api.endpoint']
+        expect(endpoint.route_setting(:mcp)[:tool_aliases]).to contain_exactly(:list_pipeline_jobs)
+      end
     end
 
     context 'when public_builds is false' do
@@ -792,8 +843,7 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
           end
         end
 
-        it 'avoids N+1 queries', :use_sql_query_cache, :request_store,
-          quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/562015' do
+        it 'avoids N+1 queries', :use_sql_query_cache, :request_store do
           control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
             get api("/projects/#{project.id}/pipelines/#{pipeline.id}/#{route_suffix}", api_user), params: query
           end
@@ -1426,6 +1476,68 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
         end
       end
 
+      context 'with several variables' do
+        let(:path) { "/projects/#{project.id}/pipelines/#{pipeline.id}/variables" }
+
+        before_all do
+          create_or_replace_pipeline_variables(pipeline, %w[first second third].map { |key| { key: key, value: key } })
+        end
+
+        it 'returns all variables without pagination headers', :aggregate_failures do
+          subject
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers).not_to include('X-Total')
+          expect(json_response.pluck('key')).to eq(%w[first second third])
+        end
+
+        it 'returns the first page when per_page is set', :aggregate_failures do
+          get api(path, api_user), params: { per_page: 2 }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response).to include_pagination_headers
+          expect(response.headers).to include('X-Total' => '3', 'X-Next-Page' => '2')
+          expect(json_response.pluck('key')).to eq(%w[first second])
+        end
+
+        it 'returns the requested page when page and per_page are set', :aggregate_failures do
+          get api(path, api_user), params: { page: 2, per_page: 2 }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers).to include('X-Page' => '2', 'X-Next-Page' => '')
+          expect(json_response.pluck('key')).to eq(%w[third])
+        end
+
+        it 'uses the default page size when only page is set', :aggregate_failures do
+          get api(path, api_user), params: { page: 1 }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers).to include('X-Per-Page' => '20')
+          expect(json_response.pluck('key')).to eq(%w[first second third])
+        end
+
+        it 'rejects a per_page of zero' do
+          get api(path, api_user), params: { per_page: 0 }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+        end
+      end
+
+      context 'with variables stored in the database' do
+        let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: user) }
+        # The keys sort in the opposite order to the IDs.
+        let_it_be(:older_variable) { create(:ci_pipeline_variable, pipeline: pipeline, key: 'B') }
+        let_it_be(:newer_variable) { create(:ci_pipeline_variable, pipeline: pipeline, key: 'A') }
+
+        it 'paginates the variables in ID order', :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/variables", api_user), params: { per_page: 1 }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers).to include('X-Total' => '2')
+          expect(json_response.pluck('key')).to eq([older_variable.key])
+        end
+      end
+
       context 'when the pipeline variables file is missing from storage' do
         let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: user) }
 
@@ -1587,11 +1699,7 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
       end
 
       context 'when user is developer' do
-        let(:developer) { create(:user) }
-
-        before do
-          project.add_developer(developer)
-        end
+        let(:developer) { create(:user, developer_of: project) }
 
         it 'returns a 403', :aggregate_failures do
           delete api("/projects/#{project.id}/pipelines/#{pipeline.id}", developer)
@@ -1877,11 +1985,7 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
     end
 
     context 'user without proper access rights' do
-      let_it_be(:reporter) { create(:user) }
-
-      before do
-        project.add_reporter(reporter)
-      end
+      let_it_be(:reporter) { create(:user, reporter_of: project) }
 
       it 'rejects the action', :aggregate_failures do
         post api("/projects/#{project.id}/pipelines/#{pipeline.id}/cancel", reporter)
@@ -1898,12 +2002,35 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
 
       let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
 
+      shared_examples 'not looking up the stored totals of the test reports' do
+        it 'does not look up or log the stored totals', :aggregate_failures do
+          expect(Ci::JobArtifactReport).not_to receive(:validated)
+          expect(::API::API::LOG_FORMATTER).to receive(:call) do
+            expect(Gitlab::ApplicationContext.current).not_to include(
+              'meta.test_report_decompressed_size', 'meta.test_report_test_cases'
+            )
+          end
+
+          subject
+
+          expect(response).to have_gitlab_http_status(:ok)
+        end
+      end
+
       context 'when pipeline does not have a test report' do
         it 'returns an empty test report', :aggregate_failures do
           subject
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['total_count']).to eq(0)
+        end
+
+        context 'when on GitLab.com' do
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+          end
+
+          it_behaves_like 'not looking up the stored totals of the test reports'
         end
       end
 
@@ -1915,6 +2042,183 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(json_response['total_count']).to eq(4)
+        end
+
+        context 'when the size and test cases of the test reports are stored' do
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            build = pipeline.builds.sole
+            create(:ci_job_artifact_report, :validated, job_artifact: build.job_artifacts.sole, decompressed_size: 100)
+            create(:ci_build_report_result, :with_junit_success, build: build, project: project)
+          end
+
+          it_behaves_like 'storing arguments in the application context for the API' do
+            let(:expected_params) { { test_report_decompressed_size: 100, test_report_test_cases: 2 } }
+          end
+
+          context 'when not on GitLab.com' do
+            before do
+              allow(Gitlab).to receive(:com?).and_return(false)
+            end
+
+            it_behaves_like 'not looking up the stored totals of the test reports'
+          end
+        end
+
+        context 'when the test reports are as large as the size limit' do
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            create(
+              :ci_job_artifact_report,
+              :validated,
+              job_artifact: pipeline.builds.sole.job_artifacts.sole,
+              decompressed_size: API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_BYTES
+            )
+          end
+
+          it 'returns the test report', :aggregate_failures do
+            subject
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['total_count']).to eq(4)
+          end
+        end
+
+        context 'when the test reports are larger than the size limit' do
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            create(
+              :ci_job_artifact_report,
+              :validated,
+              job_artifact: pipeline.builds.sole.job_artifacts.sole,
+              decompressed_size: API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_BYTES + 1
+            )
+          end
+
+          it 'refuses the test report without parsing the artifacts', :aggregate_failures do
+            expect(Gitlab::Ci::Parsers).not_to receive(:fabricate!)
+
+            subject
+
+            expect(response).to have_gitlab_http_status(:payload_too_large)
+            expect(json_response['message'])
+              .to include('larger than 250 MB uncompressed or have more than 250,000 test cases')
+          end
+
+          it_behaves_like 'storing arguments in the application context for the API' do
+            let(:expected_params) do
+              {
+                test_report_decompressed_size: API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_BYTES + 1,
+                test_report_test_cases: 0
+              }
+            end
+          end
+
+          context 'when the pipeline is still running' do
+            before do
+              pipeline.update!(status: :running)
+            end
+
+            it 'refuses the test report' do
+              subject
+
+              expect(response).to have_gitlab_http_status(:payload_too_large)
+            end
+          end
+
+          context 'when limit_pipeline_test_report_api_size is disabled' do
+            before do
+              stub_feature_flags(limit_pipeline_test_report_api_size: false)
+            end
+
+            it 'returns the test report', :aggregate_failures do
+              subject
+
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(json_response['total_count']).to eq(4)
+            end
+
+            it_behaves_like 'storing arguments in the application context for the API' do
+              let(:expected_params) do
+                {
+                  test_report_decompressed_size: API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_BYTES + 1,
+                  test_report_test_cases: 0
+                }
+              end
+            end
+          end
+
+          context 'when not on GitLab.com' do
+            before do
+              allow(Gitlab).to receive(:com?).and_return(false)
+            end
+
+            it 'returns the test report', :aggregate_failures do
+              subject
+
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(json_response['total_count']).to eq(4)
+            end
+          end
+        end
+
+        context 'when the test reports have as many test cases as the test case limit' do
+          let(:test_cases) { API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_TEST_CASES }
+
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            create(:ci_build_report_result, build: pipeline.builds.sole, project: project,
+              data: { tests: { name: 'rspec', success: test_cases } })
+          end
+
+          it 'returns the test report', :aggregate_failures do
+            subject
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['total_count']).to eq(4)
+          end
+        end
+
+        context 'when the test reports have more test cases than the test case limit' do
+          let(:test_cases) { API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_TEST_CASES + 1 }
+
+          before do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            create(:ci_build_report_result, build: pipeline.builds.sole, project: project,
+              data: { tests: { name: 'rspec', success: test_cases } })
+          end
+
+          it 'refuses the test report without parsing the artifacts', :aggregate_failures do
+            expect(Gitlab::Ci::Parsers).not_to receive(:fabricate!)
+
+            subject
+
+            expect(response).to have_gitlab_http_status(:payload_too_large)
+          end
+
+          context 'when limit_pipeline_test_report_api_size is disabled' do
+            before do
+              stub_feature_flags(limit_pipeline_test_report_api_size: false)
+            end
+
+            it 'returns the test report' do
+              subject
+
+              expect(response).to have_gitlab_http_status(:ok)
+            end
+          end
+
+          context 'when not on GitLab.com' do
+            before do
+              allow(Gitlab).to receive(:com?).and_return(false)
+            end
+
+            it 'returns the test report' do
+              subject
+
+              expect(response).to have_gitlab_http_status(:ok)
+            end
+          end
         end
       end
 
@@ -1955,6 +2259,130 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
             expect(TestReportEntity).not_to receive(:represent)
 
             get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", user)
+          end
+        end
+
+        context 'when the pipeline is complete' do
+          let(:pipeline) { create(:ci_pipeline, :success, :with_test_reports, project: project) }
+
+          before do
+            allow(TestReportEntity).to receive(:represent).and_call_original
+          end
+
+          def get_test_report
+            get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", user)
+          end
+
+          it 'caches the test report for an hour' do
+            get_test_report
+            travel_to(59.minutes.from_now) { get_test_report }
+
+            expect(TestReportEntity).to have_received(:represent).once
+
+            travel_to(61.minutes.from_now) { get_test_report }
+
+            expect(TestReportEntity).to have_received(:represent).twice
+          end
+
+          it 'does not log the stored totals of the test reports on a cache hit' do
+            allow(Gitlab).to receive(:com?).and_return(true)
+            get_test_report
+
+            expect(::API::API::LOG_FORMATTER).to receive(:call) do
+              expect(Gitlab::ApplicationContext.current).not_to include(
+                'meta.test_report_decompressed_size', 'meta.test_report_test_cases'
+              )
+            end
+
+            get_test_report
+          end
+
+          it 'keeps the cached test report when the project is updated' do
+            get_test_report
+
+            project.touch
+            get_test_report
+
+            expect(TestReportEntity).to have_received(:represent).once
+          end
+
+          it 'does not run more queries on a cache hit when the hierarchy grows' do
+            create(:ci_pipeline, :success, child_of: pipeline)
+            get_test_report
+            control = ActiveRecord::QueryRecorder.new { get_test_report }
+
+            create_list(:ci_pipeline, 2, :success, child_of: pipeline)
+            get_test_report
+
+            expect { get_test_report }.not_to exceed_query_limit(control)
+          end
+
+          it 'renders the test report again when the project path changes' do
+            get_test_report
+
+            project.update!(path: 'renamed-project')
+            get_test_report
+
+            expect(TestReportEntity).to have_received(:represent).twice
+          end
+
+          it 'renders the test report again when a child pipeline changes status' do
+            child = create(:ci_pipeline, :success, child_of: pipeline)
+            get_test_report
+
+            child.update!(status: :failed)
+            get_test_report
+
+            expect(TestReportEntity).to have_received(:represent).twice
+          end
+
+          context 'when an agent acts for the user through a service account', :request_store do
+            let_it_be(:service_account) do
+              create(:user, :service_account, composite_identity_enforced: true, maintainer_of: project)
+            end
+
+            let_it_be(:token) do
+              create(:oauth_access_token, user: service_account, scopes: "user:#{user.id} api")
+            end
+
+            it 'caches the test report for two minutes' do
+              path = "/projects/#{project.id}/pipelines/#{pipeline.id}/test_report"
+
+              get api(path), params: { access_token: token.plaintext_token }
+              travel_to(1.minute.from_now) { get api(path), params: { access_token: token.plaintext_token } }
+              travel_to(3.minutes.from_now) { get api(path), params: { access_token: token.plaintext_token } }
+
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(TestReportEntity).to have_received(:represent).twice
+            end
+          end
+
+          context 'when a child pipeline can still run jobs' do
+            before do
+              create(:ci_pipeline, :running, child_of: pipeline)
+            end
+
+            it 'caches the test report for two minutes' do
+              get_test_report
+              travel_to(1.minute.from_now) { get_test_report }
+              travel_to(3.minutes.from_now) { get_test_report }
+
+              expect(TestReportEntity).to have_received(:represent).twice
+            end
+          end
+
+          context 'when no pipeline in the hierarchy has an updated_at' do
+            before do
+              Ci::Pipeline.id_in(pipeline.id).update_all(updated_at: nil)
+            end
+
+            it 'caches the test report for two minutes' do
+              get_test_report
+              travel_to(1.minute.from_now) { get_test_report }
+              travel_to(3.minutes.from_now) { get_test_report }
+
+              expect(TestReportEntity).to have_received(:represent).twice
+            end
           end
         end
       end
@@ -2008,6 +2436,131 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
         get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", guest)
         expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec')
       end
+
+      context 'when the pipeline is complete', :use_clean_rails_redis_caching, :clean_gitlab_redis_shared_state do
+        before do
+          Ci::Pipeline.id_in(pipeline.id).update_all(status: :success)
+        end
+
+        it 'does not serve a cached maintainer response to a guest', :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", user)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec', 'java')
+
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", guest)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec')
+        end
+      end
+
+      context 'when only the maintainer-only suite is over the size limit' do
+        before do
+          allow(Gitlab).to receive(:com?).and_return(true)
+          create(
+            :ci_job_artifact_report,
+            :validated,
+            job_artifact: maintainer_build.job_artifacts.sole,
+            decompressed_size: API::Ci::Helpers::PipelinesHelpers::MAX_TEST_REPORT_BYTES + 1
+          )
+        end
+
+        it 'refuses the test report for a user who can read that suite' do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", user)
+
+          expect(response).to have_gitlab_http_status(:payload_too_large)
+        end
+
+        it 'returns the test report to a user who cannot read that suite', :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", guest)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec')
+        end
+      end
+
+      # On a public project the shared example compares a token without a matching scope, the
+      # maintainer's too, with an anonymous request, which reads only the suite of the public artifact.
+      context 'when the project is public' do
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
+        end
+
+        it 'caches an anonymous request for two minutes',
+          :use_clean_rails_redis_caching, :clean_gitlab_redis_shared_state do
+          Ci::Pipeline.id_in(pipeline.id).update_all(status: :success)
+          allow(TestReportEntity).to receive(:represent).and_call_original
+
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report")
+          travel_to(1.minute.from_now) { get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report") }
+          travel_to(3.minutes.from_now) { get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report") }
+
+          expect(TestReportEntity).to have_received(:represent).twice
+        end
+
+        it 'returns only the suites of public artifacts to an anonymous request', :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report")
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec')
+        end
+
+        it 'does not serve a cached maintainer response to a token without a matching scope',
+          :use_clean_rails_redis_caching, :clean_gitlab_redis_shared_state, :aggregate_failures do
+          allow_next_found_instance_of(Ci::Pipeline) do |pipeline|
+            allow(pipeline).to receive(:has_test_reports?).and_return(true)
+          end
+
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", user)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec', 'java')
+
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report",
+            personal_access_token: create(:granular_pat, user: user))
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['test_suites'].pluck('name')).to contain_exactly('rspec')
+        end
+
+        it_behaves_like 'authorizing granular token permissions', :read_pipeline_test_report do
+          let(:boundary_object) { project }
+          let(:request) do
+            get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report", personal_access_token: pat)
+          end
+        end
+      end
+    end
+
+    # With Public pipelines off, or with internal CI disabled, an anonymous user cannot read the builds,
+    # so the public access bypass does not grant read_pipeline_test_report. An external pipeline stays
+    # readable to them in both cases, and its test report does not.
+    context 'when the project is public and an anonymous user cannot read its builds' do
+      using RSpec::Parameterized::TableSyntax
+
+      let_it_be(:external_pipeline) do
+        create(:ci_pipeline, project: project, source: :external, sha: project.commit.id, ref: project.default_branch)
+      end
+
+      where(:public_builds, :builds_access_level) do
+        false | ProjectFeature::ENABLED
+        true  | ProjectFeature::DISABLED
+      end
+
+      with_them do
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC, public_builds: public_builds)
+          project.project_feature.update!(builds_access_level: builds_access_level)
+        end
+
+        it 'refuses a fine-grained token without Pipeline: Read for the project, as it refuses an anonymous request',
+          :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}")
+          expect(response).to have_gitlab_http_status(:ok)
+
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}/test_report")
+          expect(response).to have_gitlab_http_status(:forbidden)
+
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}/test_report",
+            personal_access_token: create(:granular_pat, user: non_member))
+          expect(response).to have_gitlab_http_status(:forbidden)
+          expect(json_response['error']).to eq('insufficient_granular_scope')
+        end
+      end
     end
 
     context 'unauthorized user' do
@@ -2052,6 +2605,86 @@ RSpec.describe API::Ci::Pipelines, feature_category: :continuous_integration do
         let(:boundary_object) { project }
         let(:request) do
           get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report_summary", personal_access_token: pat)
+        end
+      end
+    end
+
+    # On a public project the shared example compares a token without a matching scope, the maintainer's
+    # too, with an anonymous request, which counts only the tests of the public artifact.
+    context 'when the project is public and the pipeline has maintainer-only test artifacts' do
+      let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+
+      let_it_be(:public_build) { create(:ci_build, :success, name: 'rspec', pipeline: pipeline) }
+      let_it_be(:maintainer_build) { create(:ci_build, :success, name: 'java', pipeline: pipeline) }
+
+      let(:current_user) { nil }
+
+      before_all do
+        create(:ci_job_artifact, :junit, job: public_build)
+        create(:ci_job_artifact, :junit, :maintainer_only_access, job: maintainer_build)
+        create(:ci_build_report_result, build: public_build, project: project)
+        create(:ci_build_report_result, build: maintainer_build, project: project)
+      end
+
+      before do
+        project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
+      end
+
+      it 'counts only the tests of public artifacts for an anonymous request', :aggregate_failures do
+        subject
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['total']['count']).to eq(2)
+      end
+
+      it 'counts every test for the maintainer', :aggregate_failures do
+        get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report_summary", user)
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['total']['count']).to eq(4)
+      end
+
+      it_behaves_like 'authorizing granular token permissions', :read_pipeline_test_report_summary do
+        let(:boundary_object) { project }
+        let(:request) do
+          get api("/projects/#{project.id}/pipelines/#{pipeline.id}/test_report_summary", personal_access_token: pat)
+        end
+      end
+    end
+
+    # With Public pipelines off, or with internal CI disabled, an anonymous user cannot read the builds,
+    # so the public access bypass does not grant read_pipeline_test_report_summary. An external pipeline
+    # stays readable to them in both cases, and its test report summary does not.
+    context 'when the project is public and an anonymous user cannot read its builds' do
+      using RSpec::Parameterized::TableSyntax
+
+      let_it_be(:external_pipeline) do
+        create(:ci_pipeline, project: project, source: :external, sha: project.commit.id, ref: project.default_branch)
+      end
+
+      where(:public_builds, :builds_access_level) do
+        false | ProjectFeature::ENABLED
+        true  | ProjectFeature::DISABLED
+      end
+
+      with_them do
+        before do
+          project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC, public_builds: public_builds)
+          project.project_feature.update!(builds_access_level: builds_access_level)
+        end
+
+        it 'refuses a fine-grained token without Pipeline: Read for the project, as it refuses an anonymous request',
+          :aggregate_failures do
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}")
+          expect(response).to have_gitlab_http_status(:ok)
+
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}/test_report_summary")
+          expect(response).to have_gitlab_http_status(:forbidden)
+
+          get api("/projects/#{project.id}/pipelines/#{external_pipeline.id}/test_report_summary",
+            personal_access_token: create(:granular_pat, user: non_member))
+          expect(response).to have_gitlab_http_status(:forbidden)
+          expect(json_response['error']).to eq('insufficient_granular_scope')
         end
       end
     end

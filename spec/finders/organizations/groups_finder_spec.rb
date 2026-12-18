@@ -132,6 +132,86 @@ RSpec.describe Organizations::GroupsFinder, feature_category: :groups_and_projec
       end
     end
 
+    context 'with a linked group' do
+      # rubocop:disable Gitlab/RSpec/AvoidCreateDefaultOrganization -- linked groups come from the default organization
+      let_it_be(:default_organization) { create(:organization, :default) }
+      # rubocop:enable Gitlab/RSpec/AvoidCreateDefaultOrganization
+      let_it_be(:linked_organization) { create(:organization) }
+      let_it_be_with_reload(:linked_group) do
+        create(:group, :private, name: 'linked', organization: default_organization, developers: user)
+      end
+
+      let_it_be(:linked_subgroup) do
+        create(:group, :private, name: 'linked-subgroup', parent: linked_group, organization: default_organization)
+      end
+
+      let_it_be(:unlinked_group) { create(:group, name: 'unlinked', organization: default_organization) }
+      let_it_be(:link) do
+        create(:organization_linked_group, organization: linked_organization, group: linked_group)
+      end
+
+      let_it_be(:organization_group) do
+        create(:group, :private, name: 'org-group', organization: linked_organization, developers: user)
+      end
+
+      let(:params) { { organization: linked_organization } }
+
+      it 'returns the linked group tree alongside the groups in the organization' do
+        expect(result).to contain_exactly(linked_group, linked_subgroup, organization_group)
+      end
+
+      it 'materializes the CTE so the planner does not filter the whole tree for every page' do
+        allow(Gitlab::SQL::CTE).to receive(:new).and_call_original
+        expect(Gitlab::SQL::CTE).to receive(:new).with(
+          :filtered_groups_cte, kind_of(ActiveRecord::Relation), materialized: true
+        )
+
+        result
+      end
+
+      context 'with search' do
+        let(:params) { { organization: linked_organization, search: 'linked-sub' } }
+
+        it { is_expected.to contain_exactly(linked_subgroup) }
+      end
+
+      context 'with sort' do
+        let(:params) { { organization: linked_organization, sort: 'name_desc' } }
+
+        it { is_expected.to eq([organization_group, linked_subgroup, linked_group]) }
+      end
+
+      context 'when the user cannot read the linked group' do
+        let(:current_user) { create(:user) }
+
+        it { is_expected.to be_empty }
+
+        context 'when the linked group is public' do
+          before do
+            linked_group.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
+          end
+
+          it { is_expected.to contain_exactly(linked_group) }
+        end
+      end
+
+      context 'when the org_linked_group release is disabled' do
+        before do
+          stub_organization_release(org_linked_group: false)
+        end
+
+        it { is_expected.to contain_exactly(organization_group) }
+      end
+
+      context 'without an organization' do
+        let(:params) { {} }
+
+        it 'returns groups from every organization' do
+          expect(result).to include(organization_group, linked_group, unlinked_group)
+        end
+      end
+    end
+
     it 'filters deleted groups' do
       public_group.update!(state: :deletion_in_progress)
 

@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.partitioned_statistics_stale
 description: Whether a large partitioned table was last analyzed more than twice its expected interval ago, which autovacuum never corrects.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

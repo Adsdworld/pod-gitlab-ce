@@ -64,10 +64,16 @@ describe('~/feature_flags/components/strategies/percent_rollout.vue', () => {
       );
     });
 
-    it('preserves the group ID when the percentage changes', async () => {
-      await findPercentageInput().setValue('75');
+    describe('when the percentage changes', () => {
+      beforeEach(async () => {
+        await findPercentageInput().setValue('75');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([[{ parameters: { percentage: '75', groupId } }]]);
+      it('preserves the group ID', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { percentage: '75', groupId } }],
+        ]);
+      });
     });
   });
 
@@ -111,31 +117,40 @@ describe('~/feature_flags/components/strategies/percent_rollout.vue', () => {
       );
     });
 
-    it('emits a change when the value changes', async () => {
-      findPercentageInput().setValue('75');
-      await nextTick();
-      expect(wrapper.emitted('change')).toEqual([
-        [{ parameters: { percentage: '75', groupId: 'default' } }],
-      ]);
+    describe('when the value changes', () => {
+      beforeEach(async () => {
+        findPercentageInput().setValue('75');
+        await nextTick();
+      });
+
+      it('emits a change', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { percentage: '75', groupId: 'default' } }],
+        ]);
+      });
     });
 
     it('does not show errors', () => {
-      expect(parseBoolean(findPercentageGlFormGroup().attributes('state'))).toBe(true);
+      expect(findPercentageGlFormGroup().props('state')).toBe(true);
     });
 
-    it('emits a change when the group ID changes', async () => {
-      await findGroupIdInput().setValue('checkout');
+    describe('when the group ID changes', () => {
+      beforeEach(async () => {
+        await findGroupIdInput().setValue('checkout');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([
-        [{ parameters: { ...percentRolloutStrategy.parameters, groupId: 'checkout' } }],
-      ]);
+      it('emits a change', async () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { ...percentRolloutStrategy.parameters, groupId: 'checkout' } }],
+        ]);
 
-      await wrapper.setProps({ strategy: wrapper.emitted('change')[0][0] });
-      await findPercentageInput().setValue('75');
+        await wrapper.setProps({ strategy: wrapper.emitted('change')[0][0] });
+        await findPercentageInput().setValue('75');
 
-      expect(wrapper.emitted('change')[1]).toEqual([
-        { parameters: { percentage: '75', groupId: 'checkout' } },
-      ]);
+        expect(wrapper.emitted('change')[1]).toEqual([
+          { parameters: { percentage: '75', groupId: 'checkout' } },
+        ]);
+      });
     });
   });
 

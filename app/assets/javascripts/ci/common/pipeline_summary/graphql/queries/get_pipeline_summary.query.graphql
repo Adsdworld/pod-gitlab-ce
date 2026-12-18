@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 #import "~/graphql_shared/fragments/ci_icon.fragment.graphql"
 
 query getPipelineSummary($fullPath: ID!, $iid: ID!, $includeCommitInfo: Boolean!) {
@@ -24,6 +25,7 @@ query getPipelineSummary($fullPath: ID!, $iid: ID!, $includeCommitInfo: Boolean!
             detailsPath
             icon
             label
+            name
             tooltip
           }
           path

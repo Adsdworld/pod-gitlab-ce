@@ -6,7 +6,9 @@ RSpec.describe Groups::MergeRequestsCountService, :use_clean_rails_memory_store_
   let_it_be(:user) { create(:user) }
   let_it_be(:group) { create(:group, :public, reporters: user) }
   let_it_be(:project) { create(:project, namespace: group) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+  let_it_be(:merge_request) do
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+  end
 
   subject(:service) { described_class.new(group, user) }
 

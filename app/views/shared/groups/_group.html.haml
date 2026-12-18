@@ -28,5 +28,5 @@
         = sprite_icon('users', css_class: 'gl-align-text-bottom')
         = number_with_delimiter(members_count)
 
-      %span.gl-ml-5.visibility-icon.has-tooltip{ data: { container: 'body', placement: 'left' }, title: visibility_icon_description(group) }
+      %span.gl-ml-5.visibility-icon.has-tooltip{ data: { placement: 'left' }, title: visibility_icon_description(group) }
         = visibility_level_icon(group.visibility_level)

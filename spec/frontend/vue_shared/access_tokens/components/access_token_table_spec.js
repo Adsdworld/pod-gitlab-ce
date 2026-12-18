@@ -24,7 +24,7 @@ describe('AccessTokenTable', () => {
 
   const createComponent = (props = {}, provide = {}) => {
     wrapper = mountExtended(AccessTokenTable, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         busy: false,
         tokens: [defaultToken],

@@ -77,11 +77,7 @@ RSpec.describe 'Revoke the reassignment of an import source user', feature_categ
   end
 
   context 'when user is an owner of the namespace' do
-    let_it_be(:owner) { create(:user) }
-
-    before_all do
-      group.add_owner(owner)
-    end
+    let_it_be(:owner) { create(:user, owner_of: group) }
 
     it 'returns a top-level access error and does not change import source user status', :aggregate_failures do
       post_graphql_mutation(mutation, current_user: owner)

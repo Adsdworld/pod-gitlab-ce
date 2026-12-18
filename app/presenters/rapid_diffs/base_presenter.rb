@@ -69,8 +69,8 @@ module RapidDiffs
         return reload_stream_url(
           offset: nil,
           diff_view: @diff_view,
-          skip_old_path: linked_file_params[:old_path],
-          skip_new_path: linked_file_params[:new_path]
+          skip_old_path: linked_file.old_path,
+          skip_new_path: linked_file.new_path
         )
       end
 

@@ -9,7 +9,7 @@ RSpec.describe 'CiRunnerManager cached attributes', :clean_gitlab_redis_cache,
   let_it_be(:admin) { create(:admin) }
   let_it_be(:runners) { create_list(:ci_runner, 2) }
   let_it_be(:managers) do
-    runners.flat_map { |runner| create_list(:ci_runner_machine, 3, runner: runner, version: '14.0.0') }
+    runners.flat_map { |runner| create_list(:ci_runner_manager, 3, runner: runner, version: '14.0.0') }
   end
 
   let(:fields) { 'version' }
@@ -117,22 +117,6 @@ RSpec.describe 'CiRunnerManager cached attributes', :clean_gitlab_redis_cache,
       expect(graphql_data_at(:project, :pipeline, :jobs, :nodes, :runnerManager, :version)).to eq(['14.0.1'])
       expect(manager_nodes.pluck('version')).to all(eq('14.0.1'))
       expect(recorder.by_command('get')).to be_empty
-    end
-  end
-
-  context 'when ci_batch_runner_manager_cached_attributes is disabled' do
-    before do
-      stub_feature_flags(ci_batch_runner_manager_cached_attributes: false)
-    end
-
-    it 'reads the cached attributes of each manager separately', :aggregate_failures do
-      expect(RedisCacheable::CachedAttributesReader).not_to receive(:preload)
-
-      recorder = run_query
-
-      expect(graphql_errors).to be_nil
-      expect(manager_nodes.pluck('version')).to all(eq('14.0.1'))
-      expect(recorder.by_command('get').size).to eq(manager_nodes.size)
     end
   end
 end

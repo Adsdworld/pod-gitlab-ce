@@ -45,7 +45,9 @@ RSpec.shared_context Integrations::EnableSslVerification do
     end
 
     it 'does not insert the field repeatedly' do
-      expect(integration.fields.pluck(:name)).to eq(integration.fields.pluck(:name))
+      integration.fields
+
+      expect(integration.fields.pluck(:name).count('enable_ssl_verification')).to eq(1)
     end
   end
 end

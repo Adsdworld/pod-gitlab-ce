@@ -54,7 +54,7 @@ export const mockDeployment = {
   },
   triggerer: {
     name: 'Administrator',
-    webUrl: 'http://test.com/root',
+    webPath: '/root',
     avatarUrl: 'http://test.com/avatar',
   },
   createdAt: '2024-10-20T06:13:55.101Z',

@@ -54,6 +54,38 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
             'cache:node-modules-production'
           )
         end
+
+        it 'runs the gem backup job' do
+          expect(jobs).to include('backup gems')
+        end
+
+        it 'runs the jobs from included files' do
+          expect(jobs).to include(
+            'rspec-ee integration pg17 clickhouse25',
+            a_string_starting_with('rspec-ee unit-a pg17 opensearch1'),
+            a_string_starting_with('rspec unit-a pg17 single-db-sec-connection')
+          )
+        end
+
+        context 'with NIGHTLY_PG_ROLE previous' do
+          let(:variables_attributes) do
+            super() << { key: 'NIGHTLY_PG_ROLE', value: 'previous' }
+          end
+
+          it 'runs the PG previous jobs' do
+            expect(jobs).to include(a_string_starting_with('rspec unit-a pg16'))
+          end
+        end
+
+        context 'with NIGHTLY_PG_ROLE next' do
+          let(:variables_attributes) do
+            super() << { key: 'NIGHTLY_PG_ROLE', value: 'next' }
+          end
+
+          it 'runs the PG next jobs' do
+            expect(jobs).to include(a_string_starting_with('rspec unit-a pg18'))
+          end
+        end
       end
 
       context 'with scheduled maintenance' do
@@ -64,6 +96,34 @@ RSpec.describe 'CI configuration validation - branch pipelines', feature_categor
         end
 
         it_behaves_like 'default branch pipeline'
+
+        it 'does not run the gem backup job' do
+          expect(jobs).not_to include('backup gems')
+        end
+      end
+
+      context 'with scheduled weekly' do
+        let(:ci_pipeline_source) { 'schedule' }
+        let(:expected_job_name) { 'rspec unit-a pg17 valkey' }
+        let(:variables_attributes) do
+          super() << { key: 'SCHEDULE_TYPE', value: 'weekly' }
+        end
+
+        # Weekly jobs are parallel, so drop the " 1/22" suffix.
+        let(:jobs) { super().map { |name| name.sub(%r{ \d+/\d+\z}, '') } }
+
+        it_behaves_like 'default branch pipeline'
+
+        it 'matches the weekly workflow rule' do
+          expect(pipeline.name).to match(/\AWeekly scheduled Ruby \S+ master branch\z/)
+          expect(pipeline.auto_cancel_on_new_commit).to eq('none')
+        end
+
+        it 'runs fast-quarantined examples' do
+          job = pipeline.stages.flat_map(&:statuses).find { |status| status.name.start_with?(expected_job_name) }
+
+          expect(job.scoped_variables.sort_and_expand_all['FAST_QUARANTINE'].value).to eq('false')
+        end
       end
     end
 

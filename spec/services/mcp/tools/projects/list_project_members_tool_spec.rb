@@ -20,11 +20,11 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'reads the project root field' do
-      expect(tool.operation_name).to eq('project')
+    it 'relies on root-field inference instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
   end
 
@@ -61,6 +61,22 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
       end
     end
 
+    context 'with access_levels' do
+      let(:params) { { project_id: project.id.to_s, access_levels: %w[maintainer owner] } }
+
+      it 'upcases the access levels for GraphQL' do
+        expect(tool.build_variables[:accessLevels]).to eq(%w[MAINTAINER OWNER])
+      end
+    end
+
+    context 'with an empty access_levels array' do
+      let(:params) { { project_id: project.id.to_s, access_levels: [] } }
+
+      it 'omits accessLevels from the GraphQL variables' do
+        expect(tool.build_variables).not_to have_key(:accessLevels)
+      end
+    end
+
     context 'when the project does not exist' do
       let(:params) { { project_id: non_existing_record_id.to_s } }
 
@@ -94,6 +110,7 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
           id: maintainer.id,
           username: 'zoe-maintainer',
           name: 'Zoe Maintainer',
+          state: 'active',
           access_level: Gitlab::Access::MAINTAINER,
           access_level_name: 'Maintainer',
           expires_at: nil
@@ -102,6 +119,7 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
           id: guest.id,
           username: 'ana-guest',
           name: 'Ana Guest',
+          state: 'active',
           access_level: Gitlab::Access::GUEST,
           access_level_name: 'Guest',
           expires_at: '2035-01-01'
@@ -133,6 +151,102 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
 
       it 'returns only the matching members' do
         expect(tool.execute[:structuredContent][:items].pluck(:username)).to contain_exactly('ana-guest')
+      end
+    end
+
+    context 'with access_levels filtering' do
+      let_it_be(:developer) { create(:user, username: 'dev-user') }
+
+      before_all do
+        project.add_developer(developer)
+      end
+
+      context 'with a single access level' do
+        let(:params) { { project_id: project.id.to_s, access_levels: %w[guest] } }
+
+        it 'returns only members with that access level' do
+          expect(tool.execute[:structuredContent][:items].pluck(:username)).to contain_exactly('ana-guest')
+        end
+      end
+
+      context 'with multiple access levels' do
+        let(:params) { { project_id: project.id.to_s, access_levels: %w[maintainer guest] } }
+
+        it 'returns members matching any of the given access levels' do
+          expect(tool.execute[:structuredContent][:items].pluck(:username))
+            .to contain_exactly('zoe-maintainer', 'ana-guest')
+        end
+      end
+
+      context 'when include_inherited is true and parent group grants a higher role' do
+        let_it_be(:parent_group) { create(:group) }
+        let_it_be(:child_project) { create(:project, :public, group: parent_group) }
+        let_it_be(:promoted_user) { create(:user, username: 'promoted-maintainer') }
+        let_it_be(:project_dev) { create(:user, username: 'project-only-dev') }
+
+        let(:params) do
+          { project_id: child_project.id.to_s, include_inherited: true, access_levels: %w[maintainer] }
+        end
+
+        before_all do
+          child_project.add_developer(promoted_user)
+          parent_group.add_maintainer(promoted_user)
+          child_project.add_developer(project_dev)
+        end
+
+        it 'filters using the highest effective access level for each user' do
+          expect(tool.execute[:structuredContent][:items].pluck(:username))
+            .to contain_exactly('promoted-maintainer')
+        end
+      end
+
+      context 'when a member with a matching access level is blocked' do
+        let_it_be(:blocked_maintainer) { create(:user, :blocked, username: 'blocked-maintainer') }
+
+        let(:params) { { project_id: project.id.to_s, access_levels: %w[maintainer] } }
+
+        before_all do
+          project.add_maintainer(blocked_maintainer)
+        end
+
+        it 'excludes the blocked user' do
+          expect(tool.execute[:structuredContent][:items].pluck(:username)).to contain_exactly('zoe-maintainer')
+        end
+      end
+
+      context 'when paginating filtered results' do
+        let_it_be(:paginated_project) { create(:project, :public) }
+        let_it_be(:maintainers) { create_list(:user, 3) }
+        let_it_be(:developers) { create_list(:user, 2) }
+
+        before_all do
+          maintainers.each { |user| paginated_project.add_maintainer(user) }
+          developers.each { |user| paginated_project.add_developer(user) }
+        end
+
+        it 'filters before paginating across pages', :aggregate_failures do
+          page1 = described_class.new(
+            current_user: maintainers.first,
+            params: { project_id: paginated_project.id.to_s, access_levels: %w[maintainer], first: 2 },
+            access_token: nil
+          ).execute
+
+          expect(page1[:structuredContent][:items].size).to eq(2)
+          expect(page1[:structuredContent][:metadata][:has_next_page]).to be(true)
+
+          cursor = page1[:structuredContent][:metadata][:end_cursor]
+          page2 = described_class.new(
+            current_user: maintainers.first,
+            params: { project_id: paginated_project.id.to_s, access_levels: %w[maintainer], first: 2, after: cursor },
+            access_token: nil
+          ).execute
+
+          expect(page2[:structuredContent][:items].size).to eq(1)
+          expect(page2[:structuredContent][:metadata][:has_next_page]).to be(false)
+
+          all_usernames = (page1[:structuredContent][:items] + page2[:structuredContent][:items]).pluck(:username)
+          expect(all_usernames).to match_array(maintainers.map(&:username))
+        end
       end
     end
 
@@ -181,6 +295,23 @@ RSpec.describe Mcp::Tools::Projects::ListProjectMembersTool, feature_category: :
       it 'skips the pending invitation' do
         expect(tool.execute[:structuredContent][:items].pluck(:username))
           .to contain_exactly('zoe-maintainer', 'ana-guest')
+      end
+    end
+
+    context 'when members are blocked or deactivated' do
+      before_all do
+        project.add_developer(create(:user, :blocked, username: 'bob-blocked'))
+        project.add_developer(create(:user, :deactivated, username: 'dee-deactivated'))
+      end
+
+      it 'still returns them with their state' do
+        items = tool.execute[:structuredContent][:items]
+
+        expect(items.to_h { |item| [item[:username], item[:state]] }).to include(
+          'zoe-maintainer' => 'active',
+          'bob-blocked' => 'blocked',
+          'dee-deactivated' => 'deactivated'
+        )
       end
     end
 

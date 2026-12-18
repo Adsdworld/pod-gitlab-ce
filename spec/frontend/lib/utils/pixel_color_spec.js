@@ -1,7 +1,7 @@
 import { averageColorFromPixels } from '~/lib/utils/pixel_color';
 
 describe('lib/utils/pixel_color averageColorFromPixels', () => {
-  it('returns fallback when no pixels qualify (all alpha below threshold)', () => {
+  it('returns fallback for pixels that are all below the alpha threshold', () => {
     const data = new Uint8ClampedArray([
       0,
       255,

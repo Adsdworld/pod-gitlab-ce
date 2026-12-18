@@ -142,6 +142,40 @@ RSpec.describe QA::Git::Repository do
       end
     end
 
+    describe '#init_repository' do
+      let(:init_command) { "git init --initial-branch=#{repository.default_branch}" }
+
+      before do
+        allow(QA::Runtime::Env).to receive(:use_sha256_repository_object_storage).and_return(sha256_env)
+      end
+
+      context 'when the SHA-256 env is set' do
+        let(:sha256_env) { true }
+
+        it 'uses the SHA-256 object format by default' do
+          expect(repository).to receive(:run_git).with("#{init_command} --object-format=sha256")
+
+          repository.init_repository
+        end
+
+        it 'uses the SHA-1 object format when sha256 is false' do
+          expect(repository).to receive(:run_git).with(init_command)
+
+          repository.init_repository(sha256: false)
+        end
+      end
+
+      context 'when the SHA-256 env is not set' do
+        let(:sha256_env) { false }
+
+        it 'uses the SHA-256 object format when sha256 is true' do
+          expect(repository).to receive(:run_git).with("#{init_command} --object-format=sha256")
+
+          repository.init_repository(sha256: true)
+        end
+      end
+    end
+
     describe '#push_changes' do
       let(:branch) { QA::Runtime::Env.default_branch }
       let(:call_method) { repository.push_changes }

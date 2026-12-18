@@ -68,7 +68,7 @@ describe('Feature flags strategy', () => {
     const propsData = { strategy: {}, index: 0, userLists: [userList] };
     factory({ propsData, provide, stubs: { GlFormGroup } });
 
-    it('should display 2 helper links', () => {
+    it('displays 2 helper links', () => {
       const links = findDocsLinks();
       expect(links.exists()).toBe(true);
       expect(links.at(0).attributes('href')).toContain('docs');
@@ -93,11 +93,11 @@ describe('Feature flags strategy', () => {
       await nextTick();
     });
 
-    it('should set the select to match the strategy name', () => {
+    it('sets the select to match the strategy name', () => {
       expect(wrapper.findComponent(GlFormSelect).attributes('value')).toBe(name);
     });
 
-    it('should emit a change if the parameters component does', () => {
+    it('emits a change if the parameters component does', () => {
       findStrategyParameters().vm.$emit('change', { name, parameters: { test: 'parameters' } });
       expect(last(wrapper.emitted('change'))).toEqual([
         { name, parameters: { test: 'parameters' } },
@@ -112,13 +112,13 @@ describe('Feature flags strategy', () => {
       await nextTick();
     });
 
-    it('should set the select to match the strategy name', () => {
+    it('sets the select to match the strategy name', () => {
       expect(wrapper.findComponent(GlFormSelect).attributes('value')).toBe(
         ROLLOUT_STRATEGY_ALL_USERS,
       );
     });
 
-    it('should not render the parameters and scopes section', () => {
+    it('does not render the parameters and scopes section', () => {
       expect(wrapper.find('[data-testid="strategy"]').exists()).toBe(false);
       expect(findStrategyParameters().exists()).toBe(false);
     });
@@ -158,21 +158,26 @@ describe('Feature flags strategy', () => {
         factory({ propsData, provide });
       });
 
-      it('should revert to all-environments scope when last scope is removed', async () => {
-        const token = findToken();
-        token.vm.$emit('close');
-        await nextTick();
-        expect(wrapper.findAllComponents(GlToken)).toHaveLength(0);
-        expect(last(wrapper.emitted('change'))).toEqual([
-          {
-            name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
-            parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
-            scopes: [{ environmentScope: '*' }],
-          },
-        ]);
+      describe('when last scope is removed', () => {
+        beforeEach(async () => {
+          const token = findToken();
+          token.vm.$emit('close');
+          await nextTick();
+        });
+
+        it('reverts to the all-environments scope', () => {
+          expect(wrapper.findAllComponents(GlToken)).toHaveLength(0);
+          expect(last(wrapper.emitted('change'))).toEqual([
+            {
+              name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
+              parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
+              scopes: [{ environmentScope: '*' }],
+            },
+          ]);
+        });
       });
 
-      it('should not add the same environment scope twice', async () => {
+      it('does not add the same environment scope twice', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         await nextTick();
@@ -181,7 +186,7 @@ describe('Feature flags strategy', () => {
         expect(wrapper.emitted('change')).toBeUndefined();
       });
 
-      it('should exclude selected environment scopes from the dropdown', async () => {
+      it('excludes selected environment scopes from the dropdown', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         expect(dropdown.props('excludedEnvironments')).toEqual(['production']);
 
@@ -191,23 +196,27 @@ describe('Feature flags strategy', () => {
         expect(dropdown.props('excludedEnvironments')).toEqual(['production', 'staging']);
       });
 
-      it('should drop the unsaved all-environments scope when a new scope is added after removing the last one', async () => {
-        findToken().vm.$emit('close');
-        await nextTick();
+      describe('when a new scope is added after removing the last one', () => {
+        beforeEach(async () => {
+          findToken().vm.$emit('close');
+          await nextTick();
 
-        wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'staging');
-        await nextTick();
+          wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'staging');
+          await nextTick();
+        });
 
-        const tokens = wrapper.findAllComponents(GlToken);
-        expect(tokens).toHaveLength(1);
-        expect(tokens.at(0).text()).toBe('staging');
-        expect(last(wrapper.emitted('change'))).toEqual([
-          {
-            name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
-            parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
-            scopes: [{ environmentScope: 'staging' }],
-          },
-        ]);
+        it('drops the unsaved all-environments scope', () => {
+          const tokens = wrapper.findAllComponents(GlToken);
+          expect(tokens).toHaveLength(1);
+          expect(tokens.at(0).text()).toBe('staging');
+          expect(last(wrapper.emitted('change'))).toEqual([
+            {
+              name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
+              parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
+              scopes: [{ environmentScope: 'staging' }],
+            },
+          ]);
+        });
       });
     });
 
@@ -223,25 +232,29 @@ describe('Feature flags strategy', () => {
         factory({ propsData, provide });
       });
 
-      it('should revert single environment scope when last scope is removed', async () => {
-        findToken().vm.$emit('close');
-        await nextTick();
+      describe('when last scope is removed', () => {
+        beforeEach(async () => {
+          findToken().vm.$emit('close');
+          await nextTick();
+        });
 
-        expect(wrapper.emitted('change')).toEqual([
-          [
-            {
-              name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
-              parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
-              scopes: [
-                { environmentScope: 'production', id: 1, shouldBeDestroyed: true },
-                { environmentScope: '*' },
-              ],
-            },
-          ],
-        ]);
+        it('reverts the single environment scope', () => {
+          expect(wrapper.emitted('change')).toEqual([
+            [
+              {
+                name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
+                parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
+                scopes: [
+                  { environmentScope: 'production', id: 1, shouldBeDestroyed: true },
+                  { environmentScope: '*' },
+                ],
+              },
+            ],
+          ]);
+        });
       });
 
-      it('should restore a removed scope instead of adding a duplicate', async () => {
+      it('restores a removed scope instead of adding a duplicate', async () => {
         findToken().vm.$emit('close');
         await nextTick();
 
@@ -272,40 +285,48 @@ describe('Feature flags strategy', () => {
         factory({ propsData, provide });
       });
 
-      it('should mark the all-environments scope for destruction when a scope is added', async () => {
-        wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'production');
-        await nextTick();
+      describe('when a scope is added', () => {
+        beforeEach(async () => {
+          wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'production');
+          await nextTick();
+        });
 
-        const tokens = wrapper.findAllComponents(GlToken);
-        expect(tokens).toHaveLength(1);
-        expect(tokens.at(0).text()).toBe('production');
-        expect(last(wrapper.emitted('change'))).toEqual([
-          {
-            name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
-            parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
-            scopes: [
-              { environmentScope: '*', id: 2, shouldBeDestroyed: true },
-              { environmentScope: 'production' },
-            ],
-          },
-        ]);
+        it('marks the all-environments scope for destruction', () => {
+          const tokens = wrapper.findAllComponents(GlToken);
+          expect(tokens).toHaveLength(1);
+          expect(tokens.at(0).text()).toBe('production');
+          expect(last(wrapper.emitted('change'))).toEqual([
+            {
+              name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
+              parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
+              scopes: [
+                { environmentScope: '*', id: 2, shouldBeDestroyed: true },
+                { environmentScope: 'production' },
+              ],
+            },
+          ]);
+        });
       });
 
-      it('should restore the all-environments scope instead of adding a duplicate when the last scope is removed', async () => {
-        wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'production');
-        await nextTick();
+      describe('when the last scope is removed', () => {
+        beforeEach(async () => {
+          wrapper.findComponent(NewEnvironmentsDropdown).vm.$emit('add', 'production');
+          await nextTick();
 
-        findToken().vm.$emit('close');
-        await nextTick();
+          findToken().vm.$emit('close');
+          await nextTick();
+        });
 
-        expect(wrapper.findAllComponents(GlToken)).toHaveLength(0);
-        expect(last(wrapper.emitted('change'))).toEqual([
-          {
-            name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
-            parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
-            scopes: [{ environmentScope: '*', id: 2, shouldBeDestroyed: false }],
-          },
-        ]);
+        it('restores the all-environments scope instead of adding a duplicate', () => {
+          expect(wrapper.findAllComponents(GlToken)).toHaveLength(0);
+          expect(last(wrapper.emitted('change'))).toEqual([
+            {
+              name: ROLLOUT_STRATEGY_PERCENT_ROLLOUT,
+              parameters: { percentage: '50', groupId: PERCENT_ROLLOUT_GROUP_ID },
+              scopes: [{ environmentScope: '*', id: 2, shouldBeDestroyed: false }],
+            },
+          ]);
+        });
       });
     });
 
@@ -322,7 +343,7 @@ describe('Feature flags strategy', () => {
         factory({ propsData, provide });
       });
 
-      it('should change the parameters if a different strategy is chosen', async () => {
+      it('changes the parameters if a different strategy is chosen', async () => {
         const select = wrapper.findComponent(GlFormSelect);
         select.vm.$emit('change', ROLLOUT_STRATEGY_ALL_USERS);
         await nextTick();
@@ -335,7 +356,7 @@ describe('Feature flags strategy', () => {
         ]);
       });
 
-      it('should display selected scopes', async () => {
+      it('displays selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         await nextTick();
@@ -343,7 +364,7 @@ describe('Feature flags strategy', () => {
         expect(findToken().text()).toBe('production');
       });
 
-      it('should display all selected scopes', async () => {
+      it('displays all selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         dropdown.vm.$emit('add', 'staging');
@@ -354,7 +375,7 @@ describe('Feature flags strategy', () => {
         expect(tokens.at(1).text()).toBe('staging');
       });
 
-      it('should emit selected scopes', async () => {
+      it('emits selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         await nextTick();
@@ -367,7 +388,7 @@ describe('Feature flags strategy', () => {
         ]);
       });
 
-      it('should emit a delete if the delete button is clicked', () => {
+      it('emits a delete if the delete button is clicked', () => {
         wrapper.findComponent(GlButton).vm.$emit('click');
         expect(wrapper.emitted('delete')).toEqual([[]]);
       });
@@ -384,7 +405,7 @@ describe('Feature flags strategy', () => {
         factory({ propsData, provide });
       });
 
-      it('should display selected scopes', async () => {
+      it('displays selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         await nextTick();
@@ -392,7 +413,7 @@ describe('Feature flags strategy', () => {
         expect(findToken().text()).toBe('production');
       });
 
-      it('should display all selected scopes', async () => {
+      it('displays all selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         dropdown.vm.$emit('add', 'staging');
@@ -403,7 +424,7 @@ describe('Feature flags strategy', () => {
         expect(tokens.at(1).text()).toBe('staging');
       });
 
-      it('should emit selected scopes', async () => {
+      it('emits selected scopes', async () => {
         const dropdown = wrapper.findComponent(NewEnvironmentsDropdown);
         dropdown.vm.$emit('add', 'production');
         await nextTick();

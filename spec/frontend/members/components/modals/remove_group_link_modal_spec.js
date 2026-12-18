@@ -83,26 +83,42 @@ describe('RemoveGroupLinkModal', () => {
       );
     });
 
-    it('submits the form when "Remove group" button is clicked', () => {
-      const submitSpy = jest.spyOn(findForm().element, 'submit');
+    describe('when "Remove group" button is clicked', () => {
+      let submitSpy;
 
-      getByText('Remove group').trigger('click');
+      beforeEach(() => {
+        submitSpy = jest.spyOn(findForm().element, 'submit');
 
-      expect(submitSpy).toHaveBeenCalled();
+        getByText('Remove group').trigger('click');
+      });
 
-      submitSpy.mockRestore();
+      afterEach(() => {
+        submitSpy.mockRestore();
+      });
+
+      it('submits the form', () => {
+        expect(submitSpy).toHaveBeenCalled();
+      });
     });
 
-    it('calls `hideRemoveGroupLinkModal` action when modal is closed', () => {
-      getByText('Cancel').trigger('click');
+    describe('when modal is closed', () => {
+      beforeEach(() => {
+        getByText('Cancel').trigger('click');
+      });
 
-      expect(actions.hideRemoveGroupLinkModal).toHaveBeenCalled();
+      it('calls `hideRemoveGroupLinkModal` action', () => {
+        expect(actions.hideRemoveGroupLinkModal).toHaveBeenCalled();
+      });
     });
   });
 
-  it('modal does not show when `removeGroupLinkModalVisible` is `false`', () => {
-    createComponent({ removeGroupLinkModalVisible: false });
+  describe('when `removeGroupLinkModalVisible` is `false`', () => {
+    beforeEach(() => {
+      createComponent({ removeGroupLinkModalVisible: false });
+    });
 
-    expect(findModal().props().visible).toBe(false);
+    it('modal does not show', () => {
+      expect(findModal().props().visible).toBe(false);
+    });
   });
 });

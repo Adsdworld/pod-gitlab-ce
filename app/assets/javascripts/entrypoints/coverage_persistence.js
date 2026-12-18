@@ -1,7 +1,9 @@
 /* eslint-disable no-underscore-dangle */
 
+const COVERAGE_PATHS_STORAGE_KEY = '__coverage_paths__';
+
 function getPersistedCoverage() {
-  const storedPaths = localStorage.getItem('__coverage_paths__');
+  const storedPaths = localStorage.getItem(COVERAGE_PATHS_STORAGE_KEY);
   if (storedPaths) {
     return JSON.parse(storedPaths);
   }
@@ -37,7 +39,7 @@ function getCoverage() {
 }
 
 function persistCoverage(coverage = getCoverage()) {
-  localStorage.setItem('__coverage_paths__', JSON.stringify(coverage));
+  localStorage.setItem(COVERAGE_PATHS_STORAGE_KEY, JSON.stringify(coverage));
 }
 
 function updateCoverage() {
@@ -56,7 +58,7 @@ window.__coveragePathsPersistence = {
     return window.__coverageFilePaths || [];
   },
   reset() {
-    localStorage.removeItem('__coverage_paths__');
+    localStorage.removeItem(COVERAGE_PATHS_STORAGE_KEY);
     window.__coverageFilePaths = [];
   },
 };

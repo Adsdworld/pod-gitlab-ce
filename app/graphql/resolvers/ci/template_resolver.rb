@@ -7,6 +7,7 @@ module Resolvers
 
       authorize :download_code
       authorizes_object!
+      authorize_granular_token permissions: :read_template, boundary: :itself, boundary_type: :project
 
       argument :name,
         GraphQL::Types::String,

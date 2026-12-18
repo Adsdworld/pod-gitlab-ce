@@ -29,10 +29,20 @@ RSpec.describe ProtectedTags::UpdateService, feature_category: :compliance_manag
       end
     end
 
-    context 'without admin_project permissions' do
+    context 'without update_protected_tag permissions' do
       let(:user) { create(:user) }
 
       it "raises error" do
+        expect { service.execute(protected_tag) }.to raise_error(Gitlab::Access::AccessDeniedError)
+      end
+    end
+
+    context 'when only update_protected_tag is denied' do
+      before do
+        stub_ability(user, project, update_protected_tag: false)
+      end
+
+      it 'raises error' do
         expect { service.execute(protected_tag) }.to raise_error(Gitlab::Access::AccessDeniedError)
       end
     end

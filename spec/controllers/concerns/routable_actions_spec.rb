@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe RoutableActions do
+RSpec.describe RoutableActions, feature_category: :groups_and_projects do
   controller(::ApplicationController) do
     include RoutableActions
 
@@ -134,6 +134,51 @@ RSpec.describe RoutableActions do
           get_routable(user)
 
           expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+    end
+
+    context 'when the route constraint already resolved the routable' do
+      let(:user) { create(:user) }
+      let(:routable) { create(:project) }
+
+      before do
+        sign_in(user)
+        routable.add_guest(user)
+      end
+
+      def hand_over(klass: Project, path: routable.full_path, follow_redirects: true)
+        Gitlab::Routing::ConstraintLookup.store(request, klass, path, follow_redirects, routable)
+      end
+
+      it 'reuses it instead of looking it up again' do
+        hand_over
+
+        expect(Project).not_to receive(:find_by_full_path)
+
+        get_routable(routable)
+
+        expect(assigns[:routable]).to eq(routable)
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      where(:case_name, :handed_over) do
+        [
+          ['the class differs', { klass: Group }],
+          ['the path differs', { path: 'other/path' }],
+          ['follow_redirects differs', { follow_redirects: false }]
+        ]
+      end
+
+      with_them do
+        it 'looks it up again' do
+          hand_over(**handed_over)
+
+          expect(Project).to receive(:find_by_full_path).and_call_original
+
+          get_routable(routable)
+
+          expect(assigns[:routable]).to eq(routable)
         end
       end
     end

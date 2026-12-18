@@ -37,10 +37,21 @@ describe('SourceViewer utils', () => {
     const commit = { sha: 'abc' };
     const identicalSha = [{ commit }, { commit }];
 
+    const contiguous = [
+      { commit, lineno: 1, span: 100 },
+      { commit, lineno: 101, span: 10 },
+    ];
+    const afterGap = [
+      { commit, lineno: 1, span: 100 },
+      { commit, lineno: 301, span: 10 },
+    ];
+
     it.each`
       data            | index | result
       ${identicalSha} | ${0}  | ${true}
       ${identicalSha} | ${1}  | ${false}
+      ${contiguous}   | ${1}  | ${false}
+      ${afterGap}     | ${1}  | ${true}
     `('returns $result', ({ data, index, result }) => {
       expect(shouldRender(data, index)).toBe(result);
     });
@@ -55,6 +66,15 @@ describe('SourceViewer utils', () => {
     it('removes classes', () => {
       toggleBlameLineBorders(BLAME_DATA_MOCK, false);
       expect(findContent()).toMatchSnapshot();
+    });
+
+    it('removes classes from a group that no longer renders', () => {
+      const [first, second] = BLAME_DATA_MOCK;
+      toggleBlameLineBorders([second], true);
+
+      toggleBlameLineBorders([{ ...first, commit: second.commit }, second], false);
+
+      expect(document.querySelector('#LC2').classList).not.toContain('gl-border-t');
     });
   });
 

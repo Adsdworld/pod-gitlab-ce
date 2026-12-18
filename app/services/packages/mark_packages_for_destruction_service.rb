@@ -112,7 +112,7 @@ module Packages
 
     def can_destroy_packages?(packages)
       packages.all? do |package|
-        can?(current_user, :destroy_package, package)
+        Ability.allowed?(current_user, :delete_package, package)
       end
     end
 

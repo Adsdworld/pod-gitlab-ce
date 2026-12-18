@@ -47,8 +47,9 @@ describe('Resolver', () => {
   let wrapper;
   const { bindInternalEventDocument } = useMockInternalEventsTracking();
 
-  const createWrapper = (propsData = {}) => {
+  const createWrapper = (propsData = {}, provide = {}) => {
     wrapper = mountExtended(Resolver, {
+      provide,
       propsData: {
         glqlQuery: 'assignee = "foo"',
         trackingEventName: 'render_glql_block',
@@ -361,8 +362,9 @@ describe('Resolver', () => {
       expect(findPresenter().exists()).toBe(false);
     });
 
-    it('does not show the pagination component', () => {
-      expect(findPagination().exists()).toBe(false);
+    it('does not show Load more when every row is loaded', () => {
+      expect(wrapper.findByTestId('load-more-button').exists()).toBe(false);
+      expect(wrapper.find('.glql-load-more').exists()).toBe(false);
     });
   });
 
@@ -396,7 +398,7 @@ describe('Resolver', () => {
           return waitForPromises();
         });
 
-        it('emits change event with error payload', () => {
+        it('emits the failure as a page error, keeping the rows', () => {
           expectEmittedChanges([
             { loading: true },
             { loading: false },
@@ -407,7 +409,8 @@ describe('Resolver', () => {
             {
               loading: false,
               data: { count: totalCount, ...MOCK_ISSUES },
-              error: expect.any(Error),
+              error: undefined,
+              pageError: expect.any(Error),
             },
           ]);
         });
@@ -415,8 +418,73 @@ describe('Resolver', () => {
         it('renders the presenter', () => {
           expect(findPresenter().exists()).toBe(true);
         });
+
+        it('clears the page error once a later Load more succeeds', async () => {
+          execute.mockResolvedValue({ count: totalCount, ...MOCK_ISSUES_PAGE_2 });
+          transform.mockImplementation(identity);
+
+          findPagination().vm.$emit('load-more');
+          await waitForPromises();
+
+          expect(wrapper.emitted('change').at(-1)[0]).toMatchObject({
+            data: { nodes: [...MOCK_ISSUES.nodes, ...MOCK_ISSUES_PAGE_2.nodes] },
+            pageError: undefined,
+          });
+        });
       },
     );
+
+    it('does not bring the rows back when the presenter fails while more data loads', async () => {
+      let resolvePage;
+      execute.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePage = resolve;
+          }),
+      );
+
+      findPagination().vm.$emit('load-more');
+      await nextTick();
+      findPresenter().vm.$emit('error', new Error('presenter error'));
+      resolvePage({ count: totalCount, ...MOCK_ISSUES_PAGE_2 });
+      await waitForPromises();
+
+      expect(wrapper.emitted('change').at(-1)[0].data).toBeUndefined();
+    });
+
+    describe.each`
+      description                                           | pageInfo
+      ${'that says another page follows but has no cursor'} | ${{ endCursor: null, hasNextPage: true }}
+      ${'that says it is the last'}                         | ${{ endCursor: null, hasNextPage: false }}
+    `('when the data shrank and Load more gets an empty page $description', ({ pageInfo }) => {
+      beforeEach(() => {
+        execute.mockClear();
+        execute.mockResolvedValue({ count: totalCount, nodes: [], pageInfo });
+
+        findPagination().vm.$emit('load-more');
+        return waitForPromises();
+      });
+
+      it('fetches the page after the rows on screen', () => {
+        expect(execute).toHaveBeenCalledTimes(1);
+        expect(execute.mock.calls[0][1]).toMatchObject({
+          after: { value: MOCK_ISSUES.pageInfo.endCursor },
+        });
+      });
+
+      it('keeps the rows as they were', () => {
+        expect(wrapper.emitted('change').at(-1)[0]).toMatchObject({
+          loading: false,
+          data: { count: totalCount, nodes: MOCK_ISSUES.nodes },
+          pageError: undefined,
+        });
+      });
+
+      it('hides Load more, so the first page is not added again', () => {
+        expect(findPagination().exists()).toBe(false);
+        expect(wrapper.find('.glql-load-more').exists()).toBe(false);
+      });
+    });
 
     describe('when more data is loaded', () => {
       beforeEach(() => {
@@ -622,6 +690,55 @@ describe('Resolver', () => {
           comparisonData: PREVIOUS,
           comparisonPending: false,
         });
+      });
+    });
+
+    // A result without a total count can still take more than one page, and the comparison often
+    // lands before the last one.
+    describe('when the comparison resolves while auto-pagination is still fetching pages', () => {
+      const FIRST_PAGE = {
+        nodes: [{ usersCount: 120 }],
+        pageInfo: { endCursor: 'cursor-1', hasNextPage: true },
+      };
+      const LAST_PAGE = {
+        nodes: [{ usersCount: 80 }],
+        pageInfo: { endCursor: 'cursor-2', hasNextPage: false },
+      };
+      let resolveLastPage;
+
+      beforeEach(async () => {
+        mockParse();
+        execute.mockImplementation((query, variables) => {
+          if (isComparison(query)) return Promise.resolve(PREVIOUS);
+          if (!variables.after.value) return Promise.resolve(FIRST_PAGE);
+
+          return new Promise((resolve) => {
+            resolveLastPage = resolve;
+          });
+        });
+        transform.mockImplementation(identity);
+
+        createWrapper({ glqlQuery: GLQL_QUERY, comparison: { query: COMPARISON_QUERY } });
+        await waitForPromises();
+      });
+
+      it('keeps the comparison pending until the last page is in', () => {
+        expect(findPresenter().props('loading')).toBe(true);
+        expect(findPresenter().props('comparisonData')).toBeNull();
+        expect(findPresenter().props('comparisonPending')).toBe(true);
+      });
+
+      it('applies the comparison together with the last page', async () => {
+        resolveLastPage(LAST_PAGE);
+        await waitForPromises();
+
+        expect(findPresenter().props('loading')).toBe(false);
+        expect(findPresenter().props('data').nodes).toEqual([
+          ...FIRST_PAGE.nodes,
+          ...LAST_PAGE.nodes,
+        ]);
+        expect(findPresenter().props('comparisonData')).toEqual(PREVIOUS);
+        expect(findPresenter().props('comparisonPending')).toBe(false);
       });
     });
 
@@ -970,8 +1087,8 @@ describe('Resolver', () => {
           if (variables.after.value == null) {
             return Promise.resolve({
               count: TOTAL_COUNT,
-              pageInfo: { endCursor: 'current-cursor' },
               ...MOCK_ISSUES,
+              pageInfo: { endCursor: 'current-cursor', hasNextPage: true },
             });
           }
           return Promise.resolve({ count: TOTAL_COUNT, ...MOCK_ISSUES_PAGE_2 });
@@ -1060,12 +1177,6 @@ describe('Resolver', () => {
 
         expect(findPagination().exists()).toBe(false);
       });
-
-      it('emits hasNextPage as false', async () => {
-        await setup({ display });
-
-        expect(lastEmittedChange().hasNextPage).toBe(false);
-      });
     });
 
     describe.each([
@@ -1129,19 +1240,13 @@ describe('Resolver', () => {
 
         expect(findPagination().props('pageSize')).toBe(5);
       });
-
-      it('emits hasNextPage as true when more data exists', async () => {
-        await setup({ display });
-
-        expect(lastEmittedChange().hasNextPage).toBe(true);
-      });
     });
 
     it('keeps Load more for a list in analytics mode', async () => {
       await setup({ display: 'list', mode: 'analytics' });
 
       expect(findPagination().exists()).toBe(true);
-      expect(lastEmittedChange().pagination).toBe('load-more');
+      expect(lastEmittedChange().isPaged).toBe(false);
     });
 
     describe('when the limit is above the backend page cap', () => {
@@ -1221,7 +1326,7 @@ describe('Resolver', () => {
         },
       });
       transform.mockImplementation(identity);
-      // `variables` is mutated in place, so the cursor is read at call time.
+      // Each request gets its own variables, so the cursor is read from the ones it was sent.
       execute.mockImplementation((_query, variables) => {
         const { value: after } = variables.after;
         if (after == null) return Promise.resolve(pages[0]);
@@ -1282,10 +1387,10 @@ describe('Resolver', () => {
       expect(findPageControls().element.parentElement.classList).toContain('gl-mt-auto');
     });
 
-    it('reports the paged strategy, so the panel can give it the full height', async () => {
+    it('tells the panel it is paged', async () => {
       await setupPaged();
 
-      expect(lastEmittedChange().pagination).toBe('paged');
+      expect(lastEmittedChange().isPaged).toBe(true);
     });
 
     describe('page counter', () => {
@@ -1367,7 +1472,6 @@ describe('Resolver', () => {
 
       expect(presentedNodes()).toEqual(PAGE_1.nodes);
       expect(findPageControls().exists()).toBe(false);
-      expect(lastEmittedChange().hasNextPage).toBe(false);
     });
 
     describe('turning pages', () => {
@@ -1390,6 +1494,24 @@ describe('Resolver', () => {
         expect(findPageControls().props()).toMatchObject({
           hasPreviousPage: true,
           hasNextPage: true,
+        });
+      });
+
+      it('sends the page size with the cursor, and leaves the parsed variables as they were', async () => {
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+
+        expect(execute).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            limit: { value: 20, type: 'Int' },
+            after: { value: 'cursor-1', type: 'String' },
+          }),
+          expect.anything(),
+        );
+        expect(lastEmittedChange().variables).toMatchObject({
+          limit: { value: null },
+          after: { value: null },
         });
       });
 
@@ -1420,14 +1542,29 @@ describe('Resolver', () => {
         findPageControls().vm.$emit('next');
         await waitForPromises();
 
-        expect(lastEmittedChange().error).toEqual(new Error('page turn failed'));
+        expect(lastEmittedChange().pageError).toEqual(new Error('page turn failed'));
         expect(presentedNodes()).toEqual(PAGE_1.nodes);
 
         findPageControls().vm.$emit('next');
         await waitForPromises();
 
-        expect(lastEmittedChange().error).toBeUndefined();
+        expect(lastEmittedChange().pageError).toBeUndefined();
         expect(presentedNodes()).toEqual(PAGE_2.nodes);
+      });
+
+      it('clears a failed turn as soon as the next turn starts', async () => {
+        execute.mockRejectedValueOnce(new Error('page turn failed'));
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+        execute.mockImplementationOnce(() => new Promise(() => {}));
+
+        findPageControls().vm.$emit('next');
+        await nextTick();
+
+        expect(lastEmittedChange()).toMatchObject({
+          data: { nodes: PAGE_1.nodes },
+          pageError: undefined,
+        });
       });
 
       it('ignores a second click while a page is loading', async () => {
@@ -1446,6 +1583,36 @@ describe('Resolver', () => {
 
         expect(execute).toHaveBeenCalledTimes(1);
         expect(presentedNodes()).toEqual(PAGE_2.nodes);
+      });
+
+      it('clears a failed turn when the user goes back a page', async () => {
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+        execute.mockRejectedValueOnce(new Error('page turn failed'));
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+
+        findPageControls().vm.$emit('prev');
+        await nextTick();
+
+        expect(lastEmittedChange()).toMatchObject({
+          data: { nodes: PAGE_1.nodes },
+          pageError: undefined,
+        });
+      });
+
+      it('clears a failed turn when the presenter fails', async () => {
+        execute.mockRejectedValueOnce(new Error('page turn failed'));
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+
+        findPresenter().vm.$emit('error', new Error('presenter error'));
+        await nextTick();
+
+        expect(lastEmittedChange()).toMatchObject({
+          error: new Error('presenter error'),
+          pageError: undefined,
+        });
       });
 
       it('returns to the previous page without a request', async () => {
@@ -1485,17 +1652,44 @@ describe('Resolver', () => {
         expect(findPageControls().props('hasNextPage')).toBe(false);
       });
 
+      it('drops the controls with the rows when the presenter fails on a later page', async () => {
+        findPageControls().vm.$emit('next');
+        await waitForPromises();
+
+        findPresenter().vm.$emit('error', new Error('presenter error'));
+        await nextTick();
+
+        expect(lastEmittedChange().data).toBeUndefined();
+        expect(findPageControls().exists()).toBe(false);
+      });
+
+      it('keeps the controls hidden when the presenter fails while the next page loads', async () => {
+        let resolvePage;
+        execute.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolvePage = resolve;
+            }),
+        );
+
+        findPageControls().vm.$emit('next');
+        await nextTick();
+        findPresenter().vm.$emit('error', new Error('presenter error'));
+        resolvePage(PAGE_2);
+        await waitForPromises();
+
+        expect(lastEmittedChange().data).toBeUndefined();
+        expect(findPageControls().exists()).toBe(false);
+      });
+
       it('emits the current page as the data', async () => {
         findPageControls().vm.$emit('next');
         await waitForPromises();
 
-        expect(lastEmittedChange()).toMatchObject({
-          data: { nodes: PAGE_2.nodes },
-          hasNextPage: true,
-        });
+        expect(lastEmittedChange()).toMatchObject({ data: { nodes: PAGE_2.nodes } });
       });
 
-      it('keeps the current page and reports the error when the next page fails', async () => {
+      it('keeps the current page and reports a page error when the next page fails', async () => {
         execute.mockRejectedValueOnce(new Error('page error'));
 
         findPageControls().vm.$emit('next');
@@ -1504,7 +1698,8 @@ describe('Resolver', () => {
         expect(presentedNodes()).toEqual(PAGE_1.nodes);
         expect(lastEmittedChange()).toMatchObject({
           data: { nodes: PAGE_1.nodes },
-          error: new Error('page error'),
+          error: undefined,
+          pageError: new Error('page error'),
         });
         expect(findPageControls().props('disabled')).toBe(false);
       });
@@ -1531,7 +1726,7 @@ describe('Resolver', () => {
       parse.mockResolvedValue(mockParseOutput({ display, limit }));
       transform.mockImplementation(identity);
 
-      // `variables` is mutated in place, so cursors are captured per request, not read back.
+      // Each request gets its own variables, so the cursor it was sent is captured per request.
       cursorsRequested = [];
       execute.mockReset();
       execute.mockImplementation((_query, variables) => {
@@ -1911,6 +2106,7 @@ describe('Resolver', () => {
 
       expect(childExecuteCalls()).toHaveLength(2);
       expect(childExecuteCalls()[1][1].after.value).toBe('cursor-1');
+      expect(childExecuteCalls()[1][1].limit.value).toBe(AGGREGATED_AUTO_PAGE_SIZE);
       expect(findPresenter().props('breakdownData').nodes).toEqual([
         ...CHILD_NODES,
         ...CHILD_NODES,
@@ -1976,5 +2172,41 @@ describe('Resolver', () => {
         expect(Sentry.captureException).not.toHaveBeenCalled();
       });
     });
+  });
+
+  describe('fitting the dashboard tile', () => {
+    const FIT_CLASSES = ['gl-h-full', 'gl-min-h-0', 'gl-overflow-x-hidden', 'gl-overflow-y-auto'];
+
+    const mockDisplay = (display) => {
+      mockUtils();
+      parse.mockResolvedValue({ ...MOCK_PARSE_OUTPUT, config: { display } });
+    };
+
+    it('scrolls and fills the tile for a column chart inside a dashboard panel', async () => {
+      mockDisplay('columnChart');
+      createWrapper({}, { fitChartToPanel: true });
+      await waitForPromises();
+
+      expect(wrapper.classes()).toEqual(expect.arrayContaining(FIT_CLASSES));
+    });
+
+    it('is left to the content outside a dashboard panel', async () => {
+      mockDisplay('columnChart');
+      createWrapper();
+      await waitForPromises();
+
+      expect(wrapper.classes()).not.toContain('gl-h-full');
+    });
+
+    it.each(['lineChart', 'stat', 'list'])(
+      'is left to the content for a %s inside a dashboard panel',
+      async (display) => {
+        mockDisplay(display);
+        createWrapper({}, { fitChartToPanel: true });
+        await waitForPromises();
+
+        expect(wrapper.classes()).not.toContain('gl-h-full');
+      },
+    );
   });
 });

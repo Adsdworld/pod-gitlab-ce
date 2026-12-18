@@ -66,6 +66,19 @@ RSpec.describe Mcp::Tools::Releases::ListReleasesService, feature_category: :mcp
   end
 
   describe '#execute' do
+    it_behaves_like 'an MCP tool that avoids N+1 queries' do
+      let_it_be(:release_project, freeze: false) { create(:project, maintainers: [user]) }
+      let(:arguments) { { project_id: release_project.full_path } }
+
+      before_all do
+        create(:release, project: release_project)
+      end
+
+      def create_additional_records
+        create_list(:release, 2, project: release_project)
+      end
+    end
+
     it 'returns releases most recently released first', :aggregate_failures do
       result = execute({ project_id: project.full_path })
 

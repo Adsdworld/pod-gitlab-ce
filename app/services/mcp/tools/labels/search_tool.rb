@@ -4,16 +4,22 @@ module Mcp
   module Tools
     module Labels
       class SearchTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
 
         register_version VERSIONS[:v0_1_0], {
           graphql_operation: load_graphql('labels/search.v0_1_0.query.graphql')
         }
 
-        register_version '0.2.0', {
+        register_version VERSIONS[:v0_2_0], {
           graphql_operation: load_graphql('labels/search.v0_2_0.query.graphql')
         }
 
+        def governed_containers
+          [target]
+        end
+
+        override :execute
         def execute
           validate_identifiers! unless version == VERSIONS[:v0_1_0]
           return resource_not_found_error unless target
@@ -28,7 +34,8 @@ module Mcp
               params: params.merge(search: term),
               version: version,
               access_token: access_token,
-              request: request
+              request: request,
+              governed_lookups: governed_lookups
             ).execute
 
             break if result[:isError]
@@ -50,10 +57,6 @@ module Mcp
             fullPath: target.full_path,
             search: params[:search]
           }.compact
-        end
-
-        def operation_name
-          project_request? ? 'project' : 'group'
         end
 
         private

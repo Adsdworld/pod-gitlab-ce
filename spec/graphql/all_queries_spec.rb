@@ -12,10 +12,11 @@ RSpec.describe 'graphql queries', feature_category: :api do
       @errors.empty?
     end
 
-    failure_message do
+    failure_message do |definition|
       messages = @errors.map(&:message)
+      relative_path = definition.file.delete_prefix("#{Rails.root}/") # rubocop:disable Rails/FilePath -- Can't be used to append '/'
 
-      "expected query to be valid but is invalid with errors: #{messages}"
+      "expected #{relative_path} to be valid but is invalid with errors: #{messages}"
     end
   end
 
@@ -39,7 +40,6 @@ RSpec.describe 'graphql queries', feature_category: :api do
     app/assets/javascripts/sidebar/queries/update_epic_confidential.mutation.graphql
     app/assets/javascripts/security_configuration/graphql/configure_security_training_providers.mutation.graphql
     app/assets/javascripts/ci/runner/graphql/register/provision_gke_runner_project.query.graphql
-    app/assets/javascripts/search/graphql/blob_search_zoekt_count_only.query.graphql
     app/assets/javascripts/ci/runner/graphql/register/provision_gke_runner_group.query.graphql
     app/assets/javascripts/analytics/shared/graphql/flow_metrics.query.graphql
     app/assets/javascripts/sidebar/components/labels/labels_select_widget/graphql/epic_labels.query.graphql
@@ -59,7 +59,6 @@ RSpec.describe 'graphql queries', feature_category: :api do
     app/assets/javascripts/alerts_settings/graphql/queries/parse_sample_payload.query.graphql
     app/assets/javascripts/sidebar/queries/update_epic_due_date.mutation.graphql
     app/assets/javascripts/security_configuration/graphql/set_secret_push_protection.graphql
-    app/assets/javascripts/issuable/popover/queries/iteration.query.graphql
     app/assets/javascripts/security_configuration/graphql/set_license_configuration_source.graphql
     app/assets/javascripts/projects/settings/branch_rules/mutations/delete_squash_option.mutation.graphql
     app/assets/javascripts/security_configuration/graphql/security_configuration.query.graphql
@@ -98,7 +97,7 @@ RSpec.describe 'graphql queries', feature_category: :api do
     ee/app/assets/javascripts/graphql_shared/subscriptions/issuable_weight.subscription.graphql
     ee/app/assets/javascripts/homepage/graphql/queries/recently_viewed_items.query.graphql
     ee/app/assets/javascripts/rapid_diffs/graphql/get_mr_sast_report.query.graphql
-    ee/app/assets/javascripts/security_dashboard/graphql/queries/security_report_finding.query.graphql
+    ee/app/assets/javascripts/vulnerability_report/graphql/queries/security_report_finding.query.graphql
     ee/app/assets/javascripts/usage_quotas/pipelines/admin/graphql/queries/dedicated_instance_usage_by_month.query.graphql
     ee/app/assets/javascripts/usage_quotas/pipelines/admin/graphql/queries/dedicated_instance_usage_by_year.query.graphql
     ee/app/assets/javascripts/usage_quotas/usage_billing/users/show/graphql/get_user_subscription_usage_events.query.graphql
@@ -106,19 +105,19 @@ RSpec.describe 'graphql queries', feature_category: :api do
   ]
   # rubocop:enable Layout/LineLength
 
-  Gitlab::Graphql::Queries.all.each do |definition| # rubocop:disable Rails/FindEach -- Not an ActiveRecord relation
-    relative_path = definition.file.delete_prefix("#{Rails.root}/") # rubocop:disable Rails/FilePath -- Can't be used to append '/'
+  Graphql::QueryDocumentGroups.by_feature_directory.each do |directory, definitions|
+    describe directory do
+      it 'has only valid queries', :aggregate_failures do
+        Graphql::QueryDocumentGroups.each_query(definitions) do |relative_path, definition|
+          next if !Gitlab.ee? && foss_queries_using_ee_fields.include?(relative_path)
 
-    describe relative_path do
-      it 'is a valid query', :aggregate_failures do
-        skip if !Gitlab.ee? && foss_queries_using_ee_fields.include?(relative_path)
-        # Frontend that lands ahead of its backend lists its queries there. Only a listed query that is still
-        # invalid is skipped, so a stale entry keeps its coverage.
-        if Gitlab::Graphql::Queries.known_failure?(relative_path) && definition.validate(GitlabSchema).second.any?
-          skip 'listed in config/known_invalid_graphql_queries.yml until its backend lands'
+          # Frontend that lands ahead of its backend lists its queries in config/known_invalid_graphql_queries.yml.
+          # Only a listed query that is still invalid is skipped, so a stale entry keeps its coverage.
+          known_failure = Gitlab::Graphql::Queries.known_failure?(relative_path)
+          next if known_failure && definition.validate(GitlabSchema).second.any?
+
+          expect(definition).to be_a_valid_graphql_query
         end
-
-        expect(definition).to be_a_valid_graphql_query
       end
 
       context 'with return type conflicts' do
@@ -130,17 +129,19 @@ RSpec.describe 'graphql queries', feature_category: :api do
         end
 
         # This test case fails if:
-        # 1. The query has a return type conflict
+        # 1. A query has a return type conflict
         # 2. The query's .graphql file is not in queries_with_return_type_conflicts
-        it 'gives each response key a single type' do
-          skip 'known conflict, tracked in queries_with_return_type_conflicts' if
-            queries_with_return_type_conflicts.include?(relative_path)
+        it 'gives each response key a single type', :aggregate_failures do
+          Graphql::QueryDocumentGroups.each_query(definitions) do |relative_path, definition|
+            next if queries_with_return_type_conflicts.include?(relative_path)
 
-          conflicts = definition.validate(GitlabSchema).second.select do |error|
-            error.is_a?(GraphQL::StaticValidation::FieldsWillMergeError) && error.kind == :return_type
+            conflicts = definition.validate(GitlabSchema).second.select do |error|
+              error.is_a?(GraphQL::StaticValidation::FieldsWillMergeError) && error.kind == :return_type
+            end
+
+            expect(conflicts.map(&:message)).to be_empty, "expected #{relative_path} to give each response key " \
+              "a single type but it has conflicts: #{conflicts.map(&:message)}"
           end
-
-          expect(conflicts.map(&:message)).to be_empty
         end
       end
     end

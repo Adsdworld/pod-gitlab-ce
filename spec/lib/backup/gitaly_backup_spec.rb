@@ -189,7 +189,7 @@ RSpec.describe Backup::GitalyBackup, feature_category: :backup_restore do
     it 'restores from repository bundles', :aggregate_failures do
       create_repo_backup('project_repo', project.repository.raw)
       create_repo_backup('wiki_repo', project.wiki.repository)
-      create_repo_backup('design_repo', project.design_repository)
+      create_repo_backup('design_repo', DesignManagement.repository_for(project))
       create_repo_backup('personal_snippet_repo', personal_snippet.repository)
       create_repo_backup('project_snippet_repo', project_snippet.repository)
 
@@ -207,7 +207,7 @@ RSpec.describe Backup::GitalyBackup, feature_category: :backup_restore do
 
       expect(collect_commit_shas.call(project.repository)).to match_array(['393a7d860a5a4c3cc736d7eb00604e3472bb95ec'])
       expect(collect_commit_shas.call(project.wiki.repository)).to match_array(['c74b9948d0088d703ee1fafeddd9ed9add2901ea'])
-      expect(collect_commit_shas.call(project.design_repository)).to match_array(['c3cd4d7bd73a51a0f22045c3a4c871c435dc959d'])
+      expect(collect_commit_shas.call(DesignManagement.repository_for(project))).to match_array(['c3cd4d7bd73a51a0f22045c3a4c871c435dc959d'])
       expect(collect_commit_shas.call(personal_snippet.repository)).to match_array(['3b3c067a3bc1d1b695b51e2be30c0f8cf698a06e'])
       expect(collect_commit_shas.call(project_snippet.repository)).to match_array(['6e44ba56a4748be361a841e759c20e421a1651a1'])
     end

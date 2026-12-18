@@ -7,7 +7,8 @@ RSpec.describe JiraConnectInstallation, feature_category: :integrations do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: :organization_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_JIRA_CONNECT_INSTALLATIONS,
-    claiming_attributes: [:forge_installation_xid, :client_key]
+    claiming_attributes: [:forge_installation_xid, :client_key],
+    organization_key: :organization_id
 
   describe 'associations' do
     it { is_expected.to have_many(:subscriptions).class_name('JiraConnectSubscription') }
@@ -34,6 +35,15 @@ RSpec.describe JiraConnectInstallation, feature_category: :integrations do
     it { is_expected.not_to allow_value('https://user:p@ss@example.com').for(:instance_url) }
 
     it { is_expected.to validate_length_of(:cloud_id).is_at_most(255) }
+    it { is_expected.to validate_length_of(:forge_system_token).is_at_most(4096) }
+
+    it 'checks the token length only when the token changes' do
+      installation = create(:jira_connect_installation)
+      installation.forge_system_token = 'a' * 4097
+      installation.save!(validate: false)
+
+      expect(installation.reload).to be_valid
+    end
   end
 
   describe '#normalize_instance_url' do
@@ -243,6 +253,55 @@ RSpec.describe JiraConnectInstallation, feature_category: :integrations do
     it { is_expected.to allow_value(nil).for(:jira_api_base_url) }
     it { is_expected.to allow_value('https://api.atlassian.com/ex/jira/cloud-xyz').for(:jira_api_base_url) }
     it { is_expected.not_to allow_value('not/a/url').for(:jira_api_base_url) }
+  end
+
+  describe '.forge_installation_xid_held?' do
+    let_it_be(:holder) { create(:jira_connect_installation, :forge) }
+    let(:xid) { holder.forge_installation_xid }
+
+    it 'is true when a row holds the id', :aggregate_failures do
+      expect(described_class.forge_installation_xid_held?(xid)).to be(true)
+      expect(described_class.forge_installation_xid_held?(xid, except: create(:jira_connect_installation))).to be(true)
+    end
+
+    it 'is false for the excepted row or an id no row holds', :aggregate_failures do
+      expect(described_class.forge_installation_xid_held?(xid, except: holder)).to be(false)
+      expect(described_class.forge_installation_xid_held?("#{xid}0")).to be(false)
+    end
+  end
+
+  describe '#forge_system_token_attributes' do
+    let(:installation) { build_stubbed(:jira_connect_installation) }
+
+    it 'returns the token' do
+      expect(installation.forge_system_token_attributes('tok')).to eq(forge_system_token: 'tok')
+    end
+
+    it 'returns nothing without a token' do
+      expect(installation.forge_system_token_attributes(nil)).to be_empty
+    end
+
+    it 'clears the token of a self-managed site, because GitLab.com does not hold it' do
+      installation.instance_url = 'https://gitlab.example.com'
+
+      expect(installation.forge_system_token_attributes('tok')).to eq(forge_system_token: nil)
+    end
+
+    context 'when jira_connect_use_forge_system_token is disabled' do
+      before do
+        stub_feature_flags(jira_connect_use_forge_system_token: false)
+      end
+
+      it 'clears the token of a Connect installation' do
+        expect(installation.forge_system_token_attributes('tok')).to eq(forge_system_token: nil)
+      end
+
+      it 'returns the token of an installation without a Connect shared secret' do
+        native = build_stubbed(:jira_connect_installation, :forge)
+
+        expect(native.forge_system_token_attributes('tok')).to eq(forge_system_token: 'tok')
+      end
+    end
   end
 
   describe '#forge?' do

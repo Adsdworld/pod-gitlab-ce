@@ -20,7 +20,7 @@ module API
 
         resource :runs do
           desc 'Creates a Run.' do
-            success Entities::Ml::Mlflow::Run
+            success Entities::Ml::Mlflow::GetRun
             detail 'MLFlow Runs map to GitLab Candidates. https://www.mlflow.org/docs/2.19.0/rest-api.html#create-run'
             tags ['mlops']
           end
@@ -31,7 +31,11 @@ module API
               desc: 'Unix timestamp, in milliseconds, of when the run started.',
               default: 0
             optional :user_id, type: String, desc: 'Any value provided is ignored.'
-            optional :tags, type: Array, desc: 'Tags to store with the run. Tags are stored but not displayed.'
+            optional :tags, type: Array, object_elements: true,
+              desc: 'Tags to store with the run. Tags are stored but not displayed.' do
+              requires :key, type: String, not_empty: true, desc: 'Name of the tag.'
+              optional :value, type: String, desc: 'Value of the tag.'
+            end
             optional :run_name, type: String, desc: 'Name of the run.'
           end
           route_setting :authorization, permissions: :create_ml_flow_run, boundary_type: :project
@@ -45,7 +49,7 @@ module API
           end
 
           desc 'Gets an MLFlow Run, which maps to GitLab Candidates' do
-            success Entities::Ml::Mlflow::Run
+            success Entities::Ml::Mlflow::GetRun
             detail 'https://www.mlflow.org/docs/1.28.0/rest-api.html#get-run'
             tags ['mlops']
           end
@@ -59,7 +63,7 @@ module API
           end
 
           desc 'Searches runs/candidates within a project' do
-            success Entities::Ml::Mlflow::Run
+            success Entities::Ml::Mlflow::SearchRuns
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#search-runs' \
                    'experiment_ids supports only a single experiment ID.' \
                    'Introduced in GitLab 16.4'
@@ -126,6 +130,7 @@ module API
                     'associated timestamp. Examples include the various metrics that represent ML model accuracy. ' \
                     'A metric can be logged multiple times.'
             detail  'https://www.mlflow.org/docs/1.28.0/rest-api.html#log-metric'
+            success code: 200
             tags ['mlops']
           end
           params do
@@ -156,6 +161,7 @@ module API
                     'ignored'
 
             detail  'https://www.mlflow.org/docs/2.19.0/rest-api.html#log-param'
+            success code: 200
             tags ['mlops']
           end
           params do
@@ -173,6 +179,7 @@ module API
 
           desc 'Sets a tag for a run.' do
             summary 'Sets a tag for a run. '
+            success code: 200
             tags ['mlops']
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#set-tag'
           end
@@ -192,23 +199,27 @@ module API
           desc 'Logs multiple parameters and metrics.' do
             summary 'Log a batch of metrics and params for a run. Validation errors will block the entire batch, ' \
                     'duplicate errors will be ignored.'
+            success code: 200
             tags ['mlops']
             detail 'https://www.mlflow.org/docs/2.19.0/rest-api.html#log-param'
           end
           params do
             requires :run_id, type: String, desc: 'UUID of the run.'
-            optional :metrics, type: Array, desc: 'Array of metrics to record for the run.', default: [] do
-              requires :key, type: String, desc: 'Name of the metric.'
+            optional :metrics, type: Array, object_elements: true,
+              desc: 'Array of metrics to record for the run.', default: [] do
+              requires :key, type: String, not_empty: true, desc: 'Name of the metric.'
               requires :value, type: Float, desc: 'Value of the metric.'
               requires :timestamp, type: Integer, desc: 'Unix timestamp, in milliseconds, when the metric was recorded.'
               optional :step, type: Integer, desc: 'Step at which the metric was recorded.'
             end
-            optional :params, type: Array, desc: 'Array of parameters to record for the run.', default: [] do
-              requires :key, type: String, desc: 'Name of the parameter.'
+            optional :params, type: Array, object_elements: true,
+              desc: 'Array of parameters to record for the run.', default: [] do
+              requires :key, type: String, not_empty: true, desc: 'Name of the parameter.'
               requires :value, type: String, desc: 'Value of the parameter.'
             end
-            optional :tags, type: Array, desc: 'Array of tags to set on the run.', default: [] do
-              requires :key, type: String, desc: 'Name of the tag.'
+            optional :tags, type: Array, object_elements: true,
+              desc: 'Array of tags to set on the run.', default: [] do
+              requires :key, type: String, not_empty: true, desc: 'Name of the tag.'
               requires :value, type: String, desc: 'Value of the tag.'
             end
           end
@@ -228,6 +239,7 @@ module API
 
           desc 'Delete a run.' do
             summary 'Delete a run.'
+            success code: 200
             tags ['mlops']
             detail 'https://mlflow.org/docs/2.19.0/rest-api.html#delete-run'
           end

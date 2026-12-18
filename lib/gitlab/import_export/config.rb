@@ -14,8 +14,6 @@ module Gitlab
         @ee_hash[:tree] = normalize_tree(@ee_hash[:tree] || {})
       end
 
-      # Returns a Hash of the YAML file, including EE specific data if EE is
-      # used.
       def to_h
         if merge_ee?
           deep_merge(@hash, @ee_hash)

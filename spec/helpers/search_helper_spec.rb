@@ -7,7 +7,6 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
   include BadgesHelper
 
   before do
-    stub_feature_flags(work_item_legacy_url: true)
     # create the AI settings row up front to prevent N+1
     Ai::Setting.for_organization(current_organization) if Gitlab.ee?
   end
@@ -340,7 +339,7 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
         end
 
         it 'includes the users recently viewed wiki pages', :aggregate_failures do
-          expect(::Gitlab::Search::RecentWikiPages).to receive(:new).with(user: user)
+          expect(::Gitlab::Search::RecentWikiPages).to receive(:new).with(user: user, organization_id: nil)
             .and_return(recent_wiki_pages)
 
           wiki_page_meta1 = create(:wiki_page_meta, title: 'Wiki page 1', project: project1,
@@ -368,6 +367,53 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
             label: 'Wiki page 2',
             url: Gitlab::UrlBuilder.build(wiki_page_meta2)
           })
+        end
+
+        context 'with organization isolation', :clean_gitlab_redis_shared_state do
+          let_it_be_with_reload(:organization) { create(:organization) }
+          let_it_be(:other_organization) { create(:organization) }
+          let_it_be(:org_user) { create(:user, organization: organization) }
+          let_it_be(:org_project) { create(:project, :public, organization: organization) }
+          let_it_be(:other_project) { create(:project, :public, organization: other_organization) }
+          let_it_be(:wiki_page_meta) do
+            create(:wiki_page_meta, title: 'Wiki page', project: org_project, canonical_slug: 'wiki-page')
+          end
+
+          let_it_be(:other_wiki_page_meta) do
+            create(:wiki_page_meta, title: 'Other wiki page', project: other_project, canonical_slug: 'other-wiki-page')
+          end
+
+          let(:user) { org_user }
+          let(:current_organization) { organization }
+
+          subject(:wiki_page_ids) do
+            search_autocomplete_opts('wiki')
+              .select { |result| result[:category] == 'Recent wiki pages' }
+              .pluck(:id)
+          end
+
+          before do
+            ::Gitlab::Search::RecentWikiPages.new(user: org_user).log_view(wiki_page_meta)
+            ::Gitlab::Search::RecentWikiPages.new(user: org_user).log_view(other_wiki_page_meta)
+          end
+
+          context 'when the current organization is isolated' do
+            include_context 'with an isolated current organization'
+
+            it 'returns only wiki pages from the current organization' do
+              expect(wiki_page_ids).to contain_exactly(wiki_page_meta.id)
+            end
+          end
+
+          context 'when the current organization is not isolated' do
+            before do
+              stub_current_data_context(organization: organization)
+            end
+
+            it 'returns wiki pages from all organizations' do
+              expect(wiki_page_ids).to contain_exactly(wiki_page_meta.id, other_wiki_page_meta.id)
+            end
+          end
         end
 
         context 'with recently viewed merge requests' do
@@ -1268,30 +1314,30 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
       end
 
       with_them do
-        it 'converts correctly' do
-          search_results = double
-          @timeout = false
-          @scope = active_scope
-          @search_results = search_results
-          dummy_count = 1000
-          allow(self).to receive(:search_path).with(any_args).and_return("link test")
-
-          allow(search_results).to receive(:formatted_count).with(scope).and_return(dummy_count)
-          allow(self).to receive(:search_count_path).with(any_args).and_return("test count link")
-
-          current_scope = scope == active_scope
-
-          expected = {
+        let(:dummy_count) { 1000 }
+        let(:current_scope) { scope == active_scope }
+        let(:expected) do
+          {
             label: label,
             scope: scope,
             data: data,
             link: "link test",
             active: current_scope
-          }
+          }.tap { |result| result[:count] = dummy_count if current_scope }
+        end
 
-          expected[:count] = dummy_count if current_scope
-          expected[:count_link] = "test count link" unless current_scope
+        before do
+          search_results = double
+          @timeout = false
+          @scope = active_scope
+          @search_results = search_results
+          allow(self).to receive(:current_user).and_return(nil)
+          allow(self).to receive(:search_path).with(any_args).and_return("link test")
 
+          allow(search_results).to receive(:formatted_count).with(scope).and_return(dummy_count)
+        end
+
+        it 'converts correctly' do
           expect(search_filter_link_json(scope, label, data, search, nil)).to eq(expected)
         end
       end
@@ -1479,6 +1525,10 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
     context 'with positive conditions' do
       let(:parse) { parse_navigation(navigation) }
 
+      before do
+        allow(self).to receive(:current_user).and_return(nil)
+      end
+
       it 'includes items where condition is true' do
         expect(parse.keys).to include(:projects, :blobs, :epics, :issues, :merge_requests, :wiki_blobs, :commits,
           :notes, :milestones, :users)
@@ -1494,7 +1544,6 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
           label: "Projects",
           data: { testid: "projects-tab" },
           active: false,
-          count_link: "/search/count?scope=projects",
           link: "/search?scope=projects"
         )
       end
@@ -1659,7 +1708,7 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
         types = helper.work_item_types_for_filter
         type_names = types.pluck(:name)
 
-        # Epic should not be available for projects in FOSS (project_epics_enabled? is not defined)
+        # Epic should not be available for projects in FOSS (only EE enables epics for projects)
         expect(type_names).not_to include('epic')
       end
 
@@ -1734,7 +1783,7 @@ RSpec.describe SearchHelper, :with_current_organization, feature_category: :glob
     end
 
     context 'when no search request ID was minted' do
-      it 'omits event_property so the payload matches the pre-flag shape' do
+      it 'omits event_property' do
         attrs = helper.search_result_tracking_attrs(3)
 
         expect(attrs.keys).to eq(%i[event_tracking event_label event_value])

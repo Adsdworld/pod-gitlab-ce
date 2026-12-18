@@ -82,6 +82,16 @@
         "null"
       ]
     },
+    "pipeline_unavailable_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "missing",
+        null
+      ]
+    },
     "builds_with_coverage": {
       "type": [
         "array",
@@ -102,12 +112,6 @@
       ]
     },
     "test_reports_path": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "create_issue_to_resolve_discussions_path": {
       "type": [
         "string",
         "null"

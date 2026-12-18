@@ -3,7 +3,7 @@
 // To regenerate, run: bin/rake gitlab:js:routes
 
 import { __jsr } from '~/lib/utils/path_helpers/core';
-import { resolveOrganizationScope, splitProjectFullPath } from '~/lib/utils/path_helpers/utils';
+import { resolveOrganizationScope, withProjectFullPath } from '~/lib/utils/path_helpers/utils';
 
 
 /**
@@ -17,13 +17,9 @@ import { resolveOrganizationScope, splitProjectFullPath } from '~/lib/utils/path
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyMirrorRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyMirrorRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"mirror"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyMirrorRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyMirrorRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"mirror"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -36,13 +32,9 @@ export const projectLegacyMirrorRedirectPath = /*#__PURE__*/ (projectFullPath, .
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyTagsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyTagsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"tags"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyTagsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyTagsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"tags"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -55,13 +47,9 @@ export const projectLegacyTagsRedirectPath = /*#__PURE__*/ (projectFullPath, ...
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyHooksRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyHooksRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"hooks"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyHooksRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyHooksRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"hooks"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -74,13 +62,9 @@ export const projectLegacyHooksRedirectPath = /*#__PURE__*/ (projectFullPath, ..
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyCommitsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyCommitsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"commits"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyCommitsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyCommitsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"commits"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -93,13 +77,9 @@ export const projectLegacyCommitsRedirectPath = /*#__PURE__*/ (projectFullPath, 
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyCommitRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyCommitRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"commit"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyCommitRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyCommitRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"commit"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -112,13 +92,9 @@ export const projectLegacyCommitRedirectPath = /*#__PURE__*/ (projectFullPath, .
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyFindFileRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyFindFileRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"find_file"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyFindFileRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyFindFileRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"find_file"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -131,13 +107,9 @@ export const projectLegacyFindFileRedirectPath = /*#__PURE__*/ (projectFullPath,
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyFilesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyFilesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"files"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyFilesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyFilesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"files"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -150,13 +122,9 @@ export const projectLegacyFilesRedirectPath = /*#__PURE__*/ (projectFullPath, ..
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyCompareRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyCompareRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"compare"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyCompareRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyCompareRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"compare"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -169,13 +137,9 @@ export const projectLegacyCompareRedirectPath = /*#__PURE__*/ (projectFullPath, 
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyCycleAnalyticsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyCycleAnalyticsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"cycle_analytics"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyCycleAnalyticsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyCycleAnalyticsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"cycle_analytics"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -188,13 +152,9 @@ export const projectLegacyCycleAnalyticsRedirectPath = /*#__PURE__*/ (projectFul
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyMattermostRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyMattermostRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"mattermost"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyMattermostRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyMattermostRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"mattermost"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -207,13 +167,9 @@ export const projectLegacyMattermostRedirectPath = /*#__PURE__*/ (projectFullPat
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyVariablesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyVariablesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"variables"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyVariablesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyVariablesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"variables"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -226,13 +182,9 @@ export const projectLegacyVariablesRedirectPath = /*#__PURE__*/ (projectFullPath
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyTriggersRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyTriggersRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"triggers"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyTriggersRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyTriggersRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"triggers"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -245,13 +197,9 @@ export const projectLegacyTriggersRedirectPath = /*#__PURE__*/ (projectFullPath,
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyEnvironmentsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyEnvironmentsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"environments"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyEnvironmentsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyEnvironmentsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"environments"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -264,13 +212,9 @@ export const projectLegacyEnvironmentsRedirectPath = /*#__PURE__*/ (projectFullP
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyProtectedEnvironmentsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyProtectedEnvironmentsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"protected_environments"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyProtectedEnvironmentsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyProtectedEnvironmentsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"protected_environments"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -283,13 +227,9 @@ export const projectLegacyProtectedEnvironmentsRedirectPath = /*#__PURE__*/ (pro
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyErrorTrackingRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyErrorTrackingRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"error_tracking"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyErrorTrackingRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyErrorTrackingRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"error_tracking"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -302,13 +242,9 @@ export const projectLegacyErrorTrackingRedirectPath = /*#__PURE__*/ (projectFull
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyAlertManagementRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyAlertManagementRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"alert_management"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyAlertManagementRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyAlertManagementRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"alert_management"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -321,13 +257,9 @@ export const projectLegacyAlertManagementRedirectPath = /*#__PURE__*/ (projectFu
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyServerlessRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyServerlessRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"serverless"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyServerlessRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyServerlessRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"serverless"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -340,13 +272,9 @@ export const projectLegacyServerlessRedirectPath = /*#__PURE__*/ (projectFullPat
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyClustersRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyClustersRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"clusters"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyClustersRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyClustersRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"clusters"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -359,13 +287,9 @@ export const projectLegacyClustersRedirectPath = /*#__PURE__*/ (projectFullPath,
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyAuditEventsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyAuditEventsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"audit_events"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyAuditEventsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyAuditEventsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"audit_events"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -378,13 +302,9 @@ export const projectLegacyAuditEventsRedirectPath = /*#__PURE__*/ (projectFullPa
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyWikisRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyWikisRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"wikis"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyWikisRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyWikisRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"wikis"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -397,13 +317,9 @@ export const projectLegacyWikisRedirectPath = /*#__PURE__*/ (projectFullPath, ..
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyMergeRequestsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyMergeRequestsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"merge_requests"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyMergeRequestsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyMergeRequestsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"merge_requests"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -416,13 +332,9 @@ export const projectLegacyMergeRequestsRedirectPath = /*#__PURE__*/ (projectFull
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyVulnerabilityFeedbackRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyVulnerabilityFeedbackRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"vulnerability_feedback"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyVulnerabilityFeedbackRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyVulnerabilityFeedbackRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"vulnerability_feedback"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -435,13 +347,9 @@ export const projectLegacyVulnerabilityFeedbackRedirectPath = /*#__PURE__*/ (pro
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacySecurityRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacySecurityRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"security"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacySecurityRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacySecurityRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"security"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -454,13 +362,9 @@ export const projectLegacySecurityRedirectPath = /*#__PURE__*/ (projectFullPath,
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyDependenciesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyDependenciesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"dependencies"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyDependenciesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyDependenciesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"dependencies"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -473,13 +377,9 @@ export const projectLegacyDependenciesRedirectPath = /*#__PURE__*/ (projectFullP
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyIssuesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyIssuesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"issues"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyIssuesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyIssuesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"issues"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -492,13 +392,9 @@ export const projectLegacyIssuesRedirectPath = /*#__PURE__*/ (projectFullPath, .
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyPipelinesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyPipelinesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"pipelines"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyPipelinesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyPipelinesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"pipelines"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -511,13 +407,9 @@ export const projectLegacyPipelinesRedirectPath = /*#__PURE__*/ (projectFullPath
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyPipelineSchedulesRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyPipelineSchedulesRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyPipelineSchedulesRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyPipelineSchedulesRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"pipeline_schedules"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -530,13 +422,9 @@ export const projectLegacyPipelineSchedulesRedirectPath = /*#__PURE__*/ (project
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacyRunnersRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacyRunnersRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"runners"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacyRunnersRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacyRunnersRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"runners"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:
@@ -549,13 +437,9 @@ export const projectLegacyRunnersRedirectPath = /*#__PURE__*/ (projectFullPath, 
  * @param {object | undefined} options
  * @returns {string} route path
  */
-export const projectLegacySnippetsRedirectPath = /*#__PURE__*/ (projectFullPath, ...args) => {
-  const _namespaceProjectLegacySnippetsRedirectPath = /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"snippets"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]]);
-
-  const { namespacePath, projectPath } = splitProjectFullPath(projectFullPath);
-
-  return _namespaceProjectLegacySnippetsRedirectPath(namespacePath, projectPath, ...args);
-};
+export const projectLegacySnippetsRedirectPath = /*#__PURE__*/ withProjectFullPath(
+  () => /*#__PURE__*/ __jsr.r({"namespace_id":{"r":true},"project_id":{"r":true},"rest":{},"format":{}}, [2,[7,"/"],[2,[5,[3,"namespace_id"]],[2,[7,"/"],[2,[3,"project_id"],[2,[7,"/"],[2,[6,"snippets"],[2,[1,[2,[7,"/"],[5,[3,"rest"]]]],[1,[2,[8,"."],[3,"format"]]]]]]]]]])
+);
 
 /**
  * Generates the Rails route:

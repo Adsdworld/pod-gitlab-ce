@@ -134,13 +134,26 @@ RSpec.describe Profile::EventEntity, feature_category: :user_profile do
   end
 
   context 'for noteable events' do
+    let(:note) { build_stubbed(:note_on_merge_request, noteable: merge_request, project: project) }
     let(:event) { build(:event, :commented, project: project, target: note, author: target_user) }
+    let(:merge_request_url) { Gitlab::UrlBuilder.build(merge_request) }
 
     it 'exposes noteable fields' do
       expect(subject[:noteable][:type]).to eq(note.noteable_type)
       expect(subject[:noteable][:reference_link_text]).to eq(note.noteable.reference_link_text)
-      expect(subject[:noteable][:web_url]).to be_present
+      expect(subject[:noteable][:web_url]).to eq("#{merge_request_url}#note_#{note.id}")
       expect(subject[:noteable][:first_line_in_markdown]).to be_present
+    end
+
+    context 'when the note has no URL' do
+      before do
+        allow(Gitlab::UrlBuilder).to receive(:build).and_call_original
+        allow(Gitlab::UrlBuilder).to receive(:build).with(note).and_return(nil)
+      end
+
+      it 'exposes the noteable URL' do
+        expect(subject[:noteable][:web_url]).to eq(merge_request_url)
+      end
     end
   end
 

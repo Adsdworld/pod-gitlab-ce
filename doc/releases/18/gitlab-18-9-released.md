@@ -45,7 +45,7 @@ GitLab Duo Agent Platform is now generally available for GitLab Self-Managed cus
 
 Administrators can configure [compatible models](../../administration/gitlab_duo_self_hosted/supported_models_and_hardware_requirements.md#compatible-models) for use with GitLab Duo Agent Platform. Administrators using AWS Bedrock or Azure OpenAI can also configure Anthropic Claude or OpenAI GPT models.
 
-Not yet on Ultimate? [Start a free trial with Duo Agent Platform included](https://docs.gitlab.com/#gitlab-duo-agent-platform-available-in-ultimate-trials).
+Not yet on Ultimate? [Start a free trial with Duo Agent Platform included](#gitlab-duo-agent-platform-available-in-ultimate-trials).
 
 ### Vulnerability resolution with GitLab Duo Agent Platform (Beta)
 
@@ -55,7 +55,7 @@ Not yet on Ultimate? [Start a free trial with Duo Agent Platform included](https
 
 - Tier: Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated, GitLab Dedicated for Government
-- Links: [Documentation](../../user/duo_agent_platform/flows/foundational_flows/agentic_sast_vulnerability_resolution.md) | [Related epic](https://gitlab.com/groups/gitlab-org/-/work_items/20150)
+- Links: [Documentation](../../user/application_security/vulnerabilities/agentic_vulnerability_resolution.md) | [Related epic](https://gitlab.com/groups/gitlab-org/-/work_items/20150)
 
 {{< /details >}}
 

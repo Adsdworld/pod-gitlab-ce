@@ -97,8 +97,8 @@ RSpec.describe Discussions::ResolveService, feature_category: :code_review_workf
         expect { service.execute }.not_to publish_event(MergeRequests::DiscussionsResolvedEvent)
       end
 
-      it 'publishes the discussions resolved event when the project does not require all discussions to be resolved' do
-        expect { service.execute }.to publish_event(MergeRequests::DiscussionsResolvedEvent)
+      it 'does not publish the event when the project does not require all discussions to be resolved' do
+        expect { service.execute }.not_to publish_event(MergeRequests::DiscussionsResolvedEvent)
       end
     end
 

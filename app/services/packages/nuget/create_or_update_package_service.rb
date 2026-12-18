@@ -22,7 +22,7 @@ module Packages
       UNAUTHORIZED_ERROR = ServiceResponse.error(message: 'Unauthorized', reason: :unauthorized).freeze
 
       def execute
-        return UNAUTHORIZED_ERROR unless can?(current_user, :create_package, project)
+        return UNAUTHORIZED_ERROR unless Ability.allowed?(current_user, :create_package, project)
         return DUPLICATE_ERROR unless ::Namespace::PackageSetting.duplicates_allowed?(existing_package)
 
         if package_protected?(package_name: metadata[:package_name], package_type: :nuget)
@@ -117,7 +117,8 @@ module Packages
       end
       strong_memoize_attr :metadata
 
-      # used by ExclusiveLeaseGuard. Equivalent release versions pushed at once share the lease.
+      # used by ExclusiveLeaseGuard. Equivalent release versions pushed at once share the lease, and
+      # so do prerelease versions that differ only in build metadata.
       def lease_key
         version = ::Packages::Nuget::Metadatum.normalized_lookup_version(metadata[:package_version])
 

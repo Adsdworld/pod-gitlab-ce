@@ -125,9 +125,11 @@ RSpec.describe API::Templates, feature_category: :source_code_management do
           expect(json_response['content']).to include('GNU AFFERO GENERAL PUBLIC LICENSE')
         end
 
-        it 'replaces placeholder values' do
-          expect(json_response['content']).to include('My Awesome Project')
-          expect(json_response['content']).to include("Copyright (C) #{Time.now.year}  Anton")
+        it 'keeps instructional appendix placeholders' do
+          expect(json_response['content']).not_to include('My Awesome Project')
+          expect(json_response['content']).not_to include("Copyright (C) #{Time.now.year}  Anton")
+          expect(json_response['content']).to include('<year>')
+          expect(json_response['content']).to include('<name of author>')
         end
       end
 
@@ -138,9 +140,11 @@ RSpec.describe API::Templates, feature_category: :source_code_management do
           expect(json_response['content']).to include('GNU GENERAL PUBLIC LICENSE')
         end
 
-        it 'replaces placeholder values' do
-          expect(json_response['content']).to include('My Awesome Project')
-          expect(json_response['content']).to include("Copyright (C) #{Time.now.year}  Anton")
+        it 'keeps instructional appendix placeholders' do
+          expect(json_response['content']).not_to include('My Awesome Project')
+          expect(json_response['content']).not_to include("Copyright (C) #{Time.now.year}  Anton")
+          expect(json_response['content']).to include('<year>')
+          expect(json_response['content']).to include('<name of author>')
         end
       end
 
@@ -151,9 +155,11 @@ RSpec.describe API::Templates, feature_category: :source_code_management do
           expect(json_response['content']).to include('GNU GENERAL PUBLIC LICENSE')
         end
 
-        it 'replaces placeholder values' do
-          expect(json_response['content']).to include('My Awesome Project')
-          expect(json_response['content']).to include("Copyright (C) #{Time.now.year}  Anton")
+        it 'keeps instructional appendix placeholders' do
+          expect(json_response['content']).not_to include('My Awesome Project')
+          expect(json_response['content']).not_to include("Copyright (C) #{Time.now.year}  Anton")
+          expect(json_response['content']).to include('<year>')
+          expect(json_response['content']).to include('<name of author>')
         end
       end
 
@@ -164,8 +170,10 @@ RSpec.describe API::Templates, feature_category: :source_code_management do
           expect(json_response['content']).to include('Apache License')
         end
 
-        it 'replaces placeholder values' do
-          expect(json_response['content']).to include("Copyright #{Time.now.year} Anton")
+        it 'keeps instructional appendix placeholders' do
+          expect(json_response['content']).not_to include("Copyright #{Time.now.year} Anton")
+          expect(json_response['content']).to include('[yyyy]')
+          expect(json_response['content']).to include('[name of copyright owner]')
         end
       end
 

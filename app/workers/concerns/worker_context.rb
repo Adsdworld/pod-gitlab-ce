@@ -30,7 +30,7 @@ module WorkerContext
 
     private
 
-    BATCH_CONTEXT_KEY = "#{name}_batch_context"
+    BATCH_CONTEXT_KEY = "#{name}_batch_context".freeze
 
     def batch_context
       Thread.current[BATCH_CONTEXT_KEY]

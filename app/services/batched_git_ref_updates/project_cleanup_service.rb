@@ -70,11 +70,35 @@ module BatchedGitRefUpdates
     def delete_refs_with_repair(project, refs)
       project.repository.delete_refs(*refs)
     rescue Gitlab::Git::ReferenceConflictError => e
-      raise unless Feature.enabled?(:batched_git_ref_updates_repair_stray_parent, project, type: :gitlab_com_derisk)
+      present = present_refs(project, refs)
 
-      repair_stray_parent(project, e)
+      if present.size < refs.size
+        # git refuses the whole batch when a reference being deleted does not exist and another
+        # reference occupies its name as a file (refs/merge-requests/1 blocking refs/merge-requests/1/head).
+        # Deleting a missing reference is a no-op, so drop those names and retry the rest.
+        Gitlab::AppLogger.info(
+          message: 'Skipped batched deletion of references that no longer exist',
+          gl_project_id: project.id,
+          skipped_refs: refs - present,
+          existing_ref: e.existing_reference_name,
+          conflicting_ref: e.conflicting_reference_name
+        )
 
-      project.repository.delete_refs(*refs)
+        delete_refs_with_repair(project, present) if present.any?
+      else
+        raise unless Feature.enabled?(:batched_git_ref_updates_repair_stray_parent, project, type: :gitlab_com_derisk)
+
+        repair_stray_parent(project, e)
+
+        project.repository.delete_refs(*refs)
+      end
+    end
+
+    # @note A name is also a for-each-ref prefix pattern, so only exact matches are kept.
+    def present_refs(project, refs)
+      names = project.repository.list_refs(refs).map(&:name).to_set
+
+      refs.select { |ref| names.include?(ref) }
     end
 
     def repair_stray_parent(project, error)

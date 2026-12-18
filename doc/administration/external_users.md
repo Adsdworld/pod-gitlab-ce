@@ -18,7 +18,9 @@ External users have limited access to internal or private groups and projects in
 External users:
 
 - Can access public groups, projects, and snippets.
-- Can access internal or private groups and projects where they are members.
+- Can access internal or private groups and projects where they are members. Like other users,
+  an external user added to a group can access any subgroups or projects without being directly
+  added to each one.
 - Can use a [CI/CD job token](../ci/jobs/ci_job_token.md#limit-job-token-scope-for-public-or-internal-projects)
   from jobs they trigger to access internal projects only where they are members.
 - Can create subgroups, projects, and snippets in any top-level groups where they are members.
@@ -46,7 +48,7 @@ Prerequisites:
 To create a new external user:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Select **New user**.
 1. In the **Account** section, enter the required account information.
 1. Optional. In the **Access** section, configure any project limits or user type settings.

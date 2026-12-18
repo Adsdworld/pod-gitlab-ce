@@ -6,6 +6,8 @@ module Resolvers
       include Gitlab::Graphql::Authorize::AuthorizeResource
 
       authorize :admin_project
+      authorize_granular_token permissions: :read_job_token_scope_allowlist, boundary: :itself,
+        boundary_type: :project
 
       type ::Types::Ci::JobTokenScope::AllowlistType, null: true
 

@@ -88,10 +88,15 @@ To create a work item type:
    {{< ui text="WorkItem|New type" >}}.
 1. Enter a name for the type.
 1. Select an icon.
-1. Optional. Select the {{< ui text="WorkItem|Enabled by default" >}} checkbox to automatically
-   turn on this type in any new projects created under the group.
-   Existing projects are not affected.
+1. Optional. To turn off this type in new projects, clear the
+   {{< ui text="WorkItem|Enabled by default" >}} checkbox.
+   You can change this checkbox only when
+   [type customization in projects](#allow-type-customization-in-projects) is enabled.
 1. Select {{< ui text="WorkItem|Save" >}}.
+
+The new type is available in all existing projects.
+To turn it off in existing projects,
+[disable it for all projects](#enable-or-disable-a-type-for-all-projects).
 
 ## Edit a work item type
 
@@ -244,21 +249,17 @@ per-project overrides for that type.
 
 Prerequisites:
 
-- On GitLab.com: You must have at least the Maintainer
-  role for the top-level group.
-- On GitLab Self-Managed: You must be an instance
-  administrator or organization owner.
+- You must have at least the Maintainer role for
+  the top-level group.
+- [Type customization in projects](#allow-type-customization-in-projects)
+  must be enabled.
 
 To enable or disable a type for all projects:
 
-1. Go to the work items settings:
-   - On GitLab.com: In the top bar, select
-     {{< ui text="Search or go to" >}} and find your top-level group.
-     In the left sidebar, select
-     {{< ui text="Settings" >}} > {{< ui text="Work items" >}}.
-   - On GitLab Self-Managed: In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
-     In the left sidebar, select
-     {{< ui text="Admin|Settings" >}} > {{< ui text="Work items" >}}.
+1. In the top bar, select {{< ui text="Search or go to" >}} and
+   find your top-level group.
+1. In the left sidebar, select
+   {{< ui text="Settings" >}} > {{< ui text="Work items" >}}.
 1. In the {{< ui text="WorkItem|Work item types" >}} section, find the type.
 1. From the type actions menu, select
    {{< ui text="WorkItem|Enable for all projects" >}} or
@@ -273,6 +274,8 @@ Prerequisites:
 
 - You must have at least the Maintainer role for
   the project.
+- [Type customization in projects](#allow-type-customization-in-projects)
+  must be enabled.
 
 To enable or disable a type in a project:
 

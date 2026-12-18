@@ -2,11 +2,11 @@ import tippy from 'tippy.js';
 import { nextTick } from 'vue';
 import { Plugin as MockPMPlugin } from '@tiptap/pm/state';
 import Suggestions from '~/content_editor/extensions/suggestions';
-import { MEMBER_COMMANDS } from '~/content_editor/constants';
+import { MEMBER_COMMAND } from '~/lib/utils/member_commands';
 import {
-  findDuoCodeReviewDepthQuery,
-  isDuoCodeReviewDepthEnabled,
-} from 'ee_else_ce/content_editor/services/duo_code_review_depths';
+  findDuoCodeReviewLevelQuery,
+  isDuoCodeReviewLevelEnabled,
+} from 'ee_else_ce/content_editor/services/duo_code_review_levels';
 
 import { createTestEditor } from '../test_utils';
 
@@ -22,9 +22,9 @@ jest.mock('@tiptap/suggestion', () => {
 });
 
 jest.mock('tippy.js');
-jest.mock('ee_else_ce/content_editor/services/duo_code_review_depths', () => ({
-  findDuoCodeReviewDepthQuery: jest.fn().mockReturnValue(''),
-  isDuoCodeReviewDepthEnabled: jest.fn().mockReturnValue(true),
+jest.mock('ee_else_ce/content_editor/services/duo_code_review_levels', () => ({
+  findDuoCodeReviewLevelQuery: jest.fn().mockReturnValue(''),
+  isDuoCodeReviewLevelEnabled: jest.fn().mockReturnValue(true),
 }));
 
 describe('content_editor/extensions/suggestions', () => {
@@ -141,7 +141,7 @@ describe('content_editor/extensions/suggestions', () => {
       return insertContentAt.mock.calls[0][1];
     };
 
-    it.each(MEMBER_COMMANDS)('opens the user list after "%s"', (text) => {
+    it.each(Object.values(MEMBER_COMMAND))('opens the user list after "%s"', (text) => {
       buildEditorWithExtension([]);
 
       expect(insertCommand(text)).toContainEqual({ type: 'text', text: ' @' });
@@ -149,7 +149,7 @@ describe('content_editor/extensions/suggestions', () => {
   });
 
   describe('prioritizing already-mentioned users', () => {
-    it('passes usernames mentioned in the document to the data source for member quick actions', async () => {
+    it('passes usernames mentioned in the document to the data source', async () => {
       buildEditorWithExtension([], { serialized: '/request_review @' });
 
       const items = getAtItems();
@@ -164,13 +164,12 @@ describe('content_editor/extensions/suggestions', () => {
 
       expect(searchMock).toHaveBeenCalledWith('/request_review', '', {
         mentioned: ['deloras', 'arlie'],
-        prioritizeUsernames: ['deloras', 'arlie'],
         threadParticipants: [],
         onRefine: expect.any(Function),
       });
     });
 
-    it('sends mentions to the data source without floating them for a plain @', async () => {
+    it('passes mentions to the data source for a plain @', async () => {
       buildEditorWithExtension([], { serialized: '@' });
 
       const items = getAtItems();
@@ -178,7 +177,6 @@ describe('content_editor/extensions/suggestions', () => {
 
       expect(searchMock).toHaveBeenCalledWith(undefined, '', {
         mentioned: ['deloras'],
-        prioritizeUsernames: [],
         threadParticipants: [],
         onRefine: expect.any(Function),
       });
@@ -341,8 +339,8 @@ describe('content_editor/extensions/suggestions', () => {
     });
   });
 
-  describe('Duo Code Review depth trigger', () => {
-    it('inserts the picked depth as plain text followed by a space', () => {
+  describe('Duo Code Review level trigger', () => {
+    it('inserts the picked level as plain text followed by a space', () => {
       buildEditorWithExtension([]);
       editor.commands.setContent('<p>-de</p>');
 
@@ -355,8 +353,8 @@ describe('content_editor/extensions/suggestions', () => {
       expect(editor.getJSON().content[0].content).toEqual([{ type: 'text', text: '-standard ' }]);
     });
 
-    it('is not registered when Duo Code Review depths are disabled', () => {
-      isDuoCodeReviewDepthEnabled.mockReturnValueOnce(false);
+    it('is not registered when Duo Code Review levels are disabled', () => {
+      isDuoCodeReviewLevelEnabled.mockReturnValueOnce(false);
       buildEditorWithExtension([]);
 
       expect(
@@ -367,20 +365,20 @@ describe('content_editor/extensions/suggestions', () => {
       ).not.toContain('-');
     });
 
-    it('lists nothing when the line does not request a Duo review depth', async () => {
-      findDuoCodeReviewDepthQuery.mockReturnValueOnce(null);
+    it('lists nothing when the line does not request a Duo review level', async () => {
+      findDuoCodeReviewLevelQuery.mockReturnValueOnce(null);
       buildEditorWithExtension([{ name: 'lite' }, { name: 'standard' }], {
         serialized: '/request_review @alice -',
       });
 
       const items = await getItemsForChar('-')({ query: '', editor: mockEditorCtx() });
 
-      expect(findDuoCodeReviewDepthQuery).toHaveBeenCalledWith('/request_review @alice -');
+      expect(findDuoCodeReviewLevelQuery).toHaveBeenCalledWith('/request_review @alice -');
       expect(items).toEqual([]);
       expect(searchMock).not.toHaveBeenCalled();
     });
 
-    it('keeps the depths in their Lite, Standard order', async () => {
+    it('keeps the levels in their Lite, Standard order', async () => {
       buildEditorWithExtension([{ name: 'lite' }, { name: 'standard' }], {
         serialized: '/request_review @GitLabDuo -',
       });
@@ -498,12 +496,40 @@ describe('content_editor/extensions/suggestions', () => {
       });
     });
 
-    it('ignores every key once the popup is hidden', async () => {
-      await openPopup({ query: 'smi', items: [emojiItem] });
+    it.each(['Escape', 'Enter'])('handles %s again when a new suggestion starts', async (key) => {
+      const suggestion = { query: 'smi', items: [emojiItem] };
+      await openPopup(suggestion);
       tippyOptions.onHide();
+
+      expect(handlers.onKeyDown({ event: keyDownEvent(key) })).toBe(false);
+      expect(command).not.toHaveBeenCalled();
+
+      handlers.onExit();
+      await openPopup(suggestion);
+
+      expect(handlers.onKeyDown({ event: keyDownEvent(key) })).toBe(true);
+    });
+
+    it('leaves the popup untouched when callbacks run again after exit', async () => {
+      await openPopup({ query: 'smi', items: [emojiItem] });
+
+      handlers.onExit();
+      handlers.onExit();
+
+      const props = {
+        clientRect: () => new DOMRect(0, 0, 100, 20),
+        items: [emojiItem],
+        command,
+      };
+      handlers.onStart(props);
+      handlers.onUpdate(props);
+      handlers.onKeyDown({ event: keyDownEvent('Escape') });
 
       expect(handlers.onKeyDown({ event: keyDownEvent('Enter') })).toBe(false);
       expect(command).not.toHaveBeenCalled();
+      expect(popup.destroy).toHaveBeenCalledTimes(1);
+      expect(popup.setProps).not.toHaveBeenCalled();
+      expect(popup.hide).not.toHaveBeenCalled();
     });
   });
 

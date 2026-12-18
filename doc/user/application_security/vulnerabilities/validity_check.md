@@ -24,10 +24,6 @@ title: Validity checks
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-
 GitLab validity checks determine whether a secret, like an access token, is active.
 A secret is active when:
 
@@ -80,6 +76,7 @@ mutation {
 - Feature flag `secret_detection_partner_token_verification` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/619506) in GitLab 19.4.
 - [Expanded](https://gitlab.com/gitlab-org/gitlab/-/work_items/624216) validity checks to more GitHub token types in GitLab 19.4.
 - [Expanded](https://gitlab.com/gitlab-org/gitlab/-/work_items/628281) validity checks to more OpenAI token types in GitLab 19.5.
+- [Expanded](https://gitlab.com/gitlab-org/gitlab/-/work_items/642381) validity checks to more GitLab token types in GitLab 19.7.
 
 {{< /history >}}
 
@@ -90,22 +87,31 @@ Validity checks support the following secret types:
 - GitLab personal access tokens
 - Routable GitLab personal access tokens
 - GitLab deploy tokens
+- Routable GitLab deploy tokens
 - GitLab Runner authentication tokens
 - Routable GitLab Runner authentication tokens
 - GitLab Kubernetes agent tokens
-- GitLab SCIM OAuth tokens
+- Routable GitLab Kubernetes agent tokens
+- GitLab group SCIM OAuth tokens
 - GitLab CI/CD job tokens
 - GitLab incoming email tokens
 - GitLab feed tokens (v2)
 - GitLab pipeline trigger tokens
+- GitLab feature flags client tokens
+- GitLab workspace tokens
+- GitLab Runner controller tokens
+- Routable GitLab Runner controller tokens
+- GitLab OAuth application secrets
 
 **External service tokens:**
 
 - Adafruit IO keys
 - Anthropic API keys
 - Asana personal access tokens
+- Atlassian organization API keys
 - AWS IAM long-term access key IDs (beginning with `AKIA`)
 - Beamer API tokens
+- Bitbucket Cloud repository access tokens
 - Brevo API keys
 - Contentful personal access tokens
 - Datadog API keys
@@ -156,6 +162,8 @@ Validity checks support the following secret types:
 - SendGrid API tokens
 - Shippo live API tokens
 - Shippo test API tokens
+- Slack app configuration tokens
+- Slack app-level tokens
 - Stripe live publishable keys
 - Stripe live restricted keys
 - Stripe live secret keys
@@ -171,7 +179,7 @@ Validity checks for AWS IAM access key IDs, Google Cloud API keys, and Postman A
 work with any secret detection analyzer.
 GitLab validates all other external service token types, including token types added in the
 future, only when
-[GitLab Secret Scanning for Source Code](../secret_detection/gitlab_secret_scanner/_index.md)
+[GitLab Secret Scanning](../secret_detection/gitlab_secret_scanner/_index.md)
 detects the secret.
 
 Beamer API tokens are verified with requests that count against the key owner's monthly Beamer API
@@ -187,6 +195,14 @@ API access with an IP allowlist, a live key might show as inactive because Mailg
 A Brevo API key on an account that restricts API access to authorized IP addresses shows as possibly
 active, because Brevo rejects requests from other addresses.
 
+GitLab OAuth application secrets, GitLab feed tokens (v2), and GitLab group SCIM OAuth tokens that start with an
+[instance token prefix](../../../administration/settings/account_and_limit_settings.md#instance-token-prefix)
+show as possibly active, even when they are active. A fix is proposed in
+[issue 645306](https://gitlab.com/gitlab-org/gitlab/-/work_items/645306).
+
+Bitbucket Cloud project and workspace access tokens share the repository access token format and
+might show as possibly active.
+
 ### Configure outbound network access
 
 Validity checks are not supported in offline environments. This feature requires outbound
@@ -197,6 +213,8 @@ for each partner's validation API.
 The supported URLs are:
 
 - `https://api.anthropic.com/v1/models`
+- `https://api.atlassian.com/admin/v1/orgs`
+- `https://api.bitbucket.org/2.0/user/workspaces`
 - `https://api.brevo.com/v3/account`
 - `https://api.ca.onfido.com/v3.6/applicants`
 - `https://api.contentful.com/users/me`
@@ -249,6 +267,8 @@ The supported URLs are:
 - `https://registry.npmjs.org/-/whoami`
 - `https://rest.messagebird.com/balance`
 - `https://rubygems.org/api/v1/gems.json`
+- `https://slack.com/api/apps.connections.open`
+- `https://slack.com/api/apps.manifest.validate`
 - `https://sts.amazonaws.com/`
 - `https://us.posthog.com/api/users/@me/`
 - `https://www.googleapis.com/discovery/v1/apis`
@@ -313,10 +333,14 @@ This might be because:
 
 - The secret validation job hasn't run.
 - The secret type is not supported by validity checks.
-- There was a problem connecting to the token provider.
+- GitLab could not connect to the token provider.
+- The token is a GitLab OAuth application secret, feed token (v2), or group SCIM OAuth token that starts
+  with an instance token prefix.
 
 To resolve this issue, re-run the `secret_detection` job. If the status persists after a few attempts,
 you might need to validate the secret manually.
+For the prefixed GitLab token types in the previous list, the status does not change when you re-run the job.
+Validate the secret manually instead.
 
 Unless you're certain the token isn't active, you should revoke and replace possibly active secrets as soon as possible.
 

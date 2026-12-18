@@ -3,7 +3,7 @@
 # Smoke test: verify the strategy is loadable from the gem's lib/ path
 # and that its default_options are sane.  This guards against path/require
 # regressions when Gitlab::OmniauthInitializer does
-# `require_dependency "omni_auth/strategies/bitbucket"`.
+# `require "omni_auth/strategies/bitbucket"`.
 RSpec.describe OmniAuth::Strategies::Bitbucket do
   it 'resolves after require "omni_auth/strategies/bitbucket"' do
     # spec_helper already requires it; confirm the constant is present

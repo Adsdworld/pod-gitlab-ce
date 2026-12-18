@@ -47,7 +47,7 @@ export default {
       }));
 
       return {
-        name: this.$options.i18n.downloadSourceCode,
+        name: __('Download source code'),
         items,
       };
     },
@@ -62,7 +62,7 @@ export default {
       }));
 
       return {
-        name: this.$options.i18n.downloadArtifacts,
+        name: __('Download artifacts'),
         items,
       };
     },
@@ -74,8 +74,6 @@ export default {
   },
   i18n: {
     defaultLabel: __('Download'),
-    downloadSourceCode: __('Download source code'),
-    downloadArtifacts: __('Download artifacts'),
   },
 };
 </script>

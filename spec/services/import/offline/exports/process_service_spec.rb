@@ -49,6 +49,48 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
       end
     end
 
+    shared_examples 'an export completed before the final transition' do
+      it 'preserves a concurrent failure without sending another notification', :aggregate_failures do
+        allow(offline_export).to receive(:with_lock).and_wrap_original do |method, &block|
+          Import::Offline::Export.find(offline_export.id).update!(status: -1)
+          method.call(&block)
+        end
+        expect(Notify).not_to receive(:offline_export_failed)
+        expect(Notify).not_to receive(:offline_export_complete)
+        expect(Import::Offline::ExportWorker).not_to receive(:perform_in)
+
+        service.execute
+
+        expect(offline_export.reload).to be_failed
+      end
+
+      it 'preserves a concurrent cancellation', :aggregate_failures do
+        allow(offline_export).to receive(:with_lock).and_wrap_original do |method, &block|
+          Import::Offline::Export.find(offline_export.id).cancel!
+          method.call(&block)
+        end
+        expect(Notify).not_to receive(:offline_export_failed)
+        expect(Notify).not_to receive(:offline_export_complete)
+
+        service.execute
+
+        expect(offline_export.reload).to be_canceled
+      end
+
+      it 'preserves a concurrent successful completion', :aggregate_failures do
+        allow(offline_export).to receive(:with_lock).and_wrap_original do |method, &block|
+          Import::Offline::Export.find(offline_export.id).update!(status: 2)
+          method.call(&block)
+        end
+        expect(Notify).not_to receive(:offline_export_failed)
+        expect(Notify).not_to receive(:offline_export_complete)
+
+        service.execute
+
+        expect(offline_export.reload).to be_finished
+      end
+    end
+
     shared_examples 'concurrent export limit exceeded' do
       context 'when the concurrent export limit is exceeded' do
         before do
@@ -95,6 +137,14 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
       it_behaves_like 'a finished export'
     end
 
+    context 'when offline_export is canceled' do
+      before do
+        offline_export.cancel!
+      end
+
+      it_behaves_like 'a finished export'
+    end
+
     context 'when all relation exports have failed' do
       let_it_be(:bulk_import_exports) { create_list(:bulk_import_export, 2, :failed, offline_export: offline_export) }
 
@@ -103,6 +153,7 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
       end
 
       it_behaves_like 'a finished export'
+      it_behaves_like 'an export completed before the final transition'
     end
 
     context 'when offline export is created' do
@@ -114,6 +165,19 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
 
       it 'starts the offline export' do
         expect { service.execute }.to change { offline_export.reload.status_name }.to(:started)
+      end
+
+      it 'does not restart an export canceled before acquiring the lock', :aggregate_failures do
+        allow(offline_export).to receive(:with_lock).and_wrap_original do |method, &block|
+          Import::Offline::Export.find(offline_export.id).cancel!
+          method.call(&block)
+        end
+        expect(BulkImports::ExportService).not_to receive(:new)
+        expect(Import::Offline::ExportWorker).not_to receive(:perform_in)
+
+        service.execute
+
+        expect(offline_export.reload).to be_canceled
       end
 
       it "begins exporting all portables with 'self' relation in pending status" do
@@ -140,16 +204,20 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
         service.execute
       end
 
-      it "creates 'self' relation export records for all descendant portables", :aggregate_failures do
+      it 'creates descendant self relations before locking the offline export', :aggregate_failures do
+        expect(offline_export).to receive(:with_lock).and_wrap_original do |method, &block|
+          expect(
+            BulkImports::Export.for_offline_export_and_relation(offline_export, 'self').pluck(:group_id)
+          ).to include(*[group_1, group_2, subgroup_1, subgroup_2].map(&:id))
+
+          expect(
+            BulkImports::Export.for_offline_export_and_relation(offline_export, 'self').pluck(:project_id)
+          ).to include(*[project_1, project_2].map(&:id))
+
+          method.call(&block)
+        end
+
         expect { service.execute }.to change { BulkImports::Export.count }.by(4)
-
-        expect(
-          BulkImports::Export.for_offline_export_and_relation(offline_export, 'self').pluck(:group_id)
-        ).to include(*[group_1, group_2, subgroup_1, subgroup_2].map(&:id))
-
-        expect(
-          BulkImports::Export.for_offline_export_and_relation(offline_export, 'self').pluck(:project_id)
-        ).to include(*[project_1, project_2].map(&:id))
       end
 
       context 'and a portable is a descendant of another portable' do
@@ -205,6 +273,7 @@ RSpec.describe Import::Offline::Exports::ProcessService, feature_category: :impo
         end
 
         it_behaves_like 'a finished export'
+        it_behaves_like 'an export completed before the final transition'
 
         it 'finishes the offline export' do
           expect { service.execute }.to change { offline_export.reload.status_name }.to(:finished)

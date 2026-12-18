@@ -1,3 +1,4 @@
+import { nextTick, reactive } from 'vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import RepositoryApp from '~/repository/components/app.vue';
 import FileTreeBrowser from '~/repository/file_tree_browser/file_tree_browser.vue';
@@ -5,12 +6,25 @@ import HeaderArea from '~/repository/components/header_area.vue';
 import ForkInfo from '~/repository/components/fork_info.vue';
 import LastCommit from '~/repository/components/last_commit.vue';
 import BlobAuxiliaryViewer from '~/repository/components/blob_auxiliary_viewer.vue';
+import AmbiguousRefModal from '~/vue_shared/components/ref/components/ambiguous_ref_modal.vue';
 import { propsForkInfo } from '../mock_data';
 
 describe('RepositoryApp', () => {
   let wrapper;
 
+  let mockRoute;
+
   const createComponent = ({ route = {}, props = {} } = {}) => {
+    // Reactive so specs can navigate by mutating it, like the real router does.
+    mockRoute = reactive({
+      name: 'treePath',
+      path: '/',
+      params: {},
+      query: {},
+      meta: {},
+      ...route,
+    });
+
     wrapper = shallowMountExtended(RepositoryApp, {
       propsData: {
         projectPath: 'group/project',
@@ -21,9 +35,16 @@ describe('RepositoryApp', () => {
         ...props,
       },
       mocks: {
-        $route: { name: 'treePath', path: '/', params: {}, query: {}, meta: {}, ...route },
+        $route: mockRoute,
       },
-      stubs: { RouterView: { name: 'RouterView', render: (h) => h('div') } },
+      stubs: {
+        RouterView: { name: 'RouterView', render: (h) => h('div') },
+        CodeOwnersWrapper: {
+          name: 'CodeOwnersWrapper',
+          props: ['projectPath', 'filePath', 'branch'],
+          render: () => null,
+        },
+      },
     });
   };
 
@@ -31,8 +52,10 @@ describe('RepositoryApp', () => {
   const findHeaderArea = () => wrapper.findComponent(HeaderArea);
   const findForkInfo = () => wrapper.findComponent(ForkInfo);
   const findLastCommit = () => wrapper.findComponent(LastCommit);
+  const findCodeOwnersWrapper = () => wrapper.findComponent({ name: 'CodeOwnersWrapper' });
   const findRouterView = () => wrapper.findComponent({ name: 'RouterView' });
   const findAuxiliaryViewer = () => wrapper.findComponent(BlobAuxiliaryViewer);
+  const findAmbiguousRefModal = () => wrapper.findComponent(AmbiguousRefModal);
 
   it('renders the route content', () => {
     createComponent();
@@ -53,6 +76,24 @@ describe('RepositoryApp', () => {
       projectId: '1',
       currentRef: 'main',
       refType: 'heads',
+    });
+  });
+
+  describe('code owners', () => {
+    it('passes the project path, root path and current ref', () => {
+      createComponent();
+
+      expect(findCodeOwnersWrapper().props()).toEqual({
+        projectPath: 'group/project',
+        filePath: '/',
+        branch: 'main',
+      });
+    });
+
+    it('passes the current path from the route', () => {
+      createComponent({ route: { params: { path: 'lib/utils/index.js' } } });
+
+      expect(findCodeOwnersWrapper().props('filePath')).toBe('lib/utils/index.js');
     });
   });
 
@@ -150,6 +191,39 @@ describe('RepositoryApp', () => {
 
       it('is not rendered', () => {
         expect(findAuxiliaryViewer().exists()).toBe(false);
+      });
+    });
+  });
+
+  describe('ambiguous ref modal', () => {
+    describe('when the ref is ambiguous', () => {
+      beforeEach(() => {
+        createComponent({ props: { ambiguousRef: true } });
+      });
+
+      it('renders the modal for the current ref', () => {
+        expect(findAmbiguousRefModal().props('refName')).toBe('main');
+      });
+
+      it('keeps the modal mounted after client-side navigation', async () => {
+        const modalElement = findAmbiguousRefModal().element;
+
+        mockRoute.name = 'blobPathDecoded';
+        mockRoute.path = '/-/blob/main/README.md';
+        mockRoute.params = { path: 'README.md' };
+        await nextTick();
+
+        expect(findAmbiguousRefModal().element).toBe(modalElement);
+      });
+    });
+
+    describe('when the ref is not ambiguous', () => {
+      beforeEach(() => {
+        createComponent();
+      });
+
+      it('does not render the modal', () => {
+        expect(findAmbiguousRefModal().exists()).toBe(false);
       });
     });
   });

@@ -18,8 +18,8 @@ title: Title (a noun, like "Pipeline settings" or "Administrator options")
 
 Introductory sentence.
 
-| Setting | Description |
-|---------|-------------|
+| Setting  | Description |
+|:---------|:------------|
 | **Name** | Descriptive sentence about the setting. |
 ```
 

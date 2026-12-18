@@ -190,7 +190,7 @@ module Integrations
       format(
         s_(
           'Integrations|Unable to post to %{channel_list}, ' \
-          'please add the GitLab Slack app to any private Slack channels'
+            'please add the GitLab Slack app to any private Slack channels'
         ),
         channel_list: not_found_channels.to_sentence
       )

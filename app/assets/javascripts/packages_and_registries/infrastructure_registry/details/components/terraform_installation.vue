@@ -1,6 +1,5 @@
 <script>
 import { GlLink, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import CodeInstruction from '~/vue_shared/components/registry/code_instruction.vue';
 
@@ -35,11 +34,6 @@ export default {
 }`;
     },
   },
-  i18n: {
-    helpText: s__(
-      'InfrastructureRegistry|For more information on the Terraform registry, %{linkStart}see our documentation%{linkEnd}.',
-    ),
-  },
   terraformHelpPath: helpPagePath('user/packages/terraform_module_registry/_index', {
     anchor: 'reference-a-terraform-module',
   }),
@@ -69,7 +63,13 @@ export default {
       :copy-text="s__('InfrastructureRegistry|Copy Terraform Setup Command')"
       multiline
     />
-    <gl-sprintf :message="$options.i18n.helpText">
+    <gl-sprintf
+      :message="
+        s__(
+          'InfrastructureRegistry|For more information on the Terraform registry, %{linkStart}see our documentation%{linkEnd}.',
+        )
+      "
+    >
       <template #link="{ content }">
         <gl-link :href="$options.terraformHelpPath">{{ content }}</gl-link>
       </template>

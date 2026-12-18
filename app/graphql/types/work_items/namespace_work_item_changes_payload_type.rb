@@ -5,6 +5,8 @@ module Types
     class NamespaceWorkItemChangesPayloadType < Types::BaseObject # rubocop:disable Graphql/AuthorizeTypes -- authorization is enforced by the subscription's authorized? method
       graphql_name 'NamespaceWorkItemChangesPayload'
 
+      authorize_granular_token parent_authorizes: :read_work_item
+
       field :action,
         Types::WorkItems::ChangeActionEnum,
         null: false,

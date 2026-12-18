@@ -17,7 +17,7 @@ describe('FileBrowserDrawer', () => {
 
   const createComponent = (props = {}) => {
     wrapper = shallowMount(FileBrowserDrawer, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: props,
     });
   };
@@ -65,11 +65,10 @@ describe('FileBrowserDrawer', () => {
     expect(useFileBrowser().setFileBrowserDrawerVisibility).toHaveBeenCalledWith(false);
   });
 
-  it('records the selection and closes when a file is selected', async () => {
+  it('closes when a file is selected', async () => {
     createComponent();
     await wrapper.findComponent(DiffsFileTree).vm.$emit('select-file', { fileHash: 'foo' });
     expect(wrapper.emitted('click-file')).toBeUndefined();
-    expect(useDiffsView().setCurrentFile).toHaveBeenCalledWith('foo');
     expect(useFileBrowser().setFileBrowserDrawerVisibility).toHaveBeenCalledWith(false);
   });
 
@@ -86,12 +85,24 @@ describe('FileBrowserDrawer', () => {
     expect(useFileBrowser().toggleTreeOpen).toHaveBeenCalledWith(path);
   });
 
-  it('reflects the selected file from the store', async () => {
-    createComponent();
-    useDiffsView().currentFileHash = 'second';
-    await nextTick();
-    expect(wrapper.findComponent(DiffsFileTree).props('currentDiffFileId')).toBe('second');
-  });
+  it.each`
+    singleFileMode | highlighted
+    ${true}        | ${'second'}
+    ${false}       | ${null}
+  `(
+    'highlights $highlighted (single file mode: $singleFileMode)',
+    async ({ singleFileMode, highlighted }) => {
+      useFileBrowser().tree = [
+        { type: 'blob', fileHash: 'first' },
+        { type: 'blob', fileHash: 'second' },
+      ];
+      useDiffsView().singleFileMode = singleFileMode;
+      createComponent();
+      useDiffsView().currentFileIndex = 1;
+      await nextTick();
+      expect(wrapper.findComponent(DiffsFileTree).props('currentDiffFileId')).toBe(highlighted);
+    },
+  );
 
   describe('linkedFilePath prop', () => {
     it('passes linkedFilePath to DiffsFileTree', () => {

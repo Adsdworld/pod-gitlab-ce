@@ -8,9 +8,8 @@ spine; this file is the field-level detail for each class, plus the mutation del
 Holds the **operation reference** and the **variable mapping**. Subclass of
 `Base::GraphqlTool` directly (`class <Name>Tool < Mcp::Tools::Base::GraphqlTool`).
 
-- **No `Concerns::Constants` include needed** — `GraphqlTool` already includes
-  both `Versionable` and `Constants`, so `VERSIONS` is in scope on any subclass.
-  (This is what !240899 landed; the old "re-include Constants" step is gone.)
+- **No include needed for `VERSIONS`.** `VERSIONS` is defined in `Concerns::Versionable`,
+  which `GraphqlTool` already includes, so `VERSIONS[:v0_1_0]` resolves on any subclass.
 - `include Mcp::Tools::Concerns::ResourceFinder` — when you resolve a
   project/group from a path/id (most tools do; gives `find_project!` and `find_group!`).
   Both finders fold authorization into the lookup: if the record is missing **or** the
@@ -29,7 +28,7 @@ Holds the **operation reference** and the **variable mapping**. Subclass of
     both plain project URLs and `groups/`-prefixed group URLs automatically.
 - `include Mcp::Tools::Concerns::ContentValidation` — for write tools that accept
   free-text (gives `validate_no_quick_actions!`).
-- `register_version VERSIONS[:v0_1_0], { operation_name: '<root field>', graphql_operation: load_graphql('<domain>/<name>.query.graphql') }`
+- `register_version VERSIONS[:v0_1_0], { graphql_operation: load_graphql('<domain>/<name>.query.graphql') }`
   — the operation is **loaded from a `.graphql` file**, not an inline heredoc (see
   the "`.graphql` files" section in `SKILL.md`). Both inline `load_graphql(...)` and
   a `self.build_query` wrapper are used in the tree — prefer the inline form unless
@@ -52,7 +51,10 @@ Holds the **operation reference** and the **variable mapping**. Subclass of
 The **agent-facing wrapper**. Subclass of `Base::GraphqlService` (the base services
 moved under `Mcp::Tools::Base`; write `class <Name>Service < Base::GraphqlService`).
 
-- `register_version '0.1.0', { description:, input_schema:, annotations: }`
+- `register_version VERSIONS[:v0_1_0], { human_description:, description:, input_schema:, annotations: }`
+  - `human_description` = one sentence for people, shown as the AI Catalog tooltip. At most
+    `Ai::Catalog::ToolDescription::MAX_LENGTH` characters. Required on listed tools
+    (`human_description_coverage_spec.rb`). `description` stays the LLM-facing text.
   - `input_schema` = JSON Schema of the arguments the **agent sends** (this is the
     contract the LLM sees — names, types, required[]).
   - **Do not add `additionalProperties: false` by hand.** It is applied
@@ -75,7 +77,8 @@ moved under `Mcp::Tools::Base`; write `class <Name>Service < Base::GraphqlServic
     otherwise `false`. These three are informational for MCP clients; they do not
     affect governance or pre-approval.
 - `graphql_tool_class` → points at the Tool class.
-- `perform_v0_1_0` / `perform_default` → `execute_graphql_tool(arguments)`.
+- `perform_v0_1_0` → `execute_graphql_tool(arguments)` (add an entry in
+  `scripts/lint/keela_excluded.yml` when omitting `perform_default`).
 
 ### Naming — no `Graphql` prefix, group by domain
 
@@ -119,15 +122,13 @@ query myQuery($fullPath: ID!, $isProject: Boolean = false) {
 
 Then in the Tool class:
 
-- **Omit `operation_name:` from `register_version`** — override it as an instance method instead:
+- **Omit `operation_name:` from `register_version`.** `@skip`/`@include` drop the
+  skipped field from `data`, so the response always has exactly one of `project`/
+  `group` as a key, and `operation_data` infers it. Nothing to override:
   ```ruby
   register_version VERSIONS[:v0_1_0], {
     graphql_operation: load_graphql('domain/my_query.query.graphql')
   }
-
-  def operation_name
-    params[:is_project] ? 'project' : 'group'
-  end
   ```
 - Pass `isProject: <bool>` in `build_variables` — resolved from the url or `project_id`/`group_id` params.
 - Use `include Mcp::Tools::Concerns::UrlParser` alongside `ResourceFinder` to parse the `url` param:
@@ -142,7 +143,7 @@ See `app/services/mcp/tools/labels/search_tool.rb` + `app/graphql/queries/mcp/la
 |---|---|
 | the query document | a `.graphql` file in `app/graphql/queries/mcp/<domain>/`, loaded via `load_graphql` |
 | the Variables pane JSON | Tool `build_variables` |
-| the query's **root field** name | Tool `operation_name` |
+| the query's **root field** name | inferred (set `operation_name` only for a multi-root query) |
 | which args the agent may send | Service `input_schema` |
 | the tool name the agent calls | Manager `GRAPHQL_TOOLS` key |
 
@@ -150,8 +151,9 @@ See `app/services/mcp/tools/labels/search_tool.rb` + `app/graphql/queries/mcp/la
 
 Same two-class shape; a mutation just changes a few specifics:
 
-- **`operation_name` is the mutation root field** (e.g. `createNote`), not the
-  `mutation Name` label — same rule as reads.
+- **The mutation root field** (e.g. `createNote`) is inferred the same way as a read's
+  root field. If you set `operation_name` explicitly, it's the root field, not the
+  `mutation Name` label.
 - **Resolve the target to a global id.** Mutation inputs take global ids
   (`gid://gitlab/MergeRequest/123`), not iids. Resolve via a Finder run as
   `current_user` (e.g. `MergeRequestsFinder`) → `record.to_global_id.to_s` → feed

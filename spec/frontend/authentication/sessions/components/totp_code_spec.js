@@ -71,52 +71,74 @@ describe('TotpCode', () => {
     expect(findCsrfInput().attributes('value')).toBe('mock-csrf-token');
   });
 
-  it('renders the remember-me input when rememberMeEnabled is true', () => {
-    expect(findRememberMeInput().exists()).toBe(true);
-    expect(findRememberMeInput().attributes('value')).toBe(defaultProps.rememberMe);
+  describe('when rememberMeEnabled is true', () => {
+    it('renders the remember-me input', () => {
+      expect(findRememberMeInput().exists()).toBe(true);
+      expect(findRememberMeInput().attributes('value')).toBe(defaultProps.rememberMe);
+    });
   });
 
-  it('does not render the remember-me input when rememberMeEnabled is false', () => {
-    createComponent({ rememberMeEnabled: false });
+  describe('when rememberMeEnabled is false', () => {
+    beforeEach(() => {
+      createComponent({ rememberMeEnabled: false });
+    });
 
-    expect(findRememberMeInput().exists()).toBe(false);
+    it('does not render the remember-me input', () => {
+      expect(findRememberMeInput().exists()).toBe(false);
+    });
   });
 
-  it('emits switch-method with "recovery" when the recover button is clicked', () => {
-    findRecoverButton().trigger('click');
+  describe('when the recover button is clicked', () => {
+    beforeEach(() => {
+      findRecoverButton().trigger('click');
+    });
 
-    expect(wrapper.emitted('switch-method')).toEqual([['recovery']]);
+    it('emits switch-method with "recovery"', () => {
+      expect(wrapper.emitted('switch-method')).toEqual([['recovery']]);
+    });
   });
 
   describe('security device button', () => {
-    it('is absent when webauthnEnabled is false', () => {
-      expect(findSecurityDeviceButton().exists()).toBe(false);
+    describe('when webauthnEnabled is false', () => {
+      it('is absent', () => {
+        expect(findSecurityDeviceButton().exists()).toBe(false);
+      });
     });
 
-    it('is present and emits switch-method "webauthn" when webauthnEnabled is true', () => {
-      createComponent({ webauthnEnabled: true });
+    describe('when webauthnEnabled is true', () => {
+      beforeEach(() => {
+        createComponent({ webauthnEnabled: true });
+      });
 
-      expect(findSecurityDeviceButton().exists()).toBe(true);
+      it('is present and emits switch-method "webauthn"', () => {
+        expect(findSecurityDeviceButton().exists()).toBe(true);
 
-      findSecurityDeviceButton().vm.$emit('click');
+        findSecurityDeviceButton().vm.$emit('click');
 
-      expect(wrapper.emitted('switch-method')).toEqual([['webauthn']]);
+        expect(wrapper.emitted('switch-method')).toEqual([['webauthn']]);
+      });
     });
   });
 
   describe('email a code button', () => {
-    it('is absent when emailEnabled is false', () => {
-      expect(findEmailCodeButton().exists()).toBe(false);
+    describe('when emailEnabled is false', () => {
+      it('is absent', () => {
+        expect(findEmailCodeButton().exists()).toBe(false);
+      });
     });
 
-    it('is present and emits switch-method "email" when emailEnabled is true', () => {
-      createComponent({ emailEnabled: true });
+    describe('when emailEnabled is true', () => {
+      beforeEach(() => {
+        createComponent({ emailEnabled: true });
+      });
 
-      expect(findEmailCodeButton().exists()).toBe(true);
+      it('is present and emits switch-method "email"', () => {
+        expect(findEmailCodeButton().exists()).toBe(true);
 
-      findEmailCodeButton().vm.$emit('click');
+        findEmailCodeButton().vm.$emit('click');
 
-      expect(wrapper.emitted('switch-method')).toEqual([['email']]);
+        expect(wrapper.emitted('switch-method')).toEqual([['email']]);
+      });
     });
   });
 });

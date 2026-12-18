@@ -8,7 +8,10 @@ module Ci
       BUILD_CANCELING_OUTDATED_TIMEOUT = 30.minutes
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning canceling, timed-out builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning canceling, timed-out builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         drop(canceling_timed_out_builds, failure_reason: :no_updates_canceling)
       end

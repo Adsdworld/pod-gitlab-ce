@@ -27,6 +27,7 @@ module Issues
 
     def update(issue)
       create_merge_request_from_quick_action
+      @update_failed = false
 
       super.tap { |updated_issue| add_deferred_errors(updated_issue) }
     end
@@ -127,10 +128,13 @@ module Issues
       move_params = {}
       move_params[:target_work_item_type_id] = target_work_item_type_id if target_work_item_type_id
 
-      move_response = ::WorkItems::DataSync::MoveService.new(
+      move_service = ::WorkItems::DataSync::MoveService.new(
         work_item: issue, current_user: current_user, target_namespace: move_service_container,
         params: move_params
-      ).execute
+      )
+      return report_data_sync_errors(issue, move_service) if @update_failed
+
+      move_response = move_service.execute
 
       return move_response[:work_item] unless move_response.error?
 
@@ -140,6 +144,11 @@ module Issues
     end
 
     private
+
+    override :transaction_update
+    def transaction_update(issue, opts = {})
+      super.tap { |saved| @update_failed = !saved }
+    end
 
     # Runs after the rate limit check and before any change. EE promotes the issue to an epic here.
     def prepare_update(_issue); end
@@ -227,10 +236,19 @@ module Issues
       clone_params = { clone_with_notes: with_notes }
       clone_params[:target_work_item_type_id] = target_work_item_type_id if target_work_item_type_id
 
-      ::WorkItems::DataSync::CloneService.new(
+      clone_service = ::WorkItems::DataSync::CloneService.new(
         work_item: issue, current_user: current_user, target_namespace: clone_service_container,
         params: clone_params
-      ).execute[:work_item]
+      )
+      return report_data_sync_errors(issue, clone_service) if @update_failed
+
+      clone_service.execute[:work_item]
+    end
+
+    def report_data_sync_errors(issue, data_sync_service)
+      @move_errors = data_sync_service.verification_error&.errors
+      add_deferred_errors(issue)
+      issue
     end
 
     def create_merge_request_from_quick_action
@@ -254,17 +272,13 @@ module Issues
     def handle_added_labels(issue, old_labels)
       added_labels = issue.labels - old_labels
 
-      if added_labels.present?
-        notification_service.async.relabeled_issue(issue, added_labels, current_user)
-      end
+      notification_service.async.relabeled_issue(issue, added_labels, current_user) if added_labels.present?
     end
 
     def handle_added_mentions(issue, old_mentioned_users)
       added_mentions = issue.mentioned_users(current_user) - old_mentioned_users
 
-      if added_mentions.present?
-        notification_service.async.new_mentions_in_issue(issue, added_mentions, current_user)
-      end
+      notification_service.async.new_mentions_in_issue(issue, added_mentions, current_user) if added_mentions.present?
     end
 
     def handle_severity_change(issue, old_severity)

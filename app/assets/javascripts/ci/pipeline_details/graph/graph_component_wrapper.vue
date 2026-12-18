@@ -15,6 +15,7 @@ import {
   ACTION_FAILURE,
   IID_FAILURE,
   LAYER_VIEW,
+  SHOW_LINKS_KEY,
   SKIP_RETRY_MODAL_KEY,
   STAGE_VIEW,
   VIEW_TYPE_KEY,
@@ -285,7 +286,7 @@ export default {
     this.pollingVisibilityCleanup = setupQueryPollingByVisibility(this.$apollo.queries.pipeline);
     this.skipRetryModal = Boolean(JSON.parse(localStorage.getItem(SKIP_RETRY_MODAL_KEY)));
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
   },
   methods: {
@@ -359,6 +360,7 @@ export default {
     },
   },
   viewTypeKey: VIEW_TYPE_KEY,
+  showLinksKey: SHOW_LINKS_KEY,
 };
 </script>
 <template>
@@ -400,6 +402,11 @@ export default {
         @update-show-links-state="updateShowLinksState"
       />
     </local-storage-sync>
+    <local-storage-sync
+      :storage-key="$options.showLinksKey"
+      :value="showLinks"
+      @input="updateShowLinksState"
+    />
     <gl-loading-icon v-if="showLoadingIcon" class="gl-mx-auto gl-my-4" size="lg" />
     <pipeline-graph
       v-if="currentViewPipeline"

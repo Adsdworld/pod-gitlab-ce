@@ -8,6 +8,100 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
   let_it_be(:project, freeze: false) { create(:project, :repository) }
   let_it_be(:user, freeze: false) { project.owner }
 
+  describe 'repository read rate limit', :clean_gitlab_redis_rate_limiting do
+    let_it_be(:public_project) { create(:project, :public, :repository) }
+    let_it_be(:sha) { public_project.commit.sha }
+
+    def show_commit
+      get project_commit_path(public_project, sha)
+    end
+
+    context 'when the limit is disabled (default 0)' do
+      it 'does not throttle repeated requests' do
+        3.times { show_commit }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when an anonymous per-namespace limit is configured' do
+      before do
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+      end
+
+      it 'throttles anonymous requests over the limit', :aggregate_failures do
+        show_commit
+        expect(response).to have_gitlab_http_status(:ok)
+
+        show_commit
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not throttle authenticated requests over the anonymous limit' do
+        sign_in(user)
+
+        3.times { show_commit }
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when a throttled request is short-circuited' do
+      before do
+        stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+        show_commit
+      end
+
+      it 'returns 429 without making Gitaly calls', :aggregate_failures do
+        expect(Gitlab::GitalyClient).not_to receive(:call)
+
+        show_commit
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
+    context 'on the other limited actions' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:action) { %i[diff_file diff_files_metadata diffs_stats] }
+
+      with_them do
+        before do
+          stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+          show_commit
+        end
+
+        it 'returns 429 once the limit is exhausted' do
+          get public_send(:"#{action}_project_commit_path", public_project, sha)
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+    end
+
+    context 'on the diffs_stream route' do
+      def stream_commit
+        get diffs_stream_project_commit_path(public_project, sha)
+      end
+
+      context 'when a throttled request is short-circuited' do
+        before do
+          stub_application_setting(repository_read_request_limit_unauthenticated_per_namespace: 1)
+          stream_commit
+        end
+
+        it 'returns 429 without entering diff-stream generation', :aggregate_failures do
+          expect(Gitlab::GitalyClient).not_to receive(:call)
+
+          stream_commit
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+    end
+  end
+
   describe 'GET #discussions' do
     let_it_be(:sha, freeze: false) { "913c66a37b4a45b9769037c55c2d238bd0942d2e" }
     let_it_be(:commit, freeze: false) { project.commit_by(oid: sha) }
@@ -487,7 +581,28 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
         end
 
         context 'when sent form-encoded' do
+          let(:send_request) do
+            post discussions_namespace_project_commit_path(params), params: request_params
+          end
+
           it_behaves_like 'creates a multi-line discussion with the line range preserved'
+
+          context 'with blank old_line values' do
+            before do
+              position_data[:old_line] = ''
+              position_data[:line_range][:start][:old_line] = ''
+              position_data[:line_range][:end][:old_line] = ''
+            end
+
+            it 'creates the note and stores them as nil' do
+              expect { send_request }.to change { Note.count }.by(1)
+
+              position = Note.last.position
+              expect(position.old_line).to be_nil
+              expect(position.line_range['start']['old_line']).to be_nil
+              expect(position.line_range['end']['old_line']).to be_nil
+            end
+          end
         end
       end
 
@@ -758,8 +873,11 @@ RSpec.describe Projects::CommitController, feature_category: :source_code_manage
       }
     end
 
-    it 'returns merge requests ordered oldest first', :aggregate_failures do
+    it 'returns merge requests ordered oldest first without loading environments or diffs', :aggregate_failures do
       sign_in(user)
+
+      expect(Environments::EnvironmentsByDeploymentsFinder).not_to receive(:new)
+      expect(Gitlab::Diff::FileCollection::Commit).not_to receive(:new)
 
       get merge_requests_namespace_project_commit_path(params)
 

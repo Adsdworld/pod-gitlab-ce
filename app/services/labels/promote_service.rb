@@ -105,6 +105,7 @@ module Labels
       new_label.save! unless new_label.persisted?
       new_label
     end
+    # rubocop: enable CodeReuse/ActiveRecord
   end
 end
 

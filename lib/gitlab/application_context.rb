@@ -30,6 +30,12 @@ module Gitlab
       :artifact_used_cdn,
       :artifacts_dependencies_size,
       :artifacts_dependencies_count,
+      :git_depth,
+      :git_depth_source,
+      :git_strategy,
+      :job_scoped_runner_token_issued,
+      :test_report_decompressed_size,
+      :test_report_test_cases,
       :root_caller_id,
       :root_started_at,
       :correlation_depth,
@@ -66,7 +72,13 @@ module Gitlab
       :organization_source,
       :client_service,
       :root_started_at,
-      :correlation_depth
+      :correlation_depth,
+      :git_depth,
+      :git_depth_source,
+      :git_strategy,
+      :job_scoped_runner_token_issued,
+      :test_report_decompressed_size,
+      :test_report_test_cases
     ].freeze
     private_constant :WEB_ONLY_KEYS
 
@@ -86,6 +98,12 @@ module Gitlab
       Attribute.new(:artifact_used_cdn, Object),
       Attribute.new(:artifacts_dependencies_size, Integer),
       Attribute.new(:artifacts_dependencies_count, Integer),
+      Attribute.new(:git_depth, Integer),
+      Attribute.new(:git_depth_source, String),
+      Attribute.new(:git_strategy, String),
+      Attribute.new(:job_scoped_runner_token_issued, Object),
+      Attribute.new(:test_report_decompressed_size, Integer),
+      Attribute.new(:test_report_test_cases, Integer),
       Attribute.new(:root_caller_id, String),
       Attribute.new(:root_started_at, Numeric),
       Attribute.new(:correlation_depth, Integer),
@@ -178,6 +196,12 @@ module Gitlab
         assign_hash_if_value(hash, :artifact_used_cdn)
         assign_hash_if_value(hash, :artifacts_dependencies_size)
         assign_hash_if_value(hash, :artifacts_dependencies_count)
+        assign_hash_if_value(hash, :git_depth)
+        assign_hash_if_value(hash, :git_depth_source)
+        assign_hash_if_value(hash, :git_strategy)
+        assign_hash_if_value(hash, :job_scoped_runner_token_issued)
+        assign_hash_if_value(hash, :test_report_decompressed_size)
+        assign_hash_if_value(hash, :test_report_test_cases)
         assign_hash_if_value(hash, :merge_action_status)
         assign_hash_if_value(hash, :bulk_import_entity_id)
         assign_hash_if_value(hash, :sidekiq_destination_shard_redis)
@@ -248,9 +272,7 @@ module Gitlab
     end
 
     def assign_hash_if_value(hash, attribute_name)
-      unless self.class.known_keys.include?(attribute_name)
-        raise ArgumentError, "unknown attribute `#{attribute_name}`"
-      end
+      raise ArgumentError, "unknown attribute `#{attribute_name}`" unless self.class.known_keys.include?(attribute_name)
 
       # rubocop:disable GitlabSecurity/PublicSend
       hash[attribute_name] = public_send(attribute_name) if set_values.include?(attribute_name)

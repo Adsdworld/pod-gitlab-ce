@@ -26,10 +26,27 @@ RSpec.describe Resolvers::Organizations::OrganizationUsersResolver, feature_cate
     expect(result.items).to contain_exactly(organization_owner, organization_user)
   end
 
+  context 'when the user is a member but not an owner' do
+    let(:current_user) { searched_user }
+
+    it 'returns all organization users' do
+      expect(result.items).to contain_exactly(organization_owner, organization_user)
+    end
+  end
+
+  context 'when the user is not a member' do
+    let(:current_user) { create(:user) }
+
+    it 'raises a resource not available error' do
+      expect_graphql_error_to_be_created(Gitlab::Graphql::Errors::ResourceNotAvailable) { result }
+    end
+  end
+
   context 'with search argument' do
     let(:args) { { search: 'searchable' } }
 
-    it 'returns the matching organization users' do
+    it 'returns the matching organization users in a time limited connection' do
+      expect(result).to be_a(Gitlab::Graphql::Pagination::Keyset::TimeLimitedConnection)
       expect(result.items).to contain_exactly(organization_user)
     end
 

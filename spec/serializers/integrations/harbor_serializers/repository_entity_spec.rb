@@ -15,11 +15,13 @@ RSpec.describe Integrations::HarborSerializers::RepositoryEntity, feature_catego
     }.deep_stringify_keys
   end
 
-  subject { described_class.new(repo, url: "https://demo.goharbor.io", project_name: "jihuprivate").as_json }
+  subject(:serialized_repository) do
+    described_class.new(repo, url: "https://demo.goharbor.io", project_name: "jihuprivate").as_json
+  end
 
   context 'with normal repository data' do
     it 'returns the Harbor repository' do
-      expect(subject).to include({
+      expect(serialized_repository).to include({
         artifact_count: 1,
         creation_time: "2022-03-13T09:36:43.240Z".to_datetime,
         harbor_id: 1,
@@ -41,7 +43,7 @@ RSpec.describe Integrations::HarborSerializers::RepositoryEntity, feature_catego
     it 'logs an error and forbids the path traversal values' do
       expect(Gitlab::AppLogger).to receive(:error).with(/Path traversal attack detected/).twice
 
-      expect(subject).to include({
+      expect(serialized_repository).to include({
         artifact_count: 1,
         creation_time: "2022-03-13T09:36:43.240Z".to_datetime,
         harbor_id: 1,

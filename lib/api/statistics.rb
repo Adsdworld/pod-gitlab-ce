@@ -10,7 +10,8 @@ module API
       MergeRequest, Note, Snippet, Key, Milestone].freeze
 
     desc 'Retrieve application statistics' do
-      detail 'Retrieves the current application statistics for this GitLab instance.'
+      detail 'Retrieves the current application statistics for this GitLab instance. For values less than ' \
+        '10,000, an exact count is returned. For values of 10,000 and greater, the count might be approximate.'
       success code: 200, model: Entities::ApplicationStatistics
       failure [
         { code: 401, message: 'Unauthorized' },

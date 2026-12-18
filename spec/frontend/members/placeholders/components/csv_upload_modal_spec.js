@@ -61,28 +61,38 @@ describe('CsvUploadModal', () => {
   });
 
   describe('allowBypassPlaceholderConfirmation', () => {
-    it('does not render bypass confirmation message when value is null', () => {
-      expect(findBypassConfirmationMessage().exists()).toBe(false);
+    describe('when value is null', () => {
+      it('does not render bypass confirmation message', () => {
+        expect(findBypassConfirmationMessage().exists()).toBe(false);
+      });
     });
 
-    it('renders admin bypass confirmation when `admin` bypass value is passed', () => {
-      createComponent({
-        provide: {
-          allowBypassPlaceholderConfirmation: 'admin',
-        },
+    describe('when `admin` bypass value is passed', () => {
+      beforeEach(() => {
+        createComponent({
+          provide: {
+            allowBypassPlaceholderConfirmation: 'admin',
+          },
+        });
       });
 
-      expect(findBypassConfirmationMessage().exists()).toBe(true);
+      it('renders admin bypass confirmation', () => {
+        expect(findBypassConfirmationMessage().exists()).toBe(true);
+      });
     });
 
-    it('renders group owner bypass confirmation when `group_owner` bypass value is passed', () => {
-      createComponent({
-        provide: {
-          allowBypassPlaceholderConfirmation: 'group_owner',
-        },
+    describe('when `group_owner` bypass value is passed', () => {
+      beforeEach(() => {
+        createComponent({
+          provide: {
+            allowBypassPlaceholderConfirmation: 'group_owner',
+          },
+        });
       });
 
-      expect(findBypassConfirmationMessage().exists()).toBe(true);
+      it('renders group owner bypass confirmation', () => {
+        expect(findBypassConfirmationMessage().exists()).toBe(true);
+      });
     });
   });
 
@@ -91,15 +101,18 @@ describe('CsvUploadModal', () => {
       expect(findUploadDropzone().exists()).toBe(true);
     });
 
-    it('displays an error when the dropzone emits an error', async () => {
-      findUploadDropzone().vm.$emit('error');
+    describe('when the dropzone emits an error', () => {
+      beforeEach(async () => {
+        findUploadDropzone().vm.$emit('error');
+        await nextTick();
+      });
 
-      await nextTick();
-
-      expect(findUploadErrorAlert().exists()).toBe(true);
-      expect(findUploadErrorAlert().text()).toBe(
-        'Could not upload the file. Check that the file follows the CSV template and try again.',
-      );
+      it('displays an error', () => {
+        expect(findUploadErrorAlert().exists()).toBe(true);
+        expect(findUploadErrorAlert().text()).toBe(
+          'Could not upload the file. Check that the file follows the CSV template and try again.',
+        );
+      });
     });
 
     it('accepts CSV files for the dropzone', () => {

@@ -53,10 +53,10 @@ module DropzoneHelper
       dropzone.processQueue();
     JS
 
-    if wait_for_queuecomplete
-      # Wait until Dropzone's fired `queuecomplete`
-      loop until page.evaluate_script('window._dropzoneComplete === true')
-    end
+    return unless wait_for_queuecomplete
+
+    # Wait until Dropzone's fired `queuecomplete`
+    loop until page.evaluate_script('window._dropzoneComplete === true')
   end
 
   def drop_in_dropzone(file_path)

@@ -1,6 +1,5 @@
 <script>
 import OrganizationSelect from '~/vue_shared/components/entity_select/organization_select.vue';
-import { s__ } from '~/locale';
 import organizationsQuery from '~/organizations/shared/graphql/queries/organizations.query.graphql';
 import OrganizationUserTypeField from './organization_user_type_field.vue';
 
@@ -10,9 +9,6 @@ export default {
   organizationInputId: 'user_organization_id',
   organizationUserInputId: 'user_organization_users_id',
   organizationUserInputName: 'user[organization_users_attributes][][id]',
-  i18n: {
-    organizationSelectLabel: s__('Organization|Select an organization'),
-  },
   components: { OrganizationSelect, OrganizationUserTypeField },
   props: {
     hasMultipleOrganizations: {
@@ -76,7 +72,7 @@ export default {
       :searchable="false"
     >
       <template #label>
-        <span class="gl-sr-only">{{ $options.i18n.organizationSelectLabel }}</span>
+        <span class="gl-sr-only">{{ s__('Organization|Select an organization') }}</span>
       </template>
     </organization-select>
     <input

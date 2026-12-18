@@ -12,7 +12,7 @@ module Ml
 
     # rubocop:disable Metrics/AbcSize -- Monoton complexity
     def present
-      metrics, metrics_truncated = embedded_metrics
+      metrics, metrics_truncated = embedded_metrics unless paginated_metrics?
 
       {
         candidate: {
@@ -54,6 +54,10 @@ module Ml
     private
 
     attr_reader :candidate, :current_user
+
+    def paginated_metrics?
+      Feature.enabled?(:ml_candidate_metrics_pagination, candidate.project)
+    end
 
     # Returns the metric rows to embed, in logging order, and whether older rows were left out.
     def embedded_metrics

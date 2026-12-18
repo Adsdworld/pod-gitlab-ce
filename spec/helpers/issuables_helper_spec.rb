@@ -188,6 +188,7 @@ RSpec.describe IssuablesHelper, feature_category: :team_planning do
       it 'returns the correct data for an issue' do
         issue = create(:issue, author: user, description: 'issue text')
         @project = issue.project
+        stub_ability(user, @project, create_incident: true)
 
         base_data = {
           endpoint: "/#{@project.full_path}/-/work_items/#{issue.iid}",
@@ -269,12 +270,38 @@ RSpec.describe IssuablesHelper, feature_category: :team_planning do
           isIncidentManagement: true,
           isServiceDesk: false,
           hasLinkedAlerts: false,
+          canCreateTimelineEvent: true,
           canUpdateTimelineEvent: true,
+          canDeleteTimelineEvent: true,
           currentPath: "/foo/bar/-/issues/incident/#{incident.iid}/timeline",
           currentTab: 'timeline'
         }
 
         expect(helper.issuable_initial_data(incident)).to match(hash_including(expected_data))
+      end
+
+      context 'when a timeline event permission is denied' do
+        using RSpec::Parameterized::TableSyntax
+
+        where(:permission, :flag) do
+          :create_timeline_event | :canCreateTimelineEvent
+          :update_timeline_event | :canUpdateTimelineEvent
+          :delete_timeline_event | :canDeleteTimelineEvent
+        end
+
+        with_them do
+          it 'sets only that flag to false' do
+            @project = incident.project
+            allow(helper).to receive(:safe_params).and_return(params)
+            allow(helper).to receive(:can?).with(user, permission, incident).and_return(false)
+
+            data = helper.issuable_initial_data(incident)
+
+            expect(data[flag]).to be(false)
+            expect(data.values_at(:canCreateTimelineEvent, :canUpdateTimelineEvent, :canDeleteTimelineEvent).count(false))
+              .to eq(1)
+          end
+        end
       end
     end
 

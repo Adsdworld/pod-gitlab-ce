@@ -23,22 +23,27 @@ describe('Secure File Metadata Button', () => {
   };
 
   describe('metadata button visibility', () => {
-    it.each`
+    describe.each`
       visibility | admin    | fileName
       ${true}    | ${true}  | ${secureFileWithMetadata}
       ${false}   | ${false} | ${secureFileWithMetadata}
       ${false}   | ${false} | ${secureFileWithoutMetadata}
-      ${false}   | ${false} | ${secureFileWithoutMetadata}
+      ${false}   | ${true}  | ${secureFileWithoutMetadata}
     `(
-      'button visibility is $visibility when admin equals $admin and $fileName.name is suppled',
+      'when admin equals $admin and $fileName.name is supplied',
       ({ visibility, admin, fileName }) => {
-        createWrapper(fileName, admin);
-        expect(findButton().exists()).toBe(visibility);
+        beforeEach(() => {
+          createWrapper(fileName, admin);
+        });
 
-        if (visibility) {
-          expect(findButton().isVisible()).toBe(true);
-          expect(findButton().attributes('aria-label')).toBe('View File Metadata');
-        }
+        it(`sets button visibility to ${visibility}`, () => {
+          expect(findButton().exists()).toBe(visibility);
+
+          if (visibility) {
+            expect(findButton().isVisible()).toBe(true);
+            expect(findButton().attributes('aria-label')).toBe('View File Metadata');
+          }
+        });
       },
     );
   });

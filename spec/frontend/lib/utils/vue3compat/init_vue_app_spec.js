@@ -8,7 +8,6 @@ import { GlModal } from '@gitlab/ui';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { BV_SHOW_MODAL, BV_HIDE_MODAL } from '~/lib/utils/constants';
-import { ignoreConsoleMessages } from 'helpers/console_watcher';
 import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 import { initVueApp, unmountVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { normalizeRender } from '~/lib/utils/vue3compat/normalize_render';
@@ -17,9 +16,6 @@ Vue.use(Vuex);
 Vue.use(VueRouter);
 Vue.use(VueApollo);
 Vue.use(PiniaVuePlugin);
-
-// Detect Vue 3 mode by checking for a Vue 3-specific property
-const isVue3 = Boolean(Vue.createApp);
 
 describe('initVueApp', () => {
   beforeEach(() => {
@@ -46,11 +42,7 @@ describe('initVueApp', () => {
       component: createComponent(),
     });
 
-    expect(document.body.innerHTML).toBe(
-      isVue3
-        ? '<div id="component" data-gitlab-vue3-app="MyApp">My App</div>'
-        : '<div id="component">My App</div>',
-    );
+    expect(document.body.innerHTML).toBe('<div id="component">My App</div>');
   });
 
   describe('with mountsNextToTarget', () => {
@@ -119,12 +111,26 @@ describe('initVueApp', () => {
           component: createComponent(),
         });
 
-        expect(Element.prototype.moveBefore).toHaveBeenCalledTimes(isVue3 ? 1 : 0);
-        expect(document.body.innerHTML).toBe(
-          isVue3
-            ? '<div id="component" data-gitlab-vue3-app="MyApp">My App</div>'
-            : '<div id="component">My App</div>',
-        );
+        expect(Element.prototype.moveBefore).toHaveBeenCalledTimes(1);
+        expect(document.body.innerHTML).toBe('<div id="component">My App</div>');
+      });
+
+      it('keeps focus on an element focused while mounting', () => {
+        initVueApp({
+          el: '#app',
+          mountsNextToTarget: true,
+          component: createComponent({
+            mounted() {
+              this.$el.focus();
+            },
+            render(h) {
+              return h('textarea', { attrs: { id: 'component' } });
+            },
+          }),
+        });
+
+        expect(Element.prototype.moveBefore).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(document.getElementById('component'));
       });
     });
 
@@ -139,7 +145,7 @@ describe('initVueApp', () => {
         }),
       });
 
-      expect(rowAncestorDuringMount !== null).toBe(isVue3);
+      expect(rowAncestorDuringMount).not.toBe(null);
       expect(document.querySelector('tbody > tr').id).toBe('component');
     });
   });
@@ -355,8 +361,7 @@ describe('initVueApp', () => {
     });
 
     expect(document.body.textContent).toBe('from-pinia');
-    // On Vue 2 PiniaVuePlugin defines `$pinia` from the root option; on Vue 3
-    // the option is inert and the instance must be installed as an app plugin
+    // The `pinia` root option is inert, so the instance must be installed as an app plugin
     // (otherwise store helpers only work through the module-scope active
     // pinia, and every `$pinia` read warns during render).
     expect(vm.$pinia).toBe(pinia);
@@ -364,9 +369,8 @@ describe('initVueApp', () => {
 
   describe('BootstrapVue root-bus modal actions', () => {
     // The repo-wide idiom for opening/closing GlModal by id is
-    // `this.$root.$emit(BV_SHOW_MODAL / BV_HIDE_MODAL, id)`. On Vue 2,
-    // BootstrapVue's BModal registers root-bus listeners for these action
-    // events; on plain Vue 3 there is no root event bus, so initVueApp
+    // `this.$root.$emit(BV_SHOW_MODAL / BV_HIDE_MODAL, id)`. Plain Vue 3
+    // has no root event bus, so initVueApp
     // bridges them (root `emits` + a per-app bus exposed as `$on`/`$off`).
     // These specs drive a REAL unstubbed GlModal exactly like app code does.
     const MODAL_ID = 'init-vue-app-spec-modal';
@@ -448,7 +452,7 @@ describe('initVueApp', () => {
   });
 
   describe('plugins', () => {
-    it('installs plugins globally on Vue 2 and per-app on Vue 3', () => {
+    it('installs plugins per-app', () => {
       const plugin = { install: jest.fn() };
 
       initVueApp({
@@ -460,13 +464,8 @@ describe('initVueApp', () => {
       expect(plugin.install).toHaveBeenCalledTimes(1);
 
       const installTarget = plugin.install.mock.calls[0][0];
-      if (isVue3) {
-        // Vue 3 app object
-        expect(typeof installTarget.mount).toBe('function');
-        expect(installTarget).not.toBe(Vue);
-      } else {
-        expect(installTarget).toBe(Vue);
-      }
+      expect(typeof installTarget.mount).toBe('function');
+      expect(installTarget).not.toBe(Vue);
     });
 
     it('passes options through for [plugin, ...options] tuples', () => {
@@ -485,12 +484,7 @@ describe('initVueApp', () => {
   });
 
   describe('unmountVueApp', () => {
-    const createDestroyableComponent = (onDestroy) =>
-      createComponent(
-        // `destroyed` fires on Vue 2 only; `unmounted` on Vue 3 only. Declare
-        // just the hook of the running runtime so it cannot double-fire.
-        isVue3 ? { unmounted: onDestroy } : { destroyed: onDestroy },
-      );
+    const createDestroyableComponent = (onDestroy) => createComponent({ unmounted: onDestroy });
 
     it('destroys the app', () => {
       const onDestroy = jest.fn();
@@ -504,7 +498,7 @@ describe('initVueApp', () => {
       expect(onDestroy).toHaveBeenCalledTimes(1);
     });
 
-    it('removes the rendered DOM on Vue 3 and leaves it in place on Vue 2', () => {
+    it('removes the rendered DOM', () => {
       const vm = initVueApp({
         el: '#app',
         component: createComponent(),
@@ -512,44 +506,43 @@ describe('initVueApp', () => {
 
       unmountVueApp(vm);
 
-      if (isVue3) {
-        // `app.unmount()` semantics: the rendered DOM is removed.
-        expect(document.getElementById('component')).toBe(null);
-      } else {
-        // Legacy `vm.$destroy()` semantics: the rendered DOM is left in
-        // place, and callers remove it themselves when they need to.
-        expect(document.getElementById('component')).not.toBe(null);
-      }
+      expect(document.getElementById('component')).toBe(null);
     });
 
-    it('destroys the whole app when passed an inner component instance', () => {
-      // Some bootstraps hand out an inner component instance as their
-      // public API instead of the initVueApp return value; unmountVueApp
-      // resolves the app through `$root`.
-      const onDestroy = jest.fn();
+    describe('when passed an inner component instance', () => {
+      let onDestroy;
       let innerInstance;
 
-      initVueApp({
-        el: '#app',
-        component: {
-          ...createDestroyableComponent(onDestroy),
-          render(h) {
-            return h(
-              normalizeRender({
-                name: 'InnerComponent',
-                mounted() {
-                  innerInstance = this;
-                },
-                render: () => h('div', undefined, 'inner'),
-              }),
-            );
+      beforeEach(() => {
+        // Some bootstraps hand out an inner component instance as their
+        // public API instead of the initVueApp return value; unmountVueApp
+        // resolves the app through `$root`.
+        onDestroy = jest.fn();
+
+        initVueApp({
+          el: '#app',
+          component: {
+            ...createDestroyableComponent(onDestroy),
+            render(h) {
+              return h(
+                normalizeRender({
+                  name: 'InnerComponent',
+                  mounted() {
+                    innerInstance = this;
+                  },
+                  render: () => h('div', undefined, 'inner'),
+                }),
+              );
+            },
           },
-        },
+        });
+
+        unmountVueApp(innerInstance);
       });
 
-      unmountVueApp(innerInstance);
-
-      expect(onDestroy).toHaveBeenCalledTimes(1);
+      it('destroys the whole app', () => {
+        expect(onDestroy).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('is idempotent', () => {
@@ -571,25 +564,19 @@ describe('initVueApp', () => {
   });
 
   describe('when the mount element is missing', () => {
-    // Vue 2 warns when the selector does not resolve and mounts to a
-    // detached element instead; the Vue 3 path returns null.
-    ignoreConsoleMessages([/Cannot find element/]);
+    let vm;
 
-    it('does not render anything into the document', () => {
-      const vm = initVueApp({
+    beforeEach(() => {
+      vm = initVueApp({
         el: '#does-not-exist',
         component: createComponent(),
       });
+    });
 
+    it('does not render anything into the document', () => {
       expect(document.getElementById('component')).toBe(null);
       expect(document.getElementById('app')).not.toBe(null);
-
-      if (isVue3) {
-        expect(vm).toBe(null);
-      } else {
-        // Legacy Vue 2 behavior is preserved: an instance is still created
-        expect(vm).not.toBe(null);
-      }
+      expect(vm).toBe(null);
     });
   });
 });

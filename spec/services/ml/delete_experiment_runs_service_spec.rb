@@ -12,11 +12,15 @@ RSpec.describe Ml::DeleteExperimentRunsService, :aggregate_failures, feature_cat
   end
 
   let(:max_rows) { 1_000 }
+  let(:max_marked_rows) { 1_000 }
   let(:runtime_limiter) { Gitlab::Metrics::RuntimeLimiter.new(1.minute) }
-  let(:service) { described_class.new(experiment, max_rows: max_rows, runtime_limiter: runtime_limiter) }
+  let(:service) do
+    described_class.new(experiment, max_rows: max_rows, max_marked_rows: max_marked_rows,
+      runtime_limiter: runtime_limiter)
+  end
 
   before do
-    stub_const("#{described_class}::BATCH_PAUSE", 0)
+    stub_const("Ml::DeleteRunsService::BATCH_PAUSE", 0)
   end
 
   describe '#execute' do
@@ -44,21 +48,29 @@ RSpec.describe Ml::DeleteExperimentRunsService, :aggregate_failures, feature_cat
       expect(recorder.log.grep(/\ADELETE FROM "ml_candidates"/).size).to eq(2)
     end
 
-    it 'deletes the metrics, params and metadata in sub-batches of their own size before the runs' do
-      stub_const("#{described_class}::RUN_CHILDREN_SUB_BATCH_SIZES",
-        { Ml::CandidateMetric => 4, Ml::CandidateParam => 4, Ml::CandidateMetadata => 5 })
+    it 'marks the artifact packages of the runs for destruction' do
+      package = create(:ml_candidates, :with_generic_package, experiment: experiment, project: project).package
 
-      recorder = ActiveRecord::QueryRecorder.new { execute }
-      metric_and_param_deletes = recorder.log.grep(/\ADELETE FROM "ml_candidate_(metrics|params)"/)
-      metadata_deletes = recorder.log.grep(/\ADELETE FROM "ml_candidate_metadata"/)
+      expect { execute }.to change { package.reload.status }.to('pending_destruction')
+    end
 
-      # 6 rows per table: two statements per table
-      expect(metric_and_param_deletes.size).to eq(4)
-      expect(metric_and_param_deletes).to all(include('LIMIT 4'))
-      expect(metadata_deletes.size).to eq(2)
-      expect(metadata_deletes).to all(include('LIMIT 5'))
-      expect(recorder.log.index { |q| q.start_with?('DELETE FROM "ml_candidate_metadata"') })
-        .to be < recorder.log.index { |q| q.start_with?('DELETE FROM "ml_candidates"') }
+    context 'when the batches reach max_marked_rows' do
+      let(:max_marked_rows) { 4 }
+
+      before do
+        stub_const("#{described_class}::BATCH_SIZE", 1)
+        experiment.candidates.each do |candidate|
+          candidate.update!(package: create(:generic_package, project: project))
+          create_list(:package_file, 2, package: candidate.package)
+        end
+      end
+
+      it 'stops after the batch that reaches the budget' do
+        expect { execute }.to change { experiment.candidates.count }.from(3).to(1)
+
+        expect(execute.payload).to eq(completed: false)
+        expect(service.marked_rows).to eq(6)
+      end
     end
 
     context 'when the deletion reaches max_rows' do
@@ -76,18 +88,24 @@ RSpec.describe Ml::DeleteExperimentRunsService, :aggregate_failures, feature_cat
       end
     end
 
-    context 'when the deletion runs out of time while deleting the metrics of a batch' do
+    context 'when the deletion runs out of time after a batch completes' do
       before do
-        stub_const("#{described_class}::RUN_CHILDREN_SUB_BATCH_SIZES",
-          described_class::RUN_CHILDREN_SUB_BATCH_SIZES.transform_values { 1 })
-        allow(runtime_limiter).to receive(:over_time?).and_return(true)
+        stub_const("#{described_class}::BATCH_SIZE", 1)
+        candidates.each { |candidate| create(:ml_candidate_latest_metrics, metric: candidate.metrics.first) }
+
+        batches = 0
+        allow(Ml::DeleteRunsService).to receive(:new).and_wrap_original do |original, *args, **kwargs|
+          batches += 1
+          original.call(*args, **kwargs)
+        end
+        allow(runtime_limiter).to receive(:over_time?) { batches > 1 }
       end
 
-      it 'stops after one statement and keeps the runs' do
-        expect { execute }.to change { Ml::CandidateMetric.where(candidate: candidates).count }.from(6).to(5)
+      it 'stops before the first statement of the next batch' do
+        expect { execute }.to change { experiment.candidates.count }.from(3).to(2)
+          .and change { Ml::CandidateLatestMetric.where(candidate: candidates).count }.from(3).to(2)
 
         expect(execute.payload).to eq(completed: false)
-        expect(experiment.candidates.count).to eq(3)
       end
     end
   end

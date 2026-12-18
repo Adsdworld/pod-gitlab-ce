@@ -62,11 +62,15 @@ describe('File finder item spec', () => {
       expect(wrapper.text()).not.toContain('folder');
     });
 
-    it('shows clear button when searchText is not empty', async () => {
-      await enterSearchText('index');
+    describe('when searchText is not empty', () => {
+      beforeEach(async () => {
+        await enterSearchText('index');
+      });
 
-      expect(wrapper.find('.dropdown-input').classes()).toContain('has-value');
-      expect(wrapper.find('.dropdown-input-search').classes()).toContain('hidden');
+      it('shows the clear button', () => {
+        expect(wrapper.find('.dropdown-input').classes()).toContain('has-value');
+        expect(wrapper.find('.dropdown-input-search').classes()).toContain('hidden');
+      });
     });
 
     it('clear button resets searchText', async () => {
@@ -113,22 +117,30 @@ describe('File finder item spec', () => {
 
     describe('watches', () => {
       describe('searchText', () => {
-        it('resets focusedIndex when updated', async () => {
-          await enterSearchText('index');
-          await nextTick();
+        describe('when searchText is updated', () => {
+          beforeEach(async () => {
+            await enterSearchText('index');
+            await nextTick();
+          });
 
-          expect(wrapper.vm.focusedIndex).toBe(0);
+          it('resets focusedIndex', () => {
+            expect(wrapper.vm.focusedIndex).toBe(0);
+          });
         });
       });
 
       describe('visible', () => {
-        it('resets searchText when changed to false', async () => {
-          await enterSearchText('test');
-          await wrapper.setProps({ visible: false });
-          // need to set it back to true, so the component's content renders
-          await wrapper.setProps({ visible: true });
+        describe('when visible changes to false', () => {
+          beforeEach(async () => {
+            await enterSearchText('test');
+            await wrapper.setProps({ visible: false });
+            // need to set it back to true, so the component's content renders
+            await wrapper.setProps({ visible: true });
+          });
 
-          expect(findSearchInput().element.value).toBe('');
+          it('resets searchText', () => {
+            expect(findSearchInput().element.value).toBe('');
+          });
         });
       });
     });
@@ -171,7 +183,7 @@ describe('File finder item spec', () => {
 
     describe('onKeyDown', () => {
       describe('up key', () => {
-        it('resets to last index when at top', async () => {
+        it('resets to the last index from the first index', async () => {
           expect(wrapper.vm.focusedIndex).toBe(0);
 
           await findSearchInput().trigger('keydown.up');
@@ -188,12 +200,17 @@ describe('File finder item spec', () => {
       });
 
       describe('down key', () => {
-        it('resets to first index when at bottom', async () => {
-          await findSearchInput().trigger('keydown.down');
-          expect(wrapper.vm.focusedIndex).toBe(1);
+        describe('when the last item is focused', () => {
+          beforeEach(async () => {
+            await findSearchInput().trigger('keydown.down');
+          });
 
-          await findSearchInput().trigger('keydown.down');
-          expect(wrapper.vm.focusedIndex).toBe(0);
+          it('resets to the first index', async () => {
+            expect(wrapper.vm.focusedIndex).toBe(1);
+
+            await findSearchInput().trigger('keydown.down');
+            expect(wrapper.vm.focusedIndex).toBe(0);
+          });
         });
 
         it('adds 1 to focusedIndex', async () => {
@@ -208,10 +225,14 @@ describe('File finder item spec', () => {
   });
 
   describe('without entries', () => {
-    it('renders loading text when loading', () => {
-      createComponent({ loading: true, files: [] });
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent({ loading: true, files: [] });
+      });
 
-      expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+      it('renders loading text', () => {
+        expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+      });
     });
 
     it('renders no files text', () => {
@@ -253,7 +274,7 @@ describe('File finder item spec', () => {
       ).toBe(false);
     });
 
-    it('onlys handles `t` when focused in input-field', () => {
+    it('stops the `t` shortcut in the input field', () => {
       expect(
         Mousetrap.prototype.stopCallback(null, wrapper.find('.dropdown-input-field').element, 't'),
       ).toBe(true);

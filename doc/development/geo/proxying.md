@@ -226,9 +226,12 @@ W-->>S: stream Git response back
 S-->>C: stream Git response back
 ```
 
-The `geo_proxy_fetch_ssh_to_primary` feature flag controls this behavior. When the flag is disabled,
-GitLab Shell instead sends the request to the `/api/v4/geo/proxy_git_ssh/*` endpoints on the secondary,
-and the secondary Rails application forwards it to the primary as Git over HTTP.
+The `geo_proxy_fetch_ssh_to_primary` feature flag controls this behavior.
+When the flag is disabled, GitLab Shell still sends the request to the primary, but translates the SSH session into Git over HTTP.
+GitLab Shell makes the same two requests as an HTTPS clone: GET `info/refs?service=git-upload-pack`, then POST `git-upload-pack`.
+This path works behind proxies that buffer request bodies, such as the NGINX Ingress in the GitLab Helm chart.
+For more information, see
+[SSH pull and push hang indefinitely on Cloud Native deployments using NGINX Ingress](../../administration/geo/replication/troubleshooting/ssh_proxying.md#ssh-pull-and-push-hang-indefinitely-on-cloud-native-deployments-using-nginx-ingress).
 
 ## Git push
 
@@ -259,9 +262,9 @@ W-->>S: stream Git response back
 S-->>C: stream Git response back
 ```
 
-The `geo_proxy_push_ssh_to_primary` feature flag controls this behavior. When the flag is disabled,
-GitLab Shell instead sends the request to the `/api/v4/geo/proxy_git_ssh/*` endpoints on the secondary,
-and the secondary Rails application forwards it to the primary as Git over HTTP.
+The `geo_proxy_push_ssh_to_primary` feature flag controls this behavior.
+When the flag is disabled, GitLab Shell uses Git over HTTP, the same way as a proxied pull:
+GET `info/refs?service=git-receive-pack`, then POST `git-receive-pack`.
 
 ### Git push over HTTP(S)
 

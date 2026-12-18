@@ -20,9 +20,13 @@ export const cacheConfig = {
             'sort',
             'minAccessLevel',
             'verificationLevel',
+            'excludeVerificationLevel',
             'topics',
             'groupIds',
           ],
+        },
+        ciCatalogBundledResources: {
+          keyArgs: ['search', 'sort'],
         },
       },
     },

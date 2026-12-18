@@ -16,7 +16,7 @@ module Gitlab
         #
         desc { _('Assign') }
         explanation do |users|
-          _('Assigns %{assignee_users_sentence}.') % { assignee_users_sentence: assignee_users_sentence(users) }
+          format(_('Assigns %{assignee_users_sentence}.'), assignee_users_sentence: assignee_users_sentence(users))
         end
         execution_message do |users = nil|
           if users.blank?
@@ -24,7 +24,7 @@ module Gitlab
           else
             users = [users.first] unless quick_action_target.allows_multiple_assignees?
 
-            _('Assigned %{assignee_users_sentence}.') % { assignee_users_sentence: assignee_users_sentence(users) }
+            format(_('Assigned %{assignee_users_sentence}.'), assignee_users_sentence: assignee_users_sentence(users))
           end
         end
         params do
@@ -61,13 +61,11 @@ module Gitlab
         end
         explanation do |users = nil|
           assignees = assignees_for_removal(users)
-          _("Removes %{assignee_text} %{assignee_references}.") %
-            { assignee_text: 'assignee'.pluralize(assignees.size), assignee_references: assignees.map(&:to_reference).to_sentence }
+          format(_("Removes %{assignee_text} %{assignee_references}."), assignee_text: 'assignee'.pluralize(assignees.size), assignee_references: assignees.map(&:to_reference).to_sentence)
         end
         execution_message do |users = nil|
           assignees = assignees_for_removal(users)
-          _("Removed %{assignee_text} %{assignee_references}.") %
-            { assignee_text: 'assignee'.pluralize(assignees.size), assignee_references: assignees.map(&:to_reference).to_sentence }
+          format(_("Removed %{assignee_text} %{assignee_references}."), assignee_text: 'assignee'.pluralize(assignees.size), assignee_references: assignees.map(&:to_reference).to_sentence)
         end
         params do
           quick_action_target.allows_multiple_assignees? ? '@user1 @user2' : ''
@@ -97,10 +95,14 @@ module Gitlab
         #
         desc { _('Set milestone') }
         explanation do |milestone|
-          _("Sets the milestone to %{milestone_reference}.") % { milestone_reference: milestone.to_reference(full: true, absolute_path: true) } if milestone
+          if milestone
+            format(_("Sets the milestone to %{milestone_reference}."), milestone_reference: milestone.to_reference(full: true, absolute_path: true))
+          end
         end
         execution_message do |milestone|
-          _("Set the milestone to %{milestone_reference}.") % { milestone_reference: milestone.to_reference } if milestone
+          if milestone
+            format(_("Set the milestone to %{milestone_reference}."), milestone_reference: milestone.to_reference)
+          end
         end
         params '%"milestone"'
         types Issue, MergeRequest, WorkItem
@@ -123,10 +125,10 @@ module Gitlab
         #
         desc { _('Remove milestone') }
         explanation do
-          _("Removes %{milestone_reference} milestone.") % { milestone_reference: quick_action_target.milestone.to_reference(full: true, absolute_path: true) }
+          format(_("Removes %{milestone_reference} milestone."), milestone_reference: quick_action_target.milestone.to_reference(full: true, absolute_path: true))
         end
         execution_message do
-          _("Removed %{milestone_reference} milestone.") % { milestone_reference: quick_action_target.milestone.to_reference }
+          format(_("Removed %{milestone_reference} milestone."), milestone_reference: quick_action_target.milestone.to_reference)
         end
         types Issue, MergeRequest
         condition do
@@ -145,7 +147,7 @@ module Gitlab
         #
         desc { _('Copy labels and milestone from other work item or merge request in the same namespace') }
         explanation do |source_issuable|
-          _("Copy labels and milestone from %{source_issuable_reference}.") % { source_issuable_reference: source_issuable.to_reference }
+          format(_("Copy labels and milestone from %{source_issuable_reference}."), source_issuable_reference: source_issuable.to_reference)
         end
         params '#item | !merge_request | URL'
         types Issue, MergeRequest, WorkItem
@@ -183,14 +185,18 @@ module Gitlab
             _('Removes time estimate.')
           elsif time_estimate > 0
             formatted_time_estimate = format_time_estimate(time_estimate)
-            _("Sets time estimate to %{time_estimate}.") % { time_estimate: formatted_time_estimate } if formatted_time_estimate
+            if formatted_time_estimate
+              format(_("Sets time estimate to %{time_estimate}."), time_estimate: formatted_time_estimate)
+            end
           end
         end
         execution_message do |time_estimate|
           next _('Removed time estimate.') if time_estimate == 0
 
           formatted_time_estimate = format_time_estimate(time_estimate)
-          _("Set time estimate to %{time_estimate}.") % { time_estimate: formatted_time_estimate } if formatted_time_estimate
+          if formatted_time_estimate
+            format(_("Set time estimate to %{time_estimate}."), time_estimate: formatted_time_estimate)
+          end
         end
         params '<1w 3d 2h 14m>'
         types Issue, MergeRequest
@@ -337,13 +343,13 @@ module Gitlab
           ref = source_issuable.to_reference
 
           if has_labels && has_milestone
-            _("Copied labels and milestone from %{source_issuable_reference}.") % { source_issuable_reference: ref }
+            format(_("Copied labels and milestone from %{source_issuable_reference}."), source_issuable_reference: ref)
           elsif has_labels
-            _("Copied labels from %{source_issuable_reference}.") % { source_issuable_reference: ref }
+            format(_("Copied labels from %{source_issuable_reference}."), source_issuable_reference: ref)
           elsif has_milestone
-            _("Copied milestone from %{source_issuable_reference}.") % { source_issuable_reference: ref }
+            format(_("Copied milestone from %{source_issuable_reference}."), source_issuable_reference: ref)
           else
-            _("No labels or milestone to copy from %{source_issuable_reference}.") % { source_issuable_reference: ref }
+            format(_("No labels or milestone to copy from %{source_issuable_reference}."), source_issuable_reference: ref)
           end
         end
 
@@ -372,7 +378,7 @@ module Gitlab
             value = -time_spent
           end
 
-          _("%{verb} %{time_spent_value} spent time.") % { verb: verb, time_spent_value: format_time_estimate(value) }
+          format(_("%{verb} %{time_spent_value} spent time."), verb: verb, time_spent_value: format_time_estimate(value))
         end
       end
     end

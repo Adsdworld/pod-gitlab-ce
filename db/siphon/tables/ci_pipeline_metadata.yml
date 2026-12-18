@@ -4,6 +4,12 @@ database: ci
 replication_targets:
 - name: clickhouse_main
   target: siphon_ci_pipeline_metadata
+  consistency_checks:
+    - identifier: ci_pipeline_metadata
+      columns:
+        - name
+        - pipeline_id
+        - project_id
   dedup_by:
   - pipeline_id
   dedup_by_columns_lookup_table: siphon_ci_pipeline_metadata_pg_pkey_ordered

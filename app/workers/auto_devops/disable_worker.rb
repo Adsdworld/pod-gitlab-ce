@@ -43,9 +43,7 @@ module AutoDevops
     def email_receivers_for(pipeline, project)
       recipients = [pipeline.user&.email]
 
-      if project.personal?
-        recipients << project.owners.map(&:email)
-      end
+      recipients << project.owners.map(&:email) if project.personal?
 
       recipients.flatten.uniq.compact
     end

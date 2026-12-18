@@ -31,7 +31,9 @@ module TestidHelpers
     end
 
     failure_message do
-      "expected not to find element with data-testid='#{testid}'"
+      msg = "expected not to find element with data-testid='#{testid}'"
+      msg += " containing text '#{kwargs[:text]}'" if kwargs[:text]
+      msg
     end
   end
 end

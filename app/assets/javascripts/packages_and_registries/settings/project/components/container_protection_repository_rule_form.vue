@@ -41,14 +41,6 @@ export default {
     },
   },
   emits: ['cancel', 'submit'],
-  i18n: {
-    protectionRuleSavedErrorMessage: s__(
-      'ContainerRegistry|Something went wrong while saving the protection rule.',
-    ),
-    repositoryPathPatternInputHelpText: s__(
-      'ContainerRegistry|Path pattern with %{linkStart}wildcards%{linkEnd} such as `my-scope/my-container-*` are supported.',
-    ),
-  },
   data() {
     return {
       protectionRuleFormData: {
@@ -149,7 +141,9 @@ export default {
           this.$emit('submit', data[this.mutationKey].containerProtectionRepositoryRule);
         })
         .catch(() => {
-          this.alertErrorMessages = [this.$options.i18n.protectionRuleSavedErrorMessage];
+          this.alertErrorMessages = [
+            s__('ContainerRegistry|Something went wrong while saving the protection rule.'),
+          ];
         })
         .finally(() => {
           this.updateInProgress = false;
@@ -191,7 +185,13 @@ export default {
         :disabled="isFieldDisabled"
       />
       <template #description>
-        <gl-sprintf :message="$options.i18n.repositoryPathPatternInputHelpText">
+        <gl-sprintf
+          :message="
+            s__(
+              'ContainerRegistry|Path pattern with %{linkStart}wildcards%{linkEnd} such as `my-scope/my-container-*` are supported.',
+            )
+          "
+        >
           <template #link="{ content }">
             <help-page-link
               href="user/packages/container_registry/container_repository_protection_rules.md"

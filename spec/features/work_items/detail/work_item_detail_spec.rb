@@ -19,17 +19,8 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
   let_it_be_with_refind(:milestones) { create_list(:milestone, 3, project: project) }
   let_it_be_with_refind(:note) { create(:note, noteable: work_item, project: work_item.project) }
   let_it_be_with_refind(:contact) { create(:contact, group: group) }
-  let(:contact_name) { "#{contact.first_name} #{contact.last_name}" }
   let(:list_path) { project_work_items_path(project) }
   let(:work_items_path) { project_work_item_path(project, work_item.iid) }
-
-  shared_examples 'change type action is not displayed' do
-    it 'change type action is not displayed' do
-      click_button _('More actions'), match: :first
-
-      expect(find_by_testid('work-item-actions-dropdown')).not_to have_button(s_('WorkItem|Change type'))
-    end
-  end
 
   context 'for signed in user' do
     let(:linked_item) { task }
@@ -57,70 +48,11 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
     it_behaves_like 'work items description'
     it_behaves_like 'work items award emoji'
 
+    # Hiding and showing closed linked items is covered by
+    # ee/spec/frontend/integration/work_items/details/linked_items_spec.js
     it_behaves_like 'work items linked items'
 
-    context 'when there is a pre-existing closed linked item' do
-      let(:closed_linked_item) { create(:work_item, :closed, project: project) }
-
-      before do
-        create(:work_item_link, source: work_item, target: closed_linked_item)
-        visit work_items_path
-      end
-
-      it 'toggles display of closed linked items', :aggregate_failures do
-        within_testid('work-item-relationships') do
-          expect(page).to have_link(closed_linked_item.title)
-
-          click_button 'Display options'
-          click_button 'Show closed items'
-          send_keys :escape
-
-          expect(page).not_to have_link(closed_linked_item.title)
-          expect(page).to have_selector('[data-testid="work-item-show-closed"]')
-
-          find_by_testid('work-item-show-closed').find('button').click
-
-          expect(page).to have_link(closed_linked_item.title)
-        end
-      end
-    end
-
-    context 'for task work item type' do
-      let(:work_item) { task }
-      let(:linked_item) { create(:work_item, :task, project: project) }
-
-      before do
-        visit project_work_item_path(project, task.iid)
-      end
-
-      it_behaves_like 'work items linked items'
-
-      context 'when there is a pre-existing closed linked item' do
-        let(:closed_linked_item) { create(:work_item, :closed, project: project) }
-
-        before do
-          create(:work_item_link, source: work_item, target: closed_linked_item)
-          visit project_work_item_path(project, task.iid)
-        end
-
-        it 'toggles display of closed linked items', :aggregate_failures do
-          within_testid('work-item-relationships') do
-            expect(page).to have_link(closed_linked_item.title)
-
-            click_button 'Display options'
-            click_button 'Show closed items'
-            send_keys :escape
-
-            expect(page).not_to have_link(closed_linked_item.title)
-            expect(page).to have_selector('[data-testid="work-item-show-closed"]')
-
-            find_by_testid('work-item-show-closed').find('button').click
-
-            expect(page).to have_link(closed_linked_item.title)
-          end
-        end
-      end
-    end
+    # Linked items are no longer exercised on a task detail page.
 
     it_behaves_like 'work items comments'
 
@@ -135,9 +67,51 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
 
     it_behaves_like 'work items milestone accessibility'
 
-    it_behaves_like 'work items time tracking'
+    it_behaves_like 'work items time tracking accessibility'
+    it_behaves_like 'work items time tracking quick actions'
 
-    it_behaves_like 'work items crm contacts'
+    it_behaves_like 'work items crm contacts accessibility'
+
+    context 'when the description has task list items' do
+      let(:work_item) do
+        create(:work_item, project: project, description: <<~MARKDOWN)
+          - [ ] I am a task
+
+          | Table |
+          |-------|
+          | <ul><li>[ ] I am inside a table</li><ul> |
+        MARKDOWN
+      end
+
+      context 'when hovering over a task list item' do
+        before do
+          find('li', text: 'I am a task').hover
+        end
+
+        it 'shows checklist item actions until the pointer moves to the item inside a table', :aggregate_failures do
+          expect(page).to have_button 'Checklist item actions'
+
+          find('li', text: 'I am inside a table').hover
+
+          expect(page).to have_no_button 'Checklist item actions'
+        end
+      end
+    end
+
+    context 'when the description has an xss snippet' do
+      let(:work_item) { create(:work_item, project: project, description: '![xss" onload=alert(1);//](a)') }
+
+      it 'encodes the description to prevent xss issues #security' do
+        within_testid('work-item-description') do
+          image = find('img.js-lazy-loaded')
+
+          expect(page).to have_css('img', count: 1)
+          expect(image['onload']).to be_nil
+          expect(image['onerror']).to be_nil
+          expect(image['src']).to end_with('/a')
+        end
+      end
+    end
   end
 
   context 'when item is a task' do
@@ -151,7 +125,7 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
     end
 
     it_behaves_like 'work items parent', :issue
-    it_behaves_like 'work items change type', 'Issue', '[data-testid="work-item-issue-icon"]'
+    # Changing the type is covered by spec/features/work_items/detail/change_type_action_spec.rb
   end
 
   context 'for signed in admin', :enable_admin_mode do
@@ -192,7 +166,8 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
       project.add_guest(user)
     end
 
-    context 'for work item authored by guest user' do
+    # Key results are EE only types
+    context 'for work item authored by guest user', if: Gitlab.ee? do
       let_it_be_with_refind(:key_result) { create(:work_item, :key_result, author: user, project: project) }
       let_it_be_with_refind(:note) { create(:note, noteable: key_result, project: key_result.project) }
 
@@ -214,76 +189,6 @@ RSpec.describe 'Work item detail', :js, feature_category: :team_planning do
     end
   end
 
-  context 'for user not signed in' do
-    before do
-      visit work_items_path
-      wait_for_all_requests
-    end
-
-    it 'todos action is not displayed' do
-      expect(page).not_to have_button s_('WorkItem|Add to To-Do List')
-    end
-
-    it 'award button is disabled and add reaction is not displayed' do
-      expect(page).not_to have_button _('Add reaction')
-      expect(page).to have_selector('[data-testid="award-button"].disabled')
-    end
-
-    it 'renders note' do
-      wait_for_all_requests
-
-      expect(page).to have_content(note.note)
-    end
-
-    it_behaves_like 'change type action is not displayed'
-  end
-
-  context 'for development widget' do
-    let_it_be_with_refind(:project) { create(:project, :public, :repository, group: group) }
-    let_it_be_with_refind(:work_item) { create(:work_item, project: project) }
-    let_it_be_with_refind(:merge_request) do
-      create(
-        :merge_request,
-        source_project: project,
-        source_branch: "#{work_item.iid}-feature",
-        target_project: project,
-        target_branch: "master",
-        title: "Related Merge Request",
-        description: "Merge request description, fixes ##{work_item.iid}"
-      )
-    end
-
-    before_all do
-      project.add_developer(user)
-    end
-
-    context 'for user signed in' do
-      before do
-        sign_in(user)
-        visit work_items_path
-
-        wait_for_all_requests
-      end
-
-      it 'shows development widget with merge request',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/4174' do
-        within_testid('work-item-development') do
-          expect(page.find('li a')[:href]).to include(merge_request_path(merge_request))
-        end
-      end
-    end
-
-    context 'for user not signed in' do
-      before do
-        visit work_items_path
-        wait_for_all_requests
-      end
-
-      it 'shows development widget with merge request' do
-        within_testid('work-item-development') do
-          expect(page.find('li a')[:href]).to include(merge_request_path(merge_request))
-        end
-      end
-    end
-  end
+  # The signed-out drawer and the development widget are covered by
+  # ee/spec/frontend/integration/work_items/details/signed_out_spec.js
 end

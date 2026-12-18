@@ -157,6 +157,54 @@ RSpec.describe Ci::Catalog::Resources::TrackComponentUsageWorker, feature_catego
       end
     end
 
+    context 'when a component was resolved from a bundle' do
+      subject(:perform) { described_class.new.perform(project.id, user.id, [bundled_component_hash]) }
+
+      let(:bundled_component_hash) do
+        {
+          'full_path' => component.project.full_path.upcase,
+          'sha' => version.sha,
+          'name' => component.name
+        }
+      end
+
+      it 'tracks both events for the source project found by its full path, ignoring case' do
+        expect { perform }
+          .to trigger_internal_events('ci_component_included', 'ci_catalog_component_included')
+          .with(category: 'InternalEventTracking', project: project, namespace: project.namespace, user: user)
+      end
+
+      it 'creates a component usage record' do
+        expect { perform }.to change { Ci::Catalog::Resources::Components::LastUsage.count }.by(1)
+      end
+
+      context 'when no project has that full path' do
+        let(:bundled_component_hash) do
+          { 'full_path' => 'non-existent/project', 'sha' => version.sha, 'name' => component.name }
+        end
+
+        it 'does not track usage' do
+          expect { perform }
+            .to not_trigger_internal_events('ci_component_included', 'ci_catalog_component_included')
+            .and not_change { Ci::Catalog::Resources::Components::LastUsage.count }
+        end
+      end
+
+      context 'with a source component too' do
+        subject(:perform) do
+          described_class.new.perform(project.id, user.id, [component_hash, bundled_component_hash])
+        end
+
+        let(:bundled_component_hash) do
+          { 'full_path' => 'non-existent/project', 'sha' => version.sha, 'name' => component.name }
+        end
+
+        it 'keeps the project ID of the source component' do
+          expect { perform }.to change { Ci::Catalog::Resources::Components::LastUsage.count }.by(1)
+        end
+      end
+    end
+
     context 'when component usage has already been recorded', :freeze_time do
       let!(:existing_last_usage) do
         create(:catalog_resource_component_last_usage,

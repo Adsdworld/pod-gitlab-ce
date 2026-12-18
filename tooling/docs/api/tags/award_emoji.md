@@ -12,3 +12,7 @@ You can react with emoji on the following resources:
 - [Merge requests](../../../../doc/user/project/merge_requests/_index.md)
 - [Snippets](../../../../doc/user/snippets.md)
 - [Comments](../../../../doc/user/emoji_reactions.md#emoji-reactions-for-comments)
+
+To react to a comment (also known as a note), use the emoji reaction endpoints for comments. They
+work the same way for issues, merge requests, and snippets: use `issue_iid`, `merge_request_iid`,
+or `snippet_id` in the path to identify the parent resource.

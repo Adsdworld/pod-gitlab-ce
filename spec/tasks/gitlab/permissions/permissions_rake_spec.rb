@@ -19,6 +19,8 @@ RSpec.describe 'gitlab:permissions rake tasks', :silence_stdout, feature_categor
       assignable_validate_task = stub_task_initialization(Tasks::Gitlab::Permissions::Assignable::ValidateTask)
       routes_validate_task = stub_task_initialization(Tasks::Gitlab::Permissions::Routes::ValidateTask)
       graphql_validate_task = stub_task_initialization(Tasks::Gitlab::Permissions::Graphql::ValidateTask)
+      routes_match_task = stub_task_initialization(Tasks::Gitlab::Permissions::Routes::PermissionMatchTask)
+      graphql_match_task = stub_task_initialization(Tasks::Gitlab::Permissions::Graphql::PermissionMatchTask)
       routes_docs_task = stub_task_initialization(Tasks::Gitlab::Permissions::Routes::DocsTask)
       graphql_docs_task = stub_task_initialization(Tasks::Gitlab::Permissions::Graphql::DocsTask)
 
@@ -26,6 +28,8 @@ RSpec.describe 'gitlab:permissions rake tasks', :silence_stdout, feature_categor
       expect(assignable_validate_task).to receive(:run)
       expect(routes_validate_task).to receive(:run)
       expect(graphql_validate_task).to receive(:run)
+      expect(routes_match_task).to receive(:run)
+      expect(graphql_match_task).to receive(:run)
       expect(routes_docs_task).to receive(:check_docs)
       expect(graphql_docs_task).to receive(:check_docs)
 

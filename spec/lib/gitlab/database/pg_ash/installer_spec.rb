@@ -22,9 +22,10 @@ RSpec.describe Gitlab::Database::PgAsh::Installer, feature_category: :database d
   describe '#install' do
     it 'applies the vendored script and returns the stamped version' do
       expect(connection).to receive(:execute).with(Gitlab::Database::PgAsh.install_sql)
-      allow(connection).to receive(:execute).with(/FROM ash\.config/).and_return([{ 'version' => '2.0-beta1' }])
+      allow(connection).to receive(:execute).with(/FROM ash\.config/)
+        .and_return([{ 'version' => Gitlab::Database::PgAsh::VENDORED_VERSION }])
 
-      expect(installer.install).to eq('2.0-beta1')
+      expect(installer.install).to eq(Gitlab::Database::PgAsh::VENDORED_VERSION)
     end
 
     context 'when pg_ash is not installed yet' do

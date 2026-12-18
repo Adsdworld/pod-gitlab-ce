@@ -76,7 +76,7 @@ FactoryBot.define do
         metrics = merge_request.build_metrics
         metrics.merged_at = evaluator.merged_at || 1.week.from_now
         metrics.merged_by = evaluator.merged_by
-        metrics.pipeline = create(:ci_pipeline)
+        metrics.pipeline = evaluator.association(:ci_pipeline, project: merge_request.source_project)
       end
     end
 
@@ -329,11 +329,8 @@ FactoryBot.define do
         deployment { association(:deployment, :review_app) }
       end
 
-      after(:build) do |merge_request, evaluator|
-        merge_request.source_branch = evaluator.deployment.ref
-        merge_request.source_project = evaluator.deployment.project
-        merge_request.target_project = evaluator.deployment.project
-      end
+      source_project { deployment.project }
+      source_branch { deployment.ref }
     end
 
     trait :sequence_source_branch do
@@ -352,9 +349,7 @@ FactoryBot.define do
 
       # Fake `fetch_ref!` if we don't have repository
       # We have too many existing tests relying on this behaviour
-      unless [target_project, source_project].all?(&:repository_exists?)
-        stub_method(merge_request, :fetch_ref!) { nil }
-      end
+      stub_method(merge_request, :fetch_ref!) { nil } unless [target_project, source_project].all?(&:repository_exists?)
     end
 
     after(:build) do |merge_request, evaluator|

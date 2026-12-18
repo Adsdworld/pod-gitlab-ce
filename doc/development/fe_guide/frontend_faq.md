@@ -72,21 +72,35 @@ See [URLs in GitLab](../urls_in_gitlab.md#frontend-guidelines) for more extensiv
 
 ### 5. How can one test the production build locally?
 
-Sometimes it's necessary to test locally what the frontend production build would produce, to do so the steps are:
+To test the frontend production build in GDK, run Rspack in static mode.
+In static mode, the `rspack` service builds the assets with `yarn rspack-prod`,
+and serves the result in place of the Rspack development server.
 
-1. Stop webpack: `gdk stop webpack`.
-1. Open `gitlab.yaml` located in `gitlab/config` folder, scroll down to the `webpack` section, and change `dev_server` to `enabled: false`.
-1. Run `yarn webpack-prod && gdk restart rails-web`.
+1. Enable static mode:
 
-The production build takes a few minutes to be completed. Any code changes at this point are
-displayed only after executing item 3 above again.
+   ```shell
+   gdk config set rspack.static true
+   gdk reconfigure
+   gdk restart rspack
+   ```
+
+1. Wait for the build to complete.
+   The build takes a few minutes.
+   To follow the build, run `gdk tail rspack`.
+
+When you change a JavaScript or Vue file, the `rspack` service builds the assets again.
 
 To return to the standard development mode:
 
-1. Open `gitlab.yaml` located in your `gitlab` installation folder, scroll down to the `webpack` section and change back `dev_server` to `enabled: true`.
-1. Run `yarn clean` to remove the production assets and free some space (optional).
-1. Start webpack again: `gdk start webpack`.
-1. Restart GDK: `gdk restart rails-web`.
+1. Disable static mode:
+
+   ```shell
+   gdk config set rspack.static false
+   gdk reconfigure
+   gdk restart rspack
+   ```
+
+1. Optional. To remove the production assets and free disk space, run `yarn clean`.
 
 ### 6. Babel polyfills
 

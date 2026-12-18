@@ -5,8 +5,13 @@ module Mcp
     module Base
       class BaseService
         include Mcp::Tools::Concerns::GovernanceContainerResolver
+        extend ::Gitlab::Utils::Override
 
         ID_FIELD_PATTERN = /(?:\A|_)i?id\z/
+        QUERY_TIMEOUT_MESSAGE = 'Query timed out. Use a narrower scope or more specific filters, ' \
+          'or use the search tool for text search.'
+        QUERY_TIMEOUT_WRITE_MESSAGE = 'Query timed out. The operation may have completed. ' \
+          'Check the current state before you retry.'
 
         # override this method when renaming tools
         def self.tool_aliases
@@ -29,12 +34,17 @@ module Mcp
           raise NoMethodError
         end
 
+        def human_description
+          nil
+        end
+
         def input_schema
           raise NoMethodError
         end
 
         def execute(request: nil, params: nil)
           @request = request
+          expose_governed_lookups(request)
 
           args = reject_omitted_arguments(params[:arguments])
           validate_arguments!(args)
@@ -45,6 +55,12 @@ module Mcp
           Response.error("Tool execution failed: #{e.message}", reason: Response::Reason::NOT_FOUND)
         rescue Mcp::Tools::Concerns::ResourceFinder::ResourceForbiddenError, ::Gitlab::Access::AccessDeniedError => e
           Response.error("Tool execution failed: #{e.message}", reason: Response::Reason::UNAUTHORIZED)
+        rescue ::RateLimitedService::RateLimitedError => e
+          rate_limit_error_response(e)
+        rescue ::ActiveRecord::QueryCanceled => e # rubocop:disable Database/RescueQueryCanceled -- tells the agent what to do next; the slow queries are in shared finders
+          ::Gitlab::ErrorTracking.track_exception(e, mcp_tool: name)
+          message = annotations[:readOnlyHint] ? QUERY_TIMEOUT_MESSAGE : QUERY_TIMEOUT_WRITE_MESSAGE
+          Response.error(message, reason: Response::Reason::ERROR)
         rescue StandardError => e
           ::Gitlab::ErrorTracking.track_exception(e, mcp_tool: name)
           Response.error("Tool execution failed: #{e.message}")
@@ -88,6 +104,11 @@ module Mcp
           {}
         end
 
+        override :tool_governed_containers
+        def tool_governed_containers(arguments, &)
+          super(reject_omitted_arguments(arguments), &)
+        end
+
         protected
 
         def perform(_arguments = {}, _query = {})
@@ -97,6 +118,18 @@ module Mcp
         private
 
         attr_reader :name, :current_user, :access_token, :request
+
+        # A service throttle is an expected outcome, not a defect: log it like the REST and GraphQL
+        # endpoints do and tell the client when to retry, instead of reporting it to error tracking.
+        def rate_limit_error_response(error)
+          error.log_request(request, current_user) if request
+
+          Response.rate_limited_error(
+            error.message,
+            limit: error.key,
+            retry_after: ::Gitlab::ApplicationRateLimiter.period_for(error.key)
+          )
+        end
 
         # Values a client sends for a field it doesn't mean behave like an omitted key: `null`, `""`, zero or
         # negative IDs, and `0` on integer fields with a minimum of 1.
@@ -146,7 +179,12 @@ module Mcp
         def format_validation_error(error)
           field = error['data_pointer'].sub(%r{^/}, '')
 
-          return "#{field} is invalid: unknown parameter" if unknown_parameter_error?(error)
+          if unknown_parameter_error?(error)
+            replacement = renamed_parameters[field] || renamed_parameters[field.to_sym]
+            return "#{field} is invalid: unknown parameter; use #{replacement} instead" if replacement
+
+            return "#{field} is invalid: unknown parameter"
+          end
 
           case error['type']
           when 'required'
@@ -174,6 +212,10 @@ module Mcp
         def accepted_parameter_names
           properties = input_schema[:properties] || input_schema['properties'] || {}
           properties.keys.map(&:to_s)
+        end
+
+        def renamed_parameters
+          {}
         end
 
         def input_schema_pagination_params

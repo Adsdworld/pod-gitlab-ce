@@ -50,8 +50,8 @@ module Gitlab
         raise TooManyFoundError if users.size > MAX_QUICK_ACTION_USERS
 
         found = found_names(users)
-        missing = references.filter_map do
-          "'#{_1}'" unless found.include?(_1.downcase.delete_prefix('@'))
+        missing = references.filter_map do |ref|
+          "'#{ref}'" unless found.include?(ref.downcase.delete_prefix('@'))
         end
 
         raise MissingError, missing.to_sentence if missing.present?
@@ -68,14 +68,14 @@ module Gitlab
       end
 
       def usernames
-        references.map { _1.delete_prefix('@') }
+        references.map { |ref| ref.delete_prefix('@') }
       end
 
       def references
         @references ||= begin
           refs = args - ['me']
           # nb: underscores may be passed in escaped to protect them from markdown rendering
-          refs.map! { _1.gsub(/\\_/, '_') }
+          refs.map! { |ref| ref.gsub(/\\_/, '_') }
           refs
         end
       end

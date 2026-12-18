@@ -1,6 +1,6 @@
 <script>
 import { GlAlert, GlButton, GlButtonGroup, GlLoadingIcon, GlToggle } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import { STAGE_VIEW, LAYER_VIEW } from '../constants';
 
 export default {
@@ -33,13 +33,8 @@ export default {
       isToggleLoading: false,
       isSwitcherLoading: false,
       segmentSelectedType: this.type,
-      showLinksActive: false,
+      showLinksActive: this.showLinks,
     };
-  },
-  i18n: {
-    hoverTipText: __('Tip: Hover over a job to see the jobs it depends on to run.'),
-    linksLabelText: s__('GraphViewType|Show dependencies'),
-    viewLabelText: __('Group jobs by'),
   },
   views: {
     [STAGE_VIEW]: {
@@ -86,12 +81,17 @@ export default {
 
       The bonus for this approach is that it works the same whichever "direction"
       the work goes in.
+
+      The parent can also restore these values from localStorage after this
+      component has mounted, so the local copies follow the props too.
     */
-    showLinks() {
+    showLinks(val) {
       this.isToggleLoading = false;
+      this.showLinksActive = val;
     },
-    type() {
+    type(val) {
       this.isSwitcherLoading = false;
+      this.segmentSelectedType = val;
     },
   },
   methods: {
@@ -144,7 +144,7 @@ export default {
         class="gl-absolute gl-z-2 gl-w-full gl-bg-default gl-opacity-5"
         size="lg"
       />
-      <span class="gl-font-bold">{{ $options.i18n.viewLabelText }}</span>
+      <span class="gl-font-bold">{{ __('Group jobs by') }}</span>
       <gl-button-group class="gl-mx-4">
         <gl-button
           v-for="viewType in viewTypesList"
@@ -161,7 +161,7 @@ export default {
           v-model="showLinksActive"
           data-testid="show-links-toggle"
           class="gl-sm-ml-4 gl-mt-4 @sm/panel:gl-mt-0"
-          :label="$options.i18n.linksLabelText"
+          :label="s__('GraphViewType|Show dependencies')"
           :is-loading="isToggleLoading"
           label-position="left"
           @change="toggleShowLinksActive"
@@ -169,7 +169,7 @@ export default {
       </div>
     </div>
     <gl-alert v-if="showTip" class="gl-my-5" variant="tip" @dismiss="dismissTip">
-      {{ $options.i18n.hoverTipText }}
+      {{ __('Tip: Hover over a job to see the jobs it depends on to run.') }}
     </gl-alert>
   </div>
 </template>

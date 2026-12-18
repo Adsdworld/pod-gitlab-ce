@@ -32,19 +32,29 @@ The `ui` and `external-ui` shortcodes flag text as a UI element. Both render as 
 
 To mark a UI element, use one of the shortcodes:
 
-- For GitLab, use `ui`:
+- For UI text from the GitLab UI itself, use `ui`:
   - Copy the string from the `locale/gitlab.pot` file. If the string has a [namespace](#namespaces), include it.
-  - If the string does not exist in `gitlab.pot`, either the documentation and UI are out of sync or
-    the UI text is hardcoded. Find the correct string and update the documentation, or use bold for hardcoded strings.
+  - If the string does not exist in `gitlab.pot`, check that the documentation matches the UI.
+    If the documentation is out of date, update the documentation.
+    If the documentation matches the UI, the string has no exact match in `gitlab.pot`.
+    For example, the string is hardcoded, uses variables, or is built from several parts.
+    Use bold instead of the `ui` shortcode.
   - If the string ends in an ellipsis (`...` or `…`), do not include the ellipsis in the shortcode.
-- For a non-GitLab product, use `external-ui`. Match the other product's UI string as closely as you can.
+- For UI text that exists outside the GitLab UI itself, use `external-ui`.
+  For example, third-party tools like VS Code in the Web IDE, and GitLab clients like the GitLab Duo CLI.
+  Match the UI string as closely as you can.
 
-The following example includes a hardcoded string:
+GitLab UI example:
 
 ```markdown
 1. In the left sidebar, select {{</* ui text="Settings" */>}} > {{</* ui text="Integrations" */>}}.
 1. Select the {{</* ui text="Active" */>}} checkbox.
-1. Select **Jenkins**.
+```
+
+GitLab client example:
+
+```markdown
+1. In the GitLab Duo CLI, when prompted to approve a tool, select {{</* external-ui text="Approve for session" */>}}.
 ```
 
 External UI example:

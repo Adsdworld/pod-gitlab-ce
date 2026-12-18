@@ -6,8 +6,8 @@ export default {
 <template>
   <div class="gl-flex gl-flex-col">
     <span class="gl-mb-2 gl-font-bold gl-text-heading">
-      <slot name="header"></slot>
+      <slot name="header" />
     </span>
-    <slot></slot>
+    <slot />
   </div>
 </template>

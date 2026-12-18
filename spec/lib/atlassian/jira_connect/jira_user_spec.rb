@@ -4,41 +4,20 @@ require 'spec_helper'
 
 RSpec.describe Atlassian::JiraConnect::JiraUser, feature_category: :integrations do
   describe '#jira_admin?' do
-    context 'when user is a member of site-admins' do
-      let(:user) do
-        described_class.new(
-          { 'groups' => { 'items' => [{ 'name' => 'site-admins' }] } }
-        )
-      end
+    using RSpec::Parameterized::TableSyntax
 
-      it { expect(user.jira_admin?).to be true }
+    where(:group_names, :admin) do
+      %w[site-admins]           | true
+      %w[org-admins]            | true
+      %w[jira-users developers] | false
     end
 
-    context 'when user is a member of org-admins' do
+    with_them do
       let(:user) do
-        described_class.new(
-          { 'groups' => { 'items' => [{ 'name' => 'org-admins' }] } }
-        )
+        described_class.new({ 'groups' => { 'items' => group_names.map { |name| { 'name' => name } } } })
       end
 
-      it { expect(user.jira_admin?).to be true }
-    end
-
-    context 'when user is not a member of any admin group' do
-      let(:user) do
-        described_class.new(
-          {
-            'groups' => {
-              'items' => [
-                { 'name' => 'jira-users' },
-                { 'name' => 'developers' }
-              ]
-            }
-          }
-        )
-      end
-
-      it { expect(user.jira_admin?).to be false }
+      it { expect(user.jira_admin?).to be admin }
     end
 
     context 'when groups data is missing' do

@@ -4,7 +4,8 @@ RSpec.shared_examples 'permission level for issue mutation is correctly verified
   let_it_be(:other_user_author, freeze: false) { create(:user) }
 
   def issue_attributes(issue)
-    issue.attributes.except(
+    # The raw column is not written for new issues; compare the position that is served.
+    issue.attributes.merge('relative_position' => issue.relative_position).except(
       # Description and title can be updated by authors and assignees of the issues
       'description',
       'title',

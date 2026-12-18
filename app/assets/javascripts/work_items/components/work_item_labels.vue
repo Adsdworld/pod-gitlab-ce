@@ -1,7 +1,6 @@
 <script>
 import { GlButton, GlDisclosureDropdown, GlLabel } from '@gitlab/ui';
 import { difference, unionBy } from 'lodash-es';
-import fuzzaldrinPlus from 'fuzzaldrin-plus';
 import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
 import { __, createListFormat, s__, sprintf } from '~/locale';
 import WorkItemSidebarDropdownWidget from '~/work_items/components/shared/work_item_sidebar_dropdown_widget.vue';
@@ -11,6 +10,7 @@ import projectLabelsQuery from '~/sidebar/components/labels/labels_select_widget
 import { isScopedLabel } from '~/lib/utils/common_utils';
 import Tracking from '~/tracking';
 import { ISSUABLE_CHANGE_LABEL } from '~/behaviors/shortcuts/keybindings';
+import { filterLabelsByTitle } from '~/labels/utils';
 import workItemByIidQuery from '../graphql/work_item_by_iid.query.graphql';
 import updateWorkItemMutation from '../graphql/update_work_item.mutation.graphql';
 import { i18n, TRACKING_CATEGORY_SHOW, VIEW_CONTEXT, WORK_ITEM_TYPE_NAME_EPIC } from '../constants';
@@ -123,7 +123,7 @@ export default {
     },
     fuzzyFilteredLabels() {
       return this.searchTerm
-        ? fuzzaldrinPlus.filter(this.searchLabels, this.searchTerm, { key: ['title'] })
+        ? filterLabelsByTitle(this.searchLabels, this.searchTerm)
         : this.searchLabels;
     },
     listboxItems() {
@@ -188,7 +188,6 @@ export default {
         return {
           fullPath: this.workItemFullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -297,7 +296,6 @@ export default {
                   removeLabelIds,
                 },
               },
-              useWorkItemFeatures: true,
             },
           });
 

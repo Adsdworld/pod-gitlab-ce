@@ -12,9 +12,9 @@ module Clusters
       data_consistency :always
 
       def perform(agent_id)
-        if agent = Clusters::Agent.find_by_id(agent_id)
-          Clusters::Agents::DeleteExpiredEventsService.new(agent).execute
-        end
+        return unless agent = Clusters::Agent.find_by_id(agent_id)
+
+        Clusters::Agents::DeleteExpiredEventsService.new(agent).execute
       end
     end
   end

@@ -1,13 +1,12 @@
 import MockAdapter from 'axios-mock-adapter';
 import { nextTick } from 'vue';
-import { GlModal } from '@gitlab/ui';
+import { GlModal, hideGlTooltip } from '@gitlab/ui';
 import JobItem from '~/ci/pipeline_details/graph/components/job_item.vue';
 import JobSourceBadge from '~/ci/job_details/components/job_source_badge.vue';
 import axios from '~/lib/utils/axios_utils';
 import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 import ActionComponent from '~/ci/common/private/job_action_component.vue';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { stubComponent } from 'helpers/stub_component';
@@ -22,8 +21,6 @@ import {
   triggerJobWithRetryAction,
   triggerManualJob,
 } from '../mock_data';
-
-jest.mock('~/vue_shared/utils/tooltips');
 
 describe('pipeline graph job item', () => {
   useLocalStorageSpy();
@@ -175,39 +172,57 @@ describe('pipeline graph job item', () => {
       expect(isActionComponentDisabled()).toBe(false);
     });
 
-    it('should render disabled action icon when user cannot run the action', () => {
-      createWrapper({
-        props: {
-          job: mockJobWithUnauthorizedAction,
-        },
+    describe('when user cannot run the action', () => {
+      let actionComponent;
+
+      beforeEach(() => {
+        createWrapper({
+          props: {
+            job: mockJobWithUnauthorizedAction,
+          },
+        });
+
+        actionComponent = findActionComponent();
       });
 
-      const actionComponent = findActionComponent();
-
-      expect(actionComponent.exists()).toBe(true);
-      expect(actionComponent.props('actionIcon')).toBe('stop');
-      expect(isActionComponentDisabled()).toBe(true);
+      it('should render disabled action icon', () => {
+        expect(actionComponent.exists()).toBe(true);
+        expect(actionComponent.props('actionIcon')).toBe('stop');
+        expect(isActionComponentDisabled()).toBe(true);
+      });
     });
 
-    it('action icon tooltip text when job has passed but can be ran again', () => {
-      createWrapper({ props: { job: mockJob } });
+    describe('when job has passed but can be run again', () => {
+      beforeEach(() => {
+        createWrapper({ props: { job: mockJob } });
+      });
 
-      expect(findActionComponent().props('tooltipText')).toBe('Run again');
+      it('sets the action icon tooltip text to Run again', () => {
+        expect(findActionComponent().props('tooltipText')).toBe('Run again');
+      });
     });
 
-    it('action icon tooltip text when job has failed and can be retried', () => {
-      createWrapper({ props: { job: mockFailedJob } });
+    describe('when job has failed and can be retried', () => {
+      beforeEach(() => {
+        createWrapper({ props: { job: mockFailedJob } });
+      });
 
-      expect(findActionComponent().props('tooltipText')).toBe('Retry');
+      it('sets the action icon tooltip text to Retry', () => {
+        expect(findActionComponent().props('tooltipText')).toBe('Retry');
+      });
     });
 
-    it('hides tooltips when the action is focused', async () => {
-      createWrapper();
+    describe('when the action is focused', () => {
+      beforeEach(async () => {
+        createWrapper();
 
-      await wrapper.findComponent(ActionComponent).vm.$emit('focus');
+        await wrapper.findComponent(ActionComponent).vm.$emit('focus');
+      });
 
-      expect(hideGlTooltip).toHaveBeenCalledTimes(1);
-      expect(hideGlTooltip).toHaveBeenCalledWith(expect.anything());
+      it('hides tooltips', () => {
+        expect(hideGlTooltip).toHaveBeenCalledTimes(1);
+        expect(hideGlTooltip).toHaveBeenCalledWith();
+      });
     });
 
     describe('spacing', () => {
@@ -217,17 +232,25 @@ describe('pipeline graph job item', () => {
         expect(findJobNameRow().classes('gl-pr-6')).toBe(true);
       });
 
-      it('reserves room when the user cannot run the action', () => {
-        createWrapper({ props: { job: mockJobWithUnauthorizedAction } });
+      describe('when the user cannot run the action', () => {
+        beforeEach(() => {
+          createWrapper({ props: { job: mockJobWithUnauthorizedAction } });
+        });
 
-        expect(findJobNameRow().classes('gl-pr-6')).toBe(true);
+        it('reserves room', () => {
+          expect(findJobNameRow().classes('gl-pr-6')).toBe(true);
+        });
       });
 
-      it('does not reserve room when there is no action icon', () => {
-        createWrapper({ props: { job: mockJobWithoutDetails } });
+      describe('when there is no action icon', () => {
+        beforeEach(() => {
+          createWrapper({ props: { job: mockJobWithoutDetails } });
+        });
 
-        expect(findActionComponent().exists()).toBe(false);
-        expect(findJobNameRow().classes('gl-pr-6')).toBe(false);
+        it('does not reserve room', () => {
+          expect(findActionComponent().exists()).toBe(false);
+          expect(findJobNameRow().classes('gl-pr-6')).toBe(false);
+        });
       });
 
       it('reserves room next to the stage name', () => {
@@ -236,10 +259,14 @@ describe('pipeline graph job item', () => {
         expect(findStageName().classes('gl-pr-6')).toBe(true);
       });
 
-      it('does not reserve room next to the stage name when there is no action icon', () => {
-        createWrapper({ props: { job: mockJobWithoutDetails, stageName: 'build' } });
+      describe('when there is no action icon and a stage name', () => {
+        beforeEach(() => {
+          createWrapper({ props: { job: mockJobWithoutDetails, stageName: 'build' } });
+        });
 
-        expect(findStageName().classes('gl-pr-6')).toBe(false);
+        it('does not reserve room next to the stage name', () => {
+          expect(findStageName().classes('gl-pr-6')).toBe(false);
+        });
       });
     });
   });
@@ -268,38 +295,46 @@ describe('pipeline graph job item', () => {
   });
 
   describe('status label', () => {
-    it('should not render status label when it is not provided', () => {
-      createWrapper({
-        props: {
-          job: {
-            id: 4258,
-            name: 'test',
-            status: {
-              icon: 'status_success',
+    describe('when it is not provided', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: {
+            job: {
+              id: 4258,
+              name: 'test',
+              status: {
+                icon: 'status_success',
+              },
             },
           },
-        },
+        });
       });
 
-      expect(findJobItemContent().attributes('title')).toBe(undefined);
+      it('should not render status label', () => {
+        expect(findJobItemContent().attributes('title')).toBe(undefined);
+      });
     });
 
-    it('should render status label when it is provided', () => {
-      createWrapper({
-        props: {
-          job: {
-            id: 4259,
-            name: 'test',
-            status: {
-              icon: 'status_success',
-              label: 'success',
-              tooltip: 'success',
+    describe('when it is provided', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: {
+            job: {
+              id: 4259,
+              name: 'test',
+              status: {
+                icon: 'status_success',
+                label: 'success',
+                tooltip: 'success',
+              },
             },
           },
-        },
+        });
       });
 
-      expect(findJobItemContent().attributes('title')).toBe('success');
+      it('should render status label', () => {
+        expect(findJobItemContent().attributes('title')).toBe('success');
+      });
     });
   });
 
@@ -362,39 +397,43 @@ describe('pipeline graph job item', () => {
     });
 
     describe('highlighting', () => {
-      it.each`
+      describe.each`
         job                      | jobName                       | expanded
         ${mockJob}               | ${mockJob.name}               | ${true}
         ${mockJobWithoutDetails} | ${mockJobWithoutDetails.name} | ${true}
-      `(
-        `trigger job should stay highlighted when downstream is expanded`,
-        ({ job, jobName, expanded }) => {
+      `('when downstream is expanded for $jobName', ({ job, jobName, expanded }) => {
+        beforeEach(() => {
           createWrapper({
             props: {
               job,
               pipelineExpanded: { jobName, expanded },
             },
           });
-          expect(findJobItemContent().classes()).toContain(triggerActiveClass);
-        },
-      );
+        });
 
-      it.each`
+        it('highlights the trigger job', () => {
+          expect(findJobItemContent().classes()).toContain(triggerActiveClass);
+        });
+      });
+
+      describe.each`
         job                      | jobName                       | expanded
         ${mockJob}               | ${mockJob.name}               | ${false}
         ${mockJobWithoutDetails} | ${mockJobWithoutDetails.name} | ${false}
-      `(
-        `trigger job should not be highlighted when downstream is not expanded`,
-        ({ job, jobName, expanded }) => {
+      `('when downstream is not expanded for $jobName', ({ job, jobName, expanded }) => {
+        beforeEach(() => {
           createWrapper({
             props: {
               job,
               pipelineExpanded: { jobName, expanded },
             },
           });
+        });
+
+        it('does not highlight the trigger job', () => {
           expect(findJobItemContent().classes()).not.toContain(triggerActiveClass);
-        },
-      );
+        });
+      });
     });
   });
 
@@ -500,41 +539,51 @@ describe('pipeline graph job item', () => {
 
   describe('confirmation modal', () => {
     describe('when clicking on the action component', () => {
-      it.each`
+      describe.each`
         skipRetryModal | exists   | visibilityText
         ${false}       | ${true}  | ${'shows'}
         ${true}        | ${false} | ${'hides'}
       `(
-        '$visibilityText the modal when `skipRetryModal` is $skipRetryModal',
-        async ({ exists, skipRetryModal }) => {
-          createWrapper({
-            props: {
-              skipRetryModal,
-              job: triggerJobWithRetryAction,
-            },
+        'when `skipRetryModal` is $skipRetryModal',
+        ({ exists, skipRetryModal, visibilityText }) => {
+          beforeEach(async () => {
+            createWrapper({
+              props: {
+                skipRetryModal,
+                job: triggerJobWithRetryAction,
+              },
+            });
+            await findActionComponent().trigger('click');
           });
-          await findActionComponent().trigger('click');
 
-          expect(findModal().exists()).toBe(exists);
+          it(`${visibilityText} the modal`, () => {
+            expect(findModal().exists()).toBe(exists);
+          });
         },
       );
-      it.each`
+
+      describe.each`
         confirmationMessage | exists   | visibilityText
         ${'exist'}          | ${true}  | ${'shows'}
         ${null}             | ${false} | ${'hides'}
       `(
-        '$visibilityText the modal when `confirmationMessage` is $confirmationMessage',
-        async ({ exists, confirmationMessage }) => {
-          const triggerJobWithConfirmationMessage = JSON.parse(JSON.stringify(triggerManualJob));
-          triggerJobWithConfirmationMessage.status.action.confirmationMessage = confirmationMessage;
-          createWrapper({
-            props: {
-              job: triggerJobWithConfirmationMessage,
-            },
+        'when `confirmationMessage` is $confirmationMessage',
+        ({ exists, confirmationMessage, visibilityText }) => {
+          beforeEach(async () => {
+            const triggerJobWithConfirmationMessage = JSON.parse(JSON.stringify(triggerManualJob));
+            triggerJobWithConfirmationMessage.status.action.confirmationMessage =
+              confirmationMessage;
+            createWrapper({
+              props: {
+                job: triggerJobWithConfirmationMessage,
+              },
+            });
+            await findActionComponent().trigger('click');
           });
-          await findActionComponent().trigger('click');
 
-          expect(findModal().exists()).toBe(exists);
+          it(`${visibilityText} the modal`, () => {
+            expect(findModal().exists()).toBe(exists);
+          });
         },
       );
 
@@ -577,26 +626,35 @@ describe('pipeline graph job item', () => {
         },
       );
 
-      it('show manual confirmation message when job is manual and manual confirmation message is presented', async () => {
-        const triggerJobWithConfirmationMessage = {
-          ...triggerManualJob,
-        };
-        const confirmationMessage = 'Are you sure you want to run this job?';
-        triggerJobWithConfirmationMessage.status.action.confirmationMessage = confirmationMessage;
+      describe('when job is manual and manual confirmation message is presented', () => {
+        let triggerJobWithConfirmationMessage;
+        let confirmationMessage;
+        let modal;
 
-        createWrapper({
-          props: {
-            job: triggerJobWithConfirmationMessage,
-          },
+        beforeEach(async () => {
+          triggerJobWithConfirmationMessage = {
+            ...triggerManualJob,
+          };
+          confirmationMessage = 'Are you sure you want to run this job?';
+          triggerJobWithConfirmationMessage.status.action.confirmationMessage = confirmationMessage;
+
+          createWrapper({
+            props: {
+              job: triggerJobWithConfirmationMessage,
+            },
+          });
+          await findActionComponent().trigger('click');
+
+          modal = findModal();
         });
-        await findActionComponent().trigger('click');
 
-        const modal = findModal();
-        expect(modal.props().title).toBe(
-          `Are you sure you want to run ${triggerJobWithConfirmationMessage.name}?`,
-        );
-        expect(modal.props().actionPrimary.text).toBe('Yes, run trigger');
-        expect(modal.html()).toContain(confirmationMessage);
+        it('shows the manual confirmation message', () => {
+          expect(modal.props().title).toBe(
+            `Are you sure you want to run ${triggerJobWithConfirmationMessage.name}?`,
+          );
+          expect(modal.props().actionPrimary.text).toBe('Yes, run trigger');
+          expect(modal.html()).toContain(confirmationMessage);
+        });
       });
     });
 

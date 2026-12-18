@@ -2,6 +2,7 @@
 
 require 'fast_spec_helper'
 require 'oj'
+require 'tsort'
 require_relative Rails.root.join('lib/ci/inputs/builder.rb')
 
 RSpec.describe Ci::Inputs::Builder, feature_category: :pipeline_composition do
@@ -138,7 +139,7 @@ RSpec.describe Ci::Inputs::Builder, feature_category: :pipeline_composition do
   describe '#validate_input_params!' do
     subject(:validate) { spec_inputs.validate_input_params!(params) }
 
-    let(:spec_inputs) { described_class.new(specs) }
+    let(:spec_inputs) { described_class.new(specs, interpolate_defaults: true) }
 
     let(:specs) do
       {
@@ -356,7 +357,7 @@ RSpec.describe Ci::Inputs::Builder, feature_category: :pipeline_composition do
       }
     end
 
-    let(:spec_inputs) { described_class.new(specs) }
+    let(:spec_inputs) { described_class.new(specs, interpolate_defaults: true) }
 
     context 'with provided params' do
       let(:params) do
@@ -461,6 +462,93 @@ RSpec.describe Ci::Inputs::Builder, feature_category: :pipeline_composition do
             'az' => 'us-east-1a'
           )
         end
+      end
+    end
+
+    context 'when a rule references an input declared after it' do
+      let(:specs) do
+        {
+          'region' => {
+            rules: [{ if: '$[[ inputs.env ]] == "prod"', default: 'us-east-1' }]
+          },
+          'env' => { default: 'prod' }
+        }
+      end
+
+      it 'resolves the forward reference' do
+        expect(spec_inputs.to_params({})).to eq(
+          'env' => 'prod',
+          'region' => 'us-east-1'
+        )
+      end
+    end
+
+    context 'when rules read each other in a loop' do
+      let(:specs) do
+        {
+          'env' => { rules: [{ if: '$[[ inputs.region ]] == "us"', default: 'prod' }, { default: 'dev' }] },
+          'region' => { rules: [{ if: '$[[ inputs.env ]] == "prod"', default: 'us' }, { default: 'eu' }] }
+        }
+      end
+
+      it 'reports only the cycle and skips resolving the inputs', :aggregate_failures do
+        expect(spec_inputs.to_params({})).to eq('env' => nil, 'region' => nil)
+        expect(spec_inputs.errors).to contain_exactly(
+          'circular dependency detected between inputs: topological sort failed: ["env", "region"]'
+        )
+      end
+    end
+
+    context 'when defaults form a circular dependency' do
+      let(:specs) do
+        {
+          'job' => { default: '$[[ inputs.stage ]]-job' },
+          'stage' => { default: '$[[ inputs.job ]]-stage' }
+        }
+      end
+
+      it 'reports only the cycle and skips resolving the inputs', :aggregate_failures do
+        expect(spec_inputs.to_params({})).to eq('job' => nil, 'stage' => nil)
+        expect(spec_inputs.errors).to contain_exactly(
+          'circular dependency detected between inputs: topological sort failed: ["job", "stage"]'
+        )
+      end
+    end
+
+    context 'when a default references its own input' do
+      let(:specs) do
+        {
+          'job' => { default: '$[[ inputs.job ]]-job' }
+        }
+      end
+
+      it 'reports only the cycle and skips resolving the input', :aggregate_failures do
+        expect(spec_inputs.to_params({})).to eq('job' => nil)
+        expect(spec_inputs.errors).to contain_exactly(
+          'circular dependency detected between inputs: self-dependency: job'
+        )
+      end
+    end
+
+    context 'when default interpolation is not requested' do
+      let(:spec_inputs) { described_class.new(specs) }
+      let(:specs) do
+        {
+          'job' => { default: '$[[ inputs.stage ]]-job' },
+          'stage' => { default: 'test' }
+        }
+      end
+
+      it 'keeps the default uninterpolated and resolves in declaration order', :aggregate_failures do
+        spec_inputs.all_inputs.each { |input| expect(input).not_to receive(:dependencies) }
+
+        spec_inputs.validate_input_params!({})
+
+        expect(spec_inputs.errors).to be_empty
+        expect(spec_inputs.to_params({})).to eq(
+          'job' => '$[[ inputs.stage ]]-job',
+          'stage' => 'test'
+        )
       end
     end
   end

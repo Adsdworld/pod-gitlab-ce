@@ -71,7 +71,7 @@ module Gitlab
       end
 
       def self.loose_foreign_keys_yaml
-        @loose_foreign_keys_yaml ||= YAML.load_file(self.loose_foreign_keys_yaml_path)
+        @loose_foreign_keys_yaml ||= YAML.load_file(loose_foreign_keys_yaml_path)
       end
 
       def self.loose_foreign_keys_yaml_path

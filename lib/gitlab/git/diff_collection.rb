@@ -253,18 +253,14 @@ module Gitlab
           diff = Gitlab::Git::Diff.new(raw, **options)
           diff.collapse_deleted! if collapse_deleted && !expand_diff && collapsible?(diff)
 
-          if raw.collapsed
-            @collapsed_safe_limits = true
-          end
+          @collapsed_safe_limits = true if raw.collapsed
 
           if raw.overflow_marker
             @overflow = true
             # If we're requesting patches with `collect_all_paths` enabled, then
             # Once we hit the overflow marker, gitaly has still returned diffs, just without
             # patches, only metadata
-            unless @limits[:collect_all_paths]
-              break
-            end
+            break unless @limits[:collect_all_paths]
           end
 
           if iterator_index >= @offset_index

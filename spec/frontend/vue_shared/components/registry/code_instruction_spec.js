@@ -85,11 +85,15 @@ describe('Package code instruction', () => {
       unmockTracking();
     });
 
-    it('should not track when no trackingAction is provided', () => {
-      createComponent();
-      findCopyButton().trigger('click');
+    describe('when no trackingAction is provided', () => {
+      beforeEach(() => {
+        createComponent();
+        findCopyButton().trigger('click');
+      });
 
-      expect(eventSpy).toHaveBeenCalledTimes(0);
+      it('should not track', () => {
+        expect(eventSpy).toHaveBeenCalledTimes(0);
+      });
     });
 
     describe('when trackingAction is provided for single line', () => {
@@ -100,19 +104,27 @@ describe('Package code instruction', () => {
         }),
       );
 
-      it('should track when copying from the input', () => {
-        findInputElement().trigger('copy');
+      describe('when copying from the input', () => {
+        beforeEach(() => {
+          findInputElement().trigger('copy');
+        });
 
-        expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
-          label: trackingLabel,
+        it('should track', () => {
+          expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
+            label: trackingLabel,
+          });
         });
       });
 
-      it('should track when the copy button is pressed', () => {
-        findCopyButton().trigger('click');
+      describe('when the copy button is pressed', () => {
+        beforeEach(() => {
+          findCopyButton().trigger('click');
+        });
 
-        expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
-          label: trackingLabel,
+        it('should track', () => {
+          expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
+            label: trackingLabel,
+          });
         });
       });
     });
@@ -126,11 +138,15 @@ describe('Package code instruction', () => {
         }),
       );
 
-      it('should track when copying from the multiline pre element', () => {
-        findMultilineInstruction().trigger('copy');
+      describe('when copying from the multiline pre element', () => {
+        beforeEach(() => {
+          findMultilineInstruction().trigger('copy');
+        });
 
-        expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
-          label: trackingLabel,
+        it('should track', () => {
+          expect(eventSpy).toHaveBeenCalledWith(undefined, trackingAction, {
+            label: trackingLabel,
+          });
         });
       });
     });

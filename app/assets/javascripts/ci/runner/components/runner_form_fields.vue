@@ -147,7 +147,7 @@ export default {
         <gl-form-group :label="s__('Runners|Runner description')" label-for="runner-description">
           <gl-form-input id="runner-description" v-model="model.description" name="description" />
         </gl-form-group>
-        <runner-maintenance-note-field v-model="model.maintenanceNote" class="gl-mt-5" />
+        <runner-maintenance-note-field v-model="model.maintenanceNote" />
 
         <div class="gl-mb-5">
           <gl-form-checkbox v-model="model.paused" name="paused">

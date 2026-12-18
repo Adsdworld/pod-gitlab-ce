@@ -66,9 +66,7 @@ module Banzai
           extras = super
 
           path = matches[:path] if matches.names.include?("path")
-          if path == '/builds'
-            extras.unshift CGI.escapeHTML("builds")
-          end
+          extras.unshift CGI.escapeHTML("builds") if path == '/builds'
 
           extras
         end

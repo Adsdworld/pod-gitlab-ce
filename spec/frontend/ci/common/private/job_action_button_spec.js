@@ -141,29 +141,35 @@ describe('JobActionButton', () => {
       });
     });
 
-    it('does not show an error when the action changes while the mutation is in flight', async () => {
+    describe('when the mutation is in flight', () => {
       let resolveMutation;
-      const pendingPlayHandler = jest.fn().mockReturnValue(
-        new Promise((resolve) => {
-          resolveMutation = resolve;
-        }),
-      );
+      let pendingPlayHandler;
 
-      await createComponent({
-        handlers: [[playJobMutation, pendingPlayHandler]],
-        props: { jobAction: mockJobActions[1] },
+      beforeEach(async () => {
+        pendingPlayHandler = jest.fn().mockReturnValue(
+          new Promise((resolve) => {
+            resolveMutation = resolve;
+          }),
+        );
+
+        await createComponent({
+          handlers: [[playJobMutation, pendingPlayHandler]],
+          props: { jobAction: mockJobActions[1] },
+        });
+        await clickActionButton();
       });
-      await clickActionButton();
 
-      // The play mutation writes the job's new status to the cache, flipping the icon to
-      // `cancel` before the mutation resolves.
-      await wrapper.setProps({ jobAction: mockJobActions[0] });
+      it('does not show an error after the action changes', async () => {
+        // The play mutation writes the job's new status to the cache, flipping the icon to
+        // `cancel` before the mutation resolves.
+        await wrapper.setProps({ jobAction: mockJobActions[0] });
 
-      resolveMutation(mockJobPlayResponse);
-      await waitForPromises();
+        resolveMutation(mockJobPlayResponse);
+        await waitForPromises();
 
-      expect(pendingPlayHandler).toHaveBeenCalledWith({ id: defaultProps.jobId });
-      expect(createAlert).not.toHaveBeenCalled();
+        expect(pendingPlayHandler).toHaveBeenCalledWith({ id: defaultProps.jobId });
+        expect(createAlert).not.toHaveBeenCalled();
+      });
     });
 
     it('passes correct props', () => {

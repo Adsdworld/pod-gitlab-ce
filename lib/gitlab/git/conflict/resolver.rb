@@ -32,9 +32,9 @@ module Gitlab
           raise Gitlab::Git::CommandError, e
         end
 
-        def resolve_conflicts(source_repository, resolution, source_branch:, target_branch:)
+        def resolve_conflicts(source_repository, resolution, source_branch:, target_branch:, sign: true)
           wrapped_gitaly_errors do
-            gitaly_conflicts_client(source_repository).resolve_conflicts(@target_repository, resolution, source_branch, target_branch)
+            gitaly_conflicts_client(source_repository).resolve_conflicts(@target_repository, resolution, source_branch, target_branch, sign: sign)
           end
         end
 

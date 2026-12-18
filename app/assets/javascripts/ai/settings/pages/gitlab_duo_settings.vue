@@ -4,7 +4,7 @@ import DuoDependencyBumpProfileModal from 'ee_component/ai/settings/components/d
 import projectAutoRemediationProfileQuery from 'ee_else_ce/ai/settings/graphql/queries/project_auto_remediation_profile.query.graphql';
 import attachProfileMutation from 'ee_else_ce/ai/settings/graphql/mutations/auto_remediation_profile_attach.mutation.graphql';
 import CascadingLockIcon from '~/namespaces/cascading_settings/components/cascading_lock_icon.vue';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import {
   amazonQHelpPath,
   duoHelpPath,
@@ -385,15 +385,6 @@ export default {
   DUO_SAST_FALSE_POSITIVE_DETECTION_ENABLED,
   DUO_SECRET_DETECTION_FP_ENABLED,
   DUO_VULNERABILITY_CONTEXT_ANALYSIS_ENABLED,
-  i18n: {
-    otherSettingsHeading: s__('DuoAgentPlatform|Other GitLab Duo settings'),
-    otherSettingsSubtitle: s__('DuoAgentPlatform|Additional options for your project.'),
-    saveChanges: __('Save changes'),
-    saveChangesAriaLabel: __('Save changes for GitLab Duo'),
-    duoAutoModeHelpText: s__(
-      'AiPowered|Allow users to turn on auto mode in the GitLab Duo CLI. In auto mode, tools can run without approval.',
-    ),
-  },
 };
 </script>
 
@@ -480,8 +471,10 @@ export default {
          the page keeps its existing ungrouped layout. -->
     <div v-if="showReadinessCard" class="gl-border-t gl-mb-5 gl-pt-5">
       <div class="gl-flex gl-flex-wrap gl-items-baseline gl-gap-3">
-        <span class="gl-font-bold">{{ $options.i18n.otherSettingsHeading }}</span>
-        <span class="gl-text-sm gl-text-subtle">{{ $options.i18n.otherSettingsSubtitle }}</span>
+        <span class="gl-font-bold">{{ s__('DuoAgentPlatform|Other GitLab Duo settings') }}</span>
+        <span class="gl-text-sm gl-text-subtle">{{
+          s__('DuoAgentPlatform|Additional options for your project.')
+        }}</span>
       </div>
     </div>
 
@@ -522,7 +515,11 @@ export default {
         v-if="duoAutoModeAvailable && showAllSettings"
         :label="s__('AiPowered|Auto mode')"
         class="gl-mt-5"
-        :help-text="$options.i18n.duoAutoModeHelpText"
+        :help-text="
+          s__(
+            'AiPowered|Allow users to turn on auto mode in the GitLab Duo CLI and IDEs. In auto mode, tools can run without approval.',
+          )
+        "
         :locked="showDuoAutoModeCascadingLock"
       >
         <template #label-icon>
@@ -748,10 +745,10 @@ export default {
       variant="confirm"
       type="submit"
       class="gl-mt-6"
-      :aria-label="$options.i18n.saveChangesAriaLabel"
+      :aria-label="__('Save changes for GitLab Duo')"
       data-testid="gitlab-duo-save-button"
     >
-      {{ $options.i18n.saveChanges }}
+      {{ __('Save changes') }}
     </gl-button>
   </div>
 </template>

@@ -17,11 +17,6 @@ import { setError } from '../graphql/cache_updates';
 
 export default {
   name: 'BoardApp',
-  i18n: {
-    fetchError: s__(
-      'Boards|An error occurred while fetching the board lists. Please reload the page.',
-    ),
-  },
   components: {
     BoardContent,
     BoardSettingsSidebar,
@@ -79,7 +74,9 @@ export default {
       error(error) {
         setError({
           error,
-          message: this.$options.i18n.fetchError,
+          message: s__(
+            'Boards|An error occurred while fetching the board lists. Please reload the page.',
+          ),
         });
       },
     },

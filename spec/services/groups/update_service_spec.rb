@@ -688,6 +688,14 @@ RSpec.describe Groups::UpdateService, feature_category: :groups_and_projects do
 
       expect { service.execute }.not_to change { internal_group.require_sha_for_merge }
     end
+
+    it 'does not update when the owner cannot update merge request settings' do
+      internal_group.add_member(user, Gitlab::Access::OWNER)
+      allow(Ability).to receive(:allowed?).and_call_original
+      allow(Ability).to receive(:allowed?).with(user, :update_merge_request_setting, internal_group).and_return(false)
+
+      expect { service.execute }.not_to change { internal_group.require_sha_for_merge }
+    end
   end
 
   context 'when updating #lock_require_sha_for_merge' do

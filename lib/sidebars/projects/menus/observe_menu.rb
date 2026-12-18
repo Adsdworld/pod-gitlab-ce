@@ -11,7 +11,7 @@ module Sidebars
         def configure_menu_items
           return false unless observability_portal_allowed?
 
-          if observability_setting&.persisted?
+          if observability_setting&.persisted? && observability_data_access?
             add_item(logs_explorer_menu_item)
             add_item(traces_explorer_menu_item)
             add_item(metrics_explorer_menu_item)
@@ -27,7 +27,7 @@ module Sidebars
             add_item(api_keys_menu_item)
           end
 
-          add_item(setup_menu_item)
+          add_item(setup_menu_item) if setup_page_accessible?
 
           true
         end
@@ -81,6 +81,20 @@ module Sidebars
           ::Observability::GroupO11ySetting.observability_setting_for(context.project)
         end
         strong_memoize_attr :observability_setting
+
+        # @note Mirrors Projects::Observability::SetupController#required_ability.
+        def setup_page_accessible?
+          return true if context.project.group
+          return true if observability_setting
+
+          Ability.allowed?(context.current_user, :create_observability_access_request, context.project)
+        end
+
+        def observability_data_access?
+          return true if observability_setting.group_id == context.project.namespace_id
+
+          Ability.allowed?(context.current_user, :read_observability_portal, observability_setting.group)
+        end
 
         def logs_explorer_menu_item
           link = project_observability_path(context.project, 'logs/logs-explorer')
@@ -191,7 +205,7 @@ module Sidebars
             item_id: :exceptions,
             container_html_options: { class: 'shortcuts-exceptions js-observability-nav' },
             description: s_('Observability|Track application exceptions'),
-            library_icon: 'exceptions'
+            library_icon: 'exception'
           )
         end
 
@@ -268,7 +282,7 @@ module Sidebars
         def setup_menu_item
           link = project_observability_setup_path(context.project)
           ::Sidebars::MenuItem.new(
-            title: s_('Observability|Observability configuration'),
+            title: setup_menu_item_title,
             link: link,
             super_sidebar_parent: ::Sidebars::Projects::SuperSidebarMenus::ObserveMenu,
             item_id: :setup,
@@ -277,6 +291,14 @@ module Sidebars
             description: s_('Observability|Set up observability'),
             library_icon: 'setup'
           )
+        end
+
+        def setup_menu_item_title
+          if observability_setting&.persisted?
+            s_('Observability|Observability configuration')
+          else
+            s_('Observability|Enable Observability')
+          end
         end
       end
     end

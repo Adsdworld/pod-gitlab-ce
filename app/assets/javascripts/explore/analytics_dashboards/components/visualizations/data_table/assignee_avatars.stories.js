@@ -9,18 +9,18 @@ export default {
 const nodes = [
   {
     name: 'Thing 1',
-    webUrl: 'https://gitlab.com',
+    webPath: '/',
     avatarUrl: 'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
   },
   {
     name: 'Thing 2',
-    webUrl: 'https://gitlab.com',
+    webPath: '/',
     avatarUrl:
       'https://www.gravatar.com/avatar/c4ab964b90c3049c47882b319d3c5cc0?s=80\u0026d=identicon',
   },
   {
     name: 'Administrator',
-    webUrl: 'https://gitlab.com',
+    webPath: '/',
     avatarUrl: 'https://www.gravatar.com/avatar/00afb8fb6ab07c3ee3e9c1f38777e2f4?s=80&d=identicon',
   },
 ];

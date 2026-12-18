@@ -36,17 +36,14 @@ RSpec.describe Issues::CloseService, feature_category: :team_planning do
 
     context 'when the user is not authorized to close the issue' do
       let(:target_issue) { issue }
-
-      before do
-        allow(service).to receive(:can?).with(user, :update_issue, target_issue).and_return(false)
-      end
+      let(:service) { described_class.new(container: project, current_user: guest) }
 
       it 'does not close the issue and logs the failed authorization', :aggregate_failures do
         expect(service).not_to receive(:close_issue)
         expect(Gitlab::AppLogger).to receive(:info).with(
           {
             class: 'Issues::CloseService',
-            current_user_id: user.id,
+            current_user_id: guest.id,
             issue_id: target_issue.id,
             message: 'Unauthorized close issue'
           }.stringify_keys
@@ -60,7 +57,7 @@ RSpec.describe Issues::CloseService, feature_category: :team_planning do
           expect(Gitlab::AppLogger).to receive(:info).with(
             {
               class: 'Issues::CloseService',
-              current_user_id: user.id,
+              current_user_id: guest.id,
               issue_id: target_issue.id,
               message: 'Unauthorized close issue',
               merge_request_id: closing_merge_request.id
@@ -76,7 +73,7 @@ RSpec.describe Issues::CloseService, feature_category: :team_planning do
           expect(Gitlab::AppLogger).to receive(:info).with(
             {
               class: 'Issues::CloseService',
-              current_user_id: user.id,
+              current_user_id: guest.id,
               issue_id: target_issue.id,
               message: 'Unauthorized close issue',
               commit: closing_commit.id
@@ -100,9 +97,6 @@ RSpec.describe Issues::CloseService, feature_category: :team_planning do
     end
 
     it 'closes the issue when the user is authorized to do so' do
-      allow(service).to receive(:can?).with(user, :update_issue, issue)
-        .and_return(true)
-
       expect(service).to receive(:close_issue)
         .with(issue, closed_via: nil, notifications: true, system_note: true, status: nil)
 
@@ -114,7 +108,8 @@ RSpec.describe Issues::CloseService, feature_category: :team_planning do
       :use_clean_rails_memory_store_caching, :aggregate_failures do
       resolved = IncidentManagement::Escalatable::STATUSES[:resolved]
 
-      expect(service).to receive(:can?).with(user, :update_issue, issue).and_call_original
+      allow(Ability).to receive(:allowed?).and_call_original
+      expect(Ability).to receive(:allowed?).with(user, :update_issue, issue).and_call_original
       expect_any_instance_of(User).to receive(:invalidate_issue_cache_counts)
       allow(GitlabSchema.subscriptions).to receive(:trigger)
       allow(Gitlab::ApplicationRateLimiter).to receive(:peek)

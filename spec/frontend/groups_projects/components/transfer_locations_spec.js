@@ -1,11 +1,4 @@
-import {
-  GlAlert,
-  GlDropdown,
-  GlDropdownItem,
-  GlIntersectionObserver,
-  GlLoadingIcon,
-  GlSearchBoxByType,
-} from '@gitlab/ui';
+import { GlAlert, GlCollapsibleListbox } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import currentUserNamespaceQueryResponse from 'test_fixtures/graphql/projects/settings/current_user_namespace.query.graphql.json';
@@ -17,7 +10,6 @@ import createMockApollo from 'helpers/mock_apollo_helper';
 import TransferLocations, { i18n } from '~/groups_projects/components/transfer_locations.vue';
 import { getTransferLocations } from '~/api/projects_api';
 import currentUserNamespaceQuery from '~/projects/settings/graphql/queries/current_user_namespace.query.graphql';
-import { ENTER_KEY } from '~/lib/utils/keys';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 
 jest.mock('~/api/projects_api', () => ({
@@ -88,40 +80,35 @@ describe('TransferLocations', () => {
     });
   };
 
-  const findDropdown = () => wrapper.findComponent(GlDropdown);
+  const findListbox = () => wrapper.findComponent(GlCollapsibleListbox);
   const showDropdown = async () => {
-    findDropdown().vm.$emit('show');
+    findListbox().vm.$emit('shown');
     await waitForPromises();
   };
-  const findUserTransferLocations = () =>
-    wrapper
-      .findByTestId('user-transfer-locations')
-      .findAllComponents(GlDropdownItem)
-      .wrappers.map((dropdownItem) => dropdownItem.text());
-  const findGroupTransferLocations = () =>
-    wrapper
-      .findByTestId('group-transfer-locations')
-      .findAllComponents(GlDropdownItem)
-      .wrappers.map((dropdownItem) => dropdownItem.text());
-  const findDropdownItemByText = (text) =>
-    wrapper
-      .findAllComponents(GlDropdownItem)
-      .wrappers.find((dropdownItem) => dropdownItem.text() === text);
+  const findGroupOptions = (groupText) =>
+    findListbox()
+      .props('items')
+      .find(({ text }) => text === groupText)
+      ?.options.map(({ text }) => text) ?? [];
+  const findUserTransferLocations = () => findGroupOptions(i18n.USERS);
+  const findGroupTransferLocations = () => findGroupOptions(i18n.GROUPS);
+  const findListboxItemByText = (text) =>
+    findListbox()
+      .props('items')
+      .flatMap(({ options }) => options)
+      .find((option) => option.text === text);
   const findAlert = () => wrapper.findComponent(GlAlert);
-  const findSearch = () => wrapper.findComponent(GlSearchBoxByType);
-  const searchEmitInput = (searchTerm = 'foo') => findSearch().vm.$emit('input', searchTerm);
-  const findIntersectionObserver = () => wrapper.findComponent(GlIntersectionObserver);
-  const intersectionObserverEmitAppear = () => findIntersectionObserver().vm.$emit('appear');
-  const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
+  const searchEmitInput = (searchTerm = 'foo') => findListbox().vm.$emit('search', searchTerm);
+  const listboxEmitBottomReached = () => findListbox().vm.$emit('bottom-reached');
 
-  describe('when `GlDropdown` is opened', () => {
+  describe('when `GlCollapsibleListbox` is opened', () => {
     it('shows loading icon', async () => {
       getTransferLocations.mockReturnValueOnce(new Promise(() => {}));
       createComponent();
-      findDropdown().vm.$emit('show');
+      findListbox().vm.$emit('shown');
       await nextTick();
 
-      expect(findLoadingIcon().exists()).toBe(true);
+      expect(findListbox().props('searching')).toBe(true);
     });
 
     it('fetches and renders user and group transfer locations', async () => {
@@ -147,7 +134,10 @@ describe('TransferLocations', () => {
         });
         await showDropdown();
 
-        expect(wrapper.findByTestId('user-transfer-locations').exists()).toBe(false);
+        expect(findUserTransferLocations()).toEqual([]);
+        expect(findListbox().props('items')).toEqual([
+          expect.objectContaining({ text: i18n.GROUPS, textSrOnly: true }),
+        ]);
       });
     });
 
@@ -161,7 +151,7 @@ describe('TransferLocations', () => {
         });
         await showDropdown();
 
-        expect(findDropdownItemByText(additionalDropdownItem.humanName).exists()).toBe(true);
+        expect(findListboxItemByText(additionalDropdownItem.humanName)).toBeDefined();
       });
 
       describe('when loading', () => {
@@ -172,10 +162,10 @@ describe('TransferLocations', () => {
               additionalDropdownItems: [additionalDropdownItem],
             },
           });
-          findDropdown().vm.$emit('show');
+          findListbox().vm.$emit('shown');
           await nextTick();
 
-          expect(findDropdownItemByText(additionalDropdownItem.humanName)).toBeUndefined();
+          expect(findListboxItemByText(additionalDropdownItem.humanName)).toBeUndefined();
         });
       });
     });
@@ -232,7 +222,7 @@ describe('TransferLocations', () => {
   it('displays dropdown placeholder', () => {
     createComponent();
 
-    expect(findDropdown().props('text')).toBe('Select namespace');
+    expect(findListbox().props('toggleText')).toBe('Select namespace');
   });
 
   it('displays transfer location as selected', () => {
@@ -247,7 +237,17 @@ describe('TransferLocations', () => {
       },
     });
 
-    expect(findDropdown().props('text')).toBe(humanName);
+    expect(findListbox().props('toggleText')).toBe(humanName);
+  });
+
+  it('marks the selected transfer location as selected in the listbox', async () => {
+    const [{ id, full_name: humanName }] = transferLocationsResponsePage1;
+
+    mockResolvedGetTransferLocations();
+    createComponent({ propsData: { value: { id, humanName } } });
+    await showDropdown();
+
+    expect(findListbox().props('selected')).toBe(`group-${id}`);
   });
 
   describe('when location is selected', () => {
@@ -271,8 +271,7 @@ describe('TransferLocations', () => {
         createComponent({ provide: { resourcePath: namespacePath } });
         await showDropdown();
 
-        const dropdownItem = findDropdownItemByText(value);
-        dropdownItem.vm.$emit('click');
+        findListbox().vm.$emit('select', findListboxItemByText(value).value);
         await nextTick();
       });
 
@@ -284,6 +283,34 @@ describe('TransferLocations', () => {
           newPath,
         });
       });
+    });
+  });
+
+  describe('when a search result is selected', () => {
+    beforeEach(async () => {
+      mockResolvedGetTransferLocations();
+      createComponent();
+      await showDropdown();
+      mockResolvedGetTransferLocations({ data: [transferLocationsResponsePage1[0]] });
+      searchEmitInput('foo');
+      await waitForPromises();
+
+      findListbox().vm.$emit(
+        'select',
+        findListboxItemByText(transferLocationsResponsePage1[0].full_name).value,
+      );
+      await nextTick();
+    });
+
+    it('keeps the search term for the next fetch, matching the listbox input', async () => {
+      mockResolvedGetTransferLocations({ page: '2', nextPage: null });
+      listboxEmitBottomReached();
+      await waitForPromises();
+
+      expect(getTransferLocations).toHaveBeenLastCalledWith(
+        resourceId,
+        expect.objectContaining({ search: 'foo', page: 2 }),
+      );
     });
   });
 
@@ -302,7 +329,7 @@ describe('TransferLocations', () => {
     it('sets `isSearchLoading` prop to `true`', async () => {
       await arrange();
 
-      expect(findSearch().props('isLoading')).toBe(true);
+      expect(findListbox().props('searching')).toBe(true);
     });
 
     it('passes `search` param to API call and updates group transfer locations', async () => {
@@ -327,7 +354,7 @@ describe('TransferLocations', () => {
       });
       await waitForPromises();
 
-      expect(findDropdownItemByText(additionalDropdownItem.humanName)).toBeUndefined();
+      expect(findListboxItemByText(additionalDropdownItem.humanName)).toBeUndefined();
     });
 
     it('displays additional dropdown items if they match the search', async () => {
@@ -339,7 +366,7 @@ describe('TransferLocations', () => {
       });
       await waitForPromises();
 
-      expect(findDropdownItemByText(additionalDropdownItem.humanName).exists()).toBe(true);
+      expect(findListboxItemByText(additionalDropdownItem.humanName)).toBeDefined();
     });
   });
 
@@ -350,18 +377,16 @@ describe('TransferLocations', () => {
     });
 
     it('prevents default to avoid submitting the form', () => {
-      const event = new KeyboardEvent('keydown', {
-        key: ENTER_KEY,
-      });
-      const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-      findSearch().vm.$emit('keydown', event);
+      const event = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, cancelable: true });
 
-      expect(preventDefaultSpy).toHaveBeenCalled();
+      wrapper.findByTestId('listbox-search-input').element.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
     });
   });
 
   describe('when there are no more pages', () => {
-    it('does not show intersection observer', async () => {
+    it('does not enable infinite scroll', async () => {
       mockResolvedGetTransferLocations({
         data: transferLocationsResponsePage1,
         nextPage: null,
@@ -372,11 +397,11 @@ describe('TransferLocations', () => {
       createComponent();
       await showDropdown();
 
-      expect(findIntersectionObserver().exists()).toBe(false);
+      expect(findListbox().props('infiniteScroll')).toBe(false);
     });
   });
 
-  describe('when intersection observer appears', () => {
+  describe('when the bottom of the listbox is reached', () => {
     const arrange = async () => {
       mockResolvedGetTransferLocations();
       createComponent();
@@ -390,14 +415,14 @@ describe('TransferLocations', () => {
         totalPages: '2',
       });
 
-      intersectionObserverEmitAppear();
+      listboxEmitBottomReached();
       await nextTick();
     };
 
     it('shows loading icon', async () => {
       await arrange();
 
-      expect(findLoadingIcon().exists()).toBe(true);
+      expect(findListbox().props('infiniteScrollLoading')).toBe(true);
     });
 
     it('passes `page` param to API call', async () => {
@@ -447,7 +472,8 @@ describe('TransferLocations', () => {
 
       await showDropdown();
 
-      expect(wrapper.findComponent(GlDropdownItem).text()).toBe(i18n.NO_RESULTS_TEXT);
+      expect(findListbox().props('items')).toEqual([]);
+      expect(wrapper.findByTestId('listbox-no-results-text').text()).toBe(i18n.NO_RESULTS_TEXT);
     });
   });
 });

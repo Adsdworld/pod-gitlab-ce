@@ -21,8 +21,8 @@ RSpec.describe Projects::RestoreService, feature_category: :groups_and_projects 
       end
 
       it 'marks project as not marked for deletion' do
-        expect(Namespaces::ScheduleAggregationWorker).to receive(:perform_async)
-          .with(project.namespace.id).and_call_original
+        expect(Namespaces::ScheduleAggregationWorker).to receive(:schedule_for)
+          .with(project.namespace).and_call_original
 
         execute
 
@@ -107,6 +107,43 @@ RSpec.describe Projects::RestoreService, feature_category: :groups_and_projects 
         end
       end
 
+      context 'when updating the project fails' do
+        before do
+          project.project_namespace.update!(state: :deletion_scheduled)
+
+          # Mimic a rename that saves the restore attributes and then fails.
+          allow_next_instance_of(::Projects::UpdateService) do |service|
+            allow(service).to receive(:execute) do
+              service.project.update!(marked_for_deletion_at: nil, deleting_user: nil)
+
+              { status: :error, message: 'Path has already been taken' }
+            end
+          end
+        end
+
+        it 'returns the update error' do
+          expect(execute).to be_error
+          expect(execute.message).to eq('Path has already been taken')
+        end
+
+        it 'rolls back the namespace state' do
+          expect { execute }.not_to change { project.project_namespace.reload.state }.from('deletion_scheduled')
+        end
+
+        it 'keeps the project marked for deletion' do
+          expect { execute }.not_to change { project.reload.marked_for_deletion_at }
+          expect(project.reload.deleting_user).to be_present
+        end
+
+        it 'resets the in-memory project and namespace' do
+          execute
+
+          expect(project.project_namespace.state_name).to eq(:deletion_scheduled)
+          expect(project.marked_for_deletion_at).to be_present
+          expect(project.deleting_user).to be_present
+        end
+      end
+
       context 'when deletion schedule creation fails' do
         before do
           allow(project).to receive(:cancel_deletion).and_return(false)
@@ -166,6 +203,54 @@ RSpec.describe Projects::RestoreService, feature_category: :groups_and_projects 
 
       expect(result).to be_error
       expect(result.message).to eq('You are not authorized to perform this action')
+    end
+  end
+
+  context 'when the parent group was scheduled for deletion after the project' do
+    let_it_be(:owner) { create(:user) }
+    let_it_be_with_reload(:group) { create(:group, owners: [owner]) }
+    let_it_be_with_reload(:project) { create(:project, group: group, path: 'project-1', name: 'Project1 Name') }
+
+    subject(:execute) { described_class.new(project, owner).execute }
+
+    before do
+      allow(Namespaces::StatePropagationWorker).to receive(:perform_async) do |namespace_id|
+        Namespaces::StatePropagationWorker.new.perform(namespace_id)
+      end
+
+      project.project_namespace.archive!(transition_user: owner)
+      Projects::MarkForDeletionService.new(project.reload, owner).execute
+      Groups::MarkForDeletionService.new(group, owner).execute
+      project.reload
+    end
+
+    it 'restores the project without its own deletion schedule', :aggregate_failures do
+      expect(execute).to be_success
+
+      project.reload
+      expect(project.path).to eq('project-1')
+      expect(project.marked_for_deletion_at).to be_nil
+      expect(project.deletion_scheduled_at).to be_nil
+      expect(project.project_namespace.state_metadata).not_to have_key('deletion_scheduled_by_user_id')
+      expect(project).not_to be_self_deletion_scheduled
+    end
+
+    it 'keeps the project scheduled for deletion with the group' do
+      execute
+
+      expect(project.project_namespace.reload.state_name).to eq(:deletion_scheduled)
+    end
+
+    context 'when the state propagation outbox is disabled' do
+      before do
+        stub_feature_flags(namespace_state_propagation_outbox: false)
+      end
+
+      it 'restores the state the project had before deletion' do
+        execute
+
+        expect(project.project_namespace.reload.state_name).to eq(:archived)
+      end
     end
   end
 end

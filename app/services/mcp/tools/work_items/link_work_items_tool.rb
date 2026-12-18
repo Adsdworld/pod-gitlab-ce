@@ -5,9 +5,12 @@ module Mcp
     module WorkItems
       class LinkWorkItemsTool < BaseTool
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'workItemAddLinkedItems',
           graphql_operation: load_graphql('work_items/link_work_items.mutation.graphql')
         }
+
+        def governed_containers
+          [resolve_work_item_parent]
+        end
 
         def build_variables
           source_id = resolve_work_item_id

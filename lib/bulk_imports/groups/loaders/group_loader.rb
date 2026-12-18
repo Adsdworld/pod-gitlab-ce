@@ -18,7 +18,11 @@ module BulkImports
 
           raise(GroupCreationError, 'Path is missing') unless path.present?
           raise(GroupCreationError, 'Destination is not a group') if user_namespace_destination?(destination_namespace)
-          raise(GroupCreationError, 'User not allowed to create group') unless user_can_create_group?(current_user, data)
+
+          unless user_can_create_group?(current_user, data)
+            raise(GroupCreationError, 'User not allowed to create group')
+          end
+
           raise(GroupCreationError, 'Group exists') if group_exists?(organization, destination_namespace, path)
 
           unless two_factor_requirements_met?(current_user, data)

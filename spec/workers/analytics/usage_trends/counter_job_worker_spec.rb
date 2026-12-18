@@ -12,7 +12,10 @@ RSpec.describe Analytics::UsageTrends::CounterJobWorker, feature_category: :devo
 
   before do
     allow(::ApplicationRecord.connection).to receive(:transaction_open?).and_return(false)
-    allow(::Ci::ApplicationRecord.connection).to receive(:transaction_open?).and_return(false) if ::Ci::ApplicationRecord.connection_class?
+
+    if ::Ci::ApplicationRecord.connection_class?
+      allow(::Ci::ApplicationRecord.connection).to receive(:transaction_open?).and_return(false)
+    end
   end
 
   include_examples 'an idempotent worker' do
@@ -44,7 +47,7 @@ RSpec.describe Analytics::UsageTrends::CounterJobWorker, feature_category: :devo
   it 'does not raise error when inserting duplicated measurement' do
     subject
 
-    expect { subject }.not_to raise_error
+    expect { perform_multiple(job_args) }.not_to raise_error
   end
 
   it 'does not count a dropped measurement for a completed count' do

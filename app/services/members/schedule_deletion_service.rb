@@ -14,7 +14,7 @@ module Members
 
     def execute
       return error('Must be a root namespace') unless root_namespace.root?
-      return error('User not authorized') unless can?(scheduled_by, :admin_group_member, root_namespace)
+      return error('User not authorized') unless authorized?
 
       schedule_deletion
     end
@@ -22,6 +22,11 @@ module Members
     private
 
     attr_reader :root_namespace, :user_id, :scheduled_by, :ip_address, :reason
+
+    # @note Overridden in EE to apply the instance-wide membership locks.
+    def authorized?
+      Ability.allowed?(scheduled_by, :delete_group_member, root_namespace)
+    end
 
     def schedule_deletion
       schedule = Members::DeletionSchedule.new(
@@ -38,3 +43,5 @@ module Members
     end
   end
 end
+
+Members::ScheduleDeletionService.prepend_mod

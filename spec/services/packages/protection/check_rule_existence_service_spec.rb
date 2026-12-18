@@ -150,7 +150,7 @@ RSpec.describe Packages::Protection::CheckRuleExistenceService, feature_category
       let(:package_type) { :npm }
 
       before do
-        allow(service).to receive(:can?).and_return(true)
+        stub_ability(current_user, project, create_package: true)
       end
 
       it 'raises an error' do

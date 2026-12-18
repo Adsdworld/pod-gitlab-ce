@@ -59,20 +59,74 @@ describe('display_settings_preferences', () => {
     const listFields = WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS_SORTED.filter(
       (field) => !field.isBoardOnly,
     );
+    const licensedFeatures = {
+      hasIssuableHealthStatusFeature: true,
+      hasIterationsFeature: true,
+      hasIssueWeightsFeature: true,
+      hasStatusFeature: true,
+    };
+    const licensedBy = (features) => (feature) => Boolean(features[feature]);
+    const isFeatureLicensed = licensedBy(licensedFeatures);
 
     it('returns all non board-only fields for a non-service-desk list', () => {
-      expect(applicableMetadataFields({ isServiceDeskList: false })).toEqual(listFields);
+      expect(applicableMetadataFields({ isServiceDeskList: false, isFeatureLicensed })).toEqual(
+        listFields,
+      );
+    });
+
+    describe('licensed fields', () => {
+      const keysFor = (features, viewMode) =>
+        applicableMetadataFields({
+          isServiceDeskList: false,
+          viewMode,
+          isFeatureLicensed: licensedBy(features),
+        }).map((field) => field.key);
+
+      it.each`
+        key                        | feature
+        ${METADATA_KEYS.HEALTH}    | ${'hasIssuableHealthStatusFeature'}
+        ${METADATA_KEYS.ITERATION} | ${'hasIterationsFeature'}
+        ${METADATA_KEYS.WEIGHT}    | ${'hasIssueWeightsFeature'}
+        ${METADATA_KEYS.STATUS}    | ${'hasStatusFeature'}
+      `('leaves out $key only when $feature is false', ({ key, feature }) => {
+        expect(keysFor({ ...licensedFeatures, [feature]: false })).not.toContain(key);
+        expect(keysFor({ ...licensedFeatures, [feature]: true })).toContain(key);
+      });
+
+      it('leaves out every licensed field when no feature check is given', () => {
+        const keys = applicableMetadataFields({ isServiceDeskList: false }).map((f) => f.key);
+
+        expect(keys).not.toContain(METADATA_KEYS.STATUS);
+        expect(keys).not.toContain(METADATA_KEYS.HEALTH);
+        expect(keys).not.toContain(METADATA_KEYS.ITERATION);
+        expect(keys).not.toContain(METADATA_KEYS.WEIGHT);
+        expect(keys).toContain(METADATA_KEYS.ASSIGNEE);
+      });
+
+      it('leaves out unlicensed fields in the board view too', () => {
+        const keys = keysFor({}, VIEW_MODE_BOARD);
+
+        expect(keys).not.toContain(METADATA_KEYS.STATUS);
+        expect(keys).not.toContain(METADATA_KEYS.HEALTH);
+        expect(keys).toContain(METADATA_KEYS.LABELS);
+      });
     });
 
     it('excludes the status field for a service desk list', () => {
-      const keys = applicableMetadataFields({ isServiceDeskList: true }).map((f) => f.key);
+      const keys = applicableMetadataFields({ isServiceDeskList: true, isFeatureLicensed }).map(
+        (f) => f.key,
+      );
 
       expect(keys).not.toContain(METADATA_KEYS.STATUS);
     });
 
     it('returns all non board-only fields for the list view, including weight and iteration', () => {
       expect(
-        applicableMetadataFields({ isServiceDeskList: false, viewMode: VIEW_MODE_LIST }),
+        applicableMetadataFields({
+          isServiceDeskList: false,
+          viewMode: VIEW_MODE_LIST,
+          isFeatureLicensed,
+        }),
       ).toEqual(listFields);
     });
 

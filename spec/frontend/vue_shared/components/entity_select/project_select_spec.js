@@ -79,16 +79,27 @@ describe('ProjectSelect', () => {
     mock.restore();
   });
 
-  it('renders HTML label when hasHtmlLabel is true', () => {
+  describe('when hasHtmlLabel is true', () => {
     const testid = 'html-label';
-    createComponent({
-      props: {
-        label: `<div data-testid="${testid}" />`,
-        hasHtmlLabel: true,
-      },
+
+    beforeEach(() => {
+      createComponent({
+        props: {
+          label: `<div data-testid="${testid}" />`,
+          hasHtmlLabel: true,
+        },
+      });
     });
 
-    expect(wrapper.findByTestId(testid).exists()).toBe(true);
+    it('renders HTML label', () => {
+      expect(wrapper.findByTestId(testid).exists()).toBe(true);
+    });
+  });
+
+  it('passes labelSrOnly to EntitySelect', () => {
+    createComponent({ props: { labelSrOnly: true } });
+
+    expect(findEntitySelect().props('labelSrOnly')).toBe(true);
   });
 
   describe('entity_select props', () => {
@@ -112,24 +123,32 @@ describe('ProjectSelect', () => {
   });
 
   describe('on mount', () => {
-    it('fetches projects when the listbox is opened', async () => {
+    it('does not fetch projects before the listbox is opened', async () => {
       createComponent();
       await waitForPromises();
 
       expect(mock.history.get).toHaveLength(0);
+    });
 
-      openListbox();
-      await waitForPromises();
+    describe('when the listbox is opened', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+        openListbox();
+        await waitForPromises();
+      });
 
-      expect(mock.history.get).toHaveLength(1);
-      expect(mock.history.get[0].url).toBe(groupProjectEndpoint);
-      expect(mock.history.get[0].params).toEqual({
-        include_subgroups: false,
-        order_by: 'similarity',
-        per_page: 20,
-        search: '',
-        simple: true,
-        with_shared: true,
+      it('fetches projects', () => {
+        expect(mock.history.get).toHaveLength(1);
+        expect(mock.history.get[0].url).toBe(groupProjectEndpoint);
+        expect(mock.history.get[0].params).toEqual({
+          include_subgroups: false,
+          order_by: 'similarity',
+          per_page: 20,
+          search: '',
+          simple: true,
+          with_shared: true,
+        });
       });
     });
 
@@ -208,10 +227,10 @@ describe('ProjectSelect', () => {
       });
     });
 
-    it.each([null, groupId])(
-      'fetches with the provided sort key when groupId is %s',
-      async (groupIdProp) => {
-        const orderBy = 'last_activity_at';
+    describe.each([null, groupId])('when groupId is %s', (groupIdProp) => {
+      const orderBy = 'last_activity_at';
+
+      beforeEach(async () => {
         createComponent({
           props: {
             groupId: groupIdProp,
@@ -220,10 +239,12 @@ describe('ProjectSelect', () => {
         });
         openListbox();
         await waitForPromises();
+      });
 
+      it('fetches with the provided sort key', () => {
         expect(mock.history.get[0].params.order_by).toBe(orderBy);
-      },
-    );
+      });
+    });
 
     describe('with an initial selection', () => {
       it("fetches the initially selected value's name", async () => {
@@ -252,7 +273,7 @@ describe('ProjectSelect', () => {
     });
   });
 
-  it('shows an error when fetching projects fails', async () => {
+  it('shows an error after fetching projects fails', async () => {
     mock.onGet(groupProjectEndpoint).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
     createComponent();
     openListbox();

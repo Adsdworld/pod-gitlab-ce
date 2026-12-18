@@ -19,7 +19,7 @@ module Ci
           @user = User.find_by_id(user_id)
           return unless @user
 
-          @component_hashes = component_hashes
+          @component_hashes = with_bundled_project_ids(component_hashes)
           @component_projects = load_component_projects
 
           track_all_components
@@ -31,6 +31,21 @@ module Ci
         private
 
         attr_reader :project, :user, :component_hashes, :component_projects
+
+        # Components resolved from a bundle carry the source project's full path instead of its ID
+        def with_bundled_project_ids(component_hashes)
+          full_paths = component_hashes.filter_map { |hash| hash['full_path'] unless hash['project_id'] }.uniq
+          return component_hashes if full_paths.empty?
+
+          project_ids = Project.where_full_path_in(full_paths)
+            .to_h { |project| [project.full_path.downcase, project.id] }
+
+          component_hashes.map do |hash|
+            next hash if hash['project_id']
+
+            hash.merge('project_id' => project_ids[hash['full_path'].downcase])
+          end
+        end
 
         def load_component_projects
           component_project_ids = component_hashes.pluck('project_id').uniq # rubocop:disable CodeReuse/ActiveRecord -- array pluck, not ActiveRecord

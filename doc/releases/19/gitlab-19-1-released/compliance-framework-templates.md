@@ -1,6 +1,6 @@
 ---
-title: Compliance framework templates (beta)
-offering: [ gitlab_com, self_managed, gitlab_dedicated, gitlab_dedicated_for_government ]
+title: Compliance framework templates
+offering: [ gitlab_com, self_managed, gitlab_dedicated ]
 tier: [ Ultimate ]
 stage: software_supply_chain_security
 documentation_link: "../../../user/compliance/compliance_frameworks/#create-a-compliance-framework-from-a-template"

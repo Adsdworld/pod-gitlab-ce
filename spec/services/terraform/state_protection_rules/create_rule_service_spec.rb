@@ -92,7 +92,7 @@ RSpec.describe Terraform::StateProtectionRules::CreateRuleService, '#execute',
     let(:params) { super().merge(minimum_access_level_for_write: 'invalid_value') }
 
     it_behaves_like 'an erroneous service response',
-      message: "'invalid_value' is not a valid minimum_access_level_for_write"
+      message: /\A'invalid_value' is not a valid minimum_access_level_for_write\b/
   end
 
   context 'when the database raises StatementInvalid' do

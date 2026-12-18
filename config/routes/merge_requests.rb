@@ -11,7 +11,7 @@ resources :merge_requests, concerns: :awardable, except: [:new, :create, :show],
     post :toggle_subscription
     post :remove_wip
     post :assign_related_issues
-    get :discussions, format: :json
+    get :discussions
     post :rebase
     get :test_reports
     get :exposed_artifacts

@@ -33,7 +33,11 @@ class CommitStatus < Ci::ApplicationRecord
     foreign_key: :stage_id,
     partition_foreign_key: :partition_id
 
-  has_many :needs, class_name: 'Ci::BuildNeed', foreign_key: :build_id, inverse_of: :build
+  has_many :needs,
+    class_name: 'Ci::BuildNeed',
+    foreign_key: [:build_id, :partition_id],
+    primary_key: [:id, :partition_id],
+    inverse_of: :build
 
   attribute :retried, default: false
 
@@ -259,12 +263,6 @@ class CommitStatus < Ci::ApplicationRecord
 
   def self.locking_enabled?
     false
-  end
-
-  # Job tokens of finished jobs are no longer accepted, so the db_key_base re-encryption skips them and
-  # they age out. The token is the only column of the table encrypted with db_key_base.
-  def self.db_key_base_reencryption_filter(relation)
-    relation.where.not(token_encrypted: nil).where(status: ALIVE_STATUSES)
   end
 
   def locking_enabled?

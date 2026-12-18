@@ -4,7 +4,7 @@ RSpec.shared_examples 'update namespace limit policy' do
   describe 'update_subscription_limit' do
     using RSpec::Parameterized::TableSyntax
 
-    let(:policy) { :update_subscription_limit }
+    let(:permission) { :update_subscription_limit }
 
     where(:role, :is_com, :allowed) do
       :user  | true | false
@@ -23,11 +23,11 @@ RSpec.shared_examples 'update namespace limit policy' do
       end
 
       context 'when admin mode enabled', :enable_admin_mode do
-        it { is_expected.to(allowed ? be_allowed(policy) : be_disallowed(policy)) }
+        it { allowed ? expect_allowed(permission) : expect_disallowed(permission) }
       end
 
       context 'when admin mode disabled' do
-        it { is_expected.to be_disallowed(policy) }
+        it { expect_disallowed(permission) }
       end
     end
   end

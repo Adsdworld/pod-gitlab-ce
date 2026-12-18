@@ -106,7 +106,7 @@ describe('IssuableEditForm', () => {
     });
   });
 
-  describe('beforeDestroy', () => {
+  describe('beforeUnmount', () => {
     it('unbinds `update-issuable` and `close-form` event listeners', () => {
       const wrapperTemp = createComponent();
       const eventOffSpy = jest.spyOn(IssuableEventHub, '$off');

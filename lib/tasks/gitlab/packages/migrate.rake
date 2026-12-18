@@ -18,9 +18,7 @@ namespace :gitlab do
       is_remote = target == 'remote'
       logger.info("Starting transfer of package files to #{target} storage")
 
-      unless ::Packages::PackageFileUploader.object_store_enabled?
-        raise 'Object store is disabled for packages feature'
-      end
+      raise 'Object store is disabled for packages feature' unless ::Packages::PackageFileUploader.object_store_enabled?
 
       storage_target = is_remote ? ::Packages::PackageFileUploader::Store::REMOTE : ::Packages::PackageFileUploader::Store::LOCAL
 
@@ -38,7 +36,8 @@ namespace :gitlab do
           extra = case record
                   when ::Packages::PackageFile then " of size #{record.size.to_i.bytes}"
                   when ::Packages::Helm::MetadataCache then " (project #{record.project_id}, channel #{record.channel})"
-                  when ::Packages::Npm::MetadataCache then " (project #{record.project_id}, package #{record.package_name})"
+                  when ::Packages::Npm::MetadataCache
+                    " (project #{record.project_id}, package #{record.package_name})"
                   else ""
                   end
           logger.info("Transferred #{name} #{record.id}#{extra} to #{target} storage")

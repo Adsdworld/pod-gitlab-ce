@@ -1,4 +1,5 @@
 rspec:artifact-collector as-if-foss:
+  description: "Collects FOSS pipeline coverage so rspec:coverage counts CE code that EE overrides as covered"
   extends:
     - .artifact-collector
     - .as-if-foss:rules:start-as-if-foss

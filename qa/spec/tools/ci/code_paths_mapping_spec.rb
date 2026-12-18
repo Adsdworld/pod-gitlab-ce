@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'active_support/testing/time_helpers'
+require 'google/apis/storage_v1'
 
 RSpec.describe QA::Tools::Ci::CodePathsMapping do
   include QA::Support::Helpers::StubEnv
@@ -8,7 +9,7 @@ RSpec.describe QA::Tools::Ci::CodePathsMapping do
 
   let(:glob) { "test_code_paths/*.json" }
   let(:file_paths) { ["/test_code/test_code_path_mappings.json"] }
-  let(:logger) { instance_double("Logger", info: true, warn: true, debug: true) }
+  let(:logger) { instance_double(Logger, info: true, warn: true, debug: true) }
   let(:gcs_client_options) { { force: true, content_type: 'application/json' } }
   let(:gcs_client) { double("Fog::Google::StorageJSON::Real", put_object: nil) } # rubocop:disable RSpec/VerifiedDoubles -- Class has `put_object` method but is not getting verified
   let(:gcs_project) { 'gitlab-qa-resources' }
@@ -41,6 +42,7 @@ RSpec.describe QA::Tools::Ci::CodePathsMapping do
     stub_env('QA_RUN_TYPE', run_type)
     stub_env('CI_COMMIT_REF_SLUG', commit_ref)
     stub_env('CI_PIPELINE_ID', 1)
+    stub_env('CI_JOB_ID', nil)
   end
 
   context "with mapping files present" do
@@ -74,6 +76,88 @@ RSpec.describe QA::Tools::Ci::CodePathsMapping do
     end
   end
 
+  context "when running in a CI job" do
+    let(:file_paths) do
+      %w[
+        /qa/tmp/test-code-paths-mapping-cng-instance-1-2-0a1b2c3d4e5f.json
+        /qa/tmp/test-code-paths-mapping-cng-instance-2-2-1a1b2c3d4e5f.json
+      ]
+    end
+
+    let(:needs) { [{ name: "cng-instance 1/2" }, { name: "cng-instance 2/2" }] }
+    let(:pipeline_jobs) { needs.map(&:stringify_keys) }
+    let(:graphql_response) do
+      body = { data: { project: { job: { needs: { nodes: needs } } } } }.to_json
+      instance_double(RestClient::Response, code: 200, body: body)
+    end
+
+    let(:pipeline_response) do
+      jobs = needs.each_with_index.to_h { |need, i| ["j#{i}", pipeline_jobs.find { |j| j["name"] == need[:name] }] }
+      instance_double(RestClient::Response, code: 200, body: { data: { project: { pipeline: jobs } } }.to_json)
+    end
+
+    before do
+      stub_env('CI_JOB_ID', 123)
+      stub_env('CI_PIPELINE_IID', 45)
+      stub_env('CI_PROJECT_PATH', 'gitlab-org/gitlab')
+      stub_env('CI_API_GRAPHQL_URL', 'https://gitlab.com/api/graphql')
+      stub_env('GITLAB_API_TOKEN', 'token')
+      allow(RestClient::Request).to receive(:execute).and_return(graphql_response)
+      allow(RestClient::Request).to receive(:execute)
+        .with(hash_including(payload: /pipeline\(iid/)).and_return(pipeline_response)
+    end
+
+    it "uploads when every needed job has a mapping file" do
+      expect(gcs_client).to receive(:put_object).with(gcs_bucket_name, file_path, pretty_generated_mapping_json)
+      described_class.export(glob)
+    end
+
+    context "when a needed job has no mapping file" do
+      let(:needs) { [{ name: "cng-instance 1/2" }, { name: "cng-instance 2/2" }, { name: "cng-oauth" }] }
+
+      it "raises and skips the upload", :aggregate_failures do
+        expect(gcs_client).not_to receive(:put_object)
+        expect { described_class.export(glob) }.to raise_error(/Missing mapping files from jobs: cng-oauth/)
+      end
+
+      context "when the job is not in the pipeline" do
+        let(:pipeline_jobs) { [{ "name" => "cng-instance 1/2" }, { "name" => "cng-instance 2/2" }] }
+
+        it "uploads without checking that job", :aggregate_failures do
+          expect(logger).to receive(:info).with("Not in this pipeline, not checked: cng-oauth")
+          expect(gcs_client).to receive(:put_object).with(gcs_bucket_name, file_path, pretty_generated_mapping_json)
+          described_class.export(glob)
+        end
+      end
+    end
+
+    context "when the pipeline jobs can't be fetched" do
+      let(:pipeline_response) { instance_double(RestClient::Response, code: 500, body: { message: "500" }.to_json) }
+
+      it "raises and skips the upload", :aggregate_failures do
+        expect(gcs_client).not_to receive(:put_object)
+        expect { described_class.export(glob) }.to raise_error(/Failed to fetch the jobs in this pipeline, code: 500/)
+      end
+    end
+
+    context "when the needed jobs can't be fetched" do
+      let(:graphql_response) { instance_double(RestClient::Response, code: 401, body: { message: "401" }.to_json) }
+
+      it "raises and skips the upload", :aggregate_failures do
+        expect(gcs_client).not_to receive(:put_object)
+        expect { described_class.export(glob) }.to raise_error(/Failed to fetch the jobs this export needs, code: 401/)
+      end
+    end
+
+    context "with a custom file name" do
+      it "uploads without checking the needed jobs", :aggregate_failures do
+        expect(RestClient::Request).not_to receive(:execute)
+        expect(gcs_client).to receive(:put_object)
+        described_class.export(glob, file_name: "js-coverage-merged-pipeline")
+      end
+    end
+  end
+
   context "with no mapping files present" do
     let(:file_paths) { [] }
 
@@ -92,17 +176,17 @@ RSpec.describe QA::Tools::Ci::CodePathsMapping do
     let(:file_path_2) { "#{branch}/#{run_type}/test-code-paths-mapping-merged-pipeline-2.json" }
 
     let(:google_api_object_1) do
-      instance_double('Google::Apis::StorageV1::Object',
+      instance_double(Google::Apis::StorageV1::Object,
         name: "test_path", bucket: "code-path-mappings")
     end
 
     let(:google_api_object_2) do
-      instance_double('Google::Apis::StorageV1::Object',
+      instance_double(Google::Apis::StorageV1::Object,
         name: file_path_2, bucket: "code-path-mappings")
     end
 
     let(:mapping_files_list) do
-      instance_double('Google::Apis::StorageV1::Objects', items:
+      instance_double(Google::Apis::StorageV1::Objects, items:
         [google_api_object_1, google_api_object_2], next_page_token: nil)
     end
 

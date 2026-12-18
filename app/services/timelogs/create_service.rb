@@ -14,11 +14,10 @@ module Timelogs
     end
 
     def execute
-      unless can?(current_user, :create_timelog, issuable)
+      unless Ability.allowed?(current_user, :create_timelog, issuable)
         return error(
-          _("%{issuable_class_name} doesn't exist or you don't have permission to add timelog to it.") % {
-            issuable_class_name: issuable.nil? ? 'Issuable' : issuable.base_class_name
-          }, 404)
+          format(_("%{issuable_class_name} doesn't exist or you don't have permission to add timelog to it."),
+            issuable_class_name: issuable.nil? ? 'Issuable' : issuable.base_class_name), 404)
       end
 
       return timelogs_not_supported_error unless timelogs_supported?
@@ -71,9 +70,8 @@ module Timelogs
 
     def timelogs_not_supported_error
       error(
-        _("%{issuable_class_name} does not support time logs.") % {
-          issuable_class_name: issuable.nil? ? 'Issuable' : issuable.base_class_name
-        }, 404)
+        format(_("%{issuable_class_name} does not support time logs."),
+          issuable_class_name: issuable.nil? ? 'Issuable' : issuable.base_class_name), 404)
     end
 
     def timelogs_supported?

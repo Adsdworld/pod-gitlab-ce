@@ -2,9 +2,8 @@
 
 FactoryBot.define do
   factory :ci_pipeline_artifact, class: 'Ci::PipelineArtifact' do
-    pipeline factory: :ci_pipeline
+    pipeline { association(:ci_pipeline, **@overrides.slice(:project).compact) }
     project { pipeline.project }
-    partition_id { pipeline.partition_id }
     file_format { :raw }
     file_store { ObjectStorage::SUPPORTED_STORES.first }
     size { 1.megabyte }
@@ -15,11 +14,11 @@ FactoryBot.define do
     end
 
     trait :unlocked do
-      association :pipeline, :unlocked, factory: :ci_pipeline
+      pipeline { association(:ci_pipeline, :unlocked, **@overrides.slice(:project).compact) }
     end
 
     trait :artifact_unlocked do
-      association :pipeline, :unlocked, factory: :ci_pipeline
+      pipeline { association(:ci_pipeline, :unlocked, **@overrides.slice(:project).compact) }
       locked { :unlocked }
     end
 

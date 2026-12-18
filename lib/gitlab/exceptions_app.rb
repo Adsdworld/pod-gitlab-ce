@@ -39,7 +39,7 @@ module Gitlab
     def insert_request_id(env, body)
       request_id = ERB::Util.html_escape(ActionDispatch::Request.new(env).request_id)
 
-      body.gsub(REQUEST_ID_PLACEHOLDER, REQUEST_ID_PARAGRAPH % [request_id])
+      body.gsub(REQUEST_ID_PLACEHOLDER, format(REQUEST_ID_PARAGRAPH, request_id))
     end
   end
 end

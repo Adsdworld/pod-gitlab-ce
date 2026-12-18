@@ -113,14 +113,19 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
   end
 
   describe '#governed_containers' do
-    let_it_be(:upstream) { create(:project) }
+    let_it_be(:upstream) { create(:project, :public) }
+    let_it_be(:private_upstream) { create(:project, :private) }
 
-    it 'governs the call by the project and the project it starts from', :aggregate_failures do
+    it 'governs the call by the project and the project it starts from' do
       arguments = { project_id: project.full_path, start_project: upstream.full_path }.with_indifferent_access
-      resolved = service.governed_containers(arguments)
 
-      expect(resolved.containers).to contain_exactly(project, upstream)
-      expect(resolved.named).to eq(2)
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project, upstream)
+    end
+
+    it 'governs nothing when the tool cannot read the start project, so the tool answers for itself' do
+      arguments = { project_id: project.full_path, start_project: private_upstream.full_path }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to be_empty
     end
   end
 
@@ -466,13 +471,13 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(content: 'before \\1 replacement after')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'returns an error when old_str is not found' do
       base_arguments[:actions][0][:old_str] = 'missing'
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:content].first[:text]).to include('old_str was not found')
     end
@@ -487,7 +492,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         })
       )
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:content].first[:text]).to include('old_str is ambiguous')
     end
@@ -504,7 +509,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
       it 'rejects an invalid partial edit' do
         base_arguments[:actions][0].merge!(changes)
 
-        result = service.send(:perform_v0_1_0, base_arguments)
+        result = service.execute(params: { arguments: base_arguments })
 
         expect(result[:content].first[:text]).to include(error)
       end
@@ -519,7 +524,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         })
       )
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:content].first[:text]).to include('is binary')
     end
@@ -537,7 +542,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
       )
       base_arguments[:actions][0].merge!(file_path: 'data.csv', old_str: 'size 1024', new_str: 'size 2048')
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:isError]).to be(true)
       expect(result[:content].first[:text]).to include("File 'data.csv' is stored in LFS (lfs)")
@@ -554,7 +559,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         })
       )
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:isError]).to be(true)
       expect(result[:content].first[:text]).to include('exceeds the 10 MiB partial-edit size limit')
@@ -569,7 +574,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         })
       )
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:isError]).to be(true)
       expect(result[:content].first[:text]).to include('has an unknown size')
@@ -594,7 +599,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(content: 'before new after')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:isError]).to be(false)
     end
@@ -608,7 +613,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(content: 'before new after'), hash_including(content: 'before newest after')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'handles non-ASCII fragments' do
@@ -625,7 +630,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(content: 'नमस्ते')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'wraps a blob read error with partial edit context' do
@@ -633,7 +638,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         Mcp::Tools::Base::Response.error('Max blobs size limit exceeded')
       )
 
-      result = service.send(:perform_v0_1_0, base_arguments)
+      result = service.execute(params: { arguments: base_arguments })
 
       expect(result[:isError]).to be(true)
       expect(result[:content].first[:text]).to include(
@@ -658,7 +663,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         .and_return(instance_double(Mcp::Tools::Repositories::BlobsTool, execute: blob_result))
       expect(service).to receive(:execute_graphql_tool).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'reads from branch, not start_branch, when branch already exists' do
@@ -669,7 +674,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         .and_return(instance_double(Mcp::Tools::Repositories::BlobsTool, execute: blob_result))
       expect(service).to receive(:execute_graphql_tool).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'reads from start_branch when branch does not exist yet' do
@@ -681,7 +686,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         .and_return(instance_double(Mcp::Tools::Repositories::BlobsTool, execute: blob_result))
       expect(service).to receive(:execute_graphql_tool).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
 
     it 'treats empty-string old_str and new_str as absent' do
@@ -699,7 +704,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(action: 'create', file_path: 'gpt-default.txt', content: 'hello')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, arguments)
+      service.execute(params: { arguments: arguments })
     end
 
     it 'treats an empty-string content as absent on a partial edit' do
@@ -709,7 +714,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
         actions: [hash_including(content: 'before new after')]
       )).and_return(Mcp::Tools::Base::Response.success([]))
 
-      service.send(:perform_v0_1_0, base_arguments)
+      service.execute(params: { arguments: base_arguments })
     end
   end
 
@@ -734,7 +739,7 @@ RSpec.describe Mcp::Tools::Repositories::AddCommitService, feature_category: :mc
     end
 
     def perform
-      service.send(:perform_v0_1_0, arguments)
+      service.execute(params: { arguments: arguments })
     end
 
     context 'when the commit is at or under the large-commit threshold' do

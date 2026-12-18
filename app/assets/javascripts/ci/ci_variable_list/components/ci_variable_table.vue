@@ -80,15 +80,8 @@ export default {
   mixins: [glFeatureFlagsMixin()],
   inject: ['isInheritedGroupVars'],
   i18n: {
-    title: s__('CiVariables|CI/CD Variables'),
-    addButton: s__('CiVariables|Add variable'),
     editButton: __('Edit'),
     deleteButton: __('Delete'),
-    modalDeleteTitle: s__('CiVariables|Delete variable'),
-    modalDeleteMessage: s__('CiVariables|Do you want to delete the variable %{key}?'),
-    insufficientPermissions: s__(
-      'CiVariables|Insufficient permissions to view Group CI/CD variable.',
-    ),
   },
   props: {
     entity: {
@@ -215,7 +208,7 @@ export default {
       return attributes;
     },
     removeVariableMessage(key) {
-      return sprintf(this.$options.i18n.modalDeleteMessage, {
+      return sprintf(s__('CiVariables|Do you want to delete the variable %{key}?'), {
         key,
       });
     },
@@ -227,7 +220,7 @@ export default {
 <template>
   <div>
     <crud-component
-      :title="$options.i18n.title"
+      :title="s__('CiVariables|CI/CD Variables')"
       :count="variables.length"
       icon="code"
       class="ci-variable-table"
@@ -248,7 +241,7 @@ export default {
             :disabled="exceedsVariableLimit"
             data-testid="add-ci-variable-button"
             @click="setSelectedVariable()"
-            >{{ $options.i18n.addButton }}</gl-button
+            >{{ s__('CiVariables|Add variable') }}</gl-button
           >
         </div>
       </template>
@@ -361,7 +354,7 @@ export default {
             <span
               v-else
               v-gl-tooltip
-              :title="$options.i18n.insufficientPermissions"
+              :title="s__('CiVariables|Insufficient permissions to view Group CI/CD variable.')"
               data-testid="ci-variable-table-row-group-name"
               class="gl-inline-block gl-max-w-full gl-break-anywhere"
             >
@@ -391,7 +384,7 @@ export default {
             <gl-modal
               ref="modal"
               :modal-id="`delete-variable-${item.index}`"
-              :title="$options.i18n.modalDeleteTitle"
+              :title="s__('CiVariables|Delete variable')"
               :action-primary="$options.deleteModal.actionPrimary"
               :action-secondary="$options.deleteModal.actionSecondary"
               @primary="deleteSelectedVariable(item.index)"

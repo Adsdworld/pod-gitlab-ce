@@ -28,6 +28,9 @@ module WebHooks
     attr_reader :current_user
 
     def authorized?(hook)
+      # An integration's hook is part of the integration, so it follows the integration's permission.
+      return Ability.allowed?(current_user, :update_integration, hook.integration) if hook.is_a?(ServiceHook)
+
       Ability.allowed?(current_user, :update_webhook, hook)
     end
   end

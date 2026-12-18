@@ -24,22 +24,6 @@ export const fetchMembers = async ({ state, commit }, params = {}) => {
   }
 };
 
-export const updateMemberRole = async (
-  { state, commit },
-  { memberId, accessLevel, memberRoleId },
-) => {
-  try {
-    return await axios.put(
-      state.memberPath.replace(/:id$/, memberId),
-      state.requestFormatter({ accessLevel, memberRoleId }),
-    );
-  } catch (error) {
-    commit(types.RECEIVE_MEMBER_ROLE_ERROR, { error });
-
-    throw error;
-  }
-};
-
 export const showRemoveGroupLinkModal = ({ commit }, groupLink) => {
   commit(types.SHOW_REMOVE_GROUP_LINK_MODAL, groupLink);
 };

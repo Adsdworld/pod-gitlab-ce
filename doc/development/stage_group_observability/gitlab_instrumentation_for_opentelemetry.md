@@ -20,33 +20,46 @@ Once you have a project identified to use:
 
 1. Note the ID of the project (from the three dots at upper right of main project page).
 1. Note the ID of the top-level group which contains the project.
-1. When setting the environment variables for the following steps, add them to `env.runit` in the root of the `gitlab-development-kit` folder.
+1. When setting the environment variables for the following steps, add them to the `env` section of the
+   [`gdk.yml`](https://gitlab-org.gitlab.io/gitlab-development-kit/configuration/#environment-variables) file
+   in the root of the `gitlab-development-kit` folder.
+   Add each variable as a line under the existing `env` key. Do not add a second `env` key.
 1. Follow instructions to [configure distributed tracing for a project](../_index.md), with the following custom settings:
    - For the `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` environment variable, use the following value:
 
-     ```shell
-     export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/traces"
+     ```yaml
+     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/traces"
      ```
 
 1. Follow instructions to [configure distributed metrics for a project](../_index.md), with the following custom settings:
    - For the `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` environment variable, use the following value:
 
-     ```shell
-     export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/metrics"
+     ```yaml
+     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/metrics"
      ```
 
 1. Follow instructions to [configure distributed logs for a project](../_index.md), with the following custom settings:
    - For the `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` environment variable, use the following value:
 
-     ```shell
-     export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/logs"
+     ```yaml
+     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/logs"
      ```
 
-1. Also add the following to the `env.runit` file:
+1. Also add the following line under the `env` key in `gdk.yml`:
 
-   ```shell
+   ```yaml
    # GitLab-specific flag to enable the Rails initializer to set up OpenTelemetry exporters
-   export GITLAB_ENABLE_OTEL_EXPORTERS=true
+   GITLAB_ENABLE_OTEL_EXPORTERS: "true"
+   ```
+
+   The `env` section now looks like this:
+
+   ```yaml
+   env:
+     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/traces"
+     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/metrics"
+     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "https://<gitlab-host>/v3/<gitlab-top-level-group-id>/<gitlab-project-id>/ingest/logs"
+     GITLAB_ENABLE_OTEL_EXPORTERS: "true"
    ```
 
 1. `gdk restart`.

@@ -63,6 +63,8 @@ export function initCompareApp() {
         },
       },
       i18n: {
+        projectLabel: __('Source project'),
+        branchLabel: __('Source branch'),
         projectHeaderText: __('Select source project'),
         branchHeaderText: __('Select source branch'),
       },
@@ -121,6 +123,8 @@ export function initCompareApp() {
         },
       },
       i18n: {
+        projectLabel: __('Target project'),
+        branchLabel: __('Target branch'),
         projectHeaderText: __('Select target project'),
         branchHeaderText: __('Select target branch'),
       },

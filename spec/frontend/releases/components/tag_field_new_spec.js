@@ -1,8 +1,9 @@
-import { GlFormGroup, GlTruncate, GlPopover } from '@gitlab/ui';
+import { GlFormGroup } from '@gitlab/ui';
 import MockAdapter from 'axios-mock-adapter';
 import { nextTick } from 'vue';
 import axios from '~/lib/utils/axios_utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { stubComponent } from 'helpers/stub_component';
 import TagFieldNew from '~/releases/components/tag_field_new.vue';
 import TagSearch from '~/releases/components/tag_search.vue';
 import TagCreate from '~/releases/components/tag_create.vue';
@@ -22,12 +23,22 @@ describe('releases/components/tag_field_new', () => {
   let store;
   let wrapper;
   let mock;
+  const closeTagSearch = jest.fn();
 
   const createComponent = () => {
     wrapper = shallowMountExtended(TagFieldNew, {
       store,
       stubs: {
         GlFormGroup,
+        TagSearch: stubComponent(TagSearch, {
+          template: '<div><slot v-if="isCreating" name="create"></slot></div>',
+          computed: {
+            isCreating() {
+              return this.$store.getters['editNew/isCreating'];
+            },
+          },
+          methods: { close: closeTagSearch },
+        }),
       },
     });
   };
@@ -60,55 +71,65 @@ describe('releases/components/tag_field_new', () => {
   afterEach(() => mock.restore());
 
   const findTagNameFormGroup = () => wrapper.findComponent(GlFormGroup);
-  const findTagNameInputText = () => wrapper.findComponent(GlTruncate);
-  const findTagNamePopover = () => wrapper.findComponent(GlPopover);
   const findTagNameSearch = () => wrapper.findComponent(TagSearch);
+  const findTagNameToggleText = () => findTagNameSearch().props('toggleText');
   const findTagNameCreate = () => wrapper.findComponent(TagCreate);
 
   describe('"Tag name" field', () => {
-    describe('rendering and behavior', () => {
-      beforeEach(() => createComponent());
-
-      it('sets the tag name from tag_name query param when it is present', async () => {
+    describe('when the tag_name query param is present', () => {
+      beforeEach(async () => {
         setWindowLocation('?tag_name=v2.1');
         createComponent();
         await nextTick();
-
-        expect(findTagNameInputText().props('text')).toBe('v2.1');
       });
 
-      it('sets the default tag when tag_name query param is not present', async () => {
+      it('sets the tag name from the query param', () => {
+        expect(findTagNameToggleText()).toBe('v2.1');
+      });
+    });
+
+    describe('when the tag_name query param is not present', () => {
+      beforeEach(async () => {
         setWindowLocation('');
         createComponent();
         await nextTick();
-
-        expect(findTagNameInputText().props('text')).toBe(TEST_TAG_NAME);
       });
 
+      it('sets the default tag name', () => {
+        expect(findTagNameToggleText()).toBe(TEST_TAG_NAME);
+      });
+    });
+
+    describe('rendering and behavior', () => {
+      beforeEach(() => createComponent());
+
       it('renders a label', () => {
-        expect(findTagNameFormGroup().attributes().label).toBe('Tag name');
+        expect(findTagNameFormGroup().props().label).toBe('Tag name');
         expect(findTagNameFormGroup().props().optionalText).toBe('(required)');
       });
 
+      it('passes the toggle id, toggle text and header to the tag search', () => {
+        expect(findTagNameSearch().props()).toMatchObject({
+          toggleId: 'release-tag-name',
+          toggleText: TEST_TAG_NAME,
+          headerText: 'Create tag',
+        });
+      });
+
       it('flips between search and create, passing the searched value', async () => {
-        let create = findTagNameCreate();
-        let search = findTagNameSearch();
+        const search = findTagNameSearch();
 
-        expect(create.exists()).toBe(true);
-        expect(search.exists()).toBe(false);
+        expect(findTagNameCreate().exists()).toBe(true);
 
-        await create.vm.$emit('cancel');
+        await findTagNameCreate().vm.$emit('cancel');
 
-        search = findTagNameSearch();
-        expect(create.exists()).toBe(false);
-        expect(search.exists()).toBe(true);
+        expect(findTagNameCreate().exists()).toBe(false);
+        expect(search.props('headerText')).toBe('Tags');
 
         await search.vm.$emit('create', TEST_TAG_NAME);
 
-        create = findTagNameCreate();
-        expect(create.exists()).toBe(true);
-        expect(create.props('value')).toBe(TEST_TAG_NAME);
-        expect(search.exists()).toBe(false);
+        expect(findTagNameCreate().exists()).toBe(true);
+        expect(findTagNameCreate().props('value')).toBe(TEST_TAG_NAME);
       });
 
       describe('when the user selects a new tag name', () => {
@@ -116,9 +137,13 @@ describe('releases/components/tag_field_new', () => {
           findTagNameCreate().vm.$emit('change', NONEXISTENT_TAG_NAME);
           await findTagNameCreate().vm.$emit('create');
           expect(store.state.editNew.release.tagName).toBe(NONEXISTENT_TAG_NAME);
+          expect(findTagNameToggleText()).toBe(NONEXISTENT_TAG_NAME);
+        });
 
-          const text = findTagNameInputText();
-          expect(text.props('text')).toBe(NONEXISTENT_TAG_NAME);
+        it('closes the dropdown', async () => {
+          await findTagNameCreate().vm.$emit('create');
+
+          expect(closeTagSearch).toHaveBeenCalled();
         });
       });
 
@@ -131,10 +156,12 @@ describe('releases/components/tag_field_new', () => {
         });
 
         it("updates the store's release.tagName property", () => {
-          const buttonText = findTagNameInputText();
           expect(store.state.editNew.release.tagName).toBe(updatedTagName);
+          expect(findTagNameToggleText()).toBe(updatedTagName);
+        });
 
-          expect(buttonText.props('text')).toBe(updatedTagName);
+        it('closes the dropdown', () => {
+          expect(closeTagSearch).toHaveBeenCalled();
         });
 
         it('hides the "Create from" field', () => {
@@ -161,13 +188,9 @@ describe('releases/components/tag_field_new', () => {
       const expectValidationMessageToBeShown = async (isShown) => {
         await nextTick();
 
-        const state = findTagNameFormGroup().attributes('state');
+        const state = findTagNameFormGroup().props('state');
 
-        if (isShown) {
-          expect(state).toBeUndefined();
-        } else {
-          expect(state).toBe('true');
-        }
+        expect(state).toBe(!isShown);
       };
 
       describe('when the user has not yet interacted with the component', () => {
@@ -179,19 +202,19 @@ describe('releases/components/tag_field_new', () => {
       describe('when the user has interacted with the component and the value is not empty', () => {
         it('does not display validation error', async () => {
           findTagNameSearch().vm.$emit('select', 'vTest');
-          findTagNamePopover().vm.$emit('hide');
+          findTagNameSearch().vm.$emit('hidden');
 
           await expectValidationMessageToBeShown(false);
         });
 
         it('displays a validation error if the tag has an associated release', async () => {
           findTagNameSearch().vm.$emit('select', 'vTest');
-          findTagNamePopover().vm.$emit('hide');
+          findTagNameSearch().vm.$emit('hidden');
 
           store.state.editNew.existingRelease = {};
 
           await expectValidationMessageToBeShown(true);
-          expect(findTagNameFormGroup().attributes('invalidfeedback')).toBe(
+          expect(findTagNameFormGroup().props('invalidFeedback')).toBe(
             i18n.tagIsAlredyInUseMessage,
           );
         });
@@ -200,10 +223,10 @@ describe('releases/components/tag_field_new', () => {
       describe('when the user has interacted with the component and the value is empty', () => {
         it('displays a validation error', async () => {
           findTagNameSearch().vm.$emit('select', '');
-          findTagNamePopover().vm.$emit('hide');
+          findTagNameSearch().vm.$emit('hidden');
 
           await expectValidationMessageToBeShown(true);
-          expect(findTagNameFormGroup().attributes('invalidfeedback')).toContain(
+          expect(findTagNameFormGroup().props('invalidFeedback')).toContain(
             i18n.tagNameIsRequiredMessage,
           );
         });

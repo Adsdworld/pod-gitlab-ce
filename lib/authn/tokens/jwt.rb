@@ -69,14 +69,18 @@ module Authn
       end
 
       def subject
-        return unless payload
-
-        GitlabSchema.parse_gid(payload['sub'], expected_type: subject_type)&.find
-      rescue Gitlab::Graphql::Errors::ArgumentError, ActiveRecord::RecordNotFound
+        subject_gid&.find
+      rescue ActiveRecord::RecordNotFound
         # The subject doesn't exist anymore
         nil
       end
       strong_memoize_attr :subject
+
+      def subject_gid
+        GitlabSchema.parse_gid(payload['sub'], expected_type: subject_type) if payload
+      rescue Gitlab::Graphql::Errors::ArgumentError
+        nil
+      end
 
       def expired?
         return false unless payload&.key?('exp')

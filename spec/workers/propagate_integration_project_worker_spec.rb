@@ -75,4 +75,26 @@ RSpec.describe PropagateIntegrationProjectWorker, feature_category: :integration
       end
     end
   end
+
+  describe '#data_consistency' do
+    context 'when the feature flag is enabled' do
+      before do
+        stub_feature_flags(propagate_integration_workers_delayed: true)
+      end
+
+      it 'has data_consistency delayed' do
+        expect(described_class.get_data_consistency_per_database).to include({ main: :delayed })
+      end
+    end
+
+    context 'when the feature flag is disabled' do
+      before do
+        stub_feature_flags(propagate_integration_workers_delayed: false)
+      end
+
+      it 'has data_consistency always' do
+        expect(described_class.get_data_consistency_per_database).to include({ main: :always })
+      end
+    end
+  end
 end

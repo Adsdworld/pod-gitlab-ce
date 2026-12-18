@@ -177,7 +177,7 @@ export const buildHierarchyWidget = (parent = mockParent) => ({
   parent,
 });
 
-// The `features` shape of a board card when `work_item_features_field` is on.
+// The `features` shape of a board card.
 export const buildBoardFeatures = () => ({
   __typename: 'WorkItemFeatures',
   labels: omit(buildLabelsWidget(), 'type'),
@@ -223,7 +223,6 @@ export const buildWorkItemNode = (id, overrides = {}) => ({
     id: mockGroupId,
     fullPath: 'group',
   },
-  widgets: [],
   features: null,
   workItemType: {
     __typename: 'WorkItemType',
@@ -289,7 +288,22 @@ export const buildBoardWorkItemsCountResponse = (count = 0) => ({
       name: 'Test',
       workItems: {
         __typename: 'WorkItemConnection',
-        count,
+        timeLimitedCount: count,
+      },
+    },
+  },
+});
+
+// `timeLimitedTotals` is only in the EE count query, so only EE specs can use this.
+export const buildBoardWorkItemsTotalsResponse = (totals) => ({
+  data: {
+    namespace: {
+      __typename: 'Group',
+      id: mockGroupId,
+      name: 'Test',
+      workItems: {
+        __typename: 'WorkItemConnection',
+        timeLimitedTotals: totals && { __typename: 'WorkItemConnectionTotals', ...totals },
       },
     },
   },

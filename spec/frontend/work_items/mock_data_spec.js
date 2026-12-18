@@ -1,49 +1,44 @@
-import { findHierarchyWidget } from '~/work_items/utils';
 import { buildFeaturesTreeResponse, workItemHierarchyPaginatedTreeResponse } from './mock_data';
 
 describe('work items mock data helpers', () => {
   describe('buildFeaturesTreeResponse', () => {
-    const widgetsResponse = workItemHierarchyPaginatedTreeResponse;
-    const childIds = findHierarchyWidget(widgetsResponse.data.workItem).children.nodes.map(
-      (node) => node.id,
-    );
+    const response = workItemHierarchyPaginatedTreeResponse;
+    const { hierarchy } = response.data.workItem.features;
+    const childIds = hierarchy.children.nodes.map((node) => node.id);
 
     let result;
 
     beforeEach(() => {
-      result = buildFeaturesTreeResponse(widgetsResponse);
+      result = buildFeaturesTreeResponse(response);
     });
 
-    it('moves the hierarchy onto `workItem.features` and drops `workItem.widgets`', () => {
-      const { workItem } = result.data;
+    it('keeps only the hierarchy on `workItem.features`', () => {
+      const { features } = result.data.workItem;
 
-      expect(workItem.widgets).toBeUndefined();
-      expect(workItem.features).toHaveProperty('__typename', 'WorkItemFeatures');
-      expect(workItem.features.hierarchy.type).toBe('HIERARCHY');
+      expect(features).toEqual({ __typename: 'WorkItemFeatures', hierarchy: expect.any(Object) });
+      expect(features.hierarchy.type).toBe('HIERARCHY');
     });
 
     it('preserves the paginated children under `features.hierarchy`', () => {
       const { children } = result.data.workItem.features.hierarchy;
 
       expect(children.nodes.map((node) => node.id)).toEqual(childIds);
-      expect(children.pageInfo).toEqual(
-        findHierarchyWidget(widgetsResponse.data.workItem).children.pageInfo,
-      );
+      expect(children.pageInfo).toEqual(hierarchy.children.pageInfo);
     });
 
-    it('exposes `features` on every child node instead of `widgets`', () => {
+    it('gives every child node the full `features` shape', () => {
       const { nodes } = result.data.workItem.features.hierarchy.children;
 
       expect(nodes.length).toBeGreaterThan(0);
       nodes.forEach((node) => {
-        expect(node.widgets).toBeUndefined();
         expect(node.features).toHaveProperty('__typename', 'WorkItemFeatures');
+        expect(node.features).toHaveProperty('assignees');
       });
     });
 
     it('does not mutate the source response', () => {
-      expect(widgetsResponse.data.workItem.widgets).toBeDefined();
-      expect(widgetsResponse.data.workItem.features).toBeUndefined();
+      expect(response.data.workItem.features.hierarchy).toBe(hierarchy);
+      expect(hierarchy.children.nodes[0].features).not.toHaveProperty('assignees');
     });
   });
 });

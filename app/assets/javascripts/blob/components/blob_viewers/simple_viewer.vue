@@ -1,5 +1,7 @@
 <script>
+import { debounce } from 'lodash-es';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import { getParameterByName } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
@@ -21,6 +23,8 @@ const HIGHLIGHT_CLASS_NAMES = [
   HIGHLIGHT_BOTTOM_CLASS_NAME,
 ];
 
+const rangeStartFor = (line) => Math.floor((line - 1) / MAX_BLAME_LINES) * MAX_BLAME_LINES + 1;
+
 export default {
   name: 'SimpleViewer',
   components: {
@@ -31,9 +35,6 @@ export default {
   },
   mixins: [ViewerMixin],
   inject: ['blobHash'],
-  i18n: {
-    blameErrorMessage: __('Unable to load blame information. Please try again.'),
-  },
   props: {
     blobPath: {
       type: String,
@@ -78,8 +79,7 @@ export default {
     return {
       highlightedLines: [],
       blameData: [],
-      fromLine: 1,
-      toLine: MAX_BLAME_LINES,
+      isBlameRequestInFlight: false,
     };
   },
   computed: {
@@ -103,30 +103,49 @@ export default {
     shouldPreloadBlame: {
       handler(shouldPreload) {
         if (!shouldPreload) return;
-        this.requestBlameInfo(this.fromLine, this.toLine);
+        this.requestBlameInfo();
       },
     },
     showBlame: {
       handler(isVisible) {
         toggleBlameLineBorders(this.blameData, isVisible);
-        this.requestBlameInfo(this.fromLine, this.toLine);
+        if (!isVisible) return;
+
+        this.hasBlameRequestFailed = false;
+        this.requestBlameInfo();
       },
-      immediate: true,
     },
     blameData: {
       handler(blameData) {
         if (!this.showBlame) return;
+        toggleBlameLineBorders(blameData, false);
         toggleBlameLineBorders(blameData, true);
       },
       immediate: true,
     },
+  },
+  created() {
+    this.requestedRangeStarts = new Set();
+    this.requestVisibleBlame = debounce(() => {
+      if (this.scrollTarget && this.gutterRect().top !== this.scrollTarget.gutterTop) {
+        this.scrollTarget = null;
+      }
+      if (this.showBlame) this.requestBlameInfo();
+    }, DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
   },
   mounted() {
     const { hash } = window.location;
     if (hash) {
       this.scrollToLine(hash, true);
     }
-    this.toLine = this.lineNumbers <= MAX_BLAME_LINES ? this.lineNumbers : MAX_BLAME_LINES;
+    // Captures scrolls of any scrolling ancestor, not only the window.
+    document.addEventListener('scroll', this.requestVisibleBlame, { capture: true, passive: true });
+    this.requestBlameInfo();
+  },
+  beforeUnmount() {
+    this.isDestroyed = true;
+    document.removeEventListener('scroll', this.requestVisibleBlame, { capture: true });
+    this.requestVisibleBlame.cancel?.();
   },
   methods: {
     scrollToLine(hash, scroll = false) {
@@ -145,12 +164,45 @@ export default {
       this.highlightedLines.forEach((line) => line.classList.add(...HIGHLIGHT_CLASS_NAMES));
 
       if (scroll) {
+        this.scrollTarget = { line: Number(lineNumber), gutterTop: this.gutterRect().top };
         lineToHighlight.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     },
-    async requestBlameInfo(fromLine, toLine) {
+    gutterRect() {
+      return this.$refs.lineNumbers?.getBoundingClientRect() ?? {};
+    },
+    visibleRangeStarts() {
+      // Until the smooth scroll to a linked line settles, the gutter's position, and on long
+      // files its height, aren't final yet. The linked line's range is known without them.
+      if (this.scrollTarget) return [rangeStartFor(this.scrollTarget.line)];
+
+      const { top, height } = this.gutterRect();
+      if (!height) return [1];
+
+      // Every line in this viewer has the same height, so the gutter maps pixels to lines.
+      const lineHeight = height / this.lineNumbers;
+      const clampLine = (line) => Math.min(Math.max(line, 1), this.lineNumbers);
+      const firstLine = clampLine(Math.floor(-top / lineHeight) + 1);
+      const lastLine = clampLine(Math.ceil((window.innerHeight - top) / lineHeight));
+
+      const starts = [];
+      for (let start = rangeStartFor(firstLine); start <= lastLine; start += MAX_BLAME_LINES) {
+        starts.push(start);
+      }
+      return starts;
+    },
+    async requestBlameInfo() {
+      if (this.isBlameRequestInFlight || this.isDestroyed || this.hasBlameRequestFailed) return;
       if (!this.showBlame && !this.shouldPreloadBlame) return;
 
+      const fromLine = this.visibleRangeStarts().find(
+        (start) => !this.requestedRangeStarts.has(start),
+      );
+      if (!fromLine) return;
+
+      this.isBlameRequestInFlight = true;
+      this.requestedRangeStarts.add(fromLine);
+      let succeeded = false;
       try {
         const { data } = await this.$apollo.query({
           query: blameDataQuery,
@@ -159,23 +211,26 @@ export default {
             fullPath: this.projectPath,
             filePath: this.blobPath,
             fromLine,
-            toLine,
+            toLine: fromLine + MAX_BLAME_LINES - 1,
             ignoreRevs: parseBoolean(getParameterByName('ignore_revs')),
           },
         });
 
         const blob = data?.project?.repository?.blobs?.nodes[0];
         const blameGroups = blob?.blame?.groups;
-        const isDuplicate = this.blameData.includes(blameGroups[0]);
-        if (blameGroups && !isDuplicate) this.blameData.push(...blameGroups);
-        if (this.toLine < this.lineNumbers) {
-          this.fromLine += MAX_BLAME_LINES;
-          this.toLine += MAX_BLAME_LINES;
-          this.requestBlameInfo(this.fromLine, this.toLine);
+        if (blameGroups) {
+          // Ranges arrive in scroll order; `shouldRender` expects groups in line order.
+          this.blameData.push(...blameGroups);
+          this.blameData.sort((a, b) => a.lineno - b.lineno);
         }
+        succeeded = true;
       } catch (error) {
+        if (this.isDestroyed) return;
+        this.requestedRangeStarts.delete(fromLine);
+        this.hasBlameRequestFailed = true;
         const errorMessage =
-          error.graphQLErrors?.[0]?.message || this.$options.i18n.blameErrorMessage;
+          error.graphQLErrors?.[0]?.message ||
+          __('Unable to load blame information. Please try again.');
         createAlert({
           message: errorMessage,
           parent: this.$refs.fileContent?.parentElement,
@@ -183,7 +238,12 @@ export default {
           captureError: true,
           error,
         });
+      } finally {
+        this.isBlameRequestInFlight = false;
       }
+
+      // A preload fetches one range; the rest waits for blame to be shown.
+      if (succeeded && this.showBlame) this.requestBlameInfo();
     },
   },
 };
@@ -195,8 +255,12 @@ export default {
       ref="fileContent"
       class="file-content code code-syntax-highlight-theme js-syntax-highlight gl-flex"
     >
-      <blame v-if="showBlame && blameInfoForRange.length" :blame-info="blameInfoForRange" />
-      <div class="line-numbers !gl-px-0">
+      <blame
+        v-if="showBlame && blameInfoForRange.length"
+        :blame-info="blameInfoForRange"
+        :project-path="projectPath"
+      />
+      <div ref="lineNumbers" class="line-numbers !gl-px-0">
         <div v-for="line in lineNumbers" :key="line" class="diff-line-num line-links gl-flex">
           <a
             v-if="showBlameLink"

@@ -8,11 +8,11 @@ module Gitlab
       KeyFormatError = Class.new(StandardError)
 
       def self.count(params)
-        self.new.count(**params)
+        new.count(**params)
       end
 
       def self.add(params)
-        self.new.add(**params)
+        new.add(**params)
       end
 
       def count(keys:)

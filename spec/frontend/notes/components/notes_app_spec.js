@@ -109,7 +109,7 @@ describe('note_app', () => {
           ...propsData,
           ...props,
         },
-        pinia,
+        global: { plugins: [pinia] },
       },
     );
   };
@@ -565,7 +565,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           'ordered-layout': OrderedLayout,
         },
@@ -581,6 +581,33 @@ describe('note_app', () => {
     });
   });
 
+  describe('when sort direction is desc on a merge request', () => {
+    beforeEach(() => {
+      useNotes()[types.SET_DISCUSSIONS_SORT]({ direction: constants.DESC });
+      useNotes()[types.SET_NOTES_LOADING_STATE](true);
+      useNotes()[types.ADD_NEW_NOTE]({ discussion: mockData.discussionMock });
+
+      wrapper = shallowMount(NotesApp, {
+        propsData: {
+          ...propsData,
+          noteableData: {
+            ...propsData.noteableData,
+            noteableType: constants.MERGE_REQUEST_NOTEABLE_TYPE,
+          },
+        },
+        global: { plugins: [pinia] },
+        stubs: {
+          'ordered-layout': OrderedLayout,
+        },
+      });
+    });
+
+    it('shows skeleton notes after the loaded discussions', () => {
+      expect(wrapper.find('#notes-list > :first-child').classes()).not.toContain('note-skeleton');
+      expect(wrapper.find('#notes-list > :last-child').classes()).toContain('note-skeleton');
+    });
+  });
+
   describe('when sort direction is asc', () => {
     beforeEach(() => {
       useNotes()[types.SET_NOTES_LOADING_STATE](true);
@@ -588,7 +615,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           'ordered-layout': OrderedLayout,
         },
@@ -621,7 +648,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         apolloProvider: createMockApollo([[noteQuery, noteQueryHandler]]),
         stubs: {
           'ordered-layout': OrderedLayout,
@@ -690,7 +717,7 @@ describe('note_app', () => {
       ]);
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           OrderedLayout,
         },
@@ -710,7 +737,7 @@ describe('note_app', () => {
     describe('when note anchor is not present', () => {
       it('does not include extra query params', async () => {
         initStore();
-        wrapper = shallowMount(NotesApp, { propsData, pinia });
+        wrapper = shallowMount(NotesApp, { propsData, global: { plugins: [pinia] } });
         await waitForPromises();
 
         expect(axiosMock.history.get[0].params).toEqual({ per_page: 20 });
@@ -725,7 +752,7 @@ describe('note_app', () => {
         });
         return shallowMount(NotesApp, {
           propsData,
-          pinia,
+          global: { plugins: [pinia] },
         });
       };
 
@@ -840,7 +867,7 @@ describe('note_app', () => {
             type,
           },
         },
-        pinia,
+        global: { plugins: [pinia] },
       });
     };
 
@@ -876,7 +903,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           'ordered-layout': OrderedLayout,
         },
@@ -905,7 +932,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           'ordered-layout': OrderedLayout,
         },
@@ -932,7 +959,7 @@ describe('note_app', () => {
 
       wrapper = shallowMount(NotesApp, {
         propsData,
-        pinia,
+        global: { plugins: [pinia] },
         stubs: {
           'ordered-layout': OrderedLayout,
         },
@@ -949,7 +976,7 @@ describe('note_app', () => {
     const mountEmptyState = ({ mrFilter = true, ...props } = {}) => {
       wrapper = shallowMount(NotesApp, {
         propsData: { ...propsData, ...props },
-        pinia,
+        global: { plugins: [pinia] },
         provide: { mrFilter },
         stubs: { 'ordered-layout': OrderedLayout },
       });

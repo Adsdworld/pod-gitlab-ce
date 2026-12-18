@@ -23,7 +23,7 @@ describe('Diffs image diff overlay component', () => {
 
   function createComponent(props = {}) {
     wrapper = shallowMount(ImageDiffOverlay, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         discussions: [...imageDiffDiscussions],
         fileHash: 'ABC',

@@ -39,7 +39,7 @@ export default {
       this.zoom(val);
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.resizeThrottled, false);
   },
   mounted() {

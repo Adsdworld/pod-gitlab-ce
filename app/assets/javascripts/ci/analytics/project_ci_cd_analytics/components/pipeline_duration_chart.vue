@@ -1,7 +1,8 @@
 <script>
 import { GlDashboardPanel } from '@gitlab/ui';
 import { GlLineChart } from '@gitlab/ui/src/charts';
-import { s__ } from '~/locale';
+import { __, s__ } from '~/locale';
+import { newDate } from '~/lib/utils/datetime/date_calculation_utility';
 import { localeDateFormat } from '~/lib/utils/datetime/locale_dateformat';
 import { formatPipelineDuration, formatPipelineDurationForAxis } from '../../utils';
 
@@ -41,7 +42,7 @@ export default {
   methods: {
     formatDate(isoDateStr) {
       if (isoDateStr) {
-        return localeDateFormat.asDate.format(new Date(isoDateStr));
+        return localeDateFormat.asDate.format(newDate(isoDateStr));
       }
       return '';
     },
@@ -60,7 +61,7 @@ export default {
       },
     },
     xAxis: {
-      name: s__('Pipeline|Time'),
+      name: __('Date (UTC)'),
       type: 'category',
     },
   },

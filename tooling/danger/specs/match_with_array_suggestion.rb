@@ -6,7 +6,9 @@ module Tooling
   module Danger
     module Specs
       class MatchWithArraySuggestion < Suggestion
-        MATCH = /(?<to>to\(?\s*)(?<matcher>match|eq)(?<expectation>[( ]?\[(?=.*,)[^\]]+)/
+        # One array element. Brackets nest, so a comma inside a nested array or hash does not count.
+        ELEMENT = /(?:[^\[\]{}(),]|(?<nested>[\[{(](?:[^\[\]{}()]|\g<nested>)*[\]})]))+/
+        MATCH = /(?<to>to\(?\s*)(?<matcher>match|eq)(?<expectation>[( ]?\[)(?=#{ELEMENT},)/
         REPLACEMENT = '\k<to>match_array\k<expectation>'
         SUGGESTION = <<~SUGGEST_COMMENT
           If order of the result is not important, please consider using `match_array` to avoid flakiness.

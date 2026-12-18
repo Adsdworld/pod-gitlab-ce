@@ -36,15 +36,15 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
 
   let(:mutation_response) { graphql_mutation_response(:create_container_protection_repository_rule) }
 
-  subject(:post_graphql_mutation_create_container_registry_protection_rule) do
+  subject(:post_mutation) do
     post_graphql_mutation(mutation, current_user: user)
   end
 
   shared_examples 'a successful response' do
-    it { subject.tap { expect_graphql_errors_to_be_empty } }
+    it { post_mutation.tap { expect_graphql_errors_to_be_empty } }
 
     it 'returns the created rule with its repository path pattern and no errors' do
-      subject
+      post_mutation
 
       expect(mutation_response).to include(
         'errors' => be_blank,
@@ -56,7 +56,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     end
 
     it 'creates container registry protection rule in the database' do
-      expect { subject }.to change { ::ContainerRegistry::Protection::Rule.count }.by(1)
+      expect { post_mutation }.to change { ::ContainerRegistry::Protection::Rule.count }.by(1)
 
       expect(::ContainerRegistry::Protection::Rule.where(project: project,
         repository_path_pattern: input[:repository_path_pattern])).to exist
@@ -64,7 +64,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
   end
 
   shared_examples 'an erroneous response' do
-    it { expect { subject }.not_to change { ::ContainerRegistry::Protection::Rule.count } }
+    it { expect { post_mutation }.not_to change { ::ContainerRegistry::Protection::Rule.count } }
   end
 
   it_behaves_like 'a successful response'
@@ -89,7 +89,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     it_behaves_like 'an erroneous response'
 
     it 'returns GraphQL errors naming both invalid access level fields' do
-      subject
+      post_mutation
 
       expect_graphql_errors_to_include([/minimumAccessLevelForPush/, /minimumAccessLevelForDelete/])
     end
@@ -101,7 +101,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     it_behaves_like 'an erroneous response'
 
     it 'returns error with correct error message' do
-      subject
+      post_mutation
 
       expect(mutation_response['errors'])
         .to eq ['A rule requires at least the Maintainer role for either push or delete.']
@@ -114,7 +114,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     it_behaves_like 'an erroneous response'
 
     it 'returns error from endpoint implementation (not from graphql framework)' do
-      post_graphql_mutation_create_container_registry_protection_rule
+      post_mutation
 
       expect_graphql_errors_to_include([/repositoryPathPattern can't be blank/])
     end
@@ -126,7 +126,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     it_behaves_like 'an erroneous response'
 
     it 'returns error from endpoint implementation (not from graphql framework)' do
-      post_graphql_mutation_create_container_registry_protection_rule
+      post_mutation
 
       expect_graphql_errors_to_be_empty
 
@@ -154,7 +154,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
       it_behaves_like 'a successful response'
 
       it 'adds another container registry protection rule to the database' do
-        expect { subject }.to change { ::ContainerRegistry::Protection::Rule.count }.from(1).to(2)
+        expect { post_mutation }.to change { ::ContainerRegistry::Protection::Rule.count }.from(1).to(2)
       end
     end
 
@@ -166,10 +166,10 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
 
       it_behaves_like 'an erroneous response'
 
-      it { subject.tap { expect_graphql_errors_to_be_empty } }
+      it { post_mutation.tap { expect_graphql_errors_to_be_empty } }
 
       it 'returns without error' do
-        subject
+        post_mutation
 
         expect(mutation_response['errors']).to eq ['Repository path pattern has already been taken']
       end
@@ -195,7 +195,7 @@ RSpec.describe 'Creating the container registry protection rule', :aggregate_fai
     with_them do
       it_behaves_like 'an erroneous response'
 
-      it { subject.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
+      it { post_mutation.tap { expect_graphql_errors_to_include(/you don't have permission to perform this action/) } }
     end
   end
 end

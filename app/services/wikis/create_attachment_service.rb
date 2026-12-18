@@ -58,9 +58,9 @@ module Wikis
     end
 
     def validate_permissions!
-      unless can?(current_user, :create_wiki, container)
-        raise_error('You are not allowed to push to the wiki')
-      end
+      return if Ability.allowed?(current_user, :create_wiki, container)
+
+      raise_error('You are not allowed to push to the wiki')
     end
 
     def create_transformed_commit(content)

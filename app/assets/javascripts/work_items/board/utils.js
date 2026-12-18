@@ -1,14 +1,7 @@
 import { omit } from 'lodash-es';
-import getBoardWorkItemsQuery from 'ee_else_ce/work_items/board/graphql/get_board_work_items.query.graphql';
-import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
 import { BOARD_COLUMN_COUNT_LIMIT, DEFAULT_PAGE_SIZE_BOARD_COLUMN } from '~/work_items/constants';
 
 const LIST_PAGINATION_VARIABLES = ['afterCursor', 'beforeCursor', 'lastPageSize'];
-
-// Board columns and the drag-and-drop cache updates have to use this exact
-// same query, so they read and write the same Apollo cache entry.
-export const boardColumnQuery = (glFeatures) =>
-  glFeatures.workItemRestApiFrontendUsers ? getWorkItemsRestQuery : getBoardWorkItemsQuery;
 
 // Variables for the first, non-paginated page. `fetchMore` merges later pages
 // into whatever cache entry these variables point to, so the drag-and-drop

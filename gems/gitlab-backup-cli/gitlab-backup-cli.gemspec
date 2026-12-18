@@ -46,14 +46,12 @@ Gem::Specification.new do |spec|
   spec.add_dependency "logger", "~> 1.5"
   spec.add_dependency "minitest", "~> 5.27.0"
   spec.add_dependency "parallel", "~> 1.19"
-  spec.add_dependency "rack", "~> 2.2.9"
+  spec.add_dependency "rack", ">= 2.2.9", "< 4"
   spec.add_dependency "rexml", "~> 3.4.0"
 
   spec.add_development_dependency "factory_bot", "~> 6.4.6"
-  spec.add_development_dependency "gitlab-styles", "~> 11.0"
-  spec.add_development_dependency "parser", "= 3.3.3.0"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
+  spec.add_development_dependency "parser", "= 3.3.12.0"
   spec.add_development_dependency "rake", "~> 13.0"
   spec.add_development_dependency "rspec", "~> 3.0"
-  spec.add_development_dependency "rubocop-factory_bot", "~> 2.25.1" # https://github.com/rubocop/rubocop-rspec/issues/1916
-  spec.add_development_dependency "rubocop-rspec", "~> 2.27.1"
 end

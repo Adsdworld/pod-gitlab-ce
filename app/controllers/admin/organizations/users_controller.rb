@@ -49,8 +49,6 @@ module Admin
         params.permit(:search)
       end
 
-      # Shares the budget of the shared users autocomplete endpoint this search replaced,
-      # so an admin-tuned autocomplete_users_limit keeps covering the invite modal.
       def check_autocomplete_users_rate_limit!
         check_rate_limit!(:autocomplete_users, scope: { user: current_user })
       end
@@ -88,6 +86,8 @@ module Admin
 
       override :show_invite_organization_user_button?
       def show_invite_organization_user_button?
+        return false if ::Current.organization.default?
+
         Ability.allowed?(current_user, :create_organization_user, ::Current.organization.organization_users.new)
       end
 

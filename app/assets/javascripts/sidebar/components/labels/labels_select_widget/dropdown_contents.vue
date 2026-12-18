@@ -146,7 +146,7 @@ export default {
   created() {
     this.debouncedSearchKeyUpdate = debounce(this.setSearchKey, DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearchKeyUpdate.cancel();
   },
   methods: {

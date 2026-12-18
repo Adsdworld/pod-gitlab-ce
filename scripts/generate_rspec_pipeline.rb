@@ -7,6 +7,7 @@ require 'json'
 require 'fileutils'
 require 'erb'
 require_relative '../tooling/quality/test_level'
+require_relative '../tooling/quality/es_service_tags'
 
 # Class to generate RSpec test child pipeline with dynamically parallelized jobs.
 class GenerateRspecPipeline
@@ -15,6 +16,14 @@ class GenerateRspecPipeline
   # max, so they keep unit as a single level. The full pipeline splits unit into
   # unit_a/unit_b (see Quality::TestLevel) but that split is not needed here.
   TEST_LEVELS = %i[migration background_migration unit integration system].freeze
+  # EE specs with an Elasticsearch tag also get a `<level>_es9` entry, rendered as an es9 job.
+  ES_SERVICE_TEST_LEVELS = %i[unit integration system].freeze
+  # Specs tagged :click_house, listed apart by the per-test coverage pipeline, get their own jobs at
+  # these levels. select_tests.rb leaves a tagged spec at any other level in the regular queue.
+  CLICKHOUSE_TEST_LEVELS = %i[unit integration system].freeze
+  ES_SERVICE_TAG_REGEXP = Regexp.union(
+    Quality::EsServiceTags::ALL.flat_map { |tag| [/:#{tag}\b/, /\b#{tag}: true\b/] }
+  ).freeze
   # 44 matches the highest parallelization used in the full (non-predictive) pipeline (unit tests).
   # Predictive pipelines run a subset of files, so they will never need more than this.
   MAX_NODES_COUNT = 44
@@ -61,17 +70,70 @@ class GenerateRspecPipeline
   TEST_SUITE_DURATION_IN_SECONDS = 378332
   DEFAULT_AVERAGE_TEST_FILE_DURATION_IN_SECONDS = TEST_SUITE_DURATION_IN_SECONDS / ALL_SPEC_FILES_COUNT
 
+  def self.parse_options(argv)
+    options = {}
+
+    OptionParser.new do |opts|
+      opts.on("-f", "--rspec-files-path path", String, "Path to a file containing RSpec files to run, " \
+                                                       "separated by a space") do |value|
+        options[:rspec_files_path] = value
+      end
+
+      opts.on("-c", "--clickhouse-rspec-files-path path", String, "Path to a file containing RSpec files to run " \
+                                                                  "in ClickHouse jobs, separated by a space") do |value|
+        options[:clickhouse_rspec_files_path] = value
+      end
+
+      opts.on("-t", "--pipeline-template-path PATH", String, "Path to a YAML pipeline configuration template to " \
+                                                             "generate the final pipeline config from") do |value|
+        options[:pipeline_template_path] = value
+      end
+
+      opts.on("-k", "--knapsack-report-path path", String, "Path to a Knapsack report") do |value|
+        options[:knapsack_report_path] = value
+      end
+
+      opts.on("-p", "--test-suite-prefix test_suite_prefix", String, "Test suite folder prefix") do |value|
+        options[:test_suite_prefix] = value
+      end
+
+      opts.on("-j", "--job-tags job_tags", String, "Job tags (default to `[]`) " \
+                                                   "separated by commas") do |value|
+        options[:job_tags] = value.split(',')
+      end
+
+      opts.on("-o", "--generated-pipeline-path generated_pipeline_path", String, "Path where to write the pipeline " \
+                                                                                 "config") do |value|
+        options[:generated_pipeline_path] = value
+      end
+
+      opts.on("-n", "--max-nodes COUNT", Integer, "Maximum parallel nodes per job " \
+                                                  "(default: #{MAX_NODES_COUNT})") do |value|
+        options[:max_nodes] = value
+      end
+
+      opts.on("-h", "--help", "Prints this help") do
+        puts opts
+        exit
+      end
+    end.parse!(argv)
+
+    options
+  end
+
   # pipeline_template_path: A YAML pipeline configuration template to generate the final pipeline config from
   # rspec_files_path: A file containing RSpec files to run, separated by a space
+  # clickhouse_rspec_files_path: An optional file of RSpec files to run in ClickHouse jobs instead
   # knapsack_report_path: A file containing a Knapsack report
   # test_suite_prefix: An optional test suite folder prefix (e.g. `ee/` or `jh/`)
   # generated_pipeline_path: An optional filename where to write the pipeline config (defaults to
   #                          `"#{pipeline_template_path}.yml"`)
   def initialize(
-    pipeline_template_path:, rspec_files_path: nil, knapsack_report_path: nil, test_suite_prefix: nil,
-    job_tags: [], generated_pipeline_path: nil, max_nodes: nil)
+    pipeline_template_path:, rspec_files_path: nil, clickhouse_rspec_files_path: nil, knapsack_report_path: nil,
+    test_suite_prefix: nil, job_tags: [], generated_pipeline_path: nil, max_nodes: nil)
     @pipeline_template_path = pipeline_template_path.to_s
     @rspec_files_path = rspec_files_path.to_s
+    @clickhouse_rspec_files_path = clickhouse_rspec_files_path.to_s
     @knapsack_report_path = knapsack_report_path.to_s
     @test_suite_prefix = test_suite_prefix
     @job_tags = job_tags
@@ -91,7 +153,7 @@ class GenerateRspecPipeline
   end
 
   def generate!
-    if all_rspec_files.empty?
+    if all_rspec_files.empty? && all_clickhouse_rspec_files.empty?
       info "Using #{SKIP_PIPELINE_YML_FILE} due to no RSpec files to run"
       FileUtils.cp(SKIP_PIPELINE_YML_FILE, generated_pipeline_path)
       return
@@ -117,20 +179,29 @@ class GenerateRspecPipeline
 
   private
 
-  attr_reader :pipeline_template_path, :rspec_files_path, :knapsack_report_path, :test_suite_prefix,
-    :job_tags, :generated_pipeline_path
+  attr_reader :pipeline_template_path, :rspec_files_path, :clickhouse_rspec_files_path, :knapsack_report_path,
+    :test_suite_prefix, :job_tags, :generated_pipeline_path
 
   def info(text)
     puts "[#{self.class.name}] #{text}"
   end
 
   def all_rspec_files
-    @all_rspec_files ||= File.exist?(rspec_files_path) ? File.read(rspec_files_path).split(' ').uniq : []
+    @all_rspec_files ||= read_rspec_files(rspec_files_path)
+  end
+
+  def all_clickhouse_rspec_files
+    @all_clickhouse_rspec_files ||= read_rspec_files(clickhouse_rspec_files_path)
+  end
+
+  def read_rspec_files(path)
+    File.exist?(path) ? File.read(path).split(' ').uniq : []
   end
 
   def erb_binding
     {
       rspec_files_per_test_level: rspec_files_per_test_level,
+      clickhouse_rspec_files_per_test_level: clickhouse_rspec_files_per_test_level,
       test_suite_prefix: test_suite_prefix,
       repo_from_artifacts: ENV['CI_FETCH_REPO_GIT_STRATEGY'] == 'none',
       job_tags: job_tags,
@@ -147,9 +218,29 @@ class GenerateRspecPipeline
           .tap { |files| files.each { |file| all_remaining_rspec_files.delete(file) } }
         memo[test_level][:parallelization] = optimal_nodes_count(test_level, memo[test_level][:files])
       end
+      add_es_service_test_levels!(result) if test_suite_prefix == 'ee/'
 
       @skip_needs_limit ? result : enforce_needs_limit!(result)
     end
+  end
+
+  def clickhouse_rspec_files_per_test_level
+    @clickhouse_rspec_files_per_test_level ||= CLICKHOUSE_TEST_LEVELS.to_h do |test_level|
+      files = all_clickhouse_rspec_files.grep(test_level_service.regexp(test_level, true))
+
+      [test_level, { files: files, parallelization: optimal_nodes_count(test_level, files) }]
+    end
+  end
+
+  def add_es_service_test_levels!(result)
+    ES_SERVICE_TEST_LEVELS.each do |test_level|
+      files = result[test_level][:files].select { |file| es_service_spec?(file) }
+      result[:"#{test_level}_es9"] = { files: files, parallelization: optimal_nodes_count(test_level, files) }
+    end
+  end
+
+  def es_service_spec?(file)
+    File.file?(file) && File.read(file).match?(ES_SERVICE_TAG_REGEXP)
   end
 
   # GitLab's `needs:` keyword is limited to GITLAB_MAX_NEEDS_COUNT entries per job.
@@ -236,7 +327,7 @@ class GenerateRspecPipeline
         TEST_LEVELS.each_with_object({}) do |test_level, memo|
           matching_data_per_test_level = remaining_knapsack_report
             .select { |test_file, _| test_file.match?(test_level_service.regexp(test_level, true)) }
-            .tap { |test_data| test_data.each { |file, _| remaining_knapsack_report.delete(file) } }
+            .tap { |test_data| test_data.each_key { |file| remaining_knapsack_report.delete(file) } }
 
           memo[test_level] =
             if matching_data_per_test_level.empty?
@@ -284,47 +375,7 @@ class GenerateRspecPipeline
 end
 
 if $PROGRAM_NAME == __FILE__
-  options = {}
-
-  OptionParser.new do |opts|
-    opts.on("-f", "--rspec-files-path path", String, "Path to a file containing RSpec files to run, " \
-                                                     "separated by a space") do |value|
-      options[:rspec_files_path] = value
-    end
-
-    opts.on("-t", "--pipeline-template-path PATH", String, "Path to a YAML pipeline configuration template to " \
-                                                           "generate the final pipeline config from") do |value|
-      options[:pipeline_template_path] = value
-    end
-
-    opts.on("-k", "--knapsack-report-path path", String, "Path to a Knapsack report") do |value|
-      options[:knapsack_report_path] = value
-    end
-
-    opts.on("-p", "--test-suite-prefix test_suite_prefix", String, "Test suite folder prefix") do |value|
-      options[:test_suite_prefix] = value
-    end
-
-    opts.on("-j", "--job-tags job_tags", String, "Job tags (default to `[]`) " \
-                                                 "separated by commas") do |value|
-      options[:job_tags] = value.split(',')
-    end
-
-    opts.on("-o", "--generated-pipeline-path generated_pipeline_path", String, "Path where to write the pipeline " \
-                                                                               "config") do |value|
-      options[:generated_pipeline_path] = value
-    end
-
-    opts.on("-n", "--max-nodes COUNT", Integer, "Maximum parallel nodes per job " \
-                                                "(default: #{GenerateRspecPipeline::MAX_NODES_COUNT})") do |value|
-      options[:max_nodes] = value
-    end
-
-    opts.on("-h", "--help", "Prints this help") do
-      puts opts
-      exit
-    end
-  end.parse!
+  options = GenerateRspecPipeline.parse_options(ARGV)
 
   GenerateRspecPipeline.new(**options).generate!
 end

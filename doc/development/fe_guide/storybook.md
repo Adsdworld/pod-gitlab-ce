@@ -33,6 +33,19 @@ To build and launch Storybook locally, in the root directory of the `gitlab` pro
 
 Discover more details about automated accessibility tests with [Accessibility Storybook tests](accessibility/storybook_tests.md).
 
+## Storybook in merge request pipelines
+
+The `compile-storybook` job builds Storybook, and the `test-storybook` job tests every story.
+They run in these merge request pipelines:
+
+- All tiers: when the merge request changes a file in `storybook/`.
+  Below tier 3, `compile-storybook` makes a test build, which has no docs pages.
+- Tier 3: `compile-storybook` runs when the merge request changes a frontend file.
+  `test-storybook` runs only when the merge request changes a Vue component or a story.
+
+Stories that break because of a Vue component change fail only in the tier 3 pipeline.
+To find these failures before approval, run `yarn storybook:dev:test` locally.
+
 ## Adding components to Storybook
 
 Stories can be added for any Vue component in the `gitlab` repository.

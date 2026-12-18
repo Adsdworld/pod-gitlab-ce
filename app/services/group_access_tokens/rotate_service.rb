@@ -8,7 +8,7 @@ module GroupAccessTokens
 
     override :valid_access_level?
     def valid_access_level?
-      return false unless Ability.allowed?(current_user, :manage_resource_access_tokens, group)
+      return false unless Ability.allowed?(current_user, :rotate_resource_access_token, group)
 
       token_access_level = group.max_member_access_for_user(token.user).to_i
       group.can_assign_role?(current_user, token_access_level)

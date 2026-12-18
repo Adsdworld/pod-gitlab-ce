@@ -28,11 +28,15 @@ describe('ImportedBadge', () => {
     expect(findBadge().text()).toBe('Imported');
   });
 
-  it('renders span instead of badge when text-only', () => {
-    createComponent({ props: { textOnly: true } });
+  describe('when text-only', () => {
+    beforeEach(() => {
+      createComponent({ props: { textOnly: true } });
+    });
 
-    expect(findBadge().exists()).toBe(false);
-    expect(findSpan().text()).toBe('Imported');
+    it('renders span instead of badge', () => {
+      expect(findBadge().exists()).toBe(false);
+      expect(findSpan().text()).toBe('Imported');
+    });
   });
 
   it('renders tooltip', () => {

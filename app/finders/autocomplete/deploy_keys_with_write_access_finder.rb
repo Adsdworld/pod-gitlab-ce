@@ -13,7 +13,7 @@ module Autocomplete
     def execute(title_search_term: nil)
       return DeployKey.none if project.nil?
 
-      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :admin_project, project)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :read_deploy_key, project)
 
       relation = DeployKey.with_write_access.in_projects(project)
       relation = relation.fuzzy_search(title_search_term, [:title]) if title_search_term.present?

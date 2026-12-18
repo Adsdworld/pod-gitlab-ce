@@ -3,42 +3,35 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Git::TagPolicy, feature_category: :source_code_management do
-  let_it_be_with_reload(:project) { create(:project, :public, :repository) }
-  let_it_be(:guest) { create(:user, guest_of: project) }
+  let_it_be_with_reload(:project) { create(:project, :repository) }
   let_it_be(:developer) { create(:user, developer_of: project) }
-  let_it_be(:maintainer) { create(:user, maintainer_of: project) }
   let_it_be(:tag) { project.repository.tags.first }
 
-  subject { described_class.new(user, tag) }
+  subject(:policy) { described_class.new(developer, tag) }
 
-  context 'when user is a project guest' do
-    let(:user) { guest }
+  it { is_expected.to delegate_to(ProjectPolicy) }
 
-    it { is_expected.to delegate_to(ProjectPolicy) }
-    it { is_expected.to be_disallowed(:delete_repository_tag) }
-  end
+  it { expect_allowed(:delete_repository_tag) }
 
-  context 'when user is a project developer' do
-    let(:user) { developer }
-
-    it { is_expected.to be_allowed(:delete_repository_tag) }
-
-    context 'when the tag is protected' do
-      let_it_be_with_reload(:protected_tag) { create(:protected_tag, project: project, name: tag.name) }
-
-      it { is_expected.to be_disallowed(:delete_repository_tag) }
+  context 'when the tag is protected' do
+    before_all do
+      create(:protected_tag, project: project, name: tag.name)
     end
-  end
 
-  context 'when user is a project maintainer' do
-    let(:user) { maintainer }
+    before do
+      stub_permissions(delete_protected_tag: can_delete_protected_tag)
+    end
 
-    it { is_expected.to be_allowed(:delete_repository_tag) }
+    context 'when the user can delete protected tags' do
+      let(:can_delete_protected_tag) { true }
 
-    context 'when the tag is protected' do
-      let_it_be_with_reload(:protected_tag) { create(:protected_tag, project: project, name: tag.name) }
+      it { expect_allowed(:delete_repository_tag) }
+    end
 
-      it { is_expected.to be_allowed(:delete_repository_tag) }
+    context 'when the user cannot delete protected tags' do
+      let(:can_delete_protected_tag) { false }
+
+      it { expect_disallowed(:delete_repository_tag) }
     end
   end
 end

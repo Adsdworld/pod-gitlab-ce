@@ -72,11 +72,56 @@ RSpec.describe "Projects::Observability::Setup", feature_category: :observabilit
       end
 
       context 'when namespace already has observability settings' do
-        let_it_be(:o11y_setting) { create(:observability_group_o11y_setting, group: user_namespace) }
+        let_it_be(:o11y_setting) do
+          create(:observability_group_o11y_setting,
+            group: user_namespace,
+            o11y_otel_url: 'https://otel.example.com:14318')
+        end
 
-        it 'returns early without building a new setting' do
+        it "renders the namespace's own setting" do
           get_setup_page
-          expect(response).to have_gitlab_http_status(:success)
+
+          aggregate_failures do
+            expect(response).to have_gitlab_http_status(:success)
+            expect(response.body).to include(o11y_setting.otel_https_endpoint)
+            expect(response.body).to include(project_settings_ci_cd_path(project))
+          end
+        end
+      end
+
+      context 'when the user is a Developer of the project' do
+        let_it_be(:developer) { create(:user) }
+
+        before_all do
+          project.add_developer(developer)
+        end
+
+        before do
+          sign_in(developer)
+        end
+
+        it 'returns 404 before observability is enabled' do
+          get_setup_page
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+
+        context 'when observability is enabled' do
+          let_it_be(:o11y_setting) do
+            create(:observability_group_o11y_setting,
+              group: user_namespace,
+              o11y_otel_url: 'https://otel.example.com:14318')
+          end
+
+          it 'shows the setup details' do
+            get_setup_page
+
+            aggregate_failures do
+              expect(response).to have_gitlab_http_status(:success)
+              expect(response.body).to include(o11y_setting.otel_https_endpoint)
+              expect(response.body).not_to include(project_observability_access_requests_path(project))
+            end
+          end
         end
       end
 
@@ -111,8 +156,10 @@ RSpec.describe "Projects::Observability::Setup", feature_category: :observabilit
           it 'renders the Enable Observability button' do
             get_setup_page
 
-            expect(response.body).to include('Enable Observability')
-            expect(response.body).to include(project_observability_access_requests_path(project))
+            enable_button = Nokogiri::HTML(response.body)
+              .at_css("a[data-method='post'][href='#{project_observability_access_requests_path(project)}']")
+
+            expect(enable_button).to be_present
           end
 
           it 'renders the personal namespace copy' do

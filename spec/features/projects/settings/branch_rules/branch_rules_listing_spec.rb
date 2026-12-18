@@ -39,7 +39,7 @@ RSpec.describe 'Projects > Settings > Repository > Branch rules > Branch rules l
       wait_for_requests
 
       within_testid('rule-target-card') do
-        expect(page).to have_content('*-stable')
+        expect(page).to have_text('*-stable')
       end
       expect(ProtectedBranch.count).to eq(1)
       expect(ProtectedBranch.last.name).to eq('*-stable')

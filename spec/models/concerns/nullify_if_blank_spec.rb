@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe NullifyIfBlank do
+RSpec.describe NullifyIfBlank, feature_category: :database do
   let_it_be(:model) do
     Class.new(ApplicationRecord) do
       include NullifyIfBlank

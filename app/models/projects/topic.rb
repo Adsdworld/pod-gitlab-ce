@@ -67,16 +67,23 @@ module Projects
 
         if project_visibility_level_before > Gitlab::VisibilityLevel::PRIVATE
           topics_to_decrement += topic_ids_removed
-          topics_to_decrement += topic_ids_retained if project_visibility_level_after == Gitlab::VisibilityLevel::PRIVATE
+          if project_visibility_level_after == Gitlab::VisibilityLevel::PRIVATE
+            topics_to_decrement += topic_ids_retained
+          end
         end
 
         if project_visibility_level_after > Gitlab::VisibilityLevel::PRIVATE
           topics_to_increment += topic_ids_added
-          topics_to_increment += topic_ids_retained if project_visibility_level_before == Gitlab::VisibilityLevel::PRIVATE
+          if project_visibility_level_before == Gitlab::VisibilityLevel::PRIVATE
+            topics_to_increment += topic_ids_retained
+          end
         end
 
         where(id: topics_to_increment).update_counters(non_private_projects_count: 1) unless topics_to_increment.empty?
-        where(id: topics_to_decrement).where('non_private_projects_count > 0').update_counters(non_private_projects_count: -1) unless topics_to_decrement.empty?
+
+        return if topics_to_decrement.empty?
+
+        where(id: topics_to_decrement).where('non_private_projects_count > 0').update_counters(non_private_projects_count: -1)
       end
     end
 

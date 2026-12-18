@@ -64,6 +64,10 @@ module Gitlab
         def reset_cursor?
           false
         end
+
+        # @note Called after commit, without retry, each time the operation enters `finished` or `failed` from another
+        #   status. It must be idempotent, and only sees the jobs of attached partitions.
+        def operation_completed(worker); end
       end
 
       def initialize(

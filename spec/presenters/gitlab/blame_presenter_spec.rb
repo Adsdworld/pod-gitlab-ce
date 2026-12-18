@@ -46,7 +46,7 @@ RSpec.describe Gitlab::BlamePresenter do
         expect(data.age_map_class).to include('blame-commit-age-')
         expect(data.commit_link.to_s).to include '913c66a37b4a45b9769037c55c2d238bd0942d2e">Files, encoding and much more</a>'
         expect(data.commit_author_link.to_s).to include('<a class="commit-author-link" href=')
-        expect(data.time_ago_tooltip.to_s).to include('data-container="body">Feb 27, 2014</time>')
+        expect(data.time_ago_tooltip.to_s).to include('data-placement="top">Feb 27, 2014</time>')
       end
     end
 

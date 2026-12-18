@@ -29,9 +29,62 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Client, :clean_gitla
   end
 
   describe '#call' do
+    context 'when the concurrency-limit backlog cannot be read' do
+      let(:service) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService }
+      let(:error) { Redis::CannotConnectError.new('limiter unavailable') }
+
+      before do
+        allow(service).to receive(:has_jobs_in_queue?).and_raise(error)
+        allow(Gitlab::ErrorTracking).to receive(:track_exception)
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
+      end
+
+      it 'delivers a web enqueue to the destination queue', :aggregate_failures do
+        worker_class.perform_async('foo')
+
+        expect(worker_class.jobs.size).to eq(1)
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+          .with(error, worker_class: worker_class.name)
+      end
+
+      it 'delivers every bulk enqueue to the destination queue', :aggregate_failures do
+        worker_class.bulk_perform_async(Array.new(10) { |index| [index] })
+
+        expect(worker_class.jobs.size).to eq(10)
+        expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+          .with(error, worker_class: worker_class.name).exactly(10).times
+      end
+    end
+
+    context 'when measuring backlog reads without a local web default', :clean_gitlab_redis_queues_metadata do
+      before do
+        worker_class.concurrency_limit -> { nil }
+        stub_env('GITLAB_SIDEKIQ_MAX_REPLICAS', nil)
+        stub_env('SIDEKIQ_CONCURRENCY', nil)
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
+      end
+
+      it 'skips backlog reads for a single enqueue', :aggregate_failures do
+        expect(Gitlab::Redis::ConcurrencyLimit).not_to receive(:with)
+
+        worker_class.perform_async('foo')
+
+        expect(worker_class.jobs.size).to eq(1)
+      end
+
+      it 'skips backlog reads for every job in a bulk enqueue', :aggregate_failures do
+        expect(Gitlab::Redis::ConcurrencyLimit).not_to receive(:with)
+
+        worker_class.bulk_perform_async(Array.new(10) { |index| [index] })
+
+        expect(worker_class.jobs.size).to eq(10)
+      end
+    end
+
     context 'with a published shard default', :clean_gitlab_redis_queues_metadata,
       :clean_gitlab_redis_concurrency_limit do
       let(:service) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService }
+
       let(:default_key) do
         destination, = Gitlab::SidekiqSharding::Router.get_shard_instance(worker_class.get_sidekiq_options['store'])
         "#{service::REDIS_KEY_PREFIX}:{test_concurrency_limit_worker}:default_limit:" \
@@ -170,6 +223,99 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Client, :clean_gitla
       end
     end
 
+    context 'with a shard-derived default and a backlog', :clean_gitlab_redis_queues_metadata,
+      :clean_gitlab_redis_concurrency_limit do
+      let(:service) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService }
+      let(:enqueue_limit) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::EnqueueLimit }
+
+      before do
+        worker_class.concurrency_limit -> { nil }
+        worker_class.max_concurrency_limit_percentage 0.4
+        stub_feature_flags(sidekiq_concurrency_limit_use_free_slots_TestConcurrencyLimitWorker: true)
+        stub_env('GITLAB_SIDEKIQ_MAX_REPLICAS', 5)
+        stub_env('SIDEKIQ_CONCURRENCY', 1)
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
+        allow(Sidekiq.default_configuration.default_capsule).to receive(:queues).and_return([worker_class.queue])
+        service.add_to_queue!({ 'class' => worker_class.name, 'args' => [1], 'jid' => 'queued' }, {})
+        Gitlab::Redis::QueuesMetadata.with do |redis|
+          3.times do |index|
+            redis.hset("#{service::REDIS_KEY_PREFIX}:{test_concurrency_limit_worker}:executing",
+              "process:#{index}", Time.current.to_i)
+          end
+        end
+      end
+
+      it 'defers from a Sidekiq process serving the worker queue', :aggregate_failures do
+        expect(Sidekiq.default_configuration.queues).to include(worker_class.queue)
+
+        worker_class.perform_async('foo')
+
+        expect(worker_class.jobs).to be_empty
+        expect(service.queue_size(worker_class.name)).to eq(2)
+      end
+
+      it 'enqueues from a Sidekiq process on another shard', :aggregate_failures do
+        allow(Sidekiq.default_configuration.default_capsule).to receive(:queues).and_return(['other_queue'])
+
+        worker_class.perform_async('foo')
+
+        expect(worker_class.jobs.size).to eq(1)
+        expect(service.queue_size(worker_class.name)).to eq(1)
+      end
+
+      context 'when promoting a scheduled job', :allow_unrouted_sidekiq_calls do
+        before do
+          allow(Sidekiq.default_configuration.default_capsule).to receive(:queues).and_return(['other_queue'])
+          allow(enqueue_limit).to receive(:read).with(worker_class).and_return(5)
+          stub_feature_flags(sidekiq_concurrency_limit_enqueue_TestConcurrencyLimitWorker: true)
+          allow(Gitlab::SidekiqSharding::Router).to receive(:enabled?).and_return(true)
+        end
+
+        def promote_job
+          Sidekiq::Testing.disable! do
+            worker_class.perform_in(2.minutes, 'foo')
+            travel 3.minutes
+            Gitlab::SidekiqSharding::ScheduledEnq.new(Sidekiq.default_configuration).enqueue_jobs(['schedule'])
+          end
+        end
+
+        it 'uses the destination limit instead of the promoting shard capacity', :aggregate_failures do
+          promote_job
+
+          expect(Sidekiq::Queue.new(worker_class.queue).size).to eq(1)
+          expect(service.queue_size(worker_class.name)).to eq(1)
+        end
+
+        it 'defers at the destination limit', :aggregate_failures do
+          allow(enqueue_limit).to receive(:read).with(worker_class).and_return(3)
+
+          promote_job
+
+          expect(Sidekiq::Queue.new(worker_class.queue).size).to eq(0)
+          expect(service.queue_size(worker_class.name)).to eq(2)
+        end
+
+        it 'enqueues when the publication is missing', :aggregate_failures do
+          allow(enqueue_limit).to receive(:read).with(worker_class).and_return(nil)
+
+          promote_job
+
+          expect(Sidekiq::Queue.new(worker_class.queue).size).to eq(1)
+          expect(service.queue_size(worker_class.name)).to eq(1)
+        end
+
+        it 'enqueues without reading publications when the rollout is disabled', :aggregate_failures do
+          stub_feature_flags(sidekiq_concurrency_limit_enqueue_TestConcurrencyLimitWorker: false)
+          expect(enqueue_limit).not_to receive(:read)
+
+          promote_job
+
+          expect(Sidekiq::Queue.new(worker_class.queue).size).to eq(1)
+          expect(service.queue_size(worker_class.name)).to eq(1)
+        end
+      end
+    end
+
     context 'with an override on an otherwise unlimited worker', :clean_gitlab_redis_queues_metadata do
       let(:manager) do
         Gitlab::SidekiqMiddleware::ConcurrencyLimit::LimitManager.new(
@@ -179,15 +325,26 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Client, :clean_gitla
       end
 
       before do
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
         allow(worker_class).to receive(:get_concurrency_limit).and_return(0)
         allow(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
           .to receive(:has_jobs_in_queue?).with(worker_class.name).and_return(true)
         manager.set_override_limit!(2)
       end
 
-      it 'schedules the job without reading the override' do
+      it 'defers a Sidekiq enqueue using the override' do
         expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService).not_to receive(:current_limit)
-        expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService).not_to receive(:add_to_queue!)
+
+        worker_class.perform_async('foo')
+
+        expect(worker_class.jobs).to be_empty
+      end
+
+      it 'preserves the web short-circuit without reading the backlog or override' do
+        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
+        expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
+          .not_to receive(:has_jobs_in_queue?)
+        expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService).not_to receive(:enqueue_limit)
 
         worker_class.perform_async('foo')
 
@@ -199,6 +356,8 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Client, :clean_gitla
       it 'schedules the job' do
         middleware = Gitlab::SidekiqMiddleware::ConcurrencyLimit::Middleware.new('UnknownWorker', { 'args' => [] })
 
+        expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
+          .not_to receive(:has_jobs_in_queue?)
         expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService).not_to receive(:add_to_queue!)
         expect { |block| middleware.schedule(&block) }.to yield_control
       end

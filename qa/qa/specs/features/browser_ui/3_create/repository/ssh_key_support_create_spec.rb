@@ -20,8 +20,8 @@ module QA
           resource.title = key_title
         end
 
-        expect(page).to have_content(key.title)
-        expect(page).to have_content(key.sha256_fingerprint)
+        expect(page).to have_text(key.title)
+        expect(page).to have_text(key.sha256_fingerprint)
       end
     end
   end

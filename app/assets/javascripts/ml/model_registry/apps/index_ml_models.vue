@@ -136,8 +136,6 @@ export default {
     },
   },
   i18n: {
-    createImportTitle: s__('MlModelRegistry|Create/Import model'),
-    titleLabel: s__('MlModelRegistry|Model registry'),
     modelsCountLabel: (modelCount) =>
       n__('MlModelRegistry|%d model', 'MlModelRegistry|%d models', modelCount),
   },
@@ -159,7 +157,7 @@ export default {
     <title-area>
       <template #title>
         <div class="gl-flex gl-grow gl-items-center">
-          <span>{{ $options.i18n.titleLabel }}</span>
+          <span>{{ s__('MlModelRegistry|Model registry') }}</span>
         </div>
       </template>
       <template #metadata-models-count>
@@ -171,7 +169,7 @@ export default {
       <template #right-actions>
         <gl-disclosure-dropdown
           v-if="canWriteModelRegistry"
-          :toggle-text="$options.i18n.createImportTitle"
+          :toggle-text="s__('MlModelRegistry|Create/Import model')"
           toggle-class="gl-w-full"
           data-testid="create-model-button"
           variant="confirm"

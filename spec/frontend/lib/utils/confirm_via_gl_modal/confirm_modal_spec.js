@@ -50,60 +50,98 @@ describe('Confirm Modal', () => {
   });
 
   describe('Custom properties', () => {
-    it('should pass correct custom primary text & button variant to the modal when provided', () => {
+    describe('when custom primary text and variant are provided', () => {
       const primaryText = "Let's do it!";
       const primaryVariant = 'danger';
 
-      createComponent({ primaryText, primaryVariant });
-      const customProps = findGlModal().props('actionPrimary');
-      expect(customProps.text).toBe(primaryText);
-      expect(customProps.attributes.variant).toBe(primaryVariant);
+      beforeEach(() => {
+        createComponent({ primaryText, primaryVariant });
+      });
+
+      it('should pass correct custom primary text & button variant to the modal', () => {
+        const customProps = findGlModal().props('actionPrimary');
+        expect(customProps.text).toBe(primaryText);
+        expect(customProps.attributes.variant).toBe(primaryVariant);
+      });
     });
 
-    it('should pass default primary text & button variant to the modal if no custom values provided', () => {
-      createComponent();
-      const customProps = findGlModal().props('actionPrimary');
-      expect(customProps.text).toBe('OK');
-      expect(customProps.attributes.variant).toBe('confirm');
+    describe('when no custom primary text and variant are provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
+
+      it('should pass default primary text & button variant to the modal', () => {
+        const customProps = findGlModal().props('actionPrimary');
+        expect(customProps.text).toBe('OK');
+        expect(customProps.attributes.variant).toBe('confirm');
+      });
     });
 
-    it('should hide the cancel button if `hideCancel` is set', () => {
-      createComponent({ hideCancel: true });
-      const props = findGlModal().props();
+    describe('when `hideCancel` is set', () => {
+      beforeEach(() => {
+        createComponent({ hideCancel: true });
+      });
 
-      expect(props.actionCancel).toBeNull();
+      it('should hide the cancel button', () => {
+        const props = findGlModal().props();
+
+        expect(props.actionCancel).toBeNull();
+      });
     });
 
-    it('should not show secondary Button when secondary Text is not set', () => {
-      createComponent();
-      const props = findGlModal().props();
-      expect(props.actionSecondary).toBeNull();
+    describe('when secondary Text is not set', () => {
+      beforeEach(() => {
+        createComponent();
+      });
+
+      it('should not show secondary Button', () => {
+        const props = findGlModal().props();
+        expect(props.actionSecondary).toBeNull();
+      });
     });
 
-    it('should show secondary Button when secondaryText is set', () => {
-      createComponent({ secondaryText: SECONDARY_TEXT, secondaryVariant: SECONDARY_VARIANT });
-      const actionSecondary = findGlModal().props('actionSecondary');
-      expect(actionSecondary.text).toEqual(SECONDARY_TEXT);
-      expect(actionSecondary.attributes.variant).toEqual(SECONDARY_VARIANT);
+    describe('when secondaryText is set', () => {
+      beforeEach(() => {
+        createComponent({ secondaryText: SECONDARY_TEXT, secondaryVariant: SECONDARY_VARIANT });
+      });
+
+      it('should show secondary Button', () => {
+        const actionSecondary = findGlModal().props('actionSecondary');
+        expect(actionSecondary.text).toEqual(SECONDARY_TEXT);
+        expect(actionSecondary.attributes.variant).toEqual(SECONDARY_VARIANT);
+      });
     });
 
-    it('should set the modal title when the `title` prop is set', () => {
+    describe('when the `title` prop is set', () => {
       const title = 'Modal title';
-      createComponent({ title });
 
-      expect(findGlModal().props().title).toBe(title);
+      beforeEach(() => {
+        createComponent({ title });
+      });
+
+      it('should set the modal title', () => {
+        expect(findGlModal().props().title).toBe(title);
+      });
     });
 
-    it('should set modal size to `sm` by default', () => {
-      createComponent();
+    describe('when no `size` prop is set', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findGlModal().props('size')).toBe('sm');
+      it('should set modal size to `sm` by default', () => {
+        expect(findGlModal().props('size')).toBe('sm');
+      });
     });
 
-    it('should set modal size when `size` prop is set', () => {
-      createComponent({ size: 'md' });
+    describe('when `size` prop is set', () => {
+      beforeEach(() => {
+        createComponent({ size: 'md' });
+      });
 
-      expect(findGlModal().props('size')).toBe('md');
+      it('should set modal size', () => {
+        expect(findGlModal().props('size')).toBe('md');
+      });
     });
   });
 });

@@ -57,9 +57,6 @@ export default {
     DisableTwoFactorModal: defineAsyncComponent(
       () => import('ee_component/members/components/modals/disable_two_factor_modal.vue'),
     ),
-    LdapOverrideConfirmationModal: defineAsyncComponent(
-      () => import('ee_component/members/components/modals/ldap_override_confirmation_modal.vue'),
-    ),
     UserLimitReachedAlert: defineAsyncComponent(
       () => import('ee_component/members/components/table/user_limit_reached_alert.vue'),
     ),
@@ -341,7 +338,6 @@ export default {
     <disable-two-factor-modal />
     <remove-group-link-modal />
     <remove-member-modal />
-    <ldap-override-confirmation-modal />
 
     <role-details-drawer
       :member="selectedMember"

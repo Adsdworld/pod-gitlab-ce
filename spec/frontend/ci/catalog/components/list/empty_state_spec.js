@@ -56,6 +56,34 @@ describe('EmptyState', () => {
     });
   });
 
+  describe('on the GitLab-maintained tab', () => {
+    beforeEach(() => {
+      createComponent({
+        props: { currentTab: TAB_NAME.gitlabMaintained },
+      });
+    });
+
+    it('renders the GitLab-maintained empty state', () => {
+      expect(findEmptyState().props()).toMatchObject({
+        title: 'No GitLab-maintained components yet',
+        description:
+          'Check back later. GitLab-maintained components appear here when they are available.',
+        svgPath: EMPTY_SVG_URL,
+      });
+    });
+
+    it('renders a search description without the link to create a component', () => {
+      createComponent({
+        props: { currentTab: TAB_NAME.gitlabMaintained, searchTerm: 'my component' },
+        stubGlSprintf: true,
+      });
+
+      expect(findEmptyState().props().title).toBe('No components match your search criteria');
+      expect(findEmptyState().text()).toContain('Edit your search and try again.');
+      expect(findComponentsDocLink().exists()).toBe(false);
+    });
+  });
+
   describe('when there is a search query', () => {
     beforeEach(() => {
       createComponent({

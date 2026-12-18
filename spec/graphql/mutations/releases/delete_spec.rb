@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Releases::Delete do
+RSpec.describe Mutations::Releases::Delete, feature_category: :release_orchestration do
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project, :public, :repository) }

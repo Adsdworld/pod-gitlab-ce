@@ -10,7 +10,7 @@
 RSpec.shared_examples 'a mutation that returns top-level errors' do |errors: []|
   let(:match_errors) { match_array(errors) }
 
-  it do
+  it 'returns top-level errors' do
     post_graphql_mutation(mutation, current_user: current_user)
 
     expect(graphql_errors).to be_present
@@ -45,7 +45,7 @@ end
 # - a method or let called `mutation` defined that executes the mutation
 # - a `mutation_response` method defined that returns the data of the mutation response.
 RSpec.shared_examples 'a mutation that returns errors in the response' do |errors:|
-  it do
+  it 'returns errors in the response' do
     post_graphql_mutation(mutation, current_user: current_user)
 
     expect(mutation_response['errors']).to match_array(errors)
@@ -53,7 +53,7 @@ RSpec.shared_examples 'a mutation that returns errors in the response' do |error
 end
 
 RSpec.shared_examples 'a query that returns a top-level access error' do
-  it do
+  it 'returns a top-level access error' do
     expect(graphql_errors).to be_present
 
     error_messages = graphql_errors.pluck('message')

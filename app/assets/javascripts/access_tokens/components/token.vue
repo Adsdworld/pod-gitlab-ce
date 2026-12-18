@@ -39,10 +39,10 @@ export default {
 <template>
   <settings-section>
     <template #heading>
-      <slot name="title"></slot>
+      <slot name="title" />
     </template>
     <template #description>
-      <slot name="description"></slot>
+      <slot name="description" />
     </template>
 
     <input-copy-toggle-visibility
@@ -56,7 +56,7 @@ export default {
     >
       <template #description>
         <div class="gl-mt-3">
-          <slot name="input-description"></slot>
+          <slot name="input-description" />
         </div>
       </template>
     </input-copy-toggle-visibility>

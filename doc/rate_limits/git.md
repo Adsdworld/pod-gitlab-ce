@@ -34,8 +34,9 @@ GitLab can enforce rate limits on both authenticated and unauthenticated Git HTT
 the security and durability of your web application.
 
 > [!note]
-> [General user and IP rate limits](../administration/settings/user_and_ip_rate_limits.md) aren't
-> applied to Git HTTP requests.
+> [General user and IP rate limits](../administration/settings/user_and_ip_rate_limits.md) exclude Git HTTP requests.
+> Authenticated Git LFS requests are an exception while the Git LFS rate limit is disabled.
+> For more information, see [request rate limit precedence](precedence.md).
 
 ### Git HTTP on GitLab.com
 
@@ -79,7 +80,9 @@ parameters, enable and configure these limits:
 - Authenticated Git HTTP rate limits [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/191552) in GitLab 18.1 [with a feature flag](../administration/feature_flags/_index.md) named `git_authenticated_http_limit`. Disabled by default.
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/issues/543768) in GitLab 18.3.
 - [Generally available](https://gitlab.com/gitlab-org/gitlab/-/issues/561577) in GitLab 18.4. Feature flag `git_authenticated_http_limit` removed.
-- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/263309) in GitLab 19.6 to count requests authenticated with a CI/CD job token.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/214087) to exclude authenticated Git HTTP requests from the authenticated web rate limit in GitLab 18.7.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/218748) to exclude Git LFS requests from the authenticated Git HTTP rate limit in GitLab 18.7.2, 18.8.4, and 18.9.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/263309) to count requests authenticated with a CI/CD job token in GitLab 19.6.
 
 {{< /history >}}
 
@@ -157,10 +160,11 @@ a rename, the per-project limit applies to those paths too.
 [Git Large File Storage (LFS)](../topics/git/lfs/_index.md) is a Git extension for handling large
 files.
 Repositories that use Git LFS can generate a large number of LFS requests.
-You can enforce
-[general user and IP rate limits](../administration/settings/user_and_ip_rate_limits.md), but you can
-also override the general setting to enforce additional limits on Git LFS requests. This
-override can improve the security and durability of your web application.
+Authenticated Git LFS requests count against the authenticated web rate limit while the Git LFS
+rate limit is disabled.
+You can enable a separate limit for authenticated Git LFS requests instead of the authenticated web limit.
+Unauthenticated Git LFS requests, such as batch API, lock, and `.git/gitlab-lfs/objects/` transfer
+requests, count against the unauthenticated Git HTTP rate limit, when enabled.
 
 ### Git LFS on GitLab.com
 
@@ -185,9 +189,9 @@ this limit.
 {{< /history >}}
 
 Git LFS rate limits are disabled by default on GitLab Self-Managed instances.
-Administrators can configure dedicated rate limits specifically
-for Git LFS traffic. When enabled, these dedicated LFS rate limits override the default
-[user and IP rate limits](../administration/settings/user_and_ip_rate_limits.md).
+Administrators can configure a dedicated limit for authenticated Git LFS traffic.
+When enabled, this limit overrides the authenticated web limit.
+The Git LFS setting does not affect the unauthenticated Git HTTP limit.
 
 LFS batch and lock requests authenticated with a CI/CD job token count toward the limit for the user
 who runs the job.

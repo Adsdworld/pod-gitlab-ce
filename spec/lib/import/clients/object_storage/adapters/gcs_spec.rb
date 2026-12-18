@@ -195,11 +195,11 @@ RSpec.describe Import::Clients::ObjectStorage::Adapters::Gcs, feature_category: 
     end
 
     context 'when the object does not exist' do
-      it 'raises DownloadError' do
+      it 'raises NotFoundError' do
         expect(files).to receive(:get).with(object_key).and_return(nil)
 
         expect { adapter.stream(object_key) { |c| c } }.to raise_error(
-          Import::Clients::ObjectStorage::DownloadError, 'Object not found'
+          Import::Clients::ObjectStorage::NotFoundError, 'Object not found'
         )
       end
     end

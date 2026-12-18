@@ -38,5 +38,23 @@ RSpec.describe DetectRepositoryLanguagesWorker, feature_category: :source_code_m
         expect { subject.perform(project.id) }.not_to raise_error
       end
     end
+
+    context 'when Gitaly rejects the default branch as an invalid revision' do
+      let_it_be(:project_with_repository) { create(:project, :small_repo) }
+
+      it 'tracks the exception without raising', :aggregate_failures do
+        allow_next_instance_of(Gitlab::GitalyClient::CommitService) do |service|
+          allow(service).to receive(:languages)
+            .and_raise(GRPC::InvalidArgument, "revision can't start with '-'")
+        end
+
+        expect(Gitlab::ErrorTracking).to receive(:track_exception).with(
+          an_instance_of(ArgumentError).and(having_attributes(message: /revision can't start with '-'/)),
+          project_id: project_with_repository.id
+        )
+
+        expect { subject.perform(project_with_repository.id) }.not_to raise_error
+      end
+    end
   end
 end

@@ -129,12 +129,12 @@ class ProjectImportState < ApplicationRecord
   end
 
   def expire_etag_cache
-    if realtime_changes_path
-      Gitlab::EtagCaching::Store.new.tap do |store|
-        store.touch(realtime_changes_path)
-      rescue Gitlab::EtagCaching::Store::InvalidKeyError
-        # no-op: not every realtime changes endpoint is using etag caching
-      end
+    return unless realtime_changes_path
+
+    Gitlab::EtagCaching::Store.new.tap do |store|
+      store.touch(realtime_changes_path)
+    rescue Gitlab::EtagCaching::Store::InvalidKeyError
+      # no-op: not every realtime changes endpoint is using etag caching
     end
   end
 

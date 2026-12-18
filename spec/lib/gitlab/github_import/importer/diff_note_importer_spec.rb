@@ -16,7 +16,7 @@ RSpec.describe Gitlab::GithubImport::Importer::DiffNoteImporter, :aggregate_fail
 
   let(:client) { instance_double(Gitlab::GithubImport::Client, web_endpoint: 'https://github.com') }
   let(:discussion_id) { 'b0fa404393eeebb4e82becb8104f238812bb1fe6' }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00).utc }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0).utc }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15).utc }
   let(:note_body) { 'Hello' }
   let(:file_path) { 'files/ruby/popen.rb' }

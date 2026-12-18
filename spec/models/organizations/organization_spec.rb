@@ -9,7 +9,8 @@ RSpec.describe Organizations::Organization, feature_category: :organization do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: :id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_ORGANIZATIONS,
-    claiming_attributes: [:path, :id]
+    claiming_attributes: [:path, :id],
+    organization_key: :id
 
   describe 'associations' do
     it { is_expected.to have_one(:organization_detail).inverse_of(:organization).autosave(true) }
@@ -477,21 +478,6 @@ RSpec.describe Organizations::Organization, feature_category: :organization do
     end
   end
 
-  describe '#owner_user_ids' do
-    let_it_be(:organization_users) { create_list(:organization_user, 3, :owner, organization: organization) }
-
-    it 'returns the owner user ids' do
-      expect(organization.owner_user_ids).to match_array(organization_users.map(&:user_id))
-    end
-
-    it 'memoize results' do
-      ActiveRecord::QueryRecorder.new { organization.owner_user_ids }
-      second_query = ActiveRecord::QueryRecorder.new { organization.owner_user_ids }
-
-      expect(second_query.count).to eq(0)
-    end
-  end
-
   describe '#visibility_level_field' do
     it { expect(organization.visibility_level_field).to eq(:visibility_level) }
   end
@@ -647,80 +633,6 @@ RSpec.describe Organizations::Organization, feature_category: :organization do
 
         it { is_expected.to eq(expected) }
       end
-    end
-  end
-
-  describe '#user?' do
-    let_it_be(:user) { create :user }
-
-    subject { organization.user?(user) }
-
-    context 'when user is an organization user' do
-      before do
-        create :organization_user, organization: organization, user: user
-      end
-
-      it { is_expected.to be true }
-    end
-
-    context 'when user is not an organization user' do
-      it { is_expected.to be false }
-    end
-  end
-
-  describe '#owner?' do
-    let_it_be_with_reload(:user) { create(:user) }
-
-    subject { organization.owner?(user) }
-
-    context 'when user is an owner' do
-      before do
-        create(:organization_user, :owner, organization: organization, user: user)
-      end
-
-      it { is_expected.to be true }
-    end
-
-    context 'when user is not an owner' do
-      before do
-        create(:organization_user, organization: organization, user: user)
-      end
-
-      it { is_expected.to be false }
-    end
-
-    context 'when user is not an organization user' do
-      it { is_expected.to be false }
-    end
-  end
-
-  describe '#membership_for' do
-    let_it_be(:user) { create(:user) }
-
-    subject { organization.membership_for(user) }
-
-    context 'when the user is a member of the organization' do
-      let_it_be(:organization_user) do
-        create(:organization_user, organization: organization, user: user)
-      end
-
-      it { is_expected.to eq(organization_user) }
-    end
-
-    context 'when the user is not a member of the organization' do
-      it { is_expected.to be_nil }
-    end
-  end
-
-  describe '#add_owner' do
-    let_it_be_with_reload(:user) { create(:user) }
-
-    before_all do
-      organization.add_owner(user)
-    end
-
-    it 'adds user as an owner', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/463107' do
-      expect(organization.owner?(user)).to be(true)
     end
   end
 

@@ -231,6 +231,92 @@ RSpec.shared_examples 'background operation worker functionality' do |worker_fac
         pending_worker.finish!
       end
     end
+
+    describe 'completion callback of the job class' do
+      let(:job_class) { Class.new(Gitlab::BackgroundOperation::BaseOperationWorker) }
+      let(:worker) { create(worker_factory, :active, job_class_name: 'CompletionCallbackTest') }
+
+      before do
+        stub_const('Gitlab::BackgroundOperation::CompletionCallbackTest', job_class)
+      end
+
+      it 'is a no-op by default' do
+        expect(job_class).to receive(:operation_completed).with(worker).and_call_original
+
+        expect { worker.finish! }.to change { worker.reload.status_name }.to(:finished)
+      end
+
+      it 'is called once the transaction commits' do
+        allow(job_class).to receive(:operation_completed)
+
+        described_class.transaction do
+          worker.finish!
+
+          expect(job_class).not_to have_received(:operation_completed)
+        end
+
+        expect(job_class).to have_received(:operation_completed).with(worker).once
+      end
+
+      it 'is called when the operation fails' do
+        expect(job_class).to receive(:operation_completed).with(worker).once
+
+        worker.failure!
+      end
+
+      it 'is not called again when an ended operation transitions to the same status' do
+        worker.finish!
+
+        expect(job_class).not_to receive(:operation_completed)
+
+        worker.finish!
+      end
+
+      it 'is not called again when a failed operation fails again' do
+        worker.failure!
+
+        expect(job_class).not_to receive(:operation_completed)
+
+        worker.failure!
+      end
+
+      it 'is not called for other statuses' do
+        expect(job_class).not_to receive(:operation_completed)
+
+        worker.hold!
+        worker.execute!
+        worker.stop!
+        worker.restart!
+      end
+
+      it 'is not called when the transition is rolled back', :aggregate_failures do
+        worker
+        expect(job_class).not_to receive(:operation_completed)
+
+        described_class.transaction do
+          worker.finish!
+          raise ActiveRecord::Rollback
+        end
+
+        expect(worker.reload.status_name).to eq(:active)
+      end
+
+      it 'keeps the status when the callback fails', :aggregate_failures do
+        error = StandardError.new('The outcome store is down')
+        allow(job_class).to receive(:operation_completed).and_raise(error)
+
+        expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          .with(
+            error,
+            worker_id: worker.id,
+            worker_partition: worker.partition,
+            job_class_name: 'CompletionCallbackTest',
+            status: :finished
+          )
+
+        expect { worker.finish! }.to change { worker.reload.status_name }.to(:finished)
+      end
+    end
   end
 
   describe '.schedulable_workers' do

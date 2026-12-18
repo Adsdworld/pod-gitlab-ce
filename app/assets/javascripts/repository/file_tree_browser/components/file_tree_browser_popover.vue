@@ -22,7 +22,7 @@ export default {
   mounted() {
     this.initializePopover();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.popoverShowTimeout) {
       clearTimeout(this.popoverShowTimeout);
     }

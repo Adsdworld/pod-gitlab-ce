@@ -25,7 +25,8 @@ module JiraConnect
         next unless integration.group
 
         Integration.descendants_from_self_or_ancestors_from(integration).each_batch(of: BATCH_SIZE) do |records|
-          records.update!(active: false)
+          Integration.id_in(records.select(:id)).by_active_flag(true)
+            .update_all(active: false, updated_at: Time.current)
         end
       end
     end

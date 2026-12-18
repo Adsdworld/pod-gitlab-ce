@@ -33,13 +33,17 @@ class Gitlab::Seeder::Environments
       .select { |mr| mr.source_branch.match?(/[a-zA-Z0-9]+/) }
       .sample(4)
       .each do |merge_request|
-      next unless merge_request.diff_head_sha
+      source_project = merge_request.source_project
+      sha = merge_request.diff_head_sha
+      # Deployment validates that both the sha and the ref resolve, and a sampled merge request
+      # can point at a commit or branch its source project no longer has.
+      next unless sha && source_project.commit(sha) && source_project.commit(merge_request.source_branch)
 
       create_deployment!(
-        merge_request.source_project,
+        source_project,
         "review/#{merge_request.source_branch.gsub(/[^a-zA-Z0-9]+/, '')}",
         merge_request.source_branch,
-        merge_request.diff_head_sha
+        sha
       )
     end
   end

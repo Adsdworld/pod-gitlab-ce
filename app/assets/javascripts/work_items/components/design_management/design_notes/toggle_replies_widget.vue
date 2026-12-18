@@ -77,7 +77,7 @@ export default {
         class="gl-mr-3 gl-whitespace-nowrap"
       >
         <template #avatar="{ avatar }">
-          <gl-avatar-link v-gl-tooltip :href="avatar.webUrl" :title="avatar.name">
+          <gl-avatar-link v-gl-tooltip :href="avatar.webPath" :title="avatar.name">
             <gl-avatar :alt="avatar.name" :src="avatar.avatarUrl" :size="24" />
           </gl-avatar-link>
         </template>

@@ -3,6 +3,13 @@
 module CurrentOrganization
   extend ActiveSupport::Concern
 
+  included do
+    # Controllers without ApplicationController's RecordNotFound handler (Doorkeeper) would otherwise return 500.
+    rescue_from Gitlab::Current::Organization::UnknownOrganizationError do
+      head :not_found
+    end
+  end
+
   def set_current_organization
     # Resolved unconditionally, even if #organization is already assigned
     # elsewhere, so ::Current.organization_resolver is always usable below.
@@ -15,13 +22,5 @@ module CurrentOrganization
     return if ::Current.organization_assigned
 
     ::Current.organization = ::Current.organization_resolver.organization
-  end
-
-  # Responds exactly like a nonexistent path, so it does not reveal whether
-  # the group/namespace in the URL exists.
-  def verify_organization_path!
-    return unless ::Current.organization_resolver.organization_path_mismatch?
-
-    route_not_found
   end
 end

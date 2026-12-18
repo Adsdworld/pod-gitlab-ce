@@ -9,15 +9,20 @@ module Ci
 
     def initialize(build:, stream:, state:)
       @build = build
+      @archived = stream.archived?
 
-      if stream.valid?
-        stream.limit
-        @trace = converter.convert(stream.stream, state)
-      end
+      return unless stream.valid?
+
+      stream.limit
+      @trace = converter.convert(stream.stream, state)
     end
 
     def lines
       @trace&.lines
+    end
+
+    def archived?
+      @archived
     end
 
     private

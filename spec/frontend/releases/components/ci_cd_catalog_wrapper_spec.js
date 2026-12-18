@@ -118,18 +118,22 @@ describe('CiCdCatalogWrapper', () => {
       catalogReleasesHandler = jest.fn().mockResolvedValue(catalogReleasesResponse);
     });
 
-    it.each`
+    describe.each`
       scenario                         | isPublished
       ${'the resource is published'}   | ${true}
       ${'the resource is unpublished'} | ${false}
-    `('passes isPublished as $isPublished when $scenario', async ({ isPublished }) => {
-      catalogSettingsHandler = jest
-        .fn()
-        .mockResolvedValue(generateCatalogSettingsResponse(true, isPublished));
+    `('when $scenario', ({ isPublished }) => {
+      beforeEach(async () => {
+        catalogSettingsHandler = jest
+          .fn()
+          .mockResolvedValue(generateCatalogSettingsResponse(true, isPublished));
 
-      await createComponent({ scopedSlots });
+        await createComponent({ scopedSlots });
+      });
 
-      expect(findPublished().exists()).toBe(isPublished);
+      it(`passes isPublished as ${isPublished}`, () => {
+        expect(findPublished().exists()).toBe(isPublished);
+      });
     });
   });
 

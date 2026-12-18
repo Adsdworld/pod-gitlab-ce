@@ -107,5 +107,46 @@ RSpec.describe Ci::PartitionableFinder, feature_category: :continuous_integratio
       result = test_model_class.find_by_id(non_existing_record_id)
       expect(result).to be_nil
     end
+
+    context 'with the current partition id cache' do
+      before do
+        Ci::Partition.find_or_create_by!(id: pipeline.partition_id).update!(status: Ci::Partition.statuses[:current])
+      end
+
+      it 'reads the current partition once across lookups' do
+        test_model_class.find_by_id(pipeline.id)
+
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { test_model_class.find_by_id(pipeline.id) }
+
+        expect(recorder.log).to contain_exactly(/p_ci_pipelines/)
+      end
+
+      it 'finds a record outside the cached partition through the fallbacks' do
+        test_model_class.find_by_id(pipeline.id)
+        allow(Ci::Partition).to receive(:cached_current_id).and_return(non_existing_record_id)
+
+        expect(test_model_class.find_by_id(pipeline.id)&.id).to eq(pipeline.id)
+      end
+
+      context 'when ci_partition_current_cache is disabled' do
+        before do
+          stub_feature_flags(ci_partition_current_cache: false)
+        end
+
+        it 'reads the current partition on every lookup' do
+          test_model_class.find_by_id(pipeline.id)
+
+          recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { test_model_class.find_by_id(pipeline.id) }
+
+          expect(recorder.log).to contain_exactly(/ci_partitions/, /p_ci_pipelines/)
+        end
+
+        it 'finds the record through the fallbacks without a current partition' do
+          allow(Ci::Partition).to receive(:current).and_return(nil)
+
+          expect(test_model_class.find_by_id(pipeline.id)&.id).to eq(pipeline.id)
+        end
+      end
+    end
   end
 end

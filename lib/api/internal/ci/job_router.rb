@@ -4,7 +4,7 @@ module API
   module Internal
     module Ci
       class JobRouter < ::API::Base
-        feature_category :continuous_integration
+        feature_category :runner_core
         urgency :low
 
         helpers ::API::Helpers::KasHelpers

@@ -76,6 +76,21 @@ RSpec.describe 'Query.project.job.inputs', feature_category: :continuous_integra
 
       let(:job) { create(:ci_build, project: project, pipeline: pipeline, options: { inputs: inputs_spec }) }
 
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_job] do
+        let(:boundary_object) { project }
+        let(:skipped_data_path) { [:project, :job, :inputsSpec] }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+      end
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+        [:read_project, :create_pipeline] do
+        let(:boundary_object) { project }
+        let(:parent_data_path) { [:project] }
+        let(:field_data_path) { [:project, :job] }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+      end
+
       it 'returns input specifications' do
         post_graphql(query, current_user: user)
 
@@ -83,6 +98,71 @@ RSpec.describe 'Query.project.job.inputs', feature_category: :continuous_integra
         expect(inputs).to be_an(Array)
         expect(inputs.size).to eq(2)
         expect(inputs.pluck('name')).to contain_exactly('environment', 'version')
+      end
+    end
+
+    context 'when job options contain inputs_order' do
+      # Neither alphabetical nor length order, so the assertions fail if `inputs_order` is not applied.
+      let(:inputs_spec) do
+        {
+          environment_name: { type: 'string', default: 'staging' },
+          a: { type: 'string', default: 'one' },
+          region_identifier_long: { type: 'string', default: 'us-east-1' }
+        }
+      end
+
+      let(:inputs_order) { %w[environment_name a region_identifier_long] }
+      let(:job) do
+        create(:ci_build, project: project, pipeline: pipeline,
+          options: { inputs: inputs_spec, inputs_order: inputs_order })
+      end
+
+      it 'returns the input specifications in the declared order' do
+        post_graphql(query, current_user: user)
+
+        expect(graphql_data_at(:project, :job, :inputsSpec).pluck('name'))
+          .to eq(%w[environment_name a region_identifier_long])
+      end
+
+      context 'when inputs_order omits an input' do
+        let(:inputs_order) { %w[environment_name a] }
+
+        it 'returns the omitted input last' do
+          post_graphql(query, current_user: user)
+
+          expect(graphql_data_at(:project, :job, :inputsSpec).pluck('name'))
+            .to eq(%w[environment_name a region_identifier_long])
+        end
+      end
+
+      context 'when inputs_order contains an input that no longer exists' do
+        let(:inputs_order) { %w[environment_name removed region_identifier_long a] }
+
+        it 'ignores the unknown input' do
+          post_graphql(query, current_user: user)
+
+          expect(graphql_data_at(:project, :job, :inputsSpec).pluck('name'))
+            .to eq(%w[environment_name region_identifier_long a])
+        end
+      end
+    end
+
+    context 'when job options do not contain inputs_order' do
+      let(:inputs_spec) do
+        {
+          environment_name: { type: 'string', default: 'staging' },
+          a: { type: 'string', default: 'one' }
+        }
+      end
+
+      let(:job) { create(:ci_build, project: project, pipeline: pipeline, options: { inputs: inputs_spec }) }
+
+      it 'returns the input specifications without errors' do
+        post_graphql(query, current_user: user)
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:project, :job, :inputsSpec).pluck('name'))
+          .to contain_exactly('environment_name', 'a')
       end
     end
   end

@@ -53,6 +53,17 @@ RSpec.describe Milestones::FindOrCreateService, feature_category: :team_planning
           end
         end
 
+        context 'when the user cannot create milestones' do
+          before do
+            allow(Ability).to receive(:allowed?).and_call_original
+            allow(Ability).to receive(:allowed?).with(user, :create_milestone, project).and_return(false)
+          end
+
+          it 'does not create a new milestone' do
+            expect { service.execute }.not_to change { project.milestones.count }
+          end
+        end
+
         context 'when params are not valid' do
           before do
             params[:start_date] = Date.today + 2.months

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::PackageDetailsResolver do
+RSpec.describe Resolvers::PackageDetailsResolver, feature_category: :package_registry do
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project) }

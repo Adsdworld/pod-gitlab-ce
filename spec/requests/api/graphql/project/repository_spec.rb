@@ -232,6 +232,109 @@ RSpec.describe 'getting a repository in a project', feature_category: :source_co
       expect(graphql_data_at(:project, :repository, :tags, :nodes).pluck('name')).to eq(tag_names.drop(2).first(2))
     end
 
+    context 'when using edge cursors' do
+      where(:search) { [nil, 'v1'] }
+
+      with_them do
+        let(:tag_arguments) { { sort: :NAME_ASC, first: 2, search: search }.compact }
+        let(:fields) do
+          query_graphql_field('tags', tag_arguments,
+            'edges { cursor node { name } } pageInfo { endCursor hasNextPage }')
+        end
+
+        let(:matching_names) { tag_names.select { |name| name.include?(search.to_s) } }
+
+        it 'returns the following tags when each edge cursor is passed back' do
+          post_graphql(query, current_user: current_user)
+
+          expect(graphql_errors).to be_nil
+          edges = graphql_data_at(:project, :repository, :tags, :edges)
+          expect(edges.pluck('node').pluck('name')).to eq(matching_names.first(2))
+
+          edges.each_with_index do |edge, index|
+            next_fields = query_graphql_field('tags', tag_arguments.merge(after: edge['cursor']), 'nodes { name }')
+            next_query = graphql_query_for(
+              'project',
+              { fullPath: project.full_path },
+              query_graphql_field('repository', {}, next_fields)
+            )
+
+            post_graphql(next_query, current_user: current_user)
+
+            expect(graphql_errors).to be_nil
+            expect(graphql_data_at(:project, :repository, :tags, :nodes).pluck('name'))
+              .to eq(matching_names.drop(index + 1).first(2))
+          end
+        end
+
+        it 'uses the final edge cursor as endCursor when another page exists' do
+          post_graphql(query, current_user: current_user)
+
+          expect(graphql_errors).to be_nil
+          tags = graphql_data_at(:project, :repository, :tags)
+
+          expect(tags['pageInfo']['hasNextPage']).to be(true)
+          expect(tags['pageInfo']['endCursor']).to eq(tags['edges'].last['cursor'])
+        end
+
+        context 'when a tag name contains non-ASCII characters' do
+          let(:tag_arguments) { super().merge(first: 1) }
+          let(:tag_name) { 'v1-日本語' }
+
+          before do
+            repository.add_tag(current_user, tag_name, 'master')
+          end
+
+          after do
+            repository.rm_tag(current_user, tag_name) if repository.find_tag(tag_name)
+          end
+
+          it 'continues after the returned edge and page-info cursor' do
+            post_graphql(query, current_user: current_user)
+
+            expect(graphql_errors).to be_nil
+            tags = graphql_data_at(:project, :repository, :tags)
+            edge = tags['edges'].first
+            expect(edge['node']['name']).to eq(tag_name)
+            expect(tags['pageInfo']['endCursor']).to eq(edge['cursor'])
+
+            next_fields = query_graphql_field('tags', tag_arguments.merge(after: edge['cursor']), 'nodes { name }')
+            next_query = graphql_query_for(
+              'project',
+              { fullPath: project.full_path },
+              query_graphql_field('repository', {}, next_fields)
+            )
+
+            post_graphql(next_query, current_user: current_user)
+
+            expect(graphql_errors).to be_nil
+            expect(graphql_data_at(:project, :repository, :tags, :nodes).pluck('name'))
+              .to eq(matching_names.drop(1).first(1))
+          end
+        end
+      end
+    end
+
+    context 'when a cursor is malformed' do
+      where(:search, :cursor) do
+        [nil, 'v1'].product(['%%%', Base64.strict_encode64("\xFF".b), Base64.strict_encode64("\xE3\x81".b)])
+      end
+
+      with_them do
+        let(:fields) do
+          query_graphql_field('tags', { first: 1, search: search, after: cursor }.compact, 'nodes { name }')
+        end
+
+        it 'returns an argument error without a server error', :aggregate_failures do
+          post_graphql(query, current_user: current_user)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(graphql_errors).to contain_exactly(a_hash_including('message' => "Invalid page token: #{cursor}"))
+          expect(graphql_data_at(:project, :repository, :tags)).to be_nil
+        end
+      end
+    end
+
     it 'resolves a page of tags with one FindAllTags call and nothing per tag' do
       allow(Gitlab::GitalyClient).to receive(:call).and_call_original
 

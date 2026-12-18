@@ -49,6 +49,26 @@ RSpec.describe UsersController, feature_category: :user_management do
           expect(response.body).to have_pushed_frontend_feature_flags(contributionMusicEasterEgg: false)
         end
       end
+
+      context 'when the viewer prefers 24-hour time' do
+        let_it_be(:timezone) { 'America/Los_Angeles' }
+        let_it_be(:profile_user) { create(:user, timezone: timezone) }
+        let_it_be(:viewer) do
+          create(:user, time_display_format: UserPreference::TIME_DISPLAY_FORMATS[:iso_format])
+        end
+
+        before do
+          travel_to Time.find_zone(timezone).local(2021, 7, 20, 15, 30, 45)
+          sign_in(viewer)
+        end
+
+        it 'shows the profile user local time in 24-hour format' do
+          get user_url(profile_user.username)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.body).to include('15:30')
+        end
+      end
     end
 
     context 'when public visibility level is restricted' do
@@ -332,6 +352,17 @@ RSpec.describe UsersController, feature_category: :user_management do
           expect(batch_push).not_to include('commit')
         end
 
+        it 'includes the user\'s personal agents\' events when the user chose to show them' do
+          agent = create(:user, :service_account)
+          agent.user_detail.update!(provisioned_by_user: user)
+          user.user_preference.update!(include_agent_contributions: true)
+          create(:event, :created, project: project, author: agent)
+
+          get user_activity_url user.username, format: :json, type: 'raw'
+
+          expect(Gitlab::Json.parse(response.body).map { |event| event.dig('author', 'username') }).to include(agent.username)
+        end
+
         it 'reports whether another page follows', :aggregate_failures do
           create(:event, :for_issue, project: project, author: user)
 
@@ -571,7 +602,12 @@ RSpec.describe UsersController, feature_category: :user_management do
           expect(response.media_type).to eq("text/plain")
 
           expect(response.body).not_to eq('')
-          expect(response.body).to eq(user.gpg_keys.filter_map { |gpg_key| gpg_key.key + "\n" if gpg_key.verified? }.join)
+
+          verified_keys = user.gpg_keys.filter_map do |gpg_key|
+            gpg_key.key + "\n" if gpg_key.verified?
+          end
+
+          expect(response.body).to eq(verified_keys.join)
 
           expect(response.body).to include(gpg_key.key)
           expect(response.body).to include(another_gpg_key.key)
@@ -685,7 +721,7 @@ RSpec.describe UsersController, feature_category: :user_management do
 
   describe 'GET #calendar_activities' do
     let!(:project) { create(:project) }
-    let(:user) { create(:user) }
+    let(:user) { create(:user, developer_of: project) }
 
     before do
       allow_next_instance_of(User) do |instance|
@@ -693,30 +729,29 @@ RSpec.describe UsersController, feature_category: :user_management do
       end
 
       sign_in(user)
-      project.add_developer(user)
     end
 
-    it 'renders activities on the specified day' do
-      get user_calendar_activities_url user.username, date: '2014-07-31'
+    it 'renders activities as JSON' do
+      created_at = 2.days.ago
+      issue = create(:closed_issue, project: project, author: user)
+      Event.create!(project: project, author: user, target: issue, action: :closed, created_at: created_at)
 
-      expect(response.media_type).to eq('text/html')
-      expect(response.body).to include('Jul 31, 2014')
+      get user_calendar_activities_url(user.username, format: :json), params: { date: created_at.to_date.iso8601 }
+
+      expect(response.media_type).to eq('application/json')
+      expect(json_response.size).to eq(1)
     end
 
     it 'falls back to today when the date is invalid' do
-      travel_to(Date.parse('2020-01-15')) do
-        get user_calendar_activities_url user.username, date: 'not-a-date'
+      travel_to(Time.zone.parse('2020-01-15 12:00')) do
+        issue = create(:closed_issue, project: project, author: user)
+        Event.create!(project: project, author: user, target: issue, action: :closed)
+
+        get user_calendar_activities_url(user.username, format: :json), params: { date: 'not-a-date' }
 
         expect(response).to have_gitlab_http_status(:ok)
-        expect(response.body).to include('Jan 15, 2020')
+        expect(json_response.size).to eq(1)
       end
-    end
-
-    it 'renders activities as JSON when requested' do
-      get user_calendar_activities_url(user.username, format: :json), params: { date: '2014-07-31' }
-
-      expect(response.media_type).to eq('application/json')
-      expect(json_response).to be_an(Array)
     end
 
     context 'with JSON pagination' do
@@ -924,9 +959,9 @@ RSpec.describe UsersController, feature_category: :user_management do
         end
 
         it 'renders calendar_activities' do
-          get user_calendar_activities_url public_user.username
+          get user_calendar_activities_url(public_user.username, format: :json)
 
-          expect(response.body).not_to be_empty
+          expect(json_response).not_to be_empty
         end
 
         it 'renders the correct url for issues and work items' do
@@ -935,35 +970,30 @@ RSpec.describe UsersController, feature_category: :user_management do
           EventCreateService.new.open_issue(work_item, public_user)
           EventCreateService.new.open_issue(issue, public_user)
 
-          get user_calendar_activities_url public_user.username
+          get user_calendar_activities_url(public_user.username, format: :json)
 
-          expect(response.body).to include(project_work_item_path(project, work_item.iid))
-          expect(response.body).to include(project_issue_path(project, issue))
+          web_urls = json_response.filter_map { |event| event.dig('target', 'web_url') }
+          expect(web_urls).to include(
+            project_work_item_url(project, work_item.iid),
+            project_work_item_url(project, issue.iid)
+          )
         end
 
         it 'avoids N+1 queries', :request_store do
-          get user_calendar_activities_url public_user.username
+          url = user_calendar_activities_url(public_user.username, format: :json)
+          get url
 
-          control = ActiveRecord::QueryRecorder.new { get user_calendar_activities_url public_user.username }
+          control = ActiveRecord::QueryRecorder.new { get url }
 
           create_push_event
           create_note_event
 
-          expect { get user_calendar_activities_url public_user.username }.not_to exceed_query_limit(control)
+          expect { get url }.not_to exceed_query_limit(control)
         end
       end
 
       context 'with private profile' do
         it 'does not render calendar_activities' do
-          push_data = Gitlab::DataBuilder::Push.build_sample(project, private_user)
-          EventCreateService.new.push(project, private_user, push_data)
-
-          get user_calendar_activities_url private_user.username
-
-          expect(response).to have_gitlab_http_status(:not_found)
-        end
-
-        it 'does not render calendar_activities as JSON' do
           push_data = Gitlab::DataBuilder::Push.build_sample(project, private_user)
           EventCreateService.new.push(project, private_user, push_data)
 
@@ -974,7 +1004,7 @@ RSpec.describe UsersController, feature_category: :user_management do
       end
 
       context 'external authorization' do
-        subject { get user_calendar_activities_url user.username }
+        subject { get user_calendar_activities_url(user.username, format: :json) }
 
         it_behaves_like 'disabled when using an external authorization service'
       end
@@ -1042,11 +1072,9 @@ RSpec.describe UsersController, feature_category: :user_management do
 
             it_behaves_like 'renders contributed projects'
 
-            if format == :json
-              it 'does not list projects aimed for deletion' do
-                expect(response).to have_gitlab_http_status(:ok)
-                expect(response.body).not_to include aimed_for_deletion_project.name
-              end
+            it 'does not list projects aimed for deletion', if: format == :json do
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(response.body).not_to include aimed_for_deletion_project.name
             end
           end
         end
@@ -1122,11 +1150,9 @@ RSpec.describe UsersController, feature_category: :user_management do
 
             it_behaves_like 'renders starred projects'
 
-            if format == :json
-              it 'does not list projects aimed for deletion' do
-                expect(response).to have_gitlab_http_status(:ok)
-                expect(response.body).not_to include aimed_for_deletion_project.name
-              end
+            it 'does not list projects aimed for deletion', if: format == :json do
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(response.body).not_to include aimed_for_deletion_project.name
             end
           end
         end

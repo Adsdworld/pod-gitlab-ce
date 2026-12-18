@@ -111,4 +111,12 @@ RSpec.describe Mcp::Tools::Projects::GetProjectService, feature_category: :mcp_s
       end
     end
   end
+
+  describe '#governed_containers' do
+    it 'governs by the project named with project_id' do
+      arguments = { project_id: project.id.to_s }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
+    end
+  end
 end

@@ -22,11 +22,13 @@ module Gitlab
         ].freeze
 
         # Replayed onto the resumed job: the size-limiter compression markers, so the server-side
-        # middleware decompresses its still-compressed `args`, and the concurrency limit scope key.
+        # middleware decompresses its still-compressed `args`, the concurrency limit scope key, and the
+        # client IP set by `with_ip_address_state`, which IP restrictions check the job against.
         PRESERVED_JOB_KEYS = [
           ::Gitlab::SidekiqMiddleware::SizeLimiter::Compressor::COMPRESSED_KEY,
           ::Gitlab::SidekiqMiddleware::SizeLimiter::Compressor::ORIGINAL_SIZE_KEY,
-          Scope::JOB_KEY
+          Scope::JOB_KEY,
+          ::Gitlab::SidekiqMiddleware::SetIpAddress::JOB_KEY
         ].freeze
 
         # KEYS: scope queue, scopes set. ARGV: scope key.
@@ -145,6 +147,18 @@ module Gitlab
               redis.pipelined { |pipeline| queues.each { |(queue_key)| pipeline.llen(queue_key) } }.sum
             end
           end
+        end
+
+        # @param pipeline [Redis::PipelinedConnection]
+        # @return [Redis::Future] the main queue's length
+        def pipeline_main_queue_size(pipeline)
+          pipeline.llen(@redis_key)
+        end
+
+        # @param pipeline [Redis::PipelinedConnection]
+        # @return [Redis::Future] the number of scopes with queued jobs
+        def pipeline_scope_count(pipeline)
+          pipeline.scard(@scopes_key)
         end
 
         # Exact while the scopes set fits in one sample. Beyond that, the scope queues are
@@ -425,7 +439,8 @@ module Gitlab
         end
 
         def deserialize(json)
-          Gitlab::Json.parse(json)
+          # Oj loads 17-digit decimals as BigDecimal by default, which Rails re-serializes as a String.
+          Gitlab::Json.parse(json, bigdecimal_load: :float)
         end
 
         # @param reserved [Boolean] whether the caller reserved the jobs' slots, instead of the pending counter

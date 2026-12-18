@@ -114,7 +114,7 @@ describe('Achievements app', () => {
       expect(achievements).toHaveLength(3);
     });
 
-    it('should render the correct achievement name and avatar (when present)', async () => {
+    it('should render the correct achievement name and the avatar it has', async () => {
       await mountComponent({ mountFunction: mountExtended });
 
       const achievements = wrapper.findAllComponents(CrudComponent);
@@ -123,7 +123,7 @@ describe('Achievements app', () => {
       expect(achievements.at(0).findComponent(GlAvatar).props('src')).toMatch(/\/dk\.png(\?.*)?$/);
     });
 
-    it('should render the correct achievement name and avatar (when not present)', async () => {
+    it('should render the correct achievement name and the default avatar if it has none', async () => {
       await mountComponent({ mountFunction: mountExtended });
 
       const achievements = wrapper.findAllComponents(CrudComponent);

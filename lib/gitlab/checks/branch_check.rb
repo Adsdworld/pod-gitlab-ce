@@ -47,9 +47,9 @@ module Gitlab
           raise GitAccess::ForbiddenError, ERROR_MESSAGES[:prohibited_hex_branch_name]
         end
 
-        unless Gitlab::GitRefValidator.validate(branch_name)
-          raise GitAccess::ForbiddenError, ERROR_MESSAGES[:invalid_branch_name]
-        end
+        return if Gitlab::GitRefValidator.validate(branch_name)
+
+        raise GitAccess::ForbiddenError, ERROR_MESSAGES[:invalid_branch_name]
       end
 
       def protected_branch_checks
@@ -61,11 +61,10 @@ module Gitlab
           end
         end
 
-        if project.empty_repo?
-          protected_branch_push_checks
-        elsif creation?
+        # In an empty repository every change is checked as a push.
+        if creation? && !project.empty_repo?
           protected_branch_creation_checks
-        elsif deletion?
+        elsif deletion? && !project.empty_repo?
           protected_branch_deletion_checks
         else
           protected_branch_push_checks
@@ -84,9 +83,7 @@ module Gitlab
             raise GitAccess::ForbiddenError, ERROR_MESSAGES[:invalid_commit_create_protected_branch]
           end
 
-          unless updated_from_web?
-            raise GitAccess::ForbiddenError, ERROR_MESSAGES[:non_web_create_protected_branch]
-          end
+          raise GitAccess::ForbiddenError, ERROR_MESSAGES[:non_web_create_protected_branch] unless updated_from_web?
         end
       end
 
@@ -96,9 +93,7 @@ module Gitlab
             raise GitAccess::ForbiddenError, ERROR_MESSAGES[:non_master_delete_protected_branch]
           end
 
-          unless updated_from_web?
-            raise GitAccess::ForbiddenError, ERROR_MESSAGES[:non_web_delete_protected_branch]
-          end
+          raise GitAccess::ForbiddenError, ERROR_MESSAGES[:non_web_delete_protected_branch] unless updated_from_web?
         end
       end
 

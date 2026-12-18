@@ -62,6 +62,11 @@ export default {
       type: String,
       required: true,
     },
+    projectPath: {
+      type: String,
+      required: false,
+      default: '',
+    },
     isBlameActive: {
       type: Boolean,
       required: false,
@@ -143,7 +148,7 @@ export default {
     this.hoverFrameId = null;
     this.pendingHover = null;
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.hoverFrameId) cancelAnimationFrame(this.hoverFrameId);
   },
   methods: {
@@ -279,6 +284,7 @@ export default {
         <blame-commit-info
           :commit="group.commit"
           :previous-blame-path="group.commitData && group.commitData.previousBlamePath"
+          :project-path="projectPath"
         />
       </div>
 

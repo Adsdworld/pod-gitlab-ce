@@ -14,7 +14,7 @@ module Clusters
 
           scope :for_user, ->(user) {
             joins('INNER JOIN project_authorizations ON ' \
-                  'project_authorizations.project_id = agent_user_access_project_authorizations.project_id')
+              'project_authorizations.project_id = agent_user_access_project_authorizations.project_id')
               .where(project_authorizations: { user_id: user.id, access_level: Gitlab::Access::DEVELOPER.. })
               .select('agent_user_access_project_authorizations.*, project_authorizations.access_level AS access_level')
           }

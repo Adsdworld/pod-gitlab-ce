@@ -104,15 +104,19 @@ describe('RunnerDetails', () => {
         expect(findDdContent('Tags')).toContain('tag-2');
       });
 
-      it('displays "None" when runner has no tags', () => {
-        createComponent({
-          props: {
-            runner: { ...mockRunner, tagList: [] },
-          },
-          stubs,
+      describe('when runner has no tags', () => {
+        beforeEach(() => {
+          createComponent({
+            props: {
+              runner: { ...mockRunner, tagList: [] },
+            },
+            stubs,
+          });
         });
 
-        expect(findDdContent('Tags')).toBe('None');
+        it('displays "None"', () => {
+          expect(findDdContent('Tags')).toBe('None');
+        });
       });
     });
 

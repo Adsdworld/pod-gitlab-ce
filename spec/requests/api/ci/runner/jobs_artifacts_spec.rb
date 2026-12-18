@@ -268,6 +268,18 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
         end
       end
 
+      context 'when using a job-scoped runner token' do
+        before do
+          job.update!(runner_manager: create(:ci_runner_manager, runner: runner))
+        end
+
+        it 'fails to authorize artifacts posting' do
+          authorize_artifacts({}, headers.merge('Job-Scoped-Runner-Token' => ::Ci::JobScopedRunnerToken.encode(job)))
+
+          expect(response).to have_gitlab_http_status(:forbidden)
+        end
+      end
+
       it 'reject requests that did not go through gitlab-workhorse', :verify_workhorse_jwt do
         headers.delete(Gitlab::Workhorse::INTERNAL_API_REQUEST_HEADER)
 
@@ -550,7 +562,7 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
         end
 
         context 'when setting an expire date' do
-          let(:default_artifacts_expire_in) {}
+          let(:default_artifacts_expire_in) { nil }
           let(:post_data) do
             { file: file_upload,
               expire_in: expire_in }
@@ -911,7 +923,8 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
 
             upload_artifacts(file_upload, headers_with_token, params)
 
-            expect(response).to have_gitlab_http_status(:bad_request)
+            expect(response).to have_gitlab_http_status(:conflict)
+            expect(json_response['message']).to eq('another artifact of the same type already exists')
             expect(job.reload.job_artifacts_archive).to eq(existing_artifact)
           end
         end

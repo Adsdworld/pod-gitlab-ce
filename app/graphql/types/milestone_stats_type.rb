@@ -6,6 +6,7 @@ module Types
     description 'Contains statistics about a milestone'
 
     authorize :read_milestone
+    authorize_granular_token parent_authorizes: :read_milestone
 
     field :total_issues_count,
       GraphQL::Types::Int,

@@ -152,6 +152,6 @@ export default {
         :stroke-width="$options.STROKE_WIDTH"
       />
     </svg>
-    <slot></slot>
+    <slot />
   </div>
 </template>

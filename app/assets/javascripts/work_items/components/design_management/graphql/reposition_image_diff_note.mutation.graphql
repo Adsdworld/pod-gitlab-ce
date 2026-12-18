@@ -1,3 +1,4 @@
+# @feature_category: design_management
 #import "./fragments/design_note.fragment.graphql"
 
 mutation workItemRepositionImageDiffNote($input: RepositionImageDiffNoteInput!) {

@@ -113,6 +113,28 @@ and you provide the necessary configuration for GitLab to communicate with your 
 
 You can configure multiple identity providers for your instance.
 
+### Custom domains
+
+You can configure a custom domain for your instance, container registry, and
+GitLab agent server for Kubernetes.
+
+All traffic to your instance passes through Cloudflare Web Application Firewall (WAF).
+To use a custom domain, you must delegate it to GitLab with NS records.
+The standard custom domain configuration, which uses CNAME records, is not available in
+GitLab Dedicated for Government.
+For more information, see
+[Cloudflare security configuration](../../administration/dedicated/configure_instance/network_security.md#cloudflare-security-configuration).
+
+### Static IP addresses
+
+If your network perimeter requires IP-based allowlists, you can request a pair of static
+IP addresses reserved for your instance, as an optional add-on to your subscription.
+Your instance hostname, container registry, and GitLab agent server for Kubernetes
+resolve only to these addresses.
+Traffic continues to pass through Cloudflare WAF.
+For more information, see
+[static IP addresses](../../administration/dedicated/configure_instance/network_security.md#static-ip-addresses).
+
 ### Email delivery
 
 Email is sent using [Amazon Simple Email Service (Amazon SES)](https://aws.amazon.com/ses/).

@@ -14,9 +14,8 @@ import {
   SCOPE_PICKER_ITEM_TYPE_LOAD_MORE,
   SCOPE_PICKER_ITEM_TYPE_ORGANIZATION,
   SCOPE_PICKER_ITEM_TYPES,
-  SCOPE_PICKER_SELECTED_ITEM_SUFFIX,
 } from './constants';
-import { scopePickerIndentClass } from './utils';
+import { scopePickerIndentClass, stripSelectedItemSuffix } from './utils';
 
 export default {
   name: 'AnalyticsDashboardScopePickerItem',
@@ -120,9 +119,7 @@ export default {
       return this.isGroup ? 'folder-o' : 'doc-text';
     },
     fullPath() {
-      return this.value.endsWith(SCOPE_PICKER_SELECTED_ITEM_SUFFIX)
-        ? this.value.slice(0, -SCOPE_PICKER_SELECTED_ITEM_SUFFIX.length)
-        : this.value;
+      return stripSelectedItemSuffix(this.value);
     },
     parentLabel() {
       // Not escaped by sprintf: Vue escapes the interpolation, so escaping here as well would
@@ -149,7 +146,7 @@ export default {
 
 <template>
   <div
-    class="-gl-m-2 gl-flex gl-items-center gl-gap-2"
+    class="gl-flex gl-min-h-6 gl-items-center gl-gap-2"
     :class="indentClass"
     :data-testid="`scope-picker-item-${value}`"
   >
@@ -195,7 +192,7 @@ export default {
            the top of the item's 24px line, so cancel that. Grows so the name inside it, rather than
            the parent label beside it, is what gives way when the row runs out of room. -->
       <gl-form-checkbox
-        class="scope-picker-item-checkbox gl-pointer-events-none -gl-mb-3 gl-min-w-0 gl-grow"
+        class="analytics-dashboards-picker-item-checkbox gl-pointer-events-none -gl-mb-3 gl-min-w-0 gl-grow"
         :checked="selected"
         :indeterminate="indeterminate"
         :disabled="disabled"
@@ -221,7 +218,7 @@ export default {
       <div v-if="restricted || parentName" class="gl-ml-auto gl-flex gl-max-w-3/8 gl-shrink-0">
         <gl-badge
           v-if="restricted"
-          v-gl-tooltip.bottom.viewport
+          v-gl-tooltip.bottom
           class="gl-pointer-events-auto"
           :title="restrictedLabel"
         >

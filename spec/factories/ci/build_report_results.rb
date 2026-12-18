@@ -2,8 +2,8 @@
 
 FactoryBot.define do
   factory :ci_build_report_result, class: 'Ci::BuildReportResult' do
-    build factory: :ci_build
-    project factory: :project
+    project
+    build { association(:ci_build, project: project) }
 
     transient do
       test_suite_name { "rspec" }

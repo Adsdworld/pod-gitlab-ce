@@ -33,7 +33,7 @@ describe('issue_note_form component', () => {
 
   const createComponentWrapper = (propsData = {}, provide = {}, stubs = {}) => {
     wrapper = mountExtended(NoteForm, {
-      pinia,
+      global: { plugins: [pinia] },
       apolloProvider: createMockApollo([
         [currentUserQuery, jest.fn().mockResolvedValue({ data: { currentUser: null } })],
       ]),
@@ -63,7 +63,6 @@ describe('issue_note_form component', () => {
     useBatchComments().$patch({ isMergeRequest: true });
 
     props = {
-      isEditing: false,
       noteBody: 'Magni suscipit eius consectetur enim et ex et commodi.',
       noteId: '545',
     };

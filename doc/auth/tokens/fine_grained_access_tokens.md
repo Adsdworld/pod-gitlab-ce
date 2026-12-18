@@ -93,6 +93,33 @@ calls:
 - [Fine-grained permissions for GraphQL API](fine_grained_access_tokens_graphql.md)
 - [Fine-grained permissions for Git and other operations](fine_grained_access_tokens_other.md)
 
+On the REST API and GraphQL API pages, each resource heading matches a resource in
+{{< ui text="AccessTokens|Add resource permissions" >}}.
+The **Action** column matches the permission you select for that resource.
+
+### Requests without the required permission
+
+When a token does not have the permission an operation requires, or the operation is not listed
+on these pages, the request fails as follows:
+
+- REST API: GitLab returns `403 Forbidden` with the `insufficient_granular_scope` error.
+  If the endpoint is listed, the error message names the permission to add, for example
+  `[Work Item: Read]`.
+- GraphQL API mutations: GitLab returns an error. If the mutation is listed, the error names the
+  permission to add.
+- GraphQL API queries: the field returns `null` or an empty list, and GitLab does not return an error.
+
+On a public project or group, a request without the required permission might not fail.
+Instead, GitLab handles the request as if it were anonymous and returns only public data.
+For example, the response does not include confidential issues.
+
+If a request returns less data than you expect, check that the token has the permission listed
+for each endpoint, type, and field in the request.
+
+To call an operation that is not listed, use a legacy personal access token with the required scope.
+You cannot use a legacy token on resources in a top-level group that enforces fine-grained tokens.
+On GitLab Self-Managed, if the instance enforces fine-grained tokens, you cannot create a legacy token.
+
 ## Enforce fine-grained personal access tokens
 
 {{< history >}}

@@ -148,8 +148,6 @@ RSpec.describe Resolvers::Users::GroupsResolver, feature_category: :groups_and_p
       end
 
       context 'when current_user is an owner of the current organization' do
-        # Refind so the memoized `owner_user_ids` used by the policy is not shared between examples.
-        let_it_be_with_refind(:organization) { user.organization }
         let(:current_user) { create(:user, owner_of: organization) }
 
         it 'returns expected groups' do

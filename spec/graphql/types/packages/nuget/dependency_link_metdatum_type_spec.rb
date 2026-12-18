@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['NugetDependencyLinkMetadata'] do
+RSpec.describe GitlabSchema.types['NugetDependencyLinkMetadata'], feature_category: :package_registry do
   it 'includes nuget dependency link metadatum fields' do
     expected_fields = %w[
       id target_framework

@@ -11,15 +11,15 @@ import {
   GlDisclosureDropdown,
   GlDisclosureDropdownItem,
 } from '@gitlab/ui';
-// eslint-disable-next-line no-restricted-imports
-import { mapState, mapGetters, mapActions } from 'vuex';
+import { mapState, mapActions } from 'pinia';
 import { __, s__ } from '~/locale';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import HelpPopover from '~/vue_shared/components/help_popover.vue';
 import ImportTargetDropdown from '../../components/import_target_dropdown.vue';
 import ImportStatus from '../../components/import_status.vue';
-import { STATUSES } from '../../constants';
+import { CONTINUOUS_SYNC_STAGE, STATUSES } from '../../constants';
 import { isProjectImportable, isImporting, isIncompatible, getImportStatus } from '../utils';
+import { useImportProjects } from '../store';
 
 export default {
   name: 'ProviderRepoTableRow',
@@ -60,16 +60,26 @@ export default {
     },
   },
 
+  emits: ['sync-blocked-change'],
+
   data() {
     return {
       isSelectedForReimport: false,
       showMembershipsModal: false,
+      syncBlocked: false,
     };
   },
 
   computed: {
-    ...mapState(['ciCdOnly']),
-    ...mapGetters(['getImportTarget']),
+    ...mapState(useImportProjects, ['ciCdOnly', 'getImportTarget']),
+
+    continuousSyncRequired() {
+      return Boolean(this.optionalStages[CONTINUOUS_SYNC_STAGE]);
+    },
+
+    continuousSyncOffered() {
+      return CONTINUOUS_SYNC_STAGE in this.optionalStages;
+    },
 
     displayFullPath() {
       return this.repo.importedProject?.fullPath.replace(/^\//, '');
@@ -112,6 +122,10 @@ export default {
       return this.getImportTarget(this.repo.importSource.id);
     },
 
+    syncBlockedMessageId() {
+      return `import-sync-blocked-message-${this.repo.importSource.id}`;
+    },
+
     importedProjectId() {
       return this.repo.importedProject?.id;
     },
@@ -141,7 +155,7 @@ export default {
   },
 
   methods: {
-    ...mapActions(['fetchImport', 'cancelImport', 'setImportTarget']),
+    ...mapActions(useImportProjects, ['fetchImport', 'cancelImport', 'setImportTarget']),
     updateImportTarget(changedValues) {
       this.setImportTarget({
         repoId: this.repo.importSource.id,
@@ -176,6 +190,11 @@ export default {
     onSelect(value) {
       this.updateImportTarget({ targetNamespace: value });
     },
+
+    onSyncBlockedChange(blocked) {
+      this.syncBlocked = blocked;
+      this.$emit('sync-blocked-change', blocked);
+    },
   },
   actionPrimary: { text: s__('ImportProjects|Continue import') },
   actionCancel: { text: __('Cancel') },
@@ -206,7 +225,10 @@ export default {
             <import-target-dropdown
               :selected="importTarget.targetNamespace"
               :user-namespace="userNamespace"
+              :continuous-sync-required="continuousSyncRequired"
+              :continuous-sync-offered="continuousSyncOffered"
               @select="onSelect"
+              @sync-blocked-change="onSyncBlockedChange"
             />
             <div
               class="gl-flex gl-items-center gl-border-0 gl-border-b-1 gl-border-t-1 gl-border-solid gl-border-strong gl-px-3"
@@ -219,6 +241,21 @@ export default {
               class="gl-rounded-bl-none gl-rounded-tl-none !gl-shadow-inner-1-border-strong"
               data-testid="project-path-field"
             />
+          </div>
+          <!-- The live region must exist before its text changes, or screen readers skip the update -->
+          <div :class="{ 'gl-mt-2': syncBlocked }" aria-live="polite">
+            <div
+              v-if="syncBlocked"
+              :id="syncBlockedMessageId"
+              class="gl-text-danger"
+              data-testid="sync-blocked-message"
+            >
+              {{
+                s__(
+                  'GithubImport|Not available with updates on. Choose a Premium or Ultimate group.',
+                )
+              }}
+            </div>
           </div>
         </template>
         <gl-link
@@ -301,6 +338,8 @@ export default {
         v-else-if="isImportNotStarted || isSelectedForReimport"
         type="button"
         data-testid="import-button"
+        :disabled="syncBlocked"
+        :aria-describedby="syncBlocked ? syncBlockedMessageId : undefined"
         @click="onImportClick"
       >
         {{ importButtonText }}

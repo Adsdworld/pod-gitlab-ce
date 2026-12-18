@@ -22,7 +22,8 @@ module API
           success code: 200
           failure [
             { code: 401, message: 'Unauthorized' },
-            { code: 403, message: 'Forbidden' }
+            { code: 403, message: 'Forbidden' },
+            { code: 503, message: 'Service unavailable' }
           ]
           tags %w[authn]
         end

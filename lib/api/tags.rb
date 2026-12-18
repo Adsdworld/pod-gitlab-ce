@@ -171,9 +171,7 @@ module API
         destroy_conditionally!(commit, last_updated: commit.authored_date) do
           result = ::Tags::DestroyService.new(user_project, current_user).execute(params[:tag_name], skip_find: true)
 
-          if result[:status] != :success
-            render_api_error!(result[:message], result[:return_code])
-          end
+          render_api_error!(result[:message], result[:return_code]) if result[:status] != :success
         end
       end
 

@@ -34,7 +34,7 @@ RSpec.describe 'notify/repository_push_email.text.haml', feature_category: :sour
   it 'renders changed files' do
     render
 
-    expect(rendered).to have_content('a.txt').and have_content('b.txt')
+    expect(rendered).to have_text('a.txt').and have_text('b.txt')
   end
 
   context 'when commit message includes special characters' do
@@ -43,7 +43,7 @@ RSpec.describe 'notify/repository_push_email.text.haml', feature_category: :sour
     it 'does not escape special characters for plain text emails' do
       render
 
-      expect(rendered).to have_content(commit_message)
+      expect(rendered).to have_text(commit_message)
     end
   end
 end

@@ -7,7 +7,7 @@ RSpec.describe EnvironmentPolicy do
 
   let_it_be_with_refind(:user) { create(:user) }
 
-  let(:policy) do
+  subject(:policy) do
     described_class.new(user, environment)
   end
 
@@ -38,11 +38,11 @@ RSpec.describe EnvironmentPolicy do
           let_it_be_with_refind(:user) { create(:user, :admin) }
 
           context 'when admin mode is enabled', :enable_admin_mode do
-            it { expect(policy).to be_allowed :stop_environment }
+            it { expect_allowed(:stop_environment) }
           end
 
           context 'when admin mode is disabled' do
-            it { expect(policy).to be_disallowed :stop_environment }
+            it { expect_disallowed(:stop_environment) }
           end
         end
 
@@ -53,18 +53,18 @@ RSpec.describe EnvironmentPolicy do
               create(:protected_branch, :no_one_can_push, name: 'master', project: project)
             end
 
-            it { expect(policy).to be_disallowed :stop_environment }
+            it { expect_disallowed(:stop_environment) }
           end
 
           context 'when an admin user' do
             let_it_be_with_refind(:user) { create(:user, :admin) }
 
             context 'when admin mode is enabled', :enable_admin_mode do
-              it { expect(policy).to be_allowed :stop_environment }
+              it { expect_allowed(:stop_environment) }
             end
 
             context 'when admin mode is disabled' do
-              it { expect(policy).to be_disallowed :stop_environment }
+              it { expect_disallowed(:stop_environment) }
             end
           end
         end
@@ -95,16 +95,16 @@ RSpec.describe EnvironmentPolicy do
           let_it_be_with_refind(:user) { create(:user, :admin) }
 
           context 'when admin mode is enabled', :enable_admin_mode do
-            it { expect(policy).to be_allowed :stop_environment }
+            it { expect_allowed(:stop_environment) }
           end
 
           context 'when admin mode is disabled' do
-            it { expect(policy).to be_disallowed :stop_environment }
+            it { expect_disallowed(:stop_environment) }
           end
         end
       end
 
-      describe '#destroy_environment' do
+      describe '#delete_environment' do
         let_it_be_with_refind(:environment) do
           create(:environment, project: project)
         end
@@ -122,21 +122,21 @@ RSpec.describe EnvironmentPolicy do
             project.add_member(user, access_level) unless access_level.nil?
           end
 
-          it { expect(policy).to be_disallowed :destroy_environment }
+          it { expect_disallowed(:delete_environment) }
 
           context 'when environment is stopped' do
             before do
               environment.stop!
             end
 
-            it { expect(policy.allowed?(:destroy_environment)).to be allowed? }
+            it { expect(policy.allowed?(:delete_environment)).to be allowed? }
           end
         end
 
         context 'when an admin user' do
           let_it_be_with_refind(:user) { create(:user, :admin) }
 
-          it { expect(policy).to be_disallowed :destroy_environment }
+          it { expect_disallowed(:delete_environment) }
 
           context 'when environment is stopped' do
             before do
@@ -144,11 +144,11 @@ RSpec.describe EnvironmentPolicy do
             end
 
             context 'when admin mode is enabled', :enable_admin_mode do
-              it { expect(policy).to be_allowed :destroy_environment }
+              it { expect_allowed(:delete_environment) }
             end
 
             context 'when admin mode is disabled' do
-              it { expect(policy).to be_disallowed :destroy_environment }
+              it { expect_disallowed(:delete_environment) }
             end
           end
         end

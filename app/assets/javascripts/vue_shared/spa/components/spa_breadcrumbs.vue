@@ -17,14 +17,13 @@ export default {
       // Get the first matched items. Iterate over each of them and make then a breadcrumb item
       // only if they have a meta field with text in
       const { id, reference } = this.$route.params;
-      const matchedRoutes = (this.$route?.matched || [])
+      const matchedRoutes = this.$route.matched
         .map((route) => {
           const useRouteId = Boolean(route?.meta?.useId);
           const name = route.name || route.meta?.defaultRoute;
-          const to = route.parent ? { name } : { path: route.path };
           return {
             text: useRouteId && (id || reference) ? String(id || reference) : route.meta?.text,
-            to,
+            to: name ? { name } : { path: route.path },
           };
         })
         .filter((r) => r.text);

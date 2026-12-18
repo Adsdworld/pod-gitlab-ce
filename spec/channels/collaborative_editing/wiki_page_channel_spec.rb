@@ -9,20 +9,259 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
   let_it_be(:guest) { create(:user, guest_of: project) }
   let_it_be(:stranger) { create(:user) }
 
-  let_it_be(:page) { create(:wiki_page, wiki: project.wiki, title: 'home', content: 'Hello') }
+  let_it_be(:page) do
+    create(:wiki_page, wiki: project.wiki, title: 'home', content: 'Hello').tap(&:last_commit_sha)
+  end
 
   let(:subscribe_params) do
-    { container_full_path: project.full_path, slug: page.slug }
+    { container_full_path: project.full_path, slug: page.slug, last_commit_sha: page.last_commit_sha }
   end
 
   let(:document_key) { "wiki:Project:#{project.id}:#{CGI.escape(page.slug)}" }
-  let(:stream_name) { "collaborative_editing:#{document_key}" }
+  let(:stream_name) do
+    "collaborative_editing:#{document_key}:#{store_for(page).open(version: page.last_commit_sha).session_id}"
+  end
 
   before do
     stub_action_cable_connection current_user: developer, current_organization: current_organization
   end
 
   describe '#subscribed' do
+    it 'resumes retained work without claiming the seed', :aggregate_failures do
+      existing = store_for(page)
+      session = existing.open(version: page.last_commit_sha)
+      existing.append('retained', session_id: session.session_id)
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: page.last_commit_sha, sessionId: session.session_id, resumeOnly: true }
+      deliver_readiness
+
+      expect(transmissions.last).to include('type' => 'init', 'updates' => ['retained'], 'seed' => false)
+    end
+
+    it 'leaves seed election available after refusing an empty-session resume', :aggregate_failures do
+      session = store_for(page).open(version: page.last_commit_sha)
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: page.last_commit_sha, sessionId: session.session_id, resumeOnly: true }
+      deliver_readiness
+      expect(transmissions.last).to include('type' => 'session_invalidated')
+
+      subscribe(subscribe_params)
+      expect(transmissions.last).to include('type' => 'init', 'seed' => true)
+    end
+
+    context 'with a saved page at the source size limit' do
+      let(:page) { create(:wiki_page, wiki: project.wiki, content: 'é' * 16384) }
+
+      it 'admits the editor' do
+        subscribe(subscribe_params)
+
+        expect(transmissions.last).to include('type' => 'init', 'seed' => true)
+      end
+    end
+
+    context 'with an oversized saved page' do
+      let(:page) { create(:wiki_page, wiki: project.wiki, content: "#{'é' * 16384}x") }
+
+      it 'rejects direct subscriptions before opening a document store', :aggregate_failures do
+        parameters = subscribe_params
+        expect(Gitlab::CollaborativeEditing::DocumentStore).not_to receive(:new)
+
+        subscribe(parameters)
+
+        expect(subscription).to be_rejected
+        expect(subscription.send(:store)).to be_nil
+        expect(transmissions).to be_empty
+      end
+    end
+
+    context 'when a collaborative save grows the source' do
+      let(:page) { create(:wiki_page, wiki: project.wiki, title: 'growing-page', content: 'Small') }
+
+      it 'does not apply admission limits again', :aggregate_failures do
+        subscribe(subscribe_params)
+        session_store = subscription.send(:store)
+        session_id = transmissions.last.fetch('sessionId')
+        marker = { session_id: session_id, save_id: 'growing', user_id: developer.id }
+        previous_version = page.last_commit_sha
+        expect(session_store.claim_save(**marker)).to be(true)
+        expect(session_store.confirm_save(**marker, version: previous_version)).to be(true)
+        updated = project.wiki.find_page(page.slug)
+        expect(updated.update(content: 'x' * 32769)).to be(true)
+        expect(session_store.advance_version(**marker, previous_version: previous_version,
+          version: updated.saved_commit_sha)).to be(true)
+
+        revalidate
+        perform :receive, message('sync', 'after-growth')
+
+        expect(subscription.send(:store)).to eq(session_store)
+        expect(session_store.updates).to include('after-growth')
+      end
+    end
+
+    it 'does not let a returning client consume an empty session seed claim', :aggregate_failures do
+      session = store_for(page).open(version: page.last_commit_sha)
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: 'stale', sessionId: session.session_id }
+      deliver_readiness
+      expect(transmissions.last).to include('type' => 'init', 'updates' => [], 'seed' => false)
+
+      subscribe(subscribe_params)
+
+      expect(transmissions.last).to include('type' => 'init', 'updates' => [], 'seed' => true)
+    end
+
+    it 'does not let a refused client consume the seed claim', :aggregate_failures do
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: 'stale' }
+      deliver_readiness
+      expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'page_changed')
+
+      subscribe(subscribe_params)
+
+      expect(transmissions.last).to include('type' => 'init', 'updates' => [], 'seed' => true)
+    end
+
+    it 'asks a joiner to recover while a save is changing the bound version', :aggregate_failures do
+      existing = store_for(page)
+      session = existing.open(version: page.last_commit_sha)
+      marker = { session_id: session.session_id, save_id: 'saving', user_id: developer.id }
+      existing.claim_save(**marker)
+      existing.confirm_save(**marker, version: page.last_commit_sha)
+      Gitlab::Redis::SharedState.with do |redis|
+        redis.hset("collaborative_editing:{#{document_key}}:session", 'version', 'previous')
+      end
+
+      subscribe(subscribe_params)
+
+      expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'lookup_failed')
+    end
+
+    it 'admits a returning generation even when its rendered SHA is stale', :aggregate_failures do
+      session = store_for(page).open(version: page.last_commit_sha)
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: 'old', sessionId: session.session_id }
+      deliver_readiness
+
+      expect(transmissions.last).to include('type' => 'init', 'version' => page.last_commit_sha)
+    end
+
+    initialisation_phases = %w[marker periodic]
+    %i[blob_at last_commit_for_path].each do |lookup_method|
+      context "when #{lookup_method} fails" do
+        it 'reports an indeterminate initial page lookup without opening a store', :aggregate_failures do
+          parameters = subscribe_params
+          fail_next_page_lookup(lookup_method)
+          expect(Gitlab::CollaborativeEditing::DocumentStore).not_to receive(:new)
+
+          subscribe(parameters)
+
+          expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'lookup_failed')
+          expect(subscription).not_to have_streams
+        end
+
+        initialisation_phases.each do |phase|
+          it "stops initialisation when lookup fails at the #{phase}", :aggregate_failures do
+            subscribe(subscribe_params, initialise: false)
+            perform :initialize_session, { version: page.last_commit_sha } if phase == 'marker'
+            expect(subscription.send(:store)).not_to receive(:read_session)
+            fail_next_page_lookup(lookup_method)
+
+            phase == 'marker' ? deliver_readiness : revalidate
+
+            expect(transmissions).to eq([{ 'type' => 'session_invalidated', 'reason' => 'lookup_failed' }])
+            expect(subscription.send(:store)).to be_nil
+          end
+        end
+      end
+    end
+
+    it 'waits for its own readiness marker and ignores foreign or duplicate markers', :aggregate_failures do
+      stream_callback = nil
+      allow_next_instance_of(described_class) do |channel|
+        channel.singleton_class.include(ActionCable::Channel::ChannelStub)
+        allow(channel).to receive(:stream_from).and_wrap_original do |original, *args, **kwargs, &block|
+          stream_callback = block
+          original.call(*args, **kwargs, &block)
+        end
+      end
+      subscribe(subscribe_params, initialise: false)
+      store_for(page).append('accepted-before-confirmation')
+      allow(ActionCable.server).to receive(:broadcast).and_call_original
+      perform :initialize_session, { version: page.last_commit_sha }
+      expect(transmissions).to be_empty
+      own_token = subscription.instance_variable_get(:@readiness_token)
+      expect(ActionCable.server).to have_received(:broadcast)
+        .with(subscription.send(:stream_name), { type: 'session_ready', token: own_token })
+      stream_callback.call({ 'type' => 'session_ready', 'token' => 'foreign' })
+      expect(transmissions).to be_empty
+      store_for(page).append('accepted-before-marker')
+
+      stream_callback.call({ 'type' => 'session_ready', 'token' => own_token })
+      stream_callback.call({ 'type' => 'session_ready', 'token' => own_token })
+
+      expect(transmissions.size).to eq(1)
+      expect(transmissions.last).to include('type' => 'init',
+        'updates' => %w[accepted-before-confirmation accepted-before-marker])
+      update = { 'type' => 'sync', 'payload' => 'live-update', 'clientId' => 2 }
+      stream_callback.call(update)
+
+      expect(transmissions.last).to eq(update)
+    end
+
+    it 'checks access again when its readiness marker arrives', :aggregate_failures do
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: page.last_commit_sha }
+      session_store = subscription.send(:store)
+      stub_feature_flags(wiki_collaborative_editing: false)
+      expect(session_store).not_to receive(:read_session)
+
+      deliver_readiness
+      subscription.send(:receive_stream_message, { 'type' => 'sync', 'payload' => 'late', 'clientId' => 2 })
+
+      expect(transmissions).to be_empty
+      expect(subscription.send(:store)).to be_nil
+    end
+
+    it 'rejects a generation lost after readiness revalidation but before replay', :aggregate_failures do
+      subscribe(subscribe_params, initialise: false)
+      perform :initialize_session, { version: page.last_commit_sha }
+      expect(subscription.send(:store)).to receive(:read_session).and_wrap_original do |original, **kwargs|
+        Gitlab::Redis::SharedState.with { |redis| redis.del("collaborative_editing:{#{document_key}}:session") }
+        original.call(**kwargs)
+      end
+
+      deliver_readiness
+
+      expect(transmissions).to eq([{ 'type' => 'session_invalidated', 'reason' => 'session_expired' }])
+      expect(subscription.send(:store)).to be_nil
+      expect(Gitlab::Redis::SharedState.with do |redis|
+        redis.exists?("collaborative_editing:{#{document_key}}:session")
+      end)
+        .to be(false)
+    end
+
+    it 'fails closed if the generation changes before confirmed-stream initialisation', :aggregate_failures do
+      subscribe(subscribe_params, initialise: false)
+      Gitlab::Redis::SharedState.with { |redis| redis.del("collaborative_editing:{#{document_key}}:session") }
+      store_for(page)
+
+      perform :initialize_session, { version: page.last_commit_sha }
+      deliver_readiness
+
+      expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'session_expired')
+    end
+
+    it 'reads the log only once per subscription', :aggregate_failures do
+      subscribe(subscribe_params, initialise: false)
+      expect(subscription.send(:store)).to receive(:read_session).once.and_call_original
+
+      perform :initialize_session, { version: page.last_commit_sha }
+      deliver_readiness
+      perform :initialize_session, { version: page.last_commit_sha }
+
+      expect(transmissions.count { |message| message['type'] == 'init' }).to eq(1)
+    end
+
     it 'subscribes a user who can edit the wiki' do
       subscribe(subscribe_params)
 
@@ -93,10 +332,10 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
     end
 
     context 'when the page does not exist' do
-      it 'rejects the subscription' do
+      it 'ends the session as changed' do
         subscribe(container_full_path: project.full_path, slug: 'does-not-exist')
 
-        expect(subscription).to be_rejected
+        expect(transmissions.last).to include('type' => 'session_invalidated', 'reason' => 'page_changed')
       end
     end
 
@@ -147,15 +386,45 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
       end
     end
 
+    [nil, '', 'stale-commit'].each do |sha|
+      it "invalidates an initial subscription with #{sha.inspect} page version", :aggregate_failures do
+        subscribe(subscribe_params, initialise: false)
+        perform :initialize_session, { version: sha }
+        deliver_readiness
+
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'page_changed')
+        expect(subscription).not_to have_streams
+        expect(subscription.send(:store)).to be_nil
+      end
+    end
+
+    it 'isolates replacement generations even at the same Git commit', :aggregate_failures do
+      subscribe(subscribe_params)
+      old_stream = subscription.send(:stream_name)
+      perform :receive, message('sync', 'accepted')
+      Gitlab::Redis::SharedState.with do |redis|
+        redis.del("collaborative_editing:{#{document_key}}:updates")
+      end
+
+      replacement = store_for(page).open(version: page.last_commit_sha)
+
+      expect(old_stream).not_to end_with(":#{replacement.session_id}")
+      expect { perform :receive, message('sync', 'old delta') }.not_to have_broadcasted_to(old_stream)
+      expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'session_expired')
+    end
+
     context 'with a slug containing Redis Cluster hash tag characters' do
       let_it_be(:braced_page) do
-        create(:wiki_page, wiki: project.wiki, title: 'we{ir}d', content: 'Hello')
+        create(:wiki_page, wiki: project.wiki, title: 'we{ir}d', content: 'Hello').tap(&:last_commit_sha)
       end
 
       it 'escapes the slug so the key carries no braces', :aggregate_failures do
-        escaped = "collaborative_editing:wiki:Project:#{project.id}:#{CGI.escape(braced_page.slug)}"
+        key = "wiki:Project:#{project.id}:#{CGI.escape(braced_page.slug)}"
+        generation = store_for(braced_page).open(version: braced_page.last_commit_sha).session_id
+        escaped = "collaborative_editing:#{key}:#{generation}"
 
-        subscribe(container_full_path: project.full_path, slug: braced_page.slug)
+        subscribe(container_full_path: project.full_path, slug: braced_page.slug,
+          last_commit_sha: braced_page.last_commit_sha)
 
         expect(braced_page.slug).to include('{', '}')
         expect(escaped).not_to include('{', '}')
@@ -174,7 +443,7 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
     context 'with a wiki page of the same slug in another project' do
       let_it_be_with_reload(:other_project) { create(:project, :private, :wiki_repo, developers: developer) }
       let_it_be(:other_page) do
-        create(:wiki_page, wiki: other_project.wiki, title: 'home', content: 'Other')
+        create(:wiki_page, wiki: other_project.wiki, title: 'home', content: 'Other').tap(&:last_commit_sha)
       end
 
       it 'uses a separate document so content does not leak between projects' do
@@ -263,6 +532,36 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
       subscribe(subscribe_params)
     end
 
+    %i[blob_at last_commit_for_path].each do |lookup_method|
+      context "when #{lookup_method} fails" do
+        it 'keeps the existing generation alive and retries an indeterminate lookup', :aggregate_failures do
+          existing_store = subscription.send(:store)
+          expected_stream = stream_name
+          expect(existing_store).to receive(:touch).twice.and_call_original
+          fail_next_page_lookup(lookup_method)
+
+          revalidate
+
+          expect(transmissions.last).to include('type' => 'init')
+          expect(subscription).to have_stream_from(expected_stream)
+          revalidate
+
+          expect { perform :receive, message('sync', 'still accepted') }.to have_broadcasted_to(expected_stream)
+          expect(transmissions).not_to include(hash_including('type' => 'session_invalidated'))
+        end
+
+        it 'does not revive an expired generation while lookup is unavailable', :aggregate_failures do
+          Gitlab::Redis::SharedState.with { |redis| redis.del("collaborative_editing:{#{document_key}}:session") }
+          fail_next_page_lookup(lookup_method)
+
+          revalidate
+
+          expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'session_expired')
+          expect(subscription.send(:store)).to be_nil
+        end
+      end
+    end
+
     it 'is scheduled for every subscriber' do
       expect(described_class.periodic_timers.map(&:last)).to include({ every: 1.minute })
     end
@@ -276,6 +575,89 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
       expect(store_for(page).updates).to eq(['an-update'])
     end
 
+    it 'keeps an idle, unseeded session alive', :aggregate_failures do
+      session_store = subscription.send(:store)
+
+      expect(session_store).to receive(:touch).with(session_id: anything, version: anything).and_call_original
+
+      revalidate
+
+      expect(transmissions.last).to include('type' => 'init')
+    end
+
+    context 'with writes to the wiki repository' do
+      let_it_be_with_reload(:project) { create(:project, :private, :wiki_repo, developers: developer) }
+      let(:page) { create(:wiki_page, wiki: project.wiki, content: 'Hello') }
+
+      it 'invalidates a session after the page changes', :aggregate_failures do
+        changed_page = project.wiki.find_page(page.slug)
+        expect(changed_page.update(content: 'Saved through another writer')).to be(true)
+
+        revalidate
+
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'page_changed')
+        expect { perform :receive, message('sync', 'stale') }.not_to have_broadcasted_to(stream_name)
+      end
+
+      it 'waits for an in-flight collaborative save and keeps the generation after advancement', :aggregate_failures do
+        existing = subscription.send(:store)
+        session_id = transmissions.last.fetch('sessionId')
+        expected_stream = existing.stream_name(session_id)
+        marker = { session_id: session_id, save_id: 'save', user_id: developer.id }
+        version = page.last_commit_sha
+        expect(existing.claim_save(**marker)).to be(true)
+        expect(existing.confirm_save(**marker, version: version)).to be(true)
+        updated = project.wiki.find_page(page.slug)
+        expect(updated.update(content: 'Collaborative save')).to be(true)
+
+        revalidate
+
+        expect(transmissions.last).to include('type' => 'init')
+        expect(existing.advance_version(**marker, previous_version: version,
+          version: updated.saved_commit_sha)).to be(true)
+        revalidate
+        expect { perform :receive, message('sync', 'later') }.to have_broadcasted_to(expected_stream)
+      end
+
+      it 'does not split a session for a commit to another page' do
+        create(:wiki_page, wiki: project.wiki, title: 'unrelated', content: 'Unrelated')
+
+        revalidate
+
+        expect { perform :receive, message('sync', 'still accepted') }.to have_broadcasted_to(stream_name)
+      end
+
+      it 'invalidates a session after the page is deleted' do
+        project.wiki.find_page(page.slug).delete
+
+        revalidate
+
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'page_changed')
+      end
+
+      it 'invalidates a session after the page is renamed' do
+        expect(project.wiki.find_page(page.slug).update(title: 'renamed', content: 'Renamed')).to be(true)
+
+        revalidate
+
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'page_changed')
+      end
+    end
+
+    %w[sync snapshot].each do |type|
+      it "does not recreate a log lost while an editor sends #{type}", :aggregate_failures do
+        perform :receive, message('sync', 'accepted')
+        Gitlab::Redis::SharedState.with do |redis|
+          redis.del("collaborative_editing:{#{document_key}}:updates")
+        end
+
+        expect { perform :receive, message(type, 'orphan delta').merge('token' => 'claim') }
+          .not_to have_broadcasted_to(stream_name)
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'session_expired')
+        expect(subscription.send(:store)).to be_nil
+      end
+    end
+
     context 'when the user loses access to the container' do
       before do
         project.members.find_by(user_id: developer.id).destroy!
@@ -283,6 +665,8 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
 
       it 'unsubscribes them' do
         expect(subscription).to receive(:unsubscribe_from_channel)
+        expect(subscription).not_to receive(:find_document)
+        expect(subscription.send(:store)).not_to receive(:touch)
 
         revalidate
       end
@@ -361,6 +745,39 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
       subscribe(subscribe_params)
     end
 
+    it 'acknowledges a save barrier once and broadcasts its pairing identifier', :aggregate_failures do
+      first = message('sync', 'state').merge('saveId' => 'save-one', 'messageId' => 1)
+      expect { perform :receive, first }.to have_broadcasted_to(stream_name)
+        .with(hash_including('saveId' => 'save-one'))
+      expect(transmissions.last).to eq('type' => 'ack', 'messageId' => 1, 'saveAccepted' => true)
+      perform :receive, first.merge('saveId' => 'save-two', 'messageId' => 2)
+      expect(transmissions.last).to eq('type' => 'ack', 'messageId' => 2, 'saveAccepted' => false)
+    end
+
+    it 'ignores malformed save identifiers', :aggregate_failures do
+      expect { perform :receive, message('sync', 'state').merge('saveId' => 'bad:id', 'messageId' => 1) }
+        .to have_broadcasted_to(stream_name).with(->(value) { expect(value).not_to have_key('saveId') })
+      expect(transmissions.last).to eq('type' => 'ack', 'messageId' => 1)
+    end
+
+    it 'does not relay save identifiers attached to awareness' do
+      expect { perform :receive, message('awareness', 'cursor').merge('saveId' => { 'unbounded' => 'value' }) }
+        .to have_broadcasted_to(stream_name).with(->(value) { expect(value).not_to have_key('saveId') })
+    end
+
+    %w[sync snapshot].each do |type|
+      it "rejects a #{type} from another generation before accessing the store", :aggregate_failures do
+        session_store = subscription.send(:store)
+        expect(session_store).not_to receive(:append)
+        expect(session_store).not_to receive(:replace)
+
+        perform :receive, message(type, 'stale').merge('sessionId' => 'wrong', 'token' => 'claim')
+
+        expect(transmissions.last).to eq('type' => 'session_invalidated', 'reason' => 'session_expired')
+        expect(subscription.send(:store)).to be_nil
+      end
+    end
+
     it 'persists and broadcasts a sync update' do
       expect { perform :receive, message('sync', 'an-update') }
         .to have_broadcasted_to(stream_name)
@@ -370,7 +787,8 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
     end
 
     it 'acknowledges a sync only after persisting it', :aggregate_failures do
-      expect(subscription.send(:store)).to receive(:append).with('an-update').ordered.and_call_original
+      expect(subscription.send(:store)).to receive(:append)
+        .with('an-update', session_id: anything).ordered.and_call_original
       expect(subscription).to receive(:transmit).with({ type: 'ack', messageId: 12 }).ordered.and_call_original
 
       perform :receive, message('sync', 'an-update').merge('messageId' => 12)
@@ -757,9 +1175,11 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
       end
 
       it 'does not acknowledge the rejected update' do
-        perform :receive, message('sync', 'third').merge('messageId' => 14)
+        perform :receive, message('sync', 'third').merge('messageId' => 14, 'saveId' => 'rejected-save')
 
         expect(transmissions).not_to include(hash_including('type' => 'ack'))
+        expect(subscription.send(:store).claim_save(session_id: transmissions.first.fetch('sessionId'),
+          save_id: 'another-save', user_id: developer.id)).to be(true)
       end
 
       it 'does not relay the rejected update' do
@@ -891,8 +1311,9 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
 
       perform :receive, message('sync', 'first')
 
-      other_page = create(:wiki_page, wiki: project.wiki, title: 'other', content: 'Other')
-      subscribe(container_full_path: project.full_path, slug: other_page.slug)
+      other_page = create(:wiki_page, wiki: project.wiki, content: 'Other')
+      subscribe(container_full_path: project.full_path, slug: other_page.slug,
+        last_commit_sha: other_page.last_commit_sha)
       perform :receive, message('sync', 'second')
     end
 
@@ -932,9 +1353,11 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
         :collaborative_editing_bytes_by_user, scope: { user: developer }, cost: 64.megabytes - 1
       )
 
-      other_page = create(:wiki_page, wiki: project.wiki, title: 'other', content: 'Other')
-      subscribe(container_full_path: project.full_path, slug: other_page.slug)
-      other_stream_name = "collaborative_editing:wiki:Project:#{project.id}:#{CGI.escape(other_page.slug)}"
+      other_page = create(:wiki_page, wiki: project.wiki, content: 'Other')
+      subscribe(container_full_path: project.full_path, slug: other_page.slug,
+        last_commit_sha: other_page.last_commit_sha)
+      other_stream_name = "collaborative_editing:wiki:Project:#{project.id}:#{CGI.escape(other_page.slug)}:" \
+        "#{store_for(other_page).open(version: other_page.last_commit_sha).session_id}"
 
       expect { perform :receive, message('sync', 'an-update').merge('messageId' => 15) }
         .not_to have_broadcasted_to(other_stream_name)
@@ -944,16 +1367,41 @@ RSpec.describe CollaborativeEditing::WikiPageChannel, :clean_gitlab_redis_shared
   end
 
   def message(type, payload)
-    { 'type' => type, 'payload' => payload, 'clientId' => 1 }
+    { 'type' => type, 'payload' => payload, 'clientId' => 1,
+      'sessionId' => transmissions.reverse_each.find { |entry| entry['type'] == 'init' }&.fetch('sessionId') }
+  end
+
+  def subscribe(parameters = {}, initialise: true, **keyword_parameters)
+    parameters = parameters.merge(keyword_parameters)
+    client_version = parameters.delete(:last_commit_sha) || page.last_commit_sha
+    super(parameters)
+    return unless initialise && subscription.send(:store)
+
+    perform :initialize_session, { version: client_version }
+    deliver_readiness
+  end
+
+  def deliver_readiness
+    subscription.send(:receive_stream_message,
+      { 'type' => 'session_ready', 'token' => subscription.instance_variable_get(:@readiness_token) })
   end
 
   def revalidate
     subscription.send(:revalidate_access)
   end
 
+  def fail_next_page_lookup(lookup_method)
+    allow(Wiki).to receive(:for_container).and_wrap_original do |original, *args|
+      original.call(*args).tap do |wiki|
+        allow(wiki.repository).to receive(lookup_method).and_raise(Gitlab::Git::CommandError, 'Temporary failure')
+        allow(Wiki).to receive(:for_container).and_call_original
+      end
+    end
+  end
+
   def store_for(wiki_page)
     Gitlab::CollaborativeEditing::DocumentStore.new(
       "wiki:Project:#{wiki_page.wiki.container.id}:#{CGI.escape(wiki_page.slug)}"
-    )
+    ).tap { |store| store.open(version: wiki_page.last_commit_sha) }
   end
 end

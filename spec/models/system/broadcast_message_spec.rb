@@ -459,17 +459,17 @@ RSpec.describe System::BroadcastMessage, feature_category: :notifications do
         message.destroy!
 
         # 3rd non-cache hit due to flushing of cache on current Gitlab.revision
-        described_class.current
+        expect(described_class.current).to be_empty
         # validate seed and cache used
-        described_class.current
+        expect(described_class.current).to be_empty
 
         # other revision of GitLab does gets cache destroyed
         stub_const('Gitlab::Cache::JsonCaches::JsonKeyed::STRATEGY_KEY_COMPONENTS', new_strategy_value)
 
         # 4th non-cache hit on the simulated other revision
-        described_class.current
+        expect(described_class.current).to be_empty
         # validate seed and cache used
-        described_class.current
+        expect(described_class.current).to be_empty
 
         # switch back to original and validate cache still exists
         stub_const('Gitlab::Cache::JsonCaches::JsonKeyed::STRATEGY_KEY_COMPONENTS', original_strategy_value)

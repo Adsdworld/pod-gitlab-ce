@@ -21,7 +21,8 @@ RSpec.describe Namespace, feature_category: :groups_and_projects do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::ORGANIZATION,
     subject_key: :organization_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_NAMESPACES,
-    claiming_attributes: [:id]
+    claiming_attributes: [:id],
+    organization_key: :organization_id
 
   describe 'associations' do
     it { is_expected.to belong_to :organization }
@@ -941,6 +942,19 @@ RSpec.describe Namespace, feature_category: :groups_and_projects do
       subject { described_class.self_or_ancestors_archived }
 
       it_behaves_like 'ancestor aware archived scope'
+    end
+
+    describe '.self_archived' do
+      let_it_be(:archived) { create(:group, :archived) }
+      let_it_be(:non_archived_subgroup_with_archived_parent) { create(:group, parent: archived) }
+      let_it_be(:non_archived) { create(:group) }
+
+      subject { described_class.self_archived }
+
+      it 'returns only namespaces archived themselves' do
+        is_expected.to include(archived)
+        is_expected.not_to include(non_archived_subgroup_with_archived_parent, non_archived)
+      end
     end
 
     describe '.self_and_ancestors_non_archived' do

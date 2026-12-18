@@ -6,7 +6,7 @@ RSpec.describe BulkImports::RelationBatchExportWorker, feature_category: :import
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project) }
   let_it_be(:label) { create(:label, project: project) }
-  let_it_be(:export) { create(:bulk_import_export, :batched, project: project) }
+  let_it_be_with_reload(:export) { create(:bulk_import_export, :batched, project: project) }
   let_it_be_with_reload(:batch) { create(:bulk_import_export_batch, export: export) }
   let_it_be(:cache_key) { BulkImports::BatchedRelationExportService.cache_key(export.id, batch.id) }
 
@@ -21,6 +21,19 @@ RSpec.describe BulkImports::RelationBatchExportWorker, feature_category: :import
 
     after(:all) do
       Gitlab::Cache::Import::Caching.expire(cache_key, 0)
+    end
+
+    context 'when the offline export is canceled' do
+      before do
+        export.update!(offline_export: create(:offline_export, :canceled))
+      end
+
+      it 'does not start or re-enqueue the batch' do
+        expect(BulkImports::RelationBatchExportService).not_to receive(:new)
+        expect(described_class).not_to receive(:perform_in)
+
+        expect { perform }.not_to change { batch.reload.status }
+      end
     end
 
     context 'when user or batch does not exist' do

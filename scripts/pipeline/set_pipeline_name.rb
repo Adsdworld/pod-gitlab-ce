@@ -24,6 +24,11 @@ class SetPipelineName
   E2E_OMNIBUS = ['e2e:test-on-omnibus-ee', 'e2e:test-on-omnibus-ce'].freeze
   # Ordered by expected duration, DESC
   PIPELINE_TYPES_ORDERED = %w[e2e-omnibus e2e-cng code rspec-predictive docs].freeze
+  EXPERIMENT_NAME_REGEX = /\A(?!.*spec-only)[a-z0-9_-]+\z/
+
+  def self.valid_experiment_name?(name)
+    name.to_s.match?(EXPERIMENT_NAME_REGEX)
+  end
 
   # We need an access token that isn't CI_JOB_TOKEN because we are querying
   # the pipelines API to fetch jobs and bridge jobs.
@@ -45,6 +50,8 @@ class SetPipelineName
     pipeline_suffixes[:tier]  = pipeline_tier || 'N/A'
     pipeline_suffixes[:types] = pipeline_types.join(',')
     pipeline_suffixes[:opts]  = pipeline_opts.join(',')
+    experiment                     = pipeline_experiment
+    pipeline_suffixes[:experiment] = experiment if experiment
 
     pipeline_suffix = pipeline_suffixes.map { |key, value| "#{key}:#{value}" }.join(', ')
     pipeline_name += " [#{pipeline_suffix}]"
@@ -130,6 +137,16 @@ class SetPipelineName
     return if opts_label.nil?
 
     opts_label.map { |opt_label| opt_label.delete_prefix('pipeline:') }
+  end
+
+  def pipeline_experiment
+    experiment = ENV.fetch('GLCI_PIPELINE_EXPERIMENT', '').strip
+    return if experiment.empty?
+    return experiment if self.class.valid_experiment_name?(experiment)
+
+    puts "Ignoring GLCI_PIPELINE_EXPERIMENT=#{experiment.inspect}. " \
+      "Use only lowercase letters, digits, - and _, without spec-only."
+    nil
   end
 
   def pipeline_types_for(job)

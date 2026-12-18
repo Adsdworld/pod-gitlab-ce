@@ -116,12 +116,10 @@ linters:
       - Layout/FirstArgumentIndentation # Reports false positives on Ruby extracted from multiline tag attributes and cannot be autocorrected in HAML
       - Layout/SpaceInsideParens # See https://github.com/sds/haml-lint/issues/491
 
-      - Cop/LineBreakAfterGuardClauses
       - Cop/LineBreakAroundConditionalBlock
       - Cop/ProjectPathHelper
       - Gitlab/FeatureAvailableUsage
       - Gitlab/Json
-      - Gitlab/Rails/SafeFormat
       - GitlabSecurity/PublicSend
       - Layout/FirstHashElementIndentation
       - Layout/EmptyLineAfterGuardClause
@@ -150,7 +148,6 @@ linters:
       - Performance/RedundantMatch
       - Performance/StringReplacement
       - Rails/LinkToBlank
-      - Rails/OutputSafety
       - Rails/RequestReferer
       - Style/ColonMethodCall
       - Style/ConditionalAssignment

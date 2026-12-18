@@ -19,8 +19,9 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
       author: other_user)
   end
 
+  let(:current_user) { user }
   let(:params) { { project_id: project.id.to_s } }
-  let(:tool) { described_class.new(current_user: user, params: params, access_token: nil) }
+  let(:tool) { described_class.new(current_user: current_user, params: params, access_token: nil) }
 
   def result_iids(result)
     result[:structuredContent]['nodes'].map { |node| node['iid'] }
@@ -32,20 +33,36 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'reads the project root field' do
-      expect(tool.operation_name).to eq('project')
+    it 'does not set an explicit operation name when a parent is given' do
+      expect(tool.operation_name).to be_nil
     end
 
-    context 'when a group is provided' do
-      let_it_be(:group) { create(:group) }
+    it 'uses the parent list query when a parent is given' do
+      expect(tool.graphql_operation).to eq(described_class::LIST_QUERY)
+    end
 
-      let(:params) { { group_id: group.id.to_s } }
+    context 'when a scope is provided without a parent' do
+      let(:params) { { scope: 'review_requested' } }
 
-      it 'reads the group root field' do
-        expect(tool.operation_name).to eq('group')
+      it 'uses the currentUser query' do
+        expect(tool.graphql_operation).to eq(described_class::CURRENT_USER_QUERY)
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'returns the resolved parent record when a parent is given' do
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    context 'when a scope is provided without a parent' do
+      let(:params) { { scope: 'review_requested' } }
+
+      it 'returns an empty array' do
+        expect(tool.governed_containers).to be_empty
       end
     end
   end
@@ -92,6 +109,18 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
         expect(variables[:first]).to eq(25)
         expect(variables[:after]).to eq('cursor1')
       end
+    end
+
+    context 'with a reviewer wildcard' do
+      let(:params) { super().merge(reviewer_wildcard_id: 'NONE') }
+
+      it 'passes it through as the reviewerWildcardId variable' do
+        expect(tool.build_variables[:reviewerWildcardId]).to eq('NONE')
+      end
+    end
+
+    it 'omits reviewerWildcardId when not provided' do
+      expect(tool.build_variables).not_to have_key(:reviewerWildcardId)
     end
 
     describe 'scope emulation' do
@@ -153,7 +182,53 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
         let(:params) { {} }
 
         it 'raises an ArgumentError' do
-          expect { tool.build_variables }.to raise_error(ArgumentError, /Provide exactly one of/)
+          expect { tool.build_variables }.to raise_error(
+            ArgumentError,
+            /Provide exactly one of: url, project_id, or group_id\. To list your own merge requests across all/
+          )
+        end
+      end
+
+      context 'with a scope and no parent' do
+        using RSpec::Parameterized::TableSyntax
+
+        describe 'variables mapping' do
+          where(:scope, :expected_vars) do
+            'created_by_me'    | { authored: true, assigned: false, reviewRequested: false }
+            'assigned_to_me'   | { authored: false, assigned: true, reviewRequested: false }
+            'review_requested' | { authored: false, assigned: false, reviewRequested: true }
+          end
+
+          with_them do
+            let(:params) { { scope: scope } }
+
+            it 'sets the scope boolean and omits fullPath and isProject', :aggregate_failures do
+              variables = tool.build_variables
+
+              expect(variables).to include(expected_vars)
+              expect(variables).not_to have_key(:fullPath)
+              expect(variables).not_to have_key(:isProject)
+            end
+          end
+        end
+
+        describe 'own-role filter rejection' do
+          where(:scope, :own_filter) do
+            'created_by_me'    | :author_username
+            'assigned_to_me'   | :assignee_username
+            'review_requested' | :reviewer_username
+          end
+
+          with_them do
+            let(:params) { { scope: scope, own_filter => 'someone' } }
+
+            it 'raises an ArgumentError when the scope own filter is provided' do
+              expect { tool.build_variables }.to raise_error(
+                ArgumentError,
+                /#{own_filter} cannot be combined with scope #{scope} unless url, project_id, or group_id is given/
+              )
+            end
+          end
         end
       end
 
@@ -254,6 +329,58 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
 
     it 'does not return an unbounded total count' do
       expect(tool.execute[:structuredContent]).not_to have_key('count')
+    end
+
+    it 'returns reviewers, labels, draft status and timestamps on each row', :aggregate_failures do
+      node = tool.execute[:structuredContent]['nodes'].find { |n| n['iid'] == mr_by_user.iid.to_s }
+
+      expect(node['labels']).to contain_exactly('bug')
+      expect(node['reviewers']['nodes']).to eq([])
+      expect(node['draft']).to be(false)
+      expect(node['createdAt']).to be_present
+      expect(node['updatedAt']).to be_present
+    end
+
+    describe 'reviewer filtering' do
+      let(:reviewer) { create(:user) }
+      let(:reviewed_mr) do
+        create(:merge_request, source_project: project, target_project: project, source_branch: 'feature-r',
+          reviewers: [reviewer])
+      end
+
+      before do
+        reviewed_mr
+      end
+
+      it 'returns the reviewers of a merge request', :aggregate_failures do
+        node = tool.execute[:structuredContent]['nodes'].find { |n| n['iid'] == reviewed_mr.iid.to_s }
+
+        expect(node['reviewers']['nodes'].pluck('username')).to contain_exactly(reviewer.username)
+      end
+
+      context 'when filtering by reviewer_username' do
+        let(:params) { super().merge(reviewer_username: reviewer.username) }
+
+        it 'returns only merge requests with that reviewer' do
+          expect(result_iids(tool.execute)).to contain_exactly(reviewed_mr.iid.to_s)
+        end
+      end
+
+      context 'when filtering by reviewer_wildcard_id NONE' do
+        let(:params) { super().merge(reviewer_wildcard_id: 'NONE') }
+
+        it 'returns only merge requests without reviewers' do
+          expect(result_iids(tool.execute)).to contain_exactly(mr_by_user.iid.to_s, mr_by_other.iid.to_s)
+        end
+      end
+
+      context 'when filtering by reviewer_wildcard_id ANY' do
+        let(:params) { super().merge(reviewer_wildcard_id: 'ANY') }
+
+        it 'returns only merge requests with at least one reviewer' do
+          expect(result_iids(tool.execute)).to contain_exactly(reviewed_mr.iid.to_s)
+        end
+      end
     end
 
     describe 'filtering' do
@@ -455,6 +582,132 @@ RSpec.describe Mcp::Tools::MergeRequests::ListMergeRequestsTool, feature_categor
 
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('Project not found')
+      end
+    end
+
+    describe 'currentUser scope without a parent' do
+      let_it_be_with_reload(:scope_user) { create(:user) }
+      let_it_be(:first_project) { create(:project, :public) }
+      let_it_be(:second_project) { create(:project, :public) }
+      let_it_be(:private_project) { create(:project, :private) }
+
+      let_it_be(:authored_mr_in_first) do
+        create(:merge_request, source_project: first_project, target_project: first_project,
+          source_branch: 'authored-first', author: scope_user)
+      end
+
+      let_it_be(:authored_mr_in_second) do
+        create(:merge_request, source_project: second_project, target_project: second_project,
+          source_branch: 'authored-second', author: scope_user)
+      end
+
+      let_it_be(:assigned_mr_in_first) do
+        create(:merge_request, source_project: first_project, target_project: first_project,
+          source_branch: 'assigned-first', assignees: [scope_user])
+      end
+
+      let_it_be(:assigned_mr_in_second) do
+        create(:merge_request, source_project: second_project, target_project: second_project,
+          source_branch: 'assigned-second', assignees: [scope_user])
+      end
+
+      let_it_be(:review_mr_in_first) do
+        create(:merge_request, source_project: first_project, target_project: first_project,
+          source_branch: 'review-first', reviewers: [scope_user])
+      end
+
+      let_it_be(:review_mr_in_second) do
+        create(:merge_request, source_project: second_project, target_project: second_project,
+          source_branch: 'review-second', reviewers: [scope_user])
+      end
+
+      let_it_be(:merged_review_mr) do
+        create(:merge_request, :merged, source_project: first_project, target_project: first_project,
+          source_branch: 'review-merged', reviewers: [scope_user])
+      end
+
+      let_it_be(:inaccessible_mr) do
+        create(:merge_request, source_project: private_project, target_project: private_project,
+          source_branch: 'private-mr', author: scope_user, assignees: [scope_user], reviewers: [scope_user])
+      end
+
+      let(:current_user) { scope_user }
+
+      before_all do
+        first_project.add_developer(scope_user)
+        second_project.add_developer(scope_user)
+      end
+
+      context 'when scope is created_by_me' do
+        let(:params) { { scope: 'created_by_me' } }
+
+        it 'returns authored merge requests across readable projects with project fullPath', :aggregate_failures do
+          result = tool.execute
+          nodes = result[:structuredContent]['nodes']
+
+          expect(result[:isError]).to be(false)
+          expect(result_iids(result)).to contain_exactly(authored_mr_in_first.iid.to_s, authored_mr_in_second.iid.to_s)
+          expect(nodes.map { |node| node.dig('project', 'fullPath') })
+            .to contain_exactly(first_project.full_path, second_project.full_path)
+        end
+      end
+
+      context 'when scope is assigned_to_me' do
+        let(:params) { { scope: 'assigned_to_me' } }
+
+        it 'returns assigned merge requests across readable projects with project fullPath', :aggregate_failures do
+          result = tool.execute
+          nodes = result[:structuredContent]['nodes']
+
+          expect(result[:isError]).to be(false)
+          expect(result_iids(result)).to contain_exactly(assigned_mr_in_first.iid.to_s, assigned_mr_in_second.iid.to_s)
+          expect(nodes.map { |node| node.dig('project', 'fullPath') })
+            .to contain_exactly(first_project.full_path, second_project.full_path)
+        end
+      end
+
+      context 'when scope is review_requested' do
+        let(:params) { { scope: 'review_requested' } }
+
+        it 'returns review-requested merge requests across readable projects with project fullPath',
+          :aggregate_failures do
+          result = tool.execute
+          nodes = result[:structuredContent]['nodes']
+
+          expect(result[:isError]).to be(false)
+          expect(result_iids(result)).to contain_exactly(
+            review_mr_in_first.iid.to_s,
+            review_mr_in_second.iid.to_s,
+            merged_review_mr.iid.to_s
+          )
+          expect(nodes.map { |node| node.dig('project', 'fullPath') })
+            .to contain_exactly(first_project.full_path, second_project.full_path, first_project.full_path)
+        end
+
+        context 'with state opened' do
+          let(:params) { { scope: 'review_requested', state: 'opened' } }
+
+          it 'excludes merged merge requests' do
+            expect(result_iids(tool.execute))
+              .to contain_exactly(review_mr_in_first.iid.to_s, review_mr_in_second.iid.to_s)
+          end
+        end
+      end
+
+      context 'when currentUser resolves to nil' do
+        let(:params) { { scope: 'review_requested' } }
+
+        before do
+          allow(GitlabSchema).to receive(:execute).and_return({ 'data' => { 'currentUser' => nil } })
+        end
+
+        it 'returns the default not-found error', :aggregate_failures do
+          result = tool.execute
+
+          expect(result[:isError]).to be(true)
+          expect(result[:reason]).to eq(:not_found)
+          expect(result[:content].first[:text]).to eq('Operation returned no data')
+        end
       end
     end
   end

@@ -30,7 +30,7 @@ Sidekiq.strict_args!(strict_args_mode)
 # Perform version check before configuring server with the custome scheduled job enqueue class
 unless Gem::Version.new(Sidekiq::VERSION) == Gem::Version.new('7.3.9')
   raise 'New version of Sidekiq detected, please either update the version for this check ' \
-        'and update Gitlab::SidekiqSharding::ScheduledEnq is compatible.'
+    'and update Gitlab::SidekiqSharding::ScheduledEnq is compatible.'
 end
 
 Sidekiq::Cron.configure do |cfg|
@@ -85,6 +85,7 @@ Sidekiq.configure_server do |config|
   config.client_middleware(&Gitlab::SidekiqMiddleware::Client.configurator)
 
   config.death_handlers << Gitlab::SidekiqDeathHandler.method(:handler)
+  config.death_handlers << Gitlab::EventStore::DeathHandler.method(:handler)
 
   config.on :startup do
     # Clear any connections that might have been obtained before starting

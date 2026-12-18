@@ -26,6 +26,7 @@ import (
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/dependencyproxy"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/git"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/gitaly"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/gitway"
 	gobpkg "gitlab.com/gitlab-org/gitlab/workhorse/internal/gob"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/healthcheck"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/helper"
@@ -63,6 +64,7 @@ type routeMetadata struct {
 
 type routeOptions struct {
 	tracing         bool
+	loadShedding    bool
 	isGeoProxyRoute bool
 	matchers        []matcherFunc
 	bodyLimit       int64
@@ -89,6 +91,7 @@ const (
 	selfBackend       routeBackend = "self"
 	railsBackend      routeBackend = "rails"
 	gitalyBackend     routeBackend = "gitaly"
+	gitwayBackend     routeBackend = "gitway"
 	geoPrimaryBackend routeBackend = "geo_primary_site"
 )
 
@@ -124,6 +127,14 @@ func withoutTracing() func(*routeOptions) {
 	}
 }
 
+// withoutLoadShedding keeps a route that never reaches Puma from being shed
+// when Puma is backlogged or failing its readiness check.
+func withoutLoadShedding() func(*routeOptions) {
+	return func(options *routeOptions) {
+		options.loadShedding = false
+	}
+}
+
 func withGeoProxy() func(*routeOptions) {
 	return func(options *routeOptions) {
 		options.isGeoProxyRoute = true
@@ -146,7 +157,7 @@ func withBodyLimitMode(bodyLimitMode bodylimit.Mode) func(*routeOptions) {
 }
 
 func (u *upstream) observabilityMiddlewares(handler http.Handler, method string, metadata routeMetadata, opts *routeOptions) http.Handler {
-	if u.loadShedder != nil {
+	if u.loadShedder != nil && (opts == nil || opts.loadShedding) {
 		// Pass the readiness provider so that load shedding also activates
 		// when the Puma readiness probe signals not-ready (e.g. after a timeout).
 		// Use a typed nil to avoid a non-nil interface holding a nil pointer.
@@ -169,7 +180,11 @@ func (u *upstream) observabilityMiddlewares(handler http.Handler, method string,
 			}
 
 			if opts != nil {
-				fields["body_limit"] = opts.bodyLimit
+				// withBodyLimitContext wraps this handler, so r carries the same
+				// context values that the body limit RoundTripper reads.
+				limit, mode := bodylimit.Effective(r.Context(), roundtripper.GlobalBodyLimitMode())
+				fields["body_limit"] = limit
+				fields["body_limit_mode"] = mode.String()
 			}
 
 			if correlationID := r.Header.Get(git.XGitalyCorrelationID); correlationID != "" {
@@ -203,6 +218,7 @@ func (u *upstream) route(method string, metadata routeMetadata, handler http.Han
 	// Instantiate a route with the defaults
 	options := routeOptions{
 		tracing:       true,
+		loadShedding:  true,
 		bodyLimit:     100 * 1024 * 1024,       // 100MB
 		bodyLimitMode: bodylimit.ModeUseGlobal, // use global mode without redefining
 	}
@@ -313,6 +329,43 @@ func buildProxy(backend *url.URL, version string, rt http.RoundTripper, cfg conf
 	)
 }
 
+// gitwayMaxIdleConns is how many idle connections Workhorse keeps to gitway,
+// which sits across the network, so that requests in flight at once don't each
+// dial a new connection.
+const gitwayMaxIdleConns = 100
+
+// gitwayRoutes sends the repository API under /api/repository to gitway, which
+// serves it without Rails. It returns nil when gitway isn't configured, so
+// those requests fall through to the other routes.
+//
+// The routes come first so no other route can take them: the API routes match
+// any path under /api/, and the git routes match /api/repository.git/info/refs
+// as a clone of a project named api/repository. On a Geo secondary that
+// proxies to the primary, findGeoProxyRoute sends these requests to the
+// primary before it looks at u.Routes or its local git routes. The primary is
+// where the token was minted.
+func (u *upstream) gitwayRoutes() []routeEntry {
+	gitwayURL := u.GitwayURL()
+	if gitwayURL == nil {
+		return nil
+	}
+
+	slog.Info("gitway: repository API routed to gitway", slog.String("gitway_backend_url", gitwayURL.String()))
+
+	rt := roundtripper.NewBackendRoundTripper(gitwayURL, "", u.ProxyHeadersTimeout, u.DevelopmentMode,
+		roundtripper.WithMaxIdleConnsPerHost(gitwayMaxIdleConns))
+
+	return []routeEntry{
+		u.route("",
+			newRoute(gitway.RoutePattern, "api_gitway_repository", gitwayBackend),
+			gitway.NewHandler(gitwayURL, u.URLPrefix, u.Version, rt),
+			// These requests never reach Puma, so Puma's backlog is no reason
+			// to shed them. gitway has to limit its own concurrency instead:
+			// https://gitlab.com/groups/gitlab-org/-/work_items/24918
+			withoutLoadShedding()),
+	}
+}
+
 // Routing table
 // We match against URI not containing the relativeUrlRoot:
 // see upstream.ServeHTTP
@@ -345,7 +398,7 @@ func configureRoutes(u *upstream) {
 
 	assetsNotFoundHandler := NotFoundUnless(u.DevelopmentMode, proxy)
 	if u.AltDocumentRoot != "" {
-		altStatic := &staticpages.Static{DocumentRoot: u.AltDocumentRoot, Exclude: staticExclude}
+		altStatic := &staticpages.Static{DocumentRoot: u.AltDocumentRoot, Exclude: staticExclude, API: u.APIClient}
 		assetsNotFoundHandler = altStatic.ServeExisting(
 			u.URLPrefix,
 			staticpages.CacheExpireMax,
@@ -422,8 +475,13 @@ func configureRoutes(u *upstream) {
 	authorizeRoute := oauthHandler.BuildAuthorizeRoute()
 	tokenRoute := oauthHandler.BuildTokenRoute()
 	registerRoute := oauthHandler.BuildRegisterRoute()
+	// Provider callbacks fell through to defaultUpstream before this route
+	// existed; keep their Rails leg identical, deploy and error pages included.
+	callbackHandler := *oauthHandler
+	callbackHandler.RailsProxy = defaultUpstream
+	providerCallbackRoute := callbackHandler.BuildProviderCallbackRoute()
 
-	u.Routes = []routeEntry{
+	u.Routes = append(u.gitwayRoutes(), []routeEntry{
 		// Git Clone
 		u.route("GET",
 			newRoute(gitProjectPattern+`info/refs\z`, "git_info_refs", gitalyBackend),
@@ -710,11 +768,10 @@ func configureRoutes(u *upstream) {
 		// intentionally NOT wired here because AUTH-011 Phase 1 handles them
 		// via a Cloudflare Origin Rule independent of Workhorse.
 		// /oauth/userinfo and /oauth/device are also not wired because
-		// AUTH-011 keeps them on Rails permanently.
+		// AUTH-011 keeps them on Rails permanently. /oauth/authorize_device
+		// stays on Rails too: IAM has no device flow and answers 404.
 		u.route("",
 			newRoute(`^/oauth/authorize\z`, "oauth_authorize", railsBackend), authorizeRoute),
-		u.route("",
-			newRoute(`^/oauth/authorize_device\z`, "oauth_authorize_device", railsBackend), authorizeRoute),
 		u.route("",
 			newRoute(`^/oauth/token\z`, "oauth_token", railsBackend), tokenRoute),
 		u.route("",
@@ -723,6 +780,8 @@ func configureRoutes(u *upstream) {
 			newRoute(`^/oauth/introspect\z`, "oauth_introspect", railsBackend), tokenRoute),
 		u.route("POST",
 			newRoute(`^/oauth/register\z`, "oauth_register", railsBackend), registerRoute),
+		u.route("GET",
+			newRoute(`^/users/auth/[^/]+/callback\z`, "users_auth_provider_callback", railsBackend), providerCallbackRoute),
 
 		// health checks don't intercept errors and go straight to rails
 		// TODO: We should probably not return a HTML deploy page?
@@ -738,7 +797,7 @@ func configureRoutes(u *upstream) {
 
 		u.route("",
 			newRoute("", "default", railsBackend), defaultUpstream),
-	}
+	}...)
 
 	// Routes which should actually be served locally by a Geo Proxy. If none
 	// matches, then then proxy the request.
@@ -782,8 +841,6 @@ func configureRoutes(u *upstream) {
 		// Geo API routes
 		u.route("",
 			newRoute("^/api/v4/geo_replication", "api_geo_replication", railsBackend), defaultUpstream),
-		u.route("",
-			newRoute("^/api/v4/geo/proxy_git_ssh", "api_geo_proxy_git_ssh", railsBackend), defaultUpstream),
 		u.route("",
 			newRoute("^/api/v4/geo/graphql", "api_geo_graphql", railsBackend), defaultUpstream),
 		u.route("",

@@ -1,6 +1,6 @@
 ---
 name: read_cycle_analytics
-description: Grants the ability to read cycle analytics
+description: Grants the ability to read value stream analytics, including value streams, their stages, flow metrics, and the value stream dashboard counts
 boundaries:
   - group
   - project

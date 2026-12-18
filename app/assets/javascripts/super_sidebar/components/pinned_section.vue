@@ -20,10 +20,6 @@ const AMBIGUOUS_SETTINGS = {
 };
 
 export default {
-  i18n: {
-    pinned: s__('Navigation|Pinned'),
-    emptyHint: s__('Navigation|Pin frequently used features for quick access.'),
-  },
   name: 'PinnedSection',
   components: {
     Draggable,
@@ -72,6 +68,12 @@ export default {
       type: Object,
       required: false,
       default: () => ({}),
+    },
+    // Pads below the items inside the collapse, so a collapsed section adds no gap.
+    gapBelow: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
   },
   emits: ['collapse-toggle', 'pin-remove', 'pin-reorder'],
@@ -126,7 +128,7 @@ export default {
       }
 
       return {
-        title: this.$options.i18n.pinned,
+        title: s__('Navigation|Pinned'),
         icon: 'thumbtack',
         is_active: this.wasPinnedNav,
         items: this.draggableItems,
@@ -145,8 +147,12 @@ export default {
         });
       }
     },
-    items(newItems) {
-      this.draggableItems = this.renameSettings(newItems);
+    // Deep, so the copies pick up is_active when a client-side route change sets it.
+    items: {
+      handler(newItems) {
+        this.draggableItems = this.renameSettings(newItems);
+      },
+      deep: true,
     },
   },
   methods: {
@@ -204,6 +210,7 @@ export default {
       v-if="items.length > 0"
       v-bind="wrapperOptions"
       class="gl-m-0 gl-list-none gl-p-0 gl-leading-normal"
+      :class="{ 'gl-pb-3': gapBelow }"
       :aria-label="sectionItem.title"
       data-testid="pinned-nav-items"
       v-on="wrapperListeners"
@@ -223,7 +230,7 @@ export default {
       v-else-if="!headerless && !isIconOnly"
       class="gl-ml-[2.25rem] gl-py-3 gl-text-sm gl-text-subtle"
     >
-      {{ $options.i18n.emptyHint }}
+      {{ s__('Navigation|Pin frequently used features for quick access.') }}
     </div>
   </menu-section>
 </template>

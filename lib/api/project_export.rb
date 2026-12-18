@@ -79,7 +79,7 @@ module API
             'signature. The export can take some time, so the upload URL must not have a short expiration time. ' \
             'Because of a known issue, uploads to Amazon S3 cannot be larger than 5 GB. The maximum export file ' \
             'size is set by an administrator with the `max_export_size` application setting. Default is `0` ' \
-            '(unlimited).'
+            '(unlimited). Excluded `lfs_objects` and `uploads` relations do not count toward this limit.'
           success code: 202
           failure [
             { code: 400, message: 'Bad request' },
@@ -113,6 +113,8 @@ module API
         route_setting :authorization, permissions: :create_project_export, boundary_type: :project
         post ':id/export' do
           check_rate_limit! :project_export, scope: { user: current_user }
+          check_rate_limit! :project_export_by_root_namespace,
+            scope: { namespace: user_project.project_namespace.traversal_ids.first || user_project.namespace_id }
 
           if params[:excluded_relations].present?
             invalid = params[:excluded_relations] -
@@ -272,9 +274,12 @@ module API
             '(pending), `0` (started), `1` (finished), or `-1` (failed). ' \
             'The instance must meet the direct transfer prerequisites, including the `bulk_import_enabled` ' \
             'application setting. If the setting is disabled, a `404` is returned. This endpoint cannot be used ' \
-            'with the file-based group import and export API.'
-          is_array true
-          success code: 200, model: Entities::BulkImports::ExportStatus
+            'with the file-based group import and export API. Without `relation`, returns a list with the status ' \
+            'of each relation. With `relation`, returns the status of that relation as a single object.'
+          success [
+            { code: 200, model: Entities::BulkImports::ExportStatus, is_array: true },
+            { code: 200, model: Entities::BulkImports::ExportStatus, is_array: false }
+          ]
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' },
@@ -287,7 +292,7 @@ module API
           optional :relation, type: String, desc: 'Name of the project top-level relation to download or view.'
         end
         route_setting :authorization, permissions: :read_project_relation_export, boundary_type: :project
-        get ':id/export_relations/status' do
+        get ':id/export_relations/status' do # rubocop:disable API/ListEndpointPagination -- one export per relation, a fixed list from code
           if params[:relation]
             export = user_project.bulk_import_exports.for_user_and_relation(current_user, params[:relation])
               .for_offline_export(nil).first

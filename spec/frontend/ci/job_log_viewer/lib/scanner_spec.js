@@ -238,4 +238,122 @@ describe('Log scanner', () => {
       });
     });
   });
+
+  describe('OSC sequences', () => {
+    it('scans an OSC 8 hyperlink', () => {
+      expect(
+        scanner.scan(
+          '\u001b]8;;https://example.com/path\u001b\\yaml[line-length]\u001b]8;;\u001b\\',
+        ),
+      ).toEqual({
+        content: [{ style: [], text: 'yaml[line-length]', url: 'https://example.com/path' }],
+        sections: [],
+      });
+    });
+
+    it('scans an OSC 8 hyperlink terminated with BEL', () => {
+      expect(scanner.scan('\u001b]8;;https://example.com\u0007example\u001b]8;;\u0007')).toEqual({
+        content: [{ style: [], text: 'example', url: 'https://example.com' }],
+        sections: [],
+      });
+    });
+
+    it('scans an OSC 8 hyperlink with parameters', () => {
+      expect(
+        scanner.scan('\u001b]8;id=123;https://example.com\u001b\\link\u001b]8;;\u001b\\'),
+      ).toEqual({
+        content: [{ style: [], text: 'link', url: 'https://example.com' }],
+        sections: [],
+      });
+    });
+
+    it('scans a styled OSC 8 hyperlink', () => {
+      expect(
+        scanner.scan(
+          '\u001b[33m\u001b]8;;https://example.com\u001b\\warn\u001b]8;;\u001b\\\u001b[0m',
+        ),
+      ).toEqual({
+        content: [{ style: ['term-fg-yellow'], text: 'warn', url: 'https://example.com' }],
+        sections: [],
+      });
+    });
+
+    it('scans an OSC 8 hyperlink with an http URL', () => {
+      expect(scanner.scan('\u001b]8;;http://example.com\u001b\\link\u001b]8;;\u001b\\')).toEqual({
+        content: [{ style: [], text: 'link', url: 'http://example.com' }],
+        sections: [],
+      });
+    });
+
+    it('discards other OSC sequences', () => {
+      expect(scanner.scan('\u001b]0;my title\u001b\\line')).toEqual({
+        content: [{ style: [], text: 'line' }],
+        sections: [],
+      });
+    });
+
+    it.each([
+      ['javascript', 'javascript:alert(1)'], // eslint-disable-line no-script-url
+      ['data', 'data:text/html,hello'],
+      ['relative', '/relative/path'],
+      ['malformed', 'https://'],
+      ['scheme without slashes', 'https:/-/path'],
+      ['scheme without host', 'https:foo'],
+      ['overlong', `https://example.com/${'a'.repeat(2048)}`],
+    ])('rejects %s URLs', (_, url) => {
+      expect(scanner.scan(`\u001b]8;;${url}\u001b\\click\u001b]8;;\u001b\\`)).toEqual({
+        content: [{ style: [], text: 'click' }],
+        sections: [],
+      });
+    });
+
+    it('scans an OSC 8 hyperlink with parameters and a semicolon in the URL', () => {
+      expect(
+        scanner.scan('\u001b]8;id=a:foo=b;https://example.com/a;b\u001b\\link\u001b]8;;\u001b\\'),
+      ).toEqual({
+        content: [{ style: [], text: 'link', url: 'https://example.com/a;b' }],
+        sections: [],
+      });
+    });
+
+    it('replaces the current hyperlink if the next open has an unsafe URL', () => {
+      expect(
+        scanner.scan(
+          '\u001b]8;;https://a.example\u001b\\first\u001b]8;;file:///etc\u001b\\second\u001b]8;;\u001b\\',
+        ),
+      ).toEqual({
+        content: [
+          { style: [], text: 'first', url: 'https://a.example' },
+          { style: [], text: 'second' },
+        ],
+        sections: [],
+      });
+    });
+
+    it('scans an unterminated OSC sequence followed by another escape sequence', () => {
+      expect(scanner.scan('\u001b]8;;https://example.com\u001b[0mtext\u001b]8;;\u001b\\')).toEqual({
+        content: [
+          { style: [], text: '\u001b]8;;https://example.com' },
+          { style: [], text: 'text' },
+        ],
+        sections: [],
+      });
+    });
+
+    it('scans malformed OSC sequences as regular text', () => {
+      expect(scanner.scan('\u001b]8;;https://example.com')).toEqual({
+        content: [{ style: [], text: '\u001b]8;;https://example.com' }],
+        sections: [],
+      });
+    });
+
+    it('does not apply a hyperlink url to subsequent lines', () => {
+      scanner.scan('\u001b]8;;https://example.com\u001b\\text');
+
+      expect(scanner.scan('next line')).toEqual({
+        content: [{ style: [], text: 'next line' }],
+        sections: [],
+      });
+    });
+  });
 });

@@ -14,9 +14,7 @@ module Projects
 
       source_project_rename = rename_project(source_project, tmp_source_name, tmp_source_path)
 
-      if source_project_rename[:status] == :error
-        raise 'Source project rename failed during project overwrite'
-      end
+      raise 'Source project rename failed during project overwrite' if source_project_rename[:status] == :error
 
       new_project_rename = rename_project(@project, original_source_name, original_source_path)
 

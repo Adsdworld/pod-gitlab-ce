@@ -39,19 +39,21 @@ RSpec.describe Gitlab::PolicyStore do
       it 'delegates to the configured repository' do
         attributes = { name: 'policy' }
         policy = instance_double(Gitlab::PolicyStore::Policy)
-        allow(repository).to receive(:create).with(attributes).and_return(policy)
+        allow(repository).to receive(:create).with(attributes, [nil, 7]).and_return(policy)
 
-        expect(described_class.create(attributes)).to eq(policy)
+        expect(described_class.create(attributes, [nil, 7])).to eq(policy)
       end
     end
 
     describe '#update' do
       it 'delegates to the configured repository' do
         attributes = { name: 'renamed' }
-        policy = instance_double(Gitlab::PolicyStore::Policy)
-        allow(repository).to receive(:update).with(1, attributes).and_return(policy)
+        result = Gitlab::PolicyStore::UpdateResult.new(
+          policy: instance_double(Gitlab::PolicyStore::Policy), changed_attribute_names: [:name]
+        )
+        allow(repository).to receive(:update).with(1, attributes, [nil, 7]).and_return(result)
 
-        expect(described_class.update(1, attributes)).to eq(policy)
+        expect(described_class.update(1, attributes, [nil, 7])).to eq(result)
       end
     end
 

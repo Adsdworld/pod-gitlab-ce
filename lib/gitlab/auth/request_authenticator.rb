@@ -9,8 +9,11 @@ module Gitlab
 
       attr_reader :request
 
-      def initialize(request)
+      # @param request [ActionDispatch::Request, Rack::Request]
+      # @param before_routing [Boolean] true for the rate limiters, which run before any endpoint
+      def initialize(request, before_routing: false)
         @request = request
+        @before_routing = before_routing
       end
 
       def find_authenticated_requester(request_formats)
@@ -47,6 +50,15 @@ module Gitlab
         nil
       end
 
+      # @return [Ci::JobScopedRunnerToken, nil] nil unless the request has a valid, unexpired token
+      def job_scoped_runner_token
+        strong_memoize(:job_scoped_runner_token) do
+          token = current_request.env[::Ci::JobScopedRunnerToken::HEADER]
+
+          ::Ci::JobScopedRunnerToken.decode(token) if token.present?
+        end
+      end
+
       def find_sessionless_user(request_format)
         case request_format
         when :graphql_api
@@ -63,7 +75,7 @@ module Gitlab
           # header, because extract_personal_access_token prefers the query
           # parameter over the header.
           find_user_from_web_access_token(:design, scopes: [:api, :read_api]) unless token_in_query_string?
-        when :editor_extension, :oauth_token_check
+        when :editor_extension, :oauth_token_check, :action_cable
           find_user_from_access_token
         else
           raise ArgumentError, "Unknown request format"
@@ -98,6 +110,8 @@ module Gitlab
       end
 
       private
+
+      attr_reader :before_routing
 
       def dependency_proxy_deploy_token
         user_or_deploy_token = dependency_proxy_requester
@@ -165,7 +179,7 @@ module Gitlab
         return unless has_basic_credentials?(current_request)
 
         _, password = user_name_and_password(current_request)
-        return unless ::Authn::Tokens::CiJobToken.prefix?(password.to_s)
+        return unless ::Authn::Tokens::CiJobToken.prefix_for_authentication?(password.to_s)
 
         result = strong_memoize(:job_token_basic_auth_result) do
           super

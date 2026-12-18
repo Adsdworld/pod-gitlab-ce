@@ -7,8 +7,6 @@
 
 module ResourceEvents
   class MergeIntoNotesService
-    include Gitlab::Utils::StrongMemoize
-
     SYNTHETIC_NOTE_BUILDER_SERVICES = [
       SyntheticLabelNotesBuilderService,
       SyntheticMilestoneNotesBuilderService,

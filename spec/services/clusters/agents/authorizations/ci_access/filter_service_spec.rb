@@ -84,12 +84,10 @@ RSpec.describe Clusters::Agents::Authorizations::CiAccess::FilterService, featur
       end
 
       let(:agent_authorizations) do
-        (
-          agent_authorizations_without_env +
+        agent_authorizations_without_env +
           agent_authorizations_with_env +
           agent_authorizations_with_different_env +
           agent_authorizations_with_env_and_protected_branches
-        )
       end
 
       let(:filter_params) { { environment: 'production', protected_ref: false } }

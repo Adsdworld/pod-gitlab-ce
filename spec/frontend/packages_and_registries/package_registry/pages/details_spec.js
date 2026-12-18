@@ -101,7 +101,7 @@ describe('PackagesApp', () => {
         }),
         GlSprintf,
         GlTabs,
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
         ...stubs,
       },
       mocks: {
@@ -159,28 +159,30 @@ describe('PackagesApp', () => {
       jest.spyOn(Sentry, 'captureException').mockImplementation();
     });
 
-    it('is not called when userPermissions.destroyPackage is false', async () => {
-      const groupSettingsResolver = jest.fn().mockResolvedValue(groupPackageSettingsQuery());
-      createComponent({
-        resolver: jest.fn().mockResolvedValue(
-          packageDetailsQuery({
-            extendPackage: {
-              userPermissions: {
-                destroyPackage: false,
+    describe('when userPermissions.destroyPackage is false', () => {
+      it('is not called', async () => {
+        const groupSettingsResolver = jest.fn().mockResolvedValue(groupPackageSettingsQuery());
+        createComponent({
+          resolver: jest.fn().mockResolvedValue(
+            packageDetailsQuery({
+              extendPackage: {
+                userPermissions: {
+                  destroyPackage: false,
+                },
               },
-            },
-          }),
-        ),
-        groupSettingsResolver,
-      });
+            }),
+          ),
+          groupSettingsResolver,
+        });
 
-      await waitForPromises();
+        await waitForPromises();
 
-      expect(groupSettingsResolver).not.toHaveBeenCalled();
-      expect(findPackageFiles().props('canDelete')).toBe(false);
-      expect(findVersionsList().props()).toMatchObject({
-        canDestroy: false,
-        isRequestForwardingEnabled: false,
+        expect(groupSettingsResolver).not.toHaveBeenCalled();
+        expect(findPackageFiles().props('canDelete')).toBe(false);
+        expect(findVersionsList().props()).toMatchObject({
+          canDestroy: false,
+          isRequestForwardingEnabled: false,
+        });
       });
     });
 
@@ -192,7 +194,7 @@ describe('PackagesApp', () => {
       ${PACKAGE_TYPE_COMPOSER} | ${false}
       ${PACKAGE_TYPE_PYPI}     | ${true}
       ${PACKAGE_TYPE_NPM}      | ${true}
-    `(`is $requested when package type is $packageType`, async ({ packageType, requested }) => {
+    `(`is $requested if package type is $packageType`, async ({ packageType, requested }) => {
       const groupSettingsResolver = jest.fn().mockResolvedValue(groupPackageSettingsQuery());
       createComponent({
         resolver: jest.fn().mockResolvedValue(
@@ -223,7 +225,7 @@ describe('PackagesApp', () => {
       expect(findVersionsList().props('isRequestForwardingEnabled')).toBe(requested);
     });
 
-    it('when request fails captures error in Sentry', async () => {
+    it('captures error in Sentry if request fails', async () => {
       createComponent({
         groupSettingsResolver: jest.fn().mockRejectedValue(),
       });
@@ -269,7 +271,7 @@ describe('PackagesApp', () => {
       ${PACKAGE_TYPE_PYPI}     | ${true}
       ${PACKAGE_TYPE_NPM}      | ${false}
     `(
-      `is $visible that the component is visible when the package is $packageType`,
+      `is $visible that the component is visible if the package is $packageType`,
       async ({ packageType, visible }) => {
         createComponent({
           resolver: jest.fn().mockResolvedValue(
@@ -359,7 +361,7 @@ describe('PackagesApp', () => {
     ${PACKAGE_TYPE_RUBYGEMS} | ${'url'}     | ${false}                       | ${'not show'}
     ${PACKAGE_TYPE_RUBYGEMS} | ${null}      | ${false}                       | ${'not show'}
   `(
-    'when package type is $packageType and groupListUrl is $groupListUrl, installation elements should $shouldShowText',
+    'for package type $packageType and groupListUrl is $groupListUrl, installation elements should $shouldShowText',
     async ({ packageType, groupListUrl, shouldShowInstallationElements }) => {
       const testProvide = {
         ...provide,
@@ -454,7 +456,7 @@ describe('PackagesApp', () => {
     });
 
     describe('successful request', () => {
-      it('when referrer contains project name calls window.replace with project url', async () => {
+      it('calls window.replace with project url if referrer contains project name', async () => {
         setReferrer();
 
         createComponent();
@@ -468,7 +470,7 @@ describe('PackagesApp', () => {
         );
       });
 
-      it('when referrer does not contain project name calls window.replace with group url', async () => {
+      it('calls window.replace with group url if referrer does not contain project name', async () => {
         setReferrer('baz');
 
         createComponent();
@@ -500,18 +502,20 @@ describe('PackagesApp', () => {
       });
     });
 
-    it('does not render the package files table when the package is composer', async () => {
-      createComponent({
-        resolver: jest
-          .fn()
-          .mockResolvedValue(
-            packageDetailsQuery({ extendPackage: { packageType: PACKAGE_TYPE_COMPOSER } }),
-          ),
+    describe('when the package is composer', () => {
+      it('does not render the package files table', async () => {
+        createComponent({
+          resolver: jest
+            .fn()
+            .mockResolvedValue(
+              packageDetailsQuery({ extendPackage: { packageType: PACKAGE_TYPE_COMPOSER } }),
+            ),
+        });
+
+        await waitForPromises();
+
+        expect(findPackageFiles().exists()).toBe(false);
       });
-
-      await waitForPromises();
-
-      expect(findPackageFiles().exists()).toBe(false);
     });
 
     describe('emits delete-all-files event', () => {
@@ -542,36 +546,40 @@ describe('PackagesApp', () => {
   });
 
   describe('versions', () => {
-    it('displays versions list when the package has versions', async () => {
-      createComponent();
+    describe('when the package has versions', () => {
+      it('displays versions list', async () => {
+        createComponent();
 
-      await waitForPromises();
+        await waitForPromises();
 
-      expect(findVersionsList()).toBeDefined();
-      expect(findVersionsCountBadge().exists()).toBe(true);
-      expect(findVersionsCountBadge().text()).toBe(packageVersions().length.toString());
+        expect(findVersionsList()).toBeDefined();
+        expect(findVersionsCountBadge().exists()).toBe(true);
+        expect(findVersionsCountBadge().text()).toBe(packageVersions().length.toString());
+      });
     });
 
-    it('displays tab with 0 count when package has no other versions', async () => {
-      createComponent({
-        resolver: jest.fn().mockResolvedValue(
-          packageDetailsQuery({
-            extendPackage: {
-              versions: {
-                count: 0,
+    describe('when package has no other versions', () => {
+      it('displays tab with 0 count', async () => {
+        createComponent({
+          resolver: jest.fn().mockResolvedValue(
+            packageDetailsQuery({
+              extendPackage: {
+                versions: {
+                  count: 0,
+                },
               },
-            },
-          }),
-        ),
+            }),
+          ),
+        });
+
+        await waitForPromises();
+
+        expect(findVersionsCountBadge().exists()).toBe(true);
+        expect(findVersionsCountBadge().text()).toBe('0');
+        expect(findNoVersionsMessage().text()).toMatchInterpolatedText(
+          'There are no other versions of this package.',
+        );
       });
-
-      await waitForPromises();
-
-      expect(findVersionsCountBadge().exists()).toBe(true);
-      expect(findVersionsCountBadge().text()).toBe('0');
-      expect(findNoVersionsMessage().text()).toMatchInterpolatedText(
-        'There are no other versions of this package.',
-      );
     });
 
     it('binds the correct props', async () => {
@@ -636,23 +644,25 @@ describe('PackagesApp', () => {
       expect(findDependenciesCountBadge().exists()).toBe(false);
     });
 
-    it('shows the dependencies tab with 0 count when a nuget package with no dependencies', async () => {
-      createComponent({
-        resolver: jest.fn().mockResolvedValue(
-          packageDetailsQuery({
-            extendPackage: {
-              packageType: PACKAGE_TYPE_NUGET,
-              dependencyLinks: { nodes: [] },
-            },
-          }),
-        ),
+    describe('when a nuget package with no dependencies', () => {
+      it('shows the dependencies tab with 0 count', async () => {
+        createComponent({
+          resolver: jest.fn().mockResolvedValue(
+            packageDetailsQuery({
+              extendPackage: {
+                packageType: PACKAGE_TYPE_NUGET,
+                dependencyLinks: { nodes: [] },
+              },
+            }),
+          ),
+        });
+
+        await waitForPromises();
+
+        expect(findDependenciesCountBadge().exists()).toBe(true);
+        expect(findDependenciesCountBadge().text()).toBe('0');
+        expect(findNoDependenciesMessage().exists()).toBe(true);
       });
-
-      await waitForPromises();
-
-      expect(findDependenciesCountBadge().exists()).toBe(true);
-      expect(findDependenciesCountBadge().text()).toBe('0');
-      expect(findNoDependenciesMessage().exists()).toBe(true);
     });
 
     it('renders the correct number of dependency rows for a nuget package', async () => {

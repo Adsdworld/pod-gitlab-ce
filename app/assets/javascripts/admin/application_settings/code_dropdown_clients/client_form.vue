@@ -87,15 +87,8 @@ export default {
     },
   },
   i18n: {
-    name: s__('CodeDropdownClients|Display name'),
-    nameDescription: s__(
-      'CodeDropdownClients|Define the name of the client shown to users in the Code dropdown.',
-    ),
-    sshUrlTemplate: __('SSH URL template'),
-    httpUrlTemplate: __('HTTPS URL template'),
     templateDescription: s__('CodeDropdownClients|Use {url} as the placeholder for the clone URL.'),
     templatePlaceholder: 'example://example.git/clone?url={url}',
-    cancel: __('Cancel'),
   },
   NAME_MAX_LENGTH,
   TEMPLATE_MAX_LENGTH,
@@ -105,8 +98,12 @@ export default {
 <template>
   <gl-form @submit.prevent="onSubmit">
     <gl-form-group
-      :label="$options.i18n.name"
-      :description="$options.i18n.nameDescription"
+      :label="s__('CodeDropdownClients|Display name')"
+      :description="
+        s__(
+          'CodeDropdownClients|Define the name of the client shown to users in the Code dropdown.',
+        )
+      "
       :state="fieldState(nameError)"
       :invalid-feedback="nameError"
       label-for="code-dropdown-client-name"
@@ -121,7 +118,7 @@ export default {
     </gl-form-group>
 
     <gl-form-group
-      :label="$options.i18n.sshUrlTemplate"
+      :label="__('SSH URL template')"
       :description="$options.i18n.templateDescription"
       :state="fieldState(sshUrlTemplateError)"
       :invalid-feedback="sshUrlTemplateError"
@@ -138,7 +135,7 @@ export default {
     </gl-form-group>
 
     <gl-form-group
-      :label="$options.i18n.httpUrlTemplate"
+      :label="__('HTTPS URL template')"
       :description="$options.i18n.templateDescription"
       :state="fieldState(httpUrlTemplateError)"
       :invalid-feedback="httpUrlTemplateError"
@@ -169,7 +166,7 @@ export default {
         data-testid="cancel-client-button"
         @click="$emit('cancel')"
       >
-        {{ $options.i18n.cancel }}
+        {{ __('Cancel') }}
       </gl-button>
     </div>
   </gl-form>

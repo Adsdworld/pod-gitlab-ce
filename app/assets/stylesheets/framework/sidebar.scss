@@ -9,7 +9,7 @@
   }
 }
 
-.page-initialised  .content-wrapper {
+.page-initialised .content-wrapper {
   @apply gl-transition-padding;
 }
 
@@ -751,5 +751,39 @@
 
   .compare-display-container {
     font-size: 13px;
+  }
+}
+
+.issuable-sidebar-in-detail-layout {
+  padding-inline: $gl-spacing-scale-3;
+
+  a:not(.btn) {
+    color: inherit;
+
+    &:hover {
+      @apply gl-text-link;
+    }
+  }
+
+  .gl-label .gl-label-link:hover {
+    color: inherit;
+  }
+
+  .title {
+    @apply gl-text-default;
+    line-height: $gl-line-height-20;
+  }
+
+  .value {
+    line-height: 1;
+  }
+
+  .no-value {
+    @apply gl-text-subtle;
+  }
+
+  .sidebar-collapsed-icon,
+  .hide-expanded {
+    display: none;
   }
 }

@@ -23,23 +23,35 @@ describe('ProjectListItem component', () => {
 
   const findProjectNamespace = () => wrapper.findByTestId('project-namespace');
 
-  it.each([true, false])('renders a checkmark correctly when selected === "%s"', (selected) => {
-    createWrapper({
-      propsData: {
-        selected,
-      },
+  describe.each([true, false])('when selected is %s', (selected) => {
+    beforeEach(() => {
+      createWrapper({
+        propsData: {
+          selected,
+        },
+      });
     });
 
-    expect(wrapper.findByTestId('selected-icon').exists()).toBe(selected);
+    it(`${selected ? 'renders' : 'does not render'} the checkmark`, () => {
+      expect(wrapper.findByTestId('selected-icon').exists()).toBe(selected);
+    });
   });
 
-  it(`emits a "clicked" event when the button is clicked`, () => {
+  it('does not emit a "click" event before the button is clicked', () => {
     createWrapper();
 
     expect(wrapper.emitted('click')).toBeUndefined();
-    wrapper.findComponent(GlButton).vm.$emit('click');
+  });
 
-    expect(wrapper.emitted('click')).toHaveLength(1);
+  describe('when the button is clicked', () => {
+    beforeEach(() => {
+      createWrapper();
+      wrapper.findComponent(GlButton).vm.$emit('click');
+    });
+
+    it('emits a "click" event', () => {
+      expect(wrapper.emitted('click')).toHaveLength(1);
+    });
   });
 
   it(`renders the project avatar`, () => {

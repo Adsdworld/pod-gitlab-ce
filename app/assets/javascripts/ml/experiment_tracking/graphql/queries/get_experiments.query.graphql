@@ -32,7 +32,7 @@ query getExperiments(
         creator {
           id
           name
-          webUrl
+          webPath
           avatarUrl
         }
       }

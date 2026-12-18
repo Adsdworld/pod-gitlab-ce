@@ -9,6 +9,13 @@ module Types
 
     authorize :read_event
 
+    authorize_granular_token permissions: :read_event,
+      boundaries: [
+        { boundary: :resource_parent, boundary_type: :project },
+        { boundary: :resource_parent, boundary_type: :group },
+        { boundary: :author, boundary_type: :user }
+      ]
+
     field :id, GraphQL::Types::ID,
       description: 'ID of the event.',
       null: false

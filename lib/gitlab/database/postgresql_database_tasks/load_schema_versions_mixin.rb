@@ -7,7 +7,7 @@ module Gitlab
         extend ActiveSupport::Concern
 
         def structure_load(...)
-          super(...)
+          super
 
           Gitlab::Database::SchemaMigrations.load_all(
             ActiveRecord::Tasks::DatabaseTasks.migration_connection

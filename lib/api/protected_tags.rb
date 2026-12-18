@@ -6,7 +6,7 @@ module API
 
     TAG_ENDPOINT_REQUIREMENTS = ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS.merge(name: ::API::NO_SLASH_URL_PART_REGEX)
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     helpers Helpers::ProtectedTagsHelpers
 
@@ -30,7 +30,7 @@ module API
       # rubocop: disable CodeReuse/ActiveRecord
       route_setting :authorization, permissions: :read_protected_tag, boundary_type: :project
       get ':id/protected_tags' do
-        authorize!(:read_protected_tags, user_project)
+        authorize!(:read_protected_tag, user_project)
         protected_tags = user_project.protected_tags.preload(:create_access_levels)
 
         present paginate(protected_tags), with: Entities::ProtectedTag, project: user_project,
@@ -53,7 +53,7 @@ module API
       # rubocop: disable CodeReuse/ActiveRecord
       route_setting :authorization, permissions: :read_protected_tag, boundary_type: :project
       get ':id/protected_tags/:name', requirements: TAG_ENDPOINT_REQUIREMENTS do
-        authorize!(:read_protected_tags, user_project)
+        authorize!(:read_protected_tag, user_project)
         protected_tag = user_project.protected_tags.find_by!(name: params[:name])
 
         present protected_tag, with: Entities::ProtectedTag, project: user_project,
@@ -85,7 +85,7 @@ module API
       end
       route_setting :authorization, permissions: :create_protected_tag, boundary_type: :project
       post ':id/protected_tags' do
-        authorize!(:create_protected_tags, user_project)
+        authorize!(:create_protected_tag, user_project)
         protected_tags_params = {
           name: params[:name],
           create_access_levels_attributes: ::ProtectedRefs::AccessLevelParams.new(:create, params).access_levels

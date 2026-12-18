@@ -32,7 +32,7 @@ RSpec.describe 'Projects > Settings > User transfers a project', :js, feature_ca
     end
 
     within_testid('transfer-project-namespace') do
-      page.find("li button", text: group.full_name).click
+      page.find('[role="option"]', text: group.full_name).click
     end
 
     click_button('Transfer project')

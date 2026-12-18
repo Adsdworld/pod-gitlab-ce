@@ -8,6 +8,8 @@ module Types
         graphql_name 'CiInputsCondition'
         description 'Condition node in rule expression tree.'
 
+        authorize_granular_token skip_reason: :parent_authorizes
+
         field :field, GraphQL::Types::String,
           null: true,
           description: 'Input field name for comparison nodes.'

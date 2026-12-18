@@ -71,6 +71,11 @@ export default {
       required: false,
       default: '',
     },
+    showSidebarToggle: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
   },
   computed: {
     closedStatusLink() {
@@ -119,6 +124,7 @@ export default {
     :issuable-state="issuableState"
     :issuable-type="issuableType"
     :service-desk-reply-to="serviceDeskReplyTo"
+    :show-sidebar-toggle="showSidebarToggle"
     show-work-item-type-icon
     :status-icon="statusIcon"
     :type-icon-name="workItemTypeIconName"

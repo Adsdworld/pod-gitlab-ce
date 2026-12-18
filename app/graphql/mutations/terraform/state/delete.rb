@@ -6,6 +6,7 @@ module Mutations
       class Delete < Base
         graphql_name 'TerraformStateDelete'
 
+        authorize :delete_terraform_state
         authorize_granular_token permissions: :delete_terraform_state, boundary_argument: :id, boundary: :project,
           boundary_type: :project
 

@@ -248,20 +248,18 @@ group_permissions:
 
 At startup, the system reads these YAML files and dynamically generates a `custom_role_enables_<ability>` condition and corresponding rule for each ability in both `GroupPolicy` and `ProjectPolicy`. When a user with a custom role that includes `read_dependency` accesses a project or group, the system automatically enables the permissions listed in `project_permissions` or `group_permissions` respectively.
 
-A custom ability can enable multiple permissions. For example, an ability that manages deploy tokens enables different permissions at the group and project levels:
+A custom ability can enable multiple permissions. For example, an ability that manages deploy tokens enables several permissions at the group and project levels:
 
 ```yaml
 # ee/config/custom_abilities/manage_deploy_tokens.yml
 group_permissions:
-  - manage_deploy_tokens
   - read_deploy_token
   - create_deploy_token
-  - destroy_deploy_token
+  - delete_deploy_token
 project_permissions:
-  - manage_deploy_tokens
   - read_deploy_token
   - create_deploy_token
-  - destroy_deploy_token
+  - delete_deploy_token
 ```
 
 Not all abilities need to be enabled on both levels. For instance, `admin_terraform_state` allows users to manage a project's Terraform state. It only needs `project_permissions` defined, not `group_permissions`.

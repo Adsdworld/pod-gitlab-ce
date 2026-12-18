@@ -63,12 +63,16 @@ describe('PersonalAccessTokenGranularScopes', () => {
       );
     });
 
-    it('does not render when only user scopes are present', () => {
-      createComponent({
-        scopes: [mockGranularUserScope],
+    describe('when only user scopes are present', () => {
+      beforeEach(() => {
+        createComponent({
+          scopes: [mockGranularUserScope],
+        });
       });
 
-      expect(wrapper.text()).not.toContain('Group and project access');
+      it('does not render', () => {
+        expect(wrapper.text()).not.toContain('Group and project access');
+      });
     });
   });
 
@@ -77,18 +81,20 @@ describe('PersonalAccessTokenGranularScopes', () => {
       createComponent();
     });
 
-    it('renders namespace when scoped on group', () => {
-      expect(findProjectAvatar().exists()).toBe(true);
-      expect(findProjectAvatar().props()).toMatchObject({
-        projectId: mockGranularGroupScope.namespace.id,
-        projectName: mockGranularGroupScope.namespace.fullName,
-        projectAvatarUrl: mockGranularGroupScope.namespace.avatarUrl,
-        size: 24,
+    describe('when scoped on group', () => {
+      it('renders namespace', () => {
+        expect(findProjectAvatar().exists()).toBe(true);
+        expect(findProjectAvatar().props()).toMatchObject({
+          projectId: mockGranularGroupScope.namespace.id,
+          projectName: mockGranularGroupScope.namespace.fullName,
+          projectAvatarUrl: mockGranularGroupScope.namespace.avatarUrl,
+          size: 24,
+        });
       });
     });
 
     it('renders link to namespace', () => {
-      expect(findLinks().at(0).attributes('href')).toBe(mockGranularGroupScope.group.webUrl);
+      expect(findLinks().at(0).attributes('href')).toBe('/my-group');
       expect(findLinks().at(0).text()).toBe(mockGranularGroupScope.group.fullPath);
     });
 
@@ -102,30 +108,39 @@ describe('PersonalAccessTokenGranularScopes', () => {
       expect(findDescendantCounts().text()).toBe('2 subgroups, 5 projects');
     });
 
-    it('does not render descendant counts when they are unavailable', () => {
-      createComponent({
-        scopes: [
-          {
-            ...mockGranularGroupScope,
-            group: {
-              ...mockGranularGroupScope.group,
-              projectsCount: null,
-              descendantGroupsCount: null,
+    describe('when descendant counts are unavailable', () => {
+      beforeEach(() => {
+        createComponent({
+          scopes: [
+            {
+              ...mockGranularGroupScope,
+              group: {
+                ...mockGranularGroupScope.group,
+                projectsCount: null,
+                descendantGroupsCount: null,
+              },
             },
-          },
-        ],
+          ],
+        });
       });
 
-      expect(findDescendantCounts().exists()).toBe(false);
+      it('does not render descendant counts', () => {
+        expect(findDescendantCounts().exists()).toBe(false);
+      });
     });
 
-    it('renders multiple namespaces when multiple `SELECTED_MEMBERSHIPS` scopes are provided', () => {
-      createComponent({ scopes: [mockGranularGroupScope, mockGranularProjectScope] });
+    describe('when multiple `SELECTED_MEMBERSHIPS` scopes are provided', () => {
+      beforeEach(() => {
+        createComponent({ scopes: [mockGranularGroupScope, mockGranularProjectScope] });
+      });
 
-      expect(wrapper.findAllComponents(ProjectAvatar)).toHaveLength(2);
+      it('renders multiple namespaces', () => {
+        expect(wrapper.findAllComponents(ProjectAvatar)).toHaveLength(2);
 
-      expect(findLinks().at(0).text()).toBe(mockGranularGroupScope.group.fullPath);
-      expect(findLinks().at(1).text()).toBe(mockGranularProjectScope.project.fullPath);
+        expect(findLinks().at(0).text()).toBe(mockGranularGroupScope.group.fullPath);
+        expect(findLinks().at(1).text()).toBe(mockGranularProjectScope.project.fullPath);
+        expect(findLinks().at(1).attributes('href')).toBe('/my-group/my-project');
+      });
     });
 
     it('handles scope without namespace', () => {
@@ -184,14 +199,18 @@ describe('PersonalAccessTokenGranularScopes', () => {
       expect(findUserCollapse().text()).toContain('Project: Read contributed');
     });
 
-    it('renders placeholder when only one type of scope is present', () => {
-      createComponent({
-        scopes: [mockGranularGroupScope],
+    describe('when only one type of scope is present', () => {
+      beforeEach(() => {
+        createComponent({
+          scopes: [mockGranularGroupScope],
+        });
       });
 
-      expect(findUserToggleButton().text()).toContain('User permissions (0)');
+      it('renders placeholder', () => {
+        expect(findUserToggleButton().text()).toContain('User permissions (0)');
 
-      expect(findUserCollapse().text()).toContain('No resources added');
+        expect(findUserCollapse().text()).toContain('No resources added');
+      });
     });
 
     it('deduplicates permissions shared across multiple namespace scopes', () => {

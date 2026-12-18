@@ -6,7 +6,7 @@ RSpec.describe 'getting current users assigned or review requested merge request
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project, :public) }
-  let_it_be_with_reload(:current_user) { create(:user) }
+  let_it_be_with_reload(:current_user) { create(:user, developer_of: project) }
 
   let_it_be_with_reload(:merge_request_1) do
     create(:merge_request, :unique_branches, source_project: project, reviewers: [current_user])
@@ -34,8 +34,6 @@ RSpec.describe 'getting current users assigned or review requested merge request
   end
 
   before_all do
-    project.add_developer(current_user)
-
     reviewer_change_requested.merge_request_reviewers[0].update!(state: :requested_changes)
   end
 

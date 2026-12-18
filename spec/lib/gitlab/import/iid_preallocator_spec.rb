@@ -44,6 +44,42 @@ RSpec.describe Gitlab::Import::IidPreallocator, feature_category: :importers do
 
         described_class.from_file(project, File.join(export_path, 'max_iids.json'))
       end
+
+      context 'when the max_import_record_size setting is 0' do
+        before do
+          stub_application_setting(max_import_record_size: 0)
+          File.write(
+            File.join(export_path, 'max_iids.json'),
+            { issues: 42, merge_requests: 17, padding: 'a' * 1.megabyte }.to_json
+          )
+        end
+
+        it 'reads the whole file and pre-allocates IIDs' do
+          expect(Issue).to receive(:track_namespace_iid!).with(project.project_namespace, 42)
+          expect(MergeRequest).to receive(:track_target_project_iid!).with(project, 17)
+
+          described_class.from_file(project, File.join(export_path, 'max_iids.json'))
+        end
+      end
+    end
+
+    context 'when max_iids.json is larger than the max_import_record_size setting' do
+      before do
+        stub_application_setting(max_import_record_size: 1)
+        File.write(
+          File.join(export_path, 'max_iids.json'),
+          { issues: 42, padding: 'a' * 1.megabyte }.to_json
+        )
+      end
+
+      it 'does not preallocate and logs a warning' do
+        expect(Issue).not_to receive(:track_namespace_iid!)
+        expect(::Import::Framework::Logger).to receive(:warn).with(
+          hash_including(message: 'IidPreallocator: skipping preallocation, invalid content in max_iids file')
+        )
+
+        described_class.from_file(project, File.join(export_path, 'max_iids.json'))
+      end
     end
 
     context 'when max_iids.json does not exist' do

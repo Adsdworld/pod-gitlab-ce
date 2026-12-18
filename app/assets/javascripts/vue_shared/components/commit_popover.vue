@@ -60,14 +60,14 @@ export default {
   >
     <div class="gl-flex gl-flex-col gl-gap-3">
       <!-- Authored time -->
-      <div class="gl-text-subtle" data-testid="commit-authored-time">
+      <div v-if="authoredText" class="gl-text-subtle" data-testid="commit-authored-time">
         {{ authoredText }}
       </div>
 
       <!-- Commit title -->
       <gl-link
         :href="commitUrl"
-        class="gl-h-5 gl-text-default hover:gl-text-default"
+        class="gl-text-default hover:gl-text-default"
         data-testid="commit-title-link"
       >
         <gl-truncate :text="commit.title" :lines="2" class="gl-font-bold" with-tooltip />
@@ -94,7 +94,7 @@ export default {
         </div>
       </div>
 
-      <slot></slot>
+      <slot />
     </div>
   </gl-popover>
 </template>

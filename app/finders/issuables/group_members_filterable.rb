@@ -2,8 +2,6 @@
 
 module Issuables
   module GroupMembersFilterable
-    include Gitlab::Utils::StrongMemoize
-
     TooManyGroupMembersError = Class.new(StandardError)
     TooManyAssignedIssuesError = Class.new(StandardError)
 

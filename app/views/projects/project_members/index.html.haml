@@ -13,7 +13,7 @@
           .md
             = brand_member_guidelines
       - elsif project_can_be_shared?
-        - if can?(current_user, :admin_project_member, @project)
+        - if can?(current_user, :create_project_member, @project)
           = project_member_header_subtext(@project)
         - else
           = html_escape(_("Members can be added by project %{i_open}Maintainers%{i_close} or %{i_open}Owners%{i_close}")) % { i_open: '<i>'.html_safe, i_close: '</i>'.html_safe }

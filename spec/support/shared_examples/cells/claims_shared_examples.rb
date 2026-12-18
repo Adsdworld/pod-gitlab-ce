@@ -32,13 +32,13 @@ RSpec.shared_context 'with claiming tools' do
       next unless only.empty? || value
       next unless instance.__send__(:cells_claims_attribute_claimable?, attribute, config)
 
-      claims_records_attribute_for(instance, attribute, config, value)
+      claims_records_attribute_for(instance, attribute, config, value, builder: :cells_claims_destroy_metadata_for)
     end
   end
 
-  def claims_records_attribute_for(instance, attribute, config, value)
+  def claims_records_attribute_for(instance, attribute, config, value, builder: :cells_claims_metadata_for)
     instance.__send__(
-      :cells_claims_metadata_for,
+      builder,
       config[:type],
       value || instance.public_send(attribute))
   end

@@ -1,5 +1,5 @@
 import { memoize } from 'lodash-es';
-import Vue from 'vue';
+import { initVueApp, unmountVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 
 // Async import component since we might not need it...
 const loadMarkdownTable = memoize(
@@ -25,7 +25,7 @@ function observeRemoval(table, app) {
     mountedApps.forEach((entry) => {
       if (entry.app.$el.isConnected) return;
 
-      entry.app.$destroy();
+      unmountVueApp(entry.app);
       entry.table.removeAttribute(APPLIED_ATTRIBUTE);
       mountedApps.delete(entry);
     });
@@ -51,6 +51,10 @@ const toSection = (section) => ({
   attributes: attributesOf(section),
   rows: Array.from(section.rows, toRow),
 });
+const toColumnGroup = (group) => ({
+  attributes: attributesOf(group),
+  columns: Array.from(group.children, attributesOf),
+});
 const isHeaderRow = ({ cells }) => cells.length > 0 && cells.every((cell) => cell.tagName === 'TH');
 const hasSpan = ({ cells }) => cells.some((cell) => cell.colSpan !== 1 || cell.rowSpan !== 1);
 const isNested = (table) => table.parentElement.closest('table, .md').tagName === 'TABLE';
@@ -68,7 +72,7 @@ function parseTable(table) {
   const { dir = null, ...tableAttributes } = attributesOf(table);
   const sections = Array.from(table.children)
     .filter(({ tagName }) => SECTION_TAGS.includes(tagName))
-    .map(toSection);
+    .map((section) => toSection(section));
   const heads = sections.filter(({ tagName }) => tagName === 'thead');
   const bodies = sections.filter(({ tagName }) => tagName === 'tbody');
   const [firstBody] = bodies;
@@ -86,9 +90,13 @@ function parseTable(table) {
     bodies.length === 1 &&
     bodyRowCount >= 2 &&
     bodyRowCount <= MAX_SORTABLE_ROWS &&
-    !sections.flatMap(({ rows }) => rows).some(hasSpan);
+    !sections.flatMap(({ rows }) => rows).some((row) => hasSpan(row));
 
-  const common = { caption: table.caption, dir, tableAttributes };
+  const columnGroups = Array.from(table.children)
+    .filter(({ tagName }) => tagName === 'COLGROUP')
+    .map((group) => toColumnGroup(group));
+
+  const common = { caption: table.caption, columnGroups, dir, tableAttributes };
 
   if (!sortable) {
     return { ...common, fields: [], sections };
@@ -133,11 +141,13 @@ function parseTable(table) {
  *   there is nothing to render.
  */
 export default function renderMarkdownTables(els) {
-  const claimed = els.filter(isClaimable).map((table) => {
-    const props = parseTable(table);
-    table.setAttribute(APPLIED_ATTRIBUTE, 'true');
-    return { table, props };
-  });
+  const claimed = els
+    .filter((table) => isClaimable(table))
+    .map((table) => {
+      const props = parseTable(table);
+      table.setAttribute(APPLIED_ATTRIBUTE, 'true');
+      return { table, props };
+    });
 
   if (!claimed.length) {
     return null;
@@ -150,10 +160,11 @@ export default function renderMarkdownTables(els) {
         return;
       }
 
-      const app = new Vue({
+      const app = initVueApp({
         el: table,
         name: 'MarkdownTableRoot',
-        render: (h) => h(MarkdownTable, { props }),
+        component: MarkdownTable,
+        props,
       });
 
       observeRemoval(table, app);

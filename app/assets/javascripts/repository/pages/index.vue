@@ -17,7 +17,7 @@ export default {
   mounted() {
     this.updateProjectElements(true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.updateProjectElements(false);
   },
   methods: {

@@ -35,6 +35,22 @@ RSpec.describe Slack::BlockKit::AppHomeOpened, feature_category: :integrations d
       )
     end
 
+    it 'explains that the connection link expires' do
+      expiry_minutes = Gitlab::ChatNameToken::EXPIRY_TIME.in_minutes.to_i
+
+      expect(payload[:blocks]).to include(
+        hash_including(
+          {
+            type: 'section',
+            text: include(
+              { text: a_string_starting_with("To start using slash commands, connect your GitLab account. " \
+                "The connection link expires #{expiry_minutes} minutes after this page loads.") }
+            )
+          }
+        )
+      )
+    end
+
     context 'when the user has linked their GitLab account' do
       let_it_be(:user) { create(:user) }
       let_it_be(:chat_name) do

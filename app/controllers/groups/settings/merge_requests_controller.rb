@@ -5,7 +5,7 @@ module Groups
     class MergeRequestsController < Groups::ApplicationController
       layout 'group_settings'
 
-      before_action :authorize_manage_merge_request_settings!
+      before_action :authorize_update_merge_request_setting!
 
       feature_category :code_review_workflow
 
@@ -27,6 +27,10 @@ module Groups
       end
 
       private
+
+      def authorize_update_merge_request_setting!
+        access_denied! unless can?(current_user, :update_merge_request_setting, group)
+      end
 
       def group_settings_params
         params.require(:namespace_setting).permit(permitted_group_settings_params)

@@ -4,20 +4,24 @@ module Gitlab
   module Diff
     module Rendered
       module Notebook
-        # Caches the parts of an IpynbDiff::Diff that DiffFile reads, keyed by the contents of the two blobs.
+        # Caches the parts of an IpynbDiff::Diff that DiffFile reads, and the rich text of its highlighted lines,
+        # keyed by the contents of the two blobs.
         class DiffCache
-          # Change when the notebook transform (gems/ipynbdiff), DiffFile::IPYNB_DIFF_OPTIONS or the stored entry
-          # layout change, so that a rolling deploy does not read old entries. The VERSION spec in
-          # diff_cache_spec.rb fails when the rendered output changes, but not when the layout changes.
+          # Change when the notebook transform (gems/ipynbdiff), DiffFile::IPYNB_DIFF_OPTIONS, the highlight (Rouge and
+          # Rouge::Formatters::HTMLGitlab) or an entry layout change, so a rolling deploy does not read old entries.
+          # The VERSION spec fails when the rendered output changes, but not when the highlight or a layout changes.
           VERSION = 2
           EXPIRATION = 1.hour
           # A timeout can come from a busy host, so render again sooner.
           TIMEOUT_EXPIRATION = 10.minutes
           # Serialized size, before compression.
           MAX_BYTES = 2.megabytes
+          # Highlighted HTML repeats its markup on every line, so it compresses better than the text diff.
+          MAX_HIGHLIGHT_BYTES = 10.megabytes
           LOG_CACHE_HIT = 'IPYNB_DIFF_CACHE_HIT'
           LOG_CACHE_SKIPPED = 'IPYNB_DIFF_CACHE_SKIPPED'
           LOG_TOO_LARGE = 'IPYNB_DIFF_TOO_LARGE'
+          LOG_HIGHLIGHT_TOO_LARGE = 'IPYNB_DIFF_HIGHLIGHT_TOO_LARGE'
           PREFETCHED_KEY = :notebook_diff_cache_entries
 
           CachedNotebook = Struct.new(:as_text, :blocks)
@@ -76,6 +80,26 @@ module Gitlab
             ['notebook_diff', VERSION, project.id, old_blob&.id, new_blob&.id].join(':')
           end
 
+          # The rich text of each highlighted line of the rendered diff, and whether the highlight timed out. The
+          # paths pick the lexer, so they are part of the key.
+          #
+          # @return [Hash, nil] { rich_texts: Array<String, nil>, timed_out: Boolean }
+          def read_highlight(paths)
+            Rails.cache.read(highlight_key(paths))
+          end
+
+          def write_highlight(paths, rich_texts, timed_out:)
+            data = { rich_texts: rich_texts, timed_out: timed_out }
+            bytes = Marshal.dump(data).bytesize
+
+            if bytes > MAX_HIGHLIGHT_BYTES
+              log_event(LOG_HIGHLIGHT_TOO_LARGE, Labkit::Fields::GL_PROJECT_ID => project.id, bytes: bytes)
+              return
+            end
+
+            Rails.cache.write(highlight_key(paths), data, expires_in: timed_out ? TIMEOUT_EXPIRATION : EXPIRATION)
+          end
+
           private
 
           attr_reader :project, :old_blob, :new_blob
@@ -91,6 +115,10 @@ module Gitlab
           def write(data, expires_in)
             Rails.cache.write(key, data, expires_in: expires_in)
             Gitlab::SafeRequestStore[PREFETCHED_KEY]&.store(key, data)
+          end
+
+          def highlight_key(paths)
+            [key, 'highlight', OpenSSL::Digest::SHA256.hexdigest(paths.join("\0"))].join(':')
           end
 
           # Sidekiq renders with a longer timeout, so a timeout on the web does not stop it.

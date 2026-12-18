@@ -125,7 +125,7 @@ module Clusters
     def all_ci_access_authorized_namespaces
       Namespace.select("traversal_ids[array_length(traversal_ids, 1)] AS id")
                .joins("INNER JOIN agent_group_authorizations ON " \
-                      "agent_group_authorizations.group_id = ANY(namespaces.traversal_ids)")
+                 "agent_group_authorizations.group_id = ANY(namespaces.traversal_ids)")
                .where(agent_group_authorizations: { agent_id: id })
                .where("namespaces.traversal_ids @> '{?}'", root_namespace.id)
     end

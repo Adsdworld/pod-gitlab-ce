@@ -18,7 +18,7 @@ describe('BrowserSupportAlert', () => {
     expect(findAlert().exists()).toBe(true);
     expect(findAlert().props()).toMatchObject({
       dismissible: false,
-      title: BrowserSupportAlert.i18n.title,
+      title: 'Your browser is not supported',
       variant: 'danger',
     });
   });

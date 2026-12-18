@@ -59,6 +59,32 @@ RSpec.describe Mcp::Tools::Concerns::CursorPagination, feature_category: :mcp_se
         expect(result).to eq(expected)
       end
     end
+
+    context 'with explicit pagination parameters' do
+      let(:params) { { first: 99, after: 'unrelated_cursor' } }
+
+      where(:pagination_params, :expected) do
+        [
+          [{ first: 10, last: 5, after: 'cursor_a', before: 'cursor_b' }, { first: 10, after: 'cursor_a' }],
+          [{ last: 5, before: 'cursor_b' }, { last: 5, before: 'cursor_b' }],
+          [{ before: 'cursor_b' }, { last: 20, before: 'cursor_b' }],
+          [{ first: nil, last: nil, before: 'cursor_b' }, { last: 20, before: 'cursor_b' }],
+          [{ after: 'cursor_a' }, { first: 20, after: 'cursor_a' }],
+          [{ after: 'cursor_a', before: 'cursor_b' }, { first: 20, after: 'cursor_a' }],
+          [{ last: 5, after: 'cursor_a' }, { last: 5, before: nil }],
+          [{ last: 5, after: 'cursor_a', before: 'cursor_b' }, { last: 5, before: 'cursor_b' }],
+          [{ first: 10, before: 'cursor_b' }, { first: 10, after: nil }],
+          [{ first: 10, last: 5 }, { first: 10, after: nil }],
+          [{}, { first: 20, after: nil }]
+        ]
+      end
+
+      with_them do
+        it 'resolves the supplied parameters instead of the tool parameters' do
+          expect(service.send(:resolve_pagination_direction, pagination_params)).to eq(expected)
+        end
+      end
+    end
   end
 
   describe '.input_schema_params' do

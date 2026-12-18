@@ -79,9 +79,7 @@ module Commits
     def validate_permissions!
       allowed = ::Gitlab::UserAccess.new(current_user, container: project).can_push_to_branch?(@branch_name)
 
-      unless allowed
-        raise_error("You are not allowed to push into this branch")
-      end
+      raise_error("You are not allowed to push into this branch") unless allowed
     end
 
     def validate_start_sha!

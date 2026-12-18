@@ -19,7 +19,7 @@ instance entirely offline.
 ## Installation
 
 > [!note]
-> This guide assumes the server is Ubuntu 20.04 using the [Linux package installation method](../../install/package/_index.md) and is running GitLab Enterprise Edition. Instructions for other servers may vary.
+> This guide assumes the server is Ubuntu 24.04 using the [Linux package installation method](../../install/package/_index.md) and is running GitLab Enterprise Edition. Instructions for other servers may vary.
 > This guide also assumes the server host resolves as `my-host.internal`, which you should replace with your
 > server's FQDN, and that you have access to a different server with Internet access to download the required package files.
 
@@ -55,7 +55,7 @@ If you are using Ubuntu, you can install the dependency `.deb` packages you copi
 
 ```shell
 # Go to the physical media device
-sudo cd /path/to/mount
+cd /path/to/mount
 
 # Install the dependency packages
 sudo dpkg -i <package_name>.deb
@@ -96,7 +96,11 @@ Follow these steps to enable SSL for your fresh instance. These steps reflect th
    ```shell
    sudo mkdir -p /etc/gitlab/ssl
    sudo chmod 755 /etc/gitlab/ssl
-   sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/gitlab/ssl/my-host.internal.key -out /etc/gitlab/ssl/my-host.internal.crt
+   sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+     -subj "/CN=my-host.internal" \
+     -addext "subjectAltName=DNS:my-host.internal" \
+     -keyout /etc/gitlab/ssl/my-host.internal.key \
+     -out /etc/gitlab/ssl/my-host.internal.crt
    ```
 
 1. Reconfigure your instance to apply the changes:
@@ -113,9 +117,9 @@ Follow these steps to enable the container registry. These steps reflect those f
 1. Make the following changes to `/etc/gitlab/gitlab.rb`:
 
    ```ruby
-   # Change external_registry_url to match external_url, but append the port 4567
-   external_url "https://gitlab.example.com"
-   registry_external_url "https://gitlab.example.com:4567"
+   # Change registry_external_url to match external_url, but append the port 5050
+   external_url "https://my-host.internal"
+   registry_external_url "https://my-host.internal:5050"
    ```
 
 1. Reconfigure your instance to apply the changes:
@@ -130,13 +134,13 @@ Provide your Docker daemon with your certs by
 [following the steps for using trusted certificates with your registry](../../administration/packages/container_registry.md#configure-self-signed-certificates):
 
 ```shell
-sudo mkdir -p /etc/docker/certs.d/my-host.internal:5000
+sudo mkdir -p /etc/docker/certs.d/my-host.internal:5050
 
-sudo cp /etc/gitlab/ssl/my-host.internal.crt /etc/docker/certs.d/my-host.internal:5000/ca.crt
+sudo cp /etc/gitlab/ssl/my-host.internal.crt /etc/docker/certs.d/my-host.internal:5050/ca.crt
 ```
 
 Provide your GitLab Runner (to be installed next) with your certs by
-[following the steps for using trusted certificates with your runner](https://docs.gitlab.com/runner/install/docker/#installing-trusted-ssl-server-certificates):
+[following the steps for using trusted certificates with your runner](https://docs.gitlab.com/runner/install/docker/#install-trusted-ssl-server-certificates):
 
 ```shell
 sudo mkdir -p /etc/gitlab-runner/certs
@@ -193,9 +197,11 @@ certain versions of Docker require trusting the certificate chain at the OS leve
 In the case of Ubuntu, this involves using `update-ca-certificates`:
 
 ```shell
-sudo cp /etc/docker/certs.d/my-host.internal\:5000/ca.crt /usr/local/share/ca-certificates/my-host.internal.crt
+sudo cp /etc/docker/certs.d/my-host.internal\:5050/ca.crt /usr/local/share/ca-certificates/my-host.internal.crt
 
 sudo update-ca-certificates
+
+sudo systemctl restart docker
 ```
 
 If all goes well, this is what you should see:

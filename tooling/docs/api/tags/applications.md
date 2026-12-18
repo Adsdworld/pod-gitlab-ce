@@ -9,3 +9,5 @@ Use this API to manage instance-wide OAuth applications that:
 
 > [!note]
 > You cannot use this API to manage group applications or individual user applications.
+
+The `/applications` endpoints require administrator access to the instance.

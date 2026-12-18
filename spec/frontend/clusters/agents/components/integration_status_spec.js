@@ -27,21 +27,21 @@ describe('IntegrationStatus', () => {
   const findAgentStatus = () => wrapper.findByTestId('agent-status');
   const findAgentIntegrationStatusRows = () => wrapper.findAllComponents(AgentIntegrationStatusRow);
 
-  it.each`
+  describe.each`
     lastUsedAt               | status               | iconName
     ${null}                  | ${'Never connected'} | ${'status-neutral'}
     ${connectedTimeNow}      | ${'Connected'}       | ${'status-success'}
     ${connectedTimeInactive} | ${'Not connected'}   | ${'status-alert'}
-  `(
-    'displays correct text and icon when agent connection status is "$status"',
-    ({ lastUsedAt, status, iconName }) => {
-      const tokens = [{ lastUsedAt }];
-      createWrapper(tokens);
+  `('when agent connection status is "$status"', ({ lastUsedAt, status, iconName }) => {
+    beforeEach(() => {
+      createWrapper([{ lastUsedAt }]);
+    });
 
+    it('displays the status text and icon', () => {
       expect(findStatusIcon().props('name')).toBe(iconName);
       expect(findAgentStatus().text()).toBe(status);
-    },
-  );
+    });
+  });
 
   describe('default', () => {
     beforeEach(() => {
@@ -78,7 +78,7 @@ describe('IntegrationStatus', () => {
   });
 
   describe('integration status details', () => {
-    it.each`
+    describe.each`
       agentStatus   | tokens                                     | integrationStatuses
       ${'active'}   | ${[{ lastUsedAt: connectedTimeNow }]}      | ${[INTEGRATION_STATUS_VALID_TOKEN, INTEGRATION_STATUS_RESTRICTED_CI_CD]}
       ${'inactive'} | ${[{ lastUsedAt: connectedTimeInactive }]} | ${[INTEGRATION_STATUS_RESTRICTED_CI_CD]}
@@ -86,19 +86,23 @@ describe('IntegrationStatus', () => {
       ${'unused'}   | ${[{ lastUsedAt: null }]}                  | ${[INTEGRATION_STATUS_RESTRICTED_CI_CD]}
       ${'unused'}   | ${[]}                                      | ${[INTEGRATION_STATUS_NO_TOKEN, INTEGRATION_STATUS_RESTRICTED_CI_CD]}
     `(
-      'displays AgentIntegrationStatusRow component with correct properties when agent status is $agentStatus and agent has $tokens.length tokens',
+      'when agent status is $agentStatus and agent has $tokens.length tokens',
       ({ tokens, integrationStatuses }) => {
-        createWrapper(tokens);
+        beforeEach(() => {
+          createWrapper(tokens);
+        });
 
-        expect(findAgentIntegrationStatusRows()).toHaveLength(integrationStatuses.length);
+        it('displays AgentIntegrationStatusRow component with correct properties', () => {
+          expect(findAgentIntegrationStatusRows()).toHaveLength(integrationStatuses.length);
 
-        integrationStatuses.forEach((integrationStatus, index) => {
-          expect(findAgentIntegrationStatusRows().at(index).props()).toMatchObject({
-            icon: integrationStatus.icon,
-            iconClass: integrationStatus.iconClass,
-            text: integrationStatus.text,
-            helpUrl: integrationStatus.helpUrl || null,
-            featureName: integrationStatus.featureName || null,
+          integrationStatuses.forEach((integrationStatus, index) => {
+            expect(findAgentIntegrationStatusRows().at(index).props()).toMatchObject({
+              icon: integrationStatus.icon,
+              iconClass: integrationStatus.iconClass,
+              text: integrationStatus.text,
+              helpUrl: integrationStatus.helpUrl || null,
+              featureName: integrationStatus.featureName || null,
+            });
           });
         });
       },

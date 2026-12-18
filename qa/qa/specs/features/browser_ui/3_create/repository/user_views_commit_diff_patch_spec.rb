@@ -26,16 +26,16 @@ module QA
       it 'user views raw email patch', :skip_live_env do
         Page::Project::Commit::Show.perform(&:select_email_patches)
 
-        expect(page).to have_content(/From: "?#{Regexp.escape(user.name)}"? <#{user.commit_email}>/)
-        expect(page).to have_content('Subject: [PATCH] Add second file')
-        expect(page).to have_content('diff --git a/second b/second')
+        expect(page).to have_text(/From: "?#{Regexp.escape(user.name)}"? <#{user.commit_email}>/)
+        expect(page).to have_text('Subject: [PATCH] Add second file')
+        expect(page).to have_text('diff --git a/second b/second')
       end
 
       it 'user views raw commit diff' do
         Page::Project::Commit::Show.perform(&:select_plain_diff)
 
         expect(find('pre').text).to start_with('diff --git a/second b/second')
-        expect(page).to have_content('+second file content')
+        expect(page).to have_text('+second file content')
       end
     end
   end

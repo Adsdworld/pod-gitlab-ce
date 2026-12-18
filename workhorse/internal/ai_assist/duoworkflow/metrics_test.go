@@ -309,6 +309,7 @@ func TestSessionErrorsTotal_teardownReason(t *testing.T) {
 	for _, reason := range []teardownReason{
 		teardownUnsolicited,
 		teardownClientNormalClose,
+		teardownClientNoStatusClose,
 		teardownClientPongTimeout,
 		teardownClientKeepaliveFailed,
 		teardownClientReadFailed,
@@ -355,6 +356,12 @@ func TestClientDisconnectReason(t *testing.T) {
 			readErr:    &websocket.CloseError{Code: websocket.CloseGoingAway},
 			wantOK:     true,
 			wantReason: teardownClientNormalClose,
+		},
+		{
+			name:       "no status received",
+			readErr:    &websocket.CloseError{Code: websocket.CloseNoStatusReceived},
+			wantOK:     true,
+			wantReason: teardownClientNoStatusClose,
 		},
 		{
 			name:       "pong timeout",
@@ -437,6 +444,15 @@ func TestSessionErrorsTotal_clientDisconnect(t *testing.T) {
 				closeWebSocket(t, conn, websocket.CloseGoingAway)
 			},
 			wantReason: teardownClientNormalClose,
+		},
+		{
+			name: "client sends an empty close frame",
+			disconnect: func(t *testing.T, conn *websocket.Conn) {
+				// FormatCloseMessage returns an empty payload for 1005, since
+				// that code must never be sent on the wire.
+				closeWebSocket(t, conn, websocket.CloseNoStatusReceived)
+			},
+			wantReason: teardownClientNoStatusClose,
 		},
 		{
 			name: "connection dropped without a close frame",

@@ -11,6 +11,8 @@ RSpec.describe Mutations::Boards::Lists::Update, feature_category: :planning_vie
     let_it_be(:list)     { create(:list, board: board, position: 0) }
     let_it_be(:list2)    { create(:list, board: board) }
 
-    it_behaves_like 'update board list mutation'
+    it_behaves_like 'update board list mutation' do
+      let(:list_argument) { { list_id: list.to_global_id } }
+    end
   end
 end

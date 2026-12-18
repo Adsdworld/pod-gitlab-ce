@@ -78,6 +78,7 @@ RSpec.describe API::DependencyProxy, :api, :with_current_organization, feature_c
 
       before do
         current_organization.mark_as_isolated!
+        stub_current_data_context(organization: current_organization)
       end
 
       it 'denies access for numeric id' do

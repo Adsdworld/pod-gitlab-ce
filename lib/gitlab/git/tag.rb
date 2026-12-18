@@ -60,7 +60,7 @@ module Gitlab
         raw_tag = @raw_tag.symbolize_keys
 
         SERIALIZE_KEYS.each do |key|
-          send("#{key}=", raw_tag[key]) # rubocop:disable GitlabSecurity/PublicSend
+          send("#{key}=", raw_tag[key]) # rubocop:disable GitlabSecurity/PublicSend -- keys come from the frozen SERIALIZE_KEYS constant
         end
       end
 
@@ -69,9 +69,9 @@ module Gitlab
         @target = @raw_tag.id
         @message = message_from_gitaly_tag
 
-        if @raw_tag.target_commit.present?
-          @target_commit = Gitlab::Git::Commit.decorate(repository, @raw_tag.target_commit)
-        end
+        return unless @raw_tag.target_commit.present?
+
+        @target_commit = Gitlab::Git::Commit.decorate(repository, @raw_tag.target_commit)
       end
 
       def message
@@ -121,7 +121,7 @@ module Gitlab
       end
 
       def cache_key
-        "tag:" + Digest::SHA1.hexdigest([name, message, target, target_commit&.sha].join)
+        "tag:#{Digest::SHA1.hexdigest([name, message, target, target_commit&.sha].join)}"
       end
 
       def project

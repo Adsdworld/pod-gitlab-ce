@@ -61,6 +61,13 @@ export default {
     checkboxTooltip() {
       return this.isCheckboxDisabled ? I18N_BULK_DELETE_MAX_SELECTED : '';
     },
+    checkboxLabel() {
+      return sprintf(
+        s__('Artifacts|Select %{artifactName}'),
+        { artifactName: this.artifact.name },
+        false,
+      );
+    },
     artifactSize() {
       return numberToHumanSize(this.artifact.size);
     },
@@ -99,6 +106,7 @@ export default {
         <gl-form-checkbox
           v-gl-tooltip.right
           :title="checkboxTooltip"
+          :aria-label="checkboxLabel"
           :checked="isSelected"
           :disabled="isCheckboxDisabled"
           class="gl-min-h-4 gl-w-0"

@@ -16,6 +16,7 @@
 #
 
 require 'open3'
+require_relative '../../tooling/lib/tooling/domains'
 
 class UniqueByIndexChecker
   UNIQUE_BY_PATTERNS = [
@@ -36,6 +37,8 @@ class UniqueByIndexChecker
   ].freeze
 
   PRIMARY_KEY_PATTERN = /ADD CONSTRAINT\s+\S+\s+PRIMARY KEY\s*\(([^)]+)\)/i
+
+  SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}(?:ee/)?spec/}
 
   MIGRATE_INDEX_NAME_PATTERN = /\bname:\s*(?:[:'"](?<literal>\w+)|(?<constant>[A-Z][A-Z0-9_]*))/
 
@@ -100,7 +103,7 @@ class UniqueByIndexChecker
   def code_file?(file)
     return false unless file.end_with?('.rb')
     return false if file.start_with?('db/', 'ee/db/')
-    return false if file.match?(%r{\A(?:domains/[^/]+/)?(?:ee/)?spec/})
+    return false if file.match?(SPEC_PATH)
 
     true
   end

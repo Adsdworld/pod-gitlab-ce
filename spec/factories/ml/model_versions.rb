@@ -4,7 +4,7 @@ FactoryBot.define do
   factory :ml_model_versions, class: '::Ml::ModelVersion' do
     sequence(:version) { |n| "1.0.#{n}-alpha+test" }
 
-    model { association :ml_models }
+    model { association :ml_models, **@overrides.slice(:project).compact }
     project { model.project }
     description { 'Some description' }
 

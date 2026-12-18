@@ -12,7 +12,7 @@ module UserStatusTooltip
       user_status(user)
     end
 
-    expose :show_status do |user|
+    expose :show_status, documentation: { type: 'Boolean' } do |user|
       status_loaded? && !!user.status&.customized?
     end
 

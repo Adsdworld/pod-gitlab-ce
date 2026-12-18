@@ -15,10 +15,7 @@ module Gitlab
         # issue - An instance of `Hash` containing the issue
         #         details.
         def self.from_api_response(issue, additional_data = {})
-          user =
-            if issue[:user]
-              Representation::User.from_api_response(issue[:user])
-            end
+          user = Representation::User.from_api_response(issue[:user]) if issue[:user]
 
           hash = {
             provider_id: issue[:id],
@@ -30,7 +27,7 @@ module Gitlab
             assignees: issue[:assignees].map do |u|
               Representation::User.from_api_response(u)
             end,
-            label_names: issue[:labels].map { _1[:name] },
+            label_names: issue[:labels].map { |label| label[:name] },
             author: user,
             created_at: issue[:created_at],
             updated_at: issue[:updated_at],

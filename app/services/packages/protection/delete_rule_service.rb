@@ -3,7 +3,6 @@
 module Packages
   module Protection
     class DeleteRuleService
-      include Gitlab::Allowable
       include Gitlab::InternalEventsTracking
 
       def initialize(package_protection_rule, current_user:)
@@ -16,7 +15,7 @@ module Packages
       end
 
       def execute
-        unless can?(current_user, :admin_package, package_protection_rule.project)
+        unless Ability.allowed?(current_user, :admin_package, package_protection_rule.project)
           error_message = _('Unauthorized to delete a package protection rule')
           return service_response_error(message: error_message)
         end

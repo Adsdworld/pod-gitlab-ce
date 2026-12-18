@@ -15,7 +15,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
           expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-          reports.plans.each do |key, hash_value|
+          reports.plans.each_value do |hash_value|
             expect(hash_value.keys).to match_array(%w[job_id job_name job_path tf_report_error])
           end
 
@@ -35,7 +35,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
           expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-          reports.plans.each do |key, hash_value|
+          reports.plans.each_value do |hash_value|
             expect(hash_value.keys).to match_array(%w[job_id job_name job_path tf_report_error])
           end
 
@@ -53,7 +53,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
         it 'reports an :unknown_error' do
           expect { subject.parse!('{}', reports, artifact: nil) }.not_to raise_error
 
-          reports.plans.each do |key, hash_value|
+          reports.plans.each_value do |hash_value|
             expect(hash_value.keys).to match_array(%w[tf_report_error])
           end
 
@@ -72,7 +72,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
           artifact.job_id = nil
           expect { subject.parse!('{}', reports, artifact: artifact) }.not_to raise_error
 
-          reports.plans.each do |key, hash_value|
+          reports.plans.each_value do |hash_value|
             expect(hash_value.keys).to match_array(%w[tf_report_error])
           end
 
@@ -92,7 +92,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
           expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-          reports.plans.each do |key, hash_value|
+          reports.plans.each_value do |hash_value|
             expect(hash_value.keys).to match_array(%w[job_id job_name job_path tf_report_error])
           end
 
@@ -113,7 +113,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
         expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-        reports.plans.each do |key, hash_value|
+        reports.plans.each_value do |hash_value|
           expect(hash_value.keys).to match_array(%w[create delete job_id job_name job_path update])
         end
 
@@ -134,7 +134,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
         expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-        reports.plans.each do |key, hash_value|
+        reports.plans.each_value do |hash_value|
           expect(hash_value.keys).to match_array(%w[create delete job_id job_name job_path update])
         end
 
@@ -155,7 +155,7 @@ RSpec.describe Gitlab::Ci::Parsers::Terraform::Tfplan, feature_category: :infras
 
         expect { subject.parse!(plan, reports, artifact: artifact) }.not_to raise_error
 
-        reports.plans.each do |key, hash_value|
+        reports.plans.each_value do |hash_value|
           expect(hash_value.keys).to match_array(%w[create delete job_id job_name job_path update])
         end
 

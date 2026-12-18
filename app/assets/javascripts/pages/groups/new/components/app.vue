@@ -45,12 +45,12 @@ export default {
       return this.parentGroupUrl
         ? [
             { text: this.parentGroupName, href: this.parentGroupUrl },
-            { text: s__('GroupsNew|New subgroup'), href: '#' },
+            { text: s__('GroupsNew|New subgroup'), href: '#index' },
           ]
         : [
             { text: s__('Navigation|Your work'), href: this.rootPath },
             { text: s__('GroupsNew|Groups'), href: this.groupsUrl },
-            { text: s__('GroupsNew|New group'), href: '#' },
+            { text: s__('GroupsNew|New group'), href: '#index' },
           ];
     },
     panels() {

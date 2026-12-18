@@ -32,7 +32,6 @@ query getPipelineHeaderData($fullPath: ID!, $iid: ID!) {
         name
         username
         webPath
-        webUrl
         email
         avatarUrl
         status {

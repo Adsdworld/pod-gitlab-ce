@@ -162,9 +162,6 @@ export default {
   formId: 'new-badge-form',
   i18n: {
     example: s__('Badges|Example: %{exampleUrl}'),
-    supportedVariables: s__(
-      'Badges|Supported %{docsLinkStart}variables%{docsLinkEnd}: %{placeholders}',
-    ),
   },
   linkExampleUrl: 'https://example.gitlab.com/%{project_path}',
   imageExampleUrl:

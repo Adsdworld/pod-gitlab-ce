@@ -128,27 +128,47 @@ RSpec.describe JwksController, feature_category: :system_access do
     end
   end
 
-  describe '/oauth/discovery/keys' do
-    include_context 'when doing OIDC key discovery'
+  { '/oauth/discovery/keys' => 24.hours, '/-/iam/jwks' => 5.minutes }.each do |path, max_age|
+    describe path do
+      include_context 'when doing OIDC key discovery'
 
-    it 'removes missing keys' do
-      expect(Rails.application.credentials).to receive(:openid_connect_signing_key).and_return(rsa_key_1.to_pem)
-      expect(Gitlab::CurrentSettings).to receive(:ci_jwt_signing_key).and_return(nil)
+      let(:keys_path) { path }
 
-      expect(jwks.size).to eq(1)
-      expect(jwks).to match_array([
-        satisfy { |jwk| key_match?(jwk, rsa_key_1) }
-      ])
+      it 'removes missing keys' do
+        expect(Rails.application.credentials).to receive(:openid_connect_signing_key).and_return(rsa_key_1.to_pem)
+        expect(Gitlab::CurrentSettings).to receive(:ci_jwt_signing_key).and_return(nil)
+
+        expect(jwks.size).to eq(1)
+        expect(jwks).to match_array([
+          satisfy { |jwk| key_match?(jwk, rsa_key_1) }
+        ])
+      end
+
+      it 'removes duplicate keys' do
+        expect(Rails.application.credentials).to receive(:openid_connect_signing_key).and_return(rsa_key_1.to_pem)
+        expect(Gitlab::CurrentSettings).to receive(:ci_jwt_signing_key).and_return(rsa_key_1.to_pem)
+
+        expect(jwks.size).to eq(1)
+        expect(jwks).to match_array([
+          satisfy { |jwk| key_match?(jwk, rsa_key_1) }
+        ])
+      end
+
+      it "is publicly cacheable for #{max_age.inspect}" do
+        get keys_path
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response.headers['Cache-Control']).to include("max-age=#{max_age.to_i}", 'public')
+      end
     end
+  end
 
-    it 'removes duplicate keys' do
-      expect(Rails.application.credentials).to receive(:openid_connect_signing_key).and_return(rsa_key_1.to_pem)
-      expect(Gitlab::CurrentSettings).to receive(:ci_jwt_signing_key).and_return(rsa_key_1.to_pem)
+  describe 'GET /-/iam/jwks with IAM Auth cell routing cookie' do
+    it 'sets no session cookie' do
+      get '/-/iam/jwks', headers: { 'Cookie' => '_gitlab_session=cell-1-iam-discovery' }
 
-      expect(jwks.size).to eq(1)
-      expect(jwks).to match_array([
-        satisfy { |jwk| key_match?(jwk, rsa_key_1) }
-      ])
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(response.headers['Set-Cookie']).to be_nil
     end
   end
 
@@ -214,6 +234,30 @@ RSpec.describe JwksController, feature_category: :system_access do
       it 'does not include registration_endpoint', :aggregate_failures do
         expect(response).to have_gitlab_http_status(:ok)
         expect(parsed_response).not_to have_key('registration_endpoint')
+      end
+    end
+
+    describe 'client_id_metadata_document_supported' do
+      described_class::OAUTH_PATHS.each do |path|
+        context "for #{path}" do
+          it 'advertises Client ID Metadata Document support' do
+            get path
+
+            expect(parsed_response['client_id_metadata_document_supported']).to be(true)
+          end
+
+          context 'when the oauth_client_id_metadata_documents feature flag is disabled' do
+            before do
+              stub_feature_flags(oauth_client_id_metadata_documents: false)
+            end
+
+            it 'does not advertise it' do
+              get path
+
+              expect(parsed_response).not_to have_key('client_id_metadata_document_supported')
+            end
+          end
+        end
       end
     end
 

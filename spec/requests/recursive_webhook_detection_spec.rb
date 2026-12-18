@@ -89,7 +89,7 @@ RSpec.describe 'Recursive webhook detection', :sidekiq_inline, :clean_gitlab_red
         # Recreate the necessary state for a number of previous webhooks to
         # have been triggered previously.
         Gitlab::WebHooks::RecursionDetection.set_request_uuid(uuid)
-        previous_hooks.each { Gitlab::WebHooks::RecursionDetection.register!(_1) }
+        previous_hooks.each { |hook| Gitlab::WebHooks::RecursionDetection.register!(hook) }
         Gitlab::WebHooks::RecursionDetection.set_request_uuid(nil)
       end
 

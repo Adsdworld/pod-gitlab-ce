@@ -1,3 +1,4 @@
+# @feature_category: design_management
 mutation designNoteWorkItemToggleAwardEmoji($awardableId: AwardableID!, $name: String!) {
   awardEmojiToggle(input: { awardableId: $awardableId, name: $name }) {
     errors

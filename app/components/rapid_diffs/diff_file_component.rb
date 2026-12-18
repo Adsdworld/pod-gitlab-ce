@@ -70,7 +70,8 @@ module RapidDiffs
       )
     end
 
-    # enables virtual rendering through content-visibility: auto, significantly boosts client performance
+    # @note Only viewers that return `virtual_rendering_params` can be virtual. The CSS sizes the
+    #   off-screen placeholder from those values, so without them the page jumps while scrolling.
     def virtual?
       !viewer_component_instance.virtual_rendering_params.nil? && !@diff_file.rendered?
     end

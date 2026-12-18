@@ -2,8 +2,6 @@
 
 class Gitlab::Seeder::AuthzRefreshEvents # rubocop:disable Style/ClassAndModuleChildren -- seeder convention
   def seed!
-    return if ::Authz::ProjectAuthorizations::RefreshEvent.exists?
-
     project = Project.order(:id).first
     user = User.order(:id).first
     group_member = GroupMember.order(:id).first
@@ -14,8 +12,7 @@ class Gitlab::Seeder::AuthzRefreshEvents # rubocop:disable Style/ClassAndModuleC
     events = [
       { target_type: :project, target_id: project.id, status: :processed },
       { target_type: :user_in_project, target_id: user.id, scope_id: project.id, visible_at: 5.minutes.from_now },
-      { target_type: :user_in_group, target_id: group_member.user_id, scope_id: group_member.source_id,
-        first_queued_at: 1.hour.ago },
+      { target_type: :user_in_group, target_id: group_member.user_id, scope_id: group_member.source_id },
       { target_type: :user, target_id: user.id },
       { target_type: :namespace_subtree, target_id: project.namespace_id },
       { target_type: :namespace_project_group_links, target_id: project.namespace_id },
@@ -23,8 +20,24 @@ class Gitlab::Seeder::AuthzRefreshEvents # rubocop:disable Style/ClassAndModuleC
         cursor: project.id }
     ]
 
-    events.each { |attributes| ::Authz::ProjectAuthorizations::RefreshEvent.create!(attributes) }
+    # The refresh worker writes status, attempts and cursor too, so no column marks a row as
+    # this fixture's; each is matched on its own values, and a match is coverage already there.
+    events.each do |attributes|
+      next if seeded?(attributes)
+
+      ::Authz::ProjectAuthorizations::RefreshEvent.create!(attributes)
+    end
     print '.'
+  end
+
+  private
+
+  def seeded?(attributes)
+    scope = ::Authz::ProjectAuthorizations::RefreshEvent
+      .where(attributes.except(:visible_at))
+    scope = scope.where.not(visible_at: nil) if attributes[:visible_at]
+
+    scope.exists?
   end
 end
 

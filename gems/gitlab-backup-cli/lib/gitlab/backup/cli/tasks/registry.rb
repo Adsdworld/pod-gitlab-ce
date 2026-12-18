@@ -5,13 +5,21 @@ module Gitlab
     module Cli
       module Tasks
         class Registry < Task
-          def self.id = 'registry'
+          def self.id
+            'registry'
+          end
 
-          def enabled = context.registry_enabled?
+          def enabled
+            context.registry_enabled?
+          end
 
-          def human_name = 'Container Registry Images'
+          def human_name
+            'Container Registry Images'
+          end
 
-          def destination_path = 'registry.tar.gz'
+          def destination_path
+            'registry.tar.gz'
+          end
 
           attr_reader :registry_bucket
 
@@ -44,7 +52,9 @@ module Gitlab
             Gitlab::Backup::Cli::Targets::Files.new(context, storage_path)
           end
 
-          def storage_path = context.registry_path
+          def storage_path
+            context.registry_path
+          end
         end
       end
     end

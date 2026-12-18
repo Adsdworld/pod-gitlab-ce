@@ -130,4 +130,27 @@ RSpec.describe Gitlab::Ci::Config::Entry::Reports, feature_category: :pipeline_c
       end
     end
   end
+
+  describe '#warnings' do
+    before do
+      entry.compose!
+    end
+
+    context 'when lsif is specified' do
+      let(:config) { { lsif: 'lsif.json', junit: 'junit.xml' } }
+
+      it 'adds a non-blocking deprecation warning', :aggregate_failures do
+        expect(entry).to be_valid
+        expect(entry.warnings).to contain_exactly(a_string_including('uses `lsif`, which is deprecated in 19.7'))
+      end
+    end
+
+    context 'when lsif has no value' do
+      let(:config) { { junit: 'junit.xml', lsif: nil } }
+
+      it 'does not warn' do
+        expect(entry.warnings).to be_empty
+      end
+    end
+  end
 end

@@ -9,7 +9,7 @@ import MembersApp from '~/members/components/app.vue';
 import FilterSortContainer from '~/members/components/filter_sort/filter_sort_container.vue';
 import MembersTable from '~/members/components/table/members_table.vue';
 import { MEMBERS_TAB_TYPES, TAB_QUERY_PARAM_VALUES } from '~/members/constants';
-import { RECEIVE_MEMBER_ROLE_ERROR, HIDE_ERROR } from '~/members/store/mutation_types';
+import { RECEIVE_MEMBER_EXPIRATION_ERROR, HIDE_ERROR } from '~/members/store/mutation_types';
 import mutations from '~/members/store/mutations';
 
 jest.mock('~/lib/utils/scroll_utils');
@@ -56,7 +56,7 @@ describe('MembersApp', () => {
     it('renders and scrolls to error alert', async () => {
       createComponent({ showError: false, errorMessage: '' });
 
-      store.commit(`${MEMBERS_TAB_TYPES.group}/${RECEIVE_MEMBER_ROLE_ERROR}`, {
+      store.commit(`${MEMBERS_TAB_TYPES.group}/${RECEIVE_MEMBER_EXPIRATION_ERROR}`, {
         error: new Error('Network Error'),
       });
 
@@ -66,7 +66,7 @@ describe('MembersApp', () => {
 
       expect(alert.exists()).toBe(true);
       expect(alert.text()).toBe(
-        "An error occurred while updating the member's role, please try again.",
+        "An error occurred while updating the member's expiration date, please try again.",
       );
 
       await waitForPromises();

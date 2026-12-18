@@ -398,7 +398,7 @@ export default {
       <div v-if="!mutationLoading" class="gl-flex gl-justify-center">
         <persisted-pagination
           use-router
-          class="gl-mt-3"
+          pagination-class="gl-mt-3"
           :pagination="pageInfo"
           @prev="fetchPreviousPage"
           @next="fetchNextPage"

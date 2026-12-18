@@ -39,6 +39,19 @@ describe('DuoReadinessSection', () => {
     expect(findSubtitle().exists()).toBe(false);
   });
 
+  it.each`
+    subtitle      | marginClass
+    ${''}         | ${'gl-mb-3'}
+    ${'Subtitle'} | ${'gl-mb-1'}
+  `(
+    'spaces the title with $marginClass when subtitle is "$subtitle"',
+    ({ subtitle, marginClass }) => {
+      createComponent({ subtitle });
+
+      expect(findTitle().classes()).toContain(marginClass);
+    },
+  );
+
   it('renders the rows inside the bordered container', () => {
     createComponent({}, { default: '<div data-testid="row">GitLab Duo</div>' });
 

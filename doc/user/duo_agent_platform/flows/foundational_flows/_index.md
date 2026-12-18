@@ -28,14 +28,13 @@ The following foundational flows are available:
 |------|-------------|
 | [Agentic Breaking Change Resolution](../../../application_security/dependency_scanning/agentic-breaking-change-resolution.md) | Automatically resolve breaking changes in dependency bump merge requests. |
 | [Code Review](code_review/_index.md) | Automate code review with AI-native analysis and feedback. |
-| [Convert to GitLab CI/CD](../../../../ci/migration/convert_to_gitlab_ci.md) | Migrate Jenkins pipelines to CI/CD. |
 | [Developer](../../../project/merge_requests/developer.md) | Convert issues into merge requests, or complete coding tasks in Agentic Chat or the GitLab Duo CLI. |
 | [Fix CI/CD Pipeline](../../../../ci/pipelines/fix_pipeline.md) | Diagnose and repair failed jobs. |
-| [Generate Workplan](../../../work_items/workplan.md) | Draft a workplan for a work item and add it to the **Workplan** widget. |
+| [Generate Workplan](../../../work_items/workplan.md) | Draft a workplan for a work item and add it to the Implementation widget. |
 | [Recommend Reviewers](../../../project/merge_requests/reviews/automatic_reviewer_assignment.md#recommend-reviewers-flow) | Recommend the reviewers best suited to review a merge request. |
 | [SAST False Positive Detection](../../../application_security/vulnerabilities/false_positive_detection.md) | Automatically identify and filter false positives in SAST findings. |
 | [Resolve SAST Vulnerability](../../../application_security/vulnerabilities/agentic_vulnerability_resolution.md) | Automatically generate merge requests to resolve SAST vulnerabilities. Ultimate only. |
-| [Secret False Positive Detection](secret_false_positive_detection.md) | Automatically identify and filter false positives in secret detection findings. |
+| [Secret False Positive Detection](../../../application_security/vulnerabilities/secret_false_positive_detection.md) | Automatically identify and filter false positives in secret detection findings. |
 | [Security Review](../../../application_security/security_review.md) | Detect business logic security vulnerabilities in merge request changes. |
 | [Software Development](../../../../editor_extensions/software_development.md) | In your IDE, create and work through a plan for a coding task. |
 | [Vulnerability Context Flow](../../../application_security/vulnerabilities/vulnerability_context_flow.md) | Generate security context for a project to help prioritize vulnerabilities. |
@@ -136,6 +135,17 @@ Each run creates a [session](../../sessions/_index.md) and uses a
 
 ## Turn foundational flows on or off
 
+{{< history >}}
+
+- For top-level groups, the {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} checkbox [removed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) in GitLab 19.6 [with a feature flag](../../../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default. Turning on an individual flow turns on foundational flows instead.
+  - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The change to foundational flow settings for top-level groups is controlled by a feature flag.
+> For more information, see the history.
+
 You can turn foundational flows on or off:
 
 - On GitLab.com: For top-level groups and projects.
@@ -173,8 +183,12 @@ Prerequisites:
 1. In the top bar, select **Search or go to** and find your top-level group.
 1. Select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **Flow execution**, select the **Allow flow execution** and **Allow foundational flows** checkboxes.
-1. Select the checkbox for each foundational flow you want to turn on.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, turn the {{< ui text="DuoAgentPlatform|Flow execution" >}} toggle on.
+1. Under {{< ui text="DuoAgentPlatform|Foundational flows" >}}, select or clear the checkbox for each foundational flow.
+   To select or clear all flows, use the {{< ui text="DuoAgentPlatform|Select all flows" >}} checkbox.
+
+   Flows that GitLab releases after you save these settings are not turned on automatically.
+   These flows have a {{< ui text="New" >}} badge until you next save.
 1. Select **Save changes**.
 
 When you turn off foundational flows for a top-level group, users with that group as
@@ -192,7 +206,7 @@ Prerequisites:
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **Settings > General**.
 1. Expand **GitLab Duo**.
-1. Turn on the **GitLab Duo**, **Allow flow execution**, and **Allow foundational flows** toggles.
+1. Turn on the {{< ui text="ProjectSettings|GitLab Duo" >}}, {{< ui text="DuoAgentPlatform|Flow execution" >}}, and {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} toggles.
 1. Select **Save changes**.
 
 {{< /tab >}}
@@ -242,8 +256,15 @@ Prerequisites:
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **General**.
 1. Expand **GitLab Duo features**.
-1. Under **Flow execution**, select the **Allow flow execution** and **Allow foundational flows** checkboxes.
-1. For top-level groups only, select the checkbox for each foundational flow you want to turn on.
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, turn the {{< ui text="DuoAgentPlatform|Flow execution" >}} toggle on.
+1. Under {{< ui text="DuoAgentPlatform|Foundational flows" >}}:
+   - For a top-level group, select or clear the checkbox for each foundational flow.
+     To select or clear all flows, use the {{< ui text="DuoAgentPlatform|Select all flows" >}} checkbox.
+     Flows that GitLab releases after you save these settings are not turned on automatically.
+     These flows have a {{< ui text="New" >}} badge until you next save.
+   - For a subgroup, turn on the {{< ui text="DuoAgentPlatform|Foundational flows" >}} toggle to use the flows
+     turned on for the top-level group.
+     You cannot change which flows a subgroup uses.
 1. Select **Save changes**.
 
 When turned on for the group, foundational flows are available to all subgroups and projects.
@@ -260,7 +281,7 @@ Prerequisites:
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **Settings > General**.
 1. Expand **GitLab Duo**.
-1. Turn on the **GitLab Duo**, **Allow flow execution**, and **Allow foundational flows** toggles.
+1. Turn on the {{< ui text="ProjectSettings|GitLab Duo" >}}, {{< ui text="DuoAgentPlatform|Flow execution" >}}, and {{< ui text="DuoAgentPlatform|Allow foundational flows" >}} toggles.
 1. Select **Save changes**.
 
 {{< /tab >}}

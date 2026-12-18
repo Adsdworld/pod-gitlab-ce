@@ -2,6 +2,7 @@
 
 module CollaborativeEditing
   class BaseChannel < ApplicationCable::Channel
+    LookupError = Class.new(StandardError)
     MESSAGE_TYPE_SYNC = 'sync'
     MESSAGE_TYPE_AWARENESS = 'awareness'
     MESSAGE_TYPE_SNAPSHOT = 'snapshot'
@@ -11,6 +12,19 @@ module CollaborativeEditing
     REVALIDATE_ACCESS_EVERY = 1.minute
 
     periodically :revalidate_access, every: REVALIDATE_ACCESS_EVERY
+
+    def initialize_session(data)
+      return unless @stream_key
+      return if @initial_state_sent
+
+      @initial_state_sent = true
+      data = data.with_indifferent_access
+      @client_version = data[:version]
+      @client_session_id = data[:sessionId]
+      @resume_only = data[:resumeOnly] == true
+      @readiness_token = SecureRandom.hex(16)
+      ActionCable.server.broadcast(stream_name, { type: 'session_ready', token: @readiness_token })
+    end
 
     def receive(data)
       return unless @stream_key
@@ -48,14 +62,16 @@ module CollaborativeEditing
       return reject unless authorized?(container)
 
       document = find_document(container)
-      return reject unless document
+      return invalidate_session('page_changed') unless document && document_version(document).present?
+      return reject unless document_eligible?(document)
 
       @container = container
       @stream_key = document_key(container, document)
       @store = Gitlab::CollaborativeEditing::DocumentStore.new(@stream_key)
 
-      stream_from stream_name
-      transmit_initial_state
+      open_session(document_version(document))
+    rescue LookupError
+      invalidate_session('lookup_failed')
     end
 
     def unsubscribed
@@ -88,28 +104,69 @@ module CollaborativeEditing
       raise NotImplementedError
     end
 
-    def stream_name
-      "collaborative_editing:#{@stream_key}"
+    def document_eligible?(_document)
+      true
     end
 
-    def transmit_initial_state
-      updates = store.updates
+    def document_version(_document)
+      raise Gitlab::AbstractMethodError
+    end
 
-      transmit({
-        type: 'init',
-        updates: updates,
-        seed: updates.empty? && store.claim_seed
-      })
+    def stream_name
+      store.stream_name(@session_id)
+    end
+
+    def open_session(version)
+      session = store.open(version: version)
+      return invalidate_session('lookup_failed') if session.busy
+
+      @initial_state_sent = false
+      @session_ready = false
+      @session_id = session.session_id
+      stream_from stream_name, coder: ActiveSupport::JSON do |message|
+        receive_stream_message(message)
+      end
+    end
+
+    def receive_stream_message(message)
+      return unless @stream_key
+
+      if message['type'] == 'session_ready'
+        return unless @readiness_token && message['token'] == @readiness_token
+
+        @readiness_token = nil
+        revalidate_access(retry_on_lookup_failure: false)
+        return unless @stream_key
+
+        state = store.read_session(session_id: @session_id, client_version: @client_version.to_s,
+          remembered_session_id: @client_session_id, resume_only: @resume_only)
+        return invalidate_session('session_expired') unless state
+        return invalidate_session('page_changed') if state == :refused
+
+        updates, version, seed = state
+
+        transmit({ type: 'init', updates: updates, seed: seed,
+                   sessionId: @session_id, version: version })
+        @session_ready = true
+      else
+        transmit(message)
+      end
     end
 
     def handle_sync(data)
-      result = store.append(data['payload'])
+      return invalidate_session('session_expired') unless data['sessionId'] == @session_id
+
+      result = store.append(data['payload'], session_id: @session_id)
+      return invalidate_session('session_expired') if result.invalid_session?
 
       if result.full?
         transmit_document_full(data)
       else
-        broadcast(data)
-        acknowledge(data)
+        save_id = data['saveId']
+        save_id = nil unless save_id.is_a?(String) && save_id.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
+        accepted = store.claim_save(session_id: @session_id, save_id: save_id, user_id: current_user.id) if save_id
+        broadcast(data, save_id: save_id)
+        acknowledge(data, save_accepted: save_id ? accepted : nil)
       end
 
       return unless result.compact?
@@ -121,7 +178,10 @@ module CollaborativeEditing
       token = data['token']
       return unless token.is_a?(String)
 
-      result = store.replace(data['payload'], token)
+      return invalidate_session('session_expired') unless data['sessionId'] == @session_id
+
+      result = store.replace(data['payload'], token, session_id: @session_id)
+      return invalidate_session('session_expired') if result == :invalid_session
 
       return transmit_document_full(data) if result == :full
 
@@ -131,9 +191,9 @@ module CollaborativeEditing
       acknowledge(data)
     end
 
-    def acknowledge(data)
+    def acknowledge(data, save_accepted: nil)
       message_id = data['messageId']
-      transmit({ type: 'ack', messageId: message_id }) if message_id.is_a?(Integer)
+      transmit({ type: 'ack', messageId: message_id, saveAccepted: save_accepted }.compact) if message_id.is_a?(Integer)
     end
 
     def transmit_document_full(data)
@@ -141,8 +201,9 @@ module CollaborativeEditing
       transmit({ type: 'document_full', messageId: message_id.is_a?(Integer) ? message_id : nil }.compact)
     end
 
-    def broadcast(data, identity: false)
+    def broadcast(data, identity: false, save_id: nil)
       message = data.slice('type', 'payload', 'clientId')
+      message['saveId'] = save_id if save_id
       message['user'] = current_user_identity if identity
 
       ActionCable.server.broadcast(stream_name, message)
@@ -179,12 +240,37 @@ module CollaborativeEditing
       )
     end
 
-    def revalidate_access
+    def revalidate_access(retry_on_lookup_failure: true)
       return unless @container
 
-      return if feature_enabled?(@container) && authorized?(@container)
+      unless feature_enabled?(@container) && authorized?(@container)
+        unsubscribe_from_channel
+        return
+      end
 
-      unsubscribe_from_channel
+      document = find_document(@container)
+      return invalidate_session('page_changed') unless document && document_version(document).present?
+
+      result = store.touch(session_id: @session_id, version: document_version(document))
+      return if result == true || result == :busy
+      return invalidate_session('page_changed') if result == :page_changed
+
+      invalidate_session('session_expired')
+    rescue LookupError
+      return invalidate_session('lookup_failed') unless retry_on_lookup_failure && @session_ready
+      return if store.touch(session_id: @session_id)
+
+      invalidate_session('session_expired')
+    end
+
+    def invalidate_session(reason)
+      transmit({ type: 'session_invalidated', reason: reason })
+      stop_all_streams
+      @container = nil
+      @stream_key = nil
+      @store = nil
+      @session_id = nil
+      @readiness_token = nil
     end
   end
 end

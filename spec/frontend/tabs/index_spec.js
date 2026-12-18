@@ -121,7 +121,7 @@ describe('GlTabsBehavior', () => {
     return findByTestId(`${prefix}-tabs`);
   };
 
-  it('throws when instantiated without an element', () => {
+  it('throws without an element', () => {
     expect(() => new GlTabsBehavior()).toThrow('Cannot instantiate');
   });
 
@@ -177,7 +177,7 @@ describe('GlTabsBehavior', () => {
         findTab('foo').click();
       });
 
-      it('does nothing', () => {
+      it('keeps the tab active without dispatching an event', () => {
         expectActiveTabAndPanel('foo');
         expect(tabShownEventSpy).not.toHaveBeenCalled();
       });
@@ -280,7 +280,7 @@ describe('GlTabsBehavior', () => {
         expectGlTabShownEvent('qux');
       });
 
-      it('does nothing for an element in the active panel', () => {
+      it('keeps the active tab for an element in the active panel', () => {
         const element = appendElement(findPanel('foo'), 'deep-link');
 
         expect(glTabs.revealElement(element)).toBe(true);
@@ -374,7 +374,7 @@ describe('GlTabsBehavior', () => {
         });
       });
 
-      describe('when the hash names nothing', () => {
+      describe('when the hash matches no tab or element', () => {
         beforeEach(() => {
           setWindowLocation('http://foo.com/index#nope');
           glTabs = initTabs();
@@ -469,7 +469,7 @@ describe('GlTabsBehavior', () => {
           triggerHashChange(defaultTab);
         });
 
-        it('does nothing', () => {
+        it('keeps the active tab without dispatching an event or scrolling again', () => {
           expectActiveTabAndPanel(defaultTab);
           expect(tabShownEventSpy).not.toHaveBeenCalled();
           expect(handleLocationHash).not.toHaveBeenCalled();
@@ -493,19 +493,19 @@ describe('GlTabsBehavior', () => {
           triggerHashChange('outside');
         });
 
-        it('does nothing', () => {
+        it('keeps the first tab without scrolling again', () => {
           expectActiveTabAndPanel(defaultTab);
           expect(getLocationHash()).toBe('outside');
           expect(handleLocationHash).not.toHaveBeenCalled();
         });
       });
 
-      describe('when the hash names nothing', () => {
+      describe('when the hash matches no tab or element', () => {
         beforeEach(() => {
           triggerHashChange('nope');
         });
 
-        it('does nothing', () => {
+        it('keeps the first tab and the hash', () => {
           expectActiveTabAndPanel(defaultTab);
           expect(getLocationHash()).toBe('nope');
         });
@@ -517,7 +517,7 @@ describe('GlTabsBehavior', () => {
           triggerHashChange('bar');
         });
 
-        it('does nothing', () => {
+        it('keeps the first tab', () => {
           expectActiveTabAndPanel(defaultTab);
         });
       });

@@ -116,7 +116,7 @@ describe('GlobalSearchSidebar', () => {
 
       it(`does ${
         isShown ? '' : 'not '
-      }render filter BlobsFilters when search_type ${searchType}`, () => {
+      }render filter BlobsFilters with search_type ${searchType}`, () => {
         expect(findBlobsFilters().exists()).toBe(isShown);
       });
     });

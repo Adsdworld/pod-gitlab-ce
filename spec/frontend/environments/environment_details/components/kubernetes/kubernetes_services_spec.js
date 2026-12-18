@@ -3,6 +3,7 @@ import VueApollo from 'vue-apollo';
 import { shallowMount } from '@vue/test-utils';
 import { GlLoadingIcon, GlTab } from '@gitlab/ui';
 import { useFakeDate } from 'helpers/fake_date';
+import { stubComponent } from 'helpers/stub_component';
 import waitForPromises from 'helpers/wait_for_promises';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import KubernetesServices from '~/environments/environment_details/components/kubernetes/kubernetes_services.vue';
@@ -47,7 +48,7 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_se
       propsData: { configuration, namespace },
       apolloProvider,
       stubs: {
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
       },
     });
   };
@@ -69,34 +70,40 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_se
   describe('when gets services data', () => {
     useFakeDate(2023, 10, 23, 10, 10);
 
-    it('hides the loading icon when the list of services loaded', async () => {
+    beforeEach(async () => {
       createWrapper();
       await waitForPromises();
+    });
 
+    it('hides the loading icon', () => {
       expect(findLoadingIcon().exists()).toBe(false);
     });
 
-    it('renders services table when gets services data', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('renders services table', () => {
       expect(findWorkloadTable().props('pageSize')).toBe(SERVICES_LIMIT_PER_PAGE);
       expect(findWorkloadTable().props('fields')).toBe(SERVICES_TABLE_FIELDS);
       expect(findWorkloadTable().props('items')).toMatchObject(mockServicesTableItems);
     });
 
-    it('emits select-item event on item select', async () => {
-      createWrapper();
-      await waitForPromises();
-
+    it('does not emit select-item event before an item is selected', () => {
       expect(wrapper.emitted('select-item')).toBeUndefined();
-
-      findWorkloadTable().vm.$emit('select-item', mockServicesTableItems[0]);
-      expect(wrapper.emitted('select-item')).toEqual([[mockServicesTableItems[0]]]);
     });
 
-    it('emits an error message when gets an error from the cluster_client API', async () => {
-      const error = new Error('Error from the cluster_client API');
+    describe('when an item is selected', () => {
+      beforeEach(() => {
+        findWorkloadTable().vm.$emit('select-item', mockServicesTableItems[0]);
+      });
+
+      it('emits select-item event', () => {
+        expect(wrapper.emitted('select-item')).toEqual([[mockServicesTableItems[0]]]);
+      });
+    });
+  });
+
+  describe('when gets an error from the cluster_client API', () => {
+    const error = new Error('Error from the cluster_client API');
+
+    beforeEach(async () => {
       const createErroredApolloProvider = () => {
         const mockResolvers = {
           Query: {
@@ -109,7 +116,9 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_se
 
       createWrapper(createErroredApolloProvider());
       await waitForPromises();
+    });
 
+    it('emits an error message', () => {
       expect(wrapper.emitted('cluster-error')).toEqual([[error.message]]);
     });
   });

@@ -93,7 +93,9 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_STATUS,
-          item: buildWorkItemNode(1, { widgets: [buildStatusWidget()] }),
+          item: buildWorkItemNode(1, {
+            features: { __typename: 'WorkItemFeatures', status: buildStatusWidget() },
+          }),
         });
       });
 
@@ -108,7 +110,9 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_WEIGHT,
-          item: buildWorkItemNode(1, { widgets: [buildWeightWidget(5)] }),
+          item: buildWorkItemNode(1, {
+            features: { __typename: 'WorkItemFeatures', weight: buildWeightWidget(5) },
+          }),
         });
       });
 
@@ -121,7 +125,7 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_WEIGHT,
-          item: buildWorkItemNode(1, { widgets: [] }),
+          item: buildWorkItemNode(1, { features: { __typename: 'WorkItemFeatures' } }),
         });
       });
 
@@ -136,7 +140,9 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_MILESTONE,
-          item: buildWorkItemNode(1, { widgets: [buildMilestoneWidget()] }),
+          item: buildWorkItemNode(1, {
+            features: { __typename: 'WorkItemFeatures', milestone: buildMilestoneWidget() },
+          }),
         });
       });
 
@@ -151,7 +157,9 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_ITERATION,
-          item: buildWorkItemNode(1, { widgets: [buildIterationWidget()] }),
+          item: buildWorkItemNode(1, {
+            features: { __typename: 'WorkItemFeatures', iteration: buildIterationWidget() },
+          }),
         });
       });
 
@@ -165,7 +173,13 @@ describe('WorkItemTableCell', () => {
     describe('when the item has dates', () => {
       const dateItem = buildWorkItemNode(1, {
         createdAt: '2026-01-01T00:00:00Z',
-        widgets: [buildStartAndDueDateWidget({ startDate: '2026-01-01', dueDate: '2026-03-01' })],
+        features: {
+          __typename: 'WorkItemFeatures',
+          startAndDueDate: buildStartAndDueDateWidget({
+            startDate: '2026-01-01',
+            dueDate: '2026-03-01',
+          }),
+        },
       });
 
       it.each`
@@ -188,7 +202,12 @@ describe('WorkItemTableCell', () => {
       beforeEach(() => {
         createComponent({
           columnKey: COLUMN_HEALTH_STATUS,
-          item: buildWorkItemNode(1, { widgets: [buildHealthStatusWidget('atRisk')] }),
+          item: buildWorkItemNode(1, {
+            features: {
+              __typename: 'WorkItemFeatures',
+              healthStatus: buildHealthStatusWidget('atRisk'),
+            },
+          }),
         });
       });
 

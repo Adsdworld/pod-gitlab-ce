@@ -4,27 +4,12 @@ require 'fast_spec_helper'
 
 RSpec.describe Gitlab::Database::PgAsh, feature_category: :database do
   describe '.install_sql' do
-    let(:raw_script) do
-      <<~SQL
-        \\set ON_ERROR_STOP on
-        begin;
-        select '\\not a meta-command';
-        commit;
-      SQL
-    end
+    it 'converts every backslash line of the vendored script and keeps its one transaction', :aggregate_failures do
+      sql = described_class.install_sql
 
-    before do
-      allow(File).to receive(:read)
-        .with(Rails.root.join(described_class::INSTALL_SQL_PATH))
-        .and_return(raw_script)
-    end
-
-    it 'strips only the psql meta-command lines' do
-      expect(described_class.install_sql).to eq(<<~SQL)
-        begin;
-        select '\\not a meta-command';
-        commit;
-      SQL
+      expect(sql).not_to match(/^\s*\\/)
+      expect(sql.lines.count("begin;\n")).to eq(1)
+      expect(sql.lines.count("commit;\n")).to eq(1)
     end
   end
 
@@ -35,7 +20,8 @@ RSpec.describe Gitlab::Database::PgAsh, feature_category: :database do
       analyzers = [
         Gitlab::Database::QueryAnalyzers::RestrictAllowedSchemas,
         Gitlab::Database::QueryAnalyzers::GitlabSchemasValidateConnection,
-        Gitlab::Database::QueryAnalyzers::PreventCrossDatabaseModification
+        Gitlab::Database::QueryAnalyzers::PreventCrossDatabaseModification,
+        Gitlab::Database::QueryAnalyzers::GitlabSchemasMetrics
       ]
       allow(connection).to receive(:execute).with('SELECT 1') { analyzers.map(&:suppressed?) }
 

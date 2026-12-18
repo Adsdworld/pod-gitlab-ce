@@ -109,12 +109,14 @@ export default {
     },
     hasChildren: {
       query: getWorkItemTreeQuery,
+      // Merge refetch results into the cache. With Apollo's default `overwrite`, `features`
+      // would drop `features.notes`, which another query stores under the same work item.
+      refetchWritePolicy: 'merge',
       variables() {
         return {
           id: this.workItemId,
           pageSize: DEFAULT_PAGE_SIZE_CHILD_ITEMS,
           endCursor: '',
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -264,7 +266,7 @@ export default {
           }
         } else {
           this.hideModal();
-          visitUrl(data.issueMove?.issue?.webUrl);
+          visitUrl(data.issueMove?.issue?.webPath);
         }
       } catch (error) {
         this.errorMessage = __('Could not be moved. Select another project or try again.');

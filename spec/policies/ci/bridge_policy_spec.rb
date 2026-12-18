@@ -9,7 +9,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
   let_it_be_with_reload(:pipeline) { create(:ci_pipeline, project: project) }
   let_it_be_with_refind(:bridge) { create(:ci_bridge, pipeline: pipeline, downstream: downstream_project) }
 
-  let(:policy) do
+  subject(:policy) do
     described_class.new(user, bridge)
   end
 
@@ -30,7 +30,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
         let(:can_update_job) { false }
 
         it 'does not allow' do
-          expect(policy).not_to be_allowed :play_job
+          expect_disallowed(:play_job)
         end
       end
 
@@ -39,7 +39,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
         let(:can_update_job) { true }
 
         it 'does not allow' do
-          expect(policy).not_to be_allowed :play_job
+          expect_disallowed(:play_job)
         end
       end
 
@@ -48,7 +48,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
         let(:can_update_job) { false }
 
         it 'does not allow' do
-          expect(policy).not_to be_allowed :play_job
+          expect_disallowed(:play_job)
         end
       end
     end
@@ -66,7 +66,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
         let(:can_update_job) { true }
 
         it 'allows' do
-          expect(policy).to be_allowed :play_job
+          expect_allowed(:play_job)
         end
 
         describe 'rules for archived jobs' do
@@ -76,13 +76,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
 
           context 'when job is not archived' do
             it 'allows update and cleanup job abilities' do
-              update_abilities.each do |perm|
-                expect(policy).to be_allowed(perm)
-              end
-
-              cleanup_abilities.each do |perm|
-                expect(policy).to be_allowed(perm)
-              end
+              expect_allowed(*update_abilities, *cleanup_abilities)
             end
           end
 
@@ -92,13 +86,8 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
             end
 
             it 'prevents update job abilities while allowing cleanup job abilities' do
-              update_abilities.each do |perm|
-                expect(policy).to be_disallowed(perm)
-              end
-
-              cleanup_abilities.each do |perm|
-                expect(policy).to be_allowed(perm)
-              end
+              expect_disallowed(*update_abilities)
+              expect_allowed(*cleanup_abilities)
             end
           end
         end
@@ -117,7 +106,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
 
           it 'does not allow' do
             # The user can update both, so only the missing variables deny the play
-            expect(policy).not_to be_allowed :play_job
+            expect_disallowed(:play_job)
           end
         end
 
@@ -133,7 +122,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
       end
 
       it 'does not allow' do
-        expect(policy).not_to be_allowed :play_job
+        expect_disallowed(:play_job)
       end
     end
 
@@ -144,7 +133,7 @@ RSpec.describe Ci::BridgePolicy, feature_category: :continuous_integration do
       end
 
       it 'does not allow' do
-        expect(policy).not_to be_allowed :play_job
+        expect_disallowed(:play_job)
       end
     end
   end

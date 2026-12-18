@@ -14,7 +14,7 @@ module Database
 
     def execute(ids:)
       ids.each do |id|
-        if source_object(id) && target_object(id)
+        if source_object(id)
           create_sync_event_for(id)
         elsif target_object(id)
           target_object(id).destroy!

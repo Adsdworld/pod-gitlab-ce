@@ -39,10 +39,12 @@ RSpec.shared_examples 'Generate Debian Distribution and component files' do
     let_it_be(:component_file_empty_contrib_amd64_di, freeze: false) { create("debian_#{container_type}_component_file", :di_packages, :empty, component: component_contrib, architecture: architecture_amd64, updated_at: '2020-01-24T10:55:00Z') } # touched, as last empty
     let_it_be(:component_file_recent_contrib_amd64_di, freeze: false) { create("debian_#{container_type}_component_file", :di_packages, component: component_contrib, architecture: architecture_amd64, updated_at: '2020-01-25T15:17:18Z', file_sha256: 'f') } # kept, less than 1 hour ago
 
+    let(:pool_letter) { package.name.start_with?('lib') ? package.name[0..3] : package.name[0] }
+
     let(:pool_prefix) do
       prefix = "pool/#{distribution.codename}"
       prefix += "/#{project.id}" if container_type == :group
-      prefix += "/#{package.name[0]}/#{package.name}/#{package.version}"
+      prefix += "/#{pool_letter}/#{package.name}/#{package.version}"
       prefix
     end
 

@@ -173,7 +173,7 @@ RSpec.describe Gitlab::Instrumentation::RedisHelper, :request_store, feature_cat
     end
 
     it 'accept array input' do
-      expect(Gitlab::Instrumentation::Redis::Cache).to receive(:increment_write_bytes).with((9 + 12))
+      expect(Gitlab::Instrumentation::Redis::Cache).to receive(:increment_write_bytes).with(9 + 12)
 
       minimal_test_class_instance.test_write([[:set, 'foo', 'bar'], [:lpush, 'que', 'item']])
     end

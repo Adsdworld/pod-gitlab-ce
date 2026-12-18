@@ -103,7 +103,7 @@ describe('Manifest Row', () => {
     });
 
     it('passes the correct title prop', () => {
-      expect(findClipboardButton().attributes('title')).toBe(Component.i18n.copyImagePathTitle);
+      expect(findClipboardButton().attributes('title')).toBe('Copy image path');
     });
 
     it('has the correct copy text when image name contains tag name', () => {

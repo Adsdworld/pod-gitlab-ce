@@ -5,12 +5,9 @@ require 'spec_helper'
 RSpec.describe 'Cluster agent registration', :js, feature_category: :deployment_management do
   let_it_be(:project) { create(:project) }
   let_it_be(:current_user) { create(:user, maintainer_of: project) }
-  let_it_be(:token) { Devise.friendly_token }
 
   before do
     allow(Gitlab::Kas).to receive_messages(enabled?: true, internal_url: 'kas.example.internal')
-
-    allow(Devise).to receive(:friendly_token).and_return(token)
 
     sign_in(current_user)
     visit project_clusters_path(project)
@@ -23,8 +20,7 @@ RSpec.describe 'Cluster agent registration', :js, feature_category: :deployment_
       end
     end
 
-    it 'allows the user to select an agent to install, and displays the resulting agent token',
-      quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/510927' do
+    it 'allows the user to select an agent to install, and displays the resulting agent token' do
       find_by_testid('clusters-default-action-button').click
 
       expect(page).to have_content('Create and register')
@@ -33,11 +29,13 @@ RSpec.describe 'Cluster agent registration', :js, feature_category: :deployment_
       click_button('Create and register')
 
       expect(page).to have_content('You cannot see this token again after you close this window.')
-      expect(page).to have_content(token)
+
+      agent = project.cluster_agents.find_by!(name: 'example-agent-2')
+      expect(page).to have_content(agent.agent_tokens.sole.token)
       expect(page).to have_content('helm upgrade --install')
       expect(page).to have_content('example-agent-2')
 
-      within find('.modal-footer') do
+      within '.modal-footer' do
         click_button('Close')
       end
 
@@ -58,7 +56,7 @@ RSpec.describe 'Cluster agent registration', :js, feature_category: :deployment_
           'but cannot start or end with \'-\''
       )
 
-      within find('.modal-footer') do
+      within '.modal-footer' do
         click_button('Cancel')
       end
 

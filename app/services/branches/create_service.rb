@@ -3,7 +3,7 @@
 module Branches
   class CreateService < BaseService
     def initialize(project, user = nil, params = {})
-      super(project, user, params)
+      super
 
       @errors = []
     end

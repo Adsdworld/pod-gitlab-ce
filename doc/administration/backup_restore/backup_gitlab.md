@@ -860,7 +860,7 @@ For Linux package (Omnibus):
      'region' => 'eu-west-1',
      # Choose one authentication method
      # IAM Profile
-     'use_iam_profile' => true
+     'use_iam_profile' => true,
      # OR AWS Access and Secret key
      'aws_access_key_id' => 'AKIAKIAKI',
      'aws_secret_access_key' => 'secret123'
@@ -1308,6 +1308,23 @@ You can schedule a cron job that backs up your repositories and GitLab metadata.
 
 {{< tab title="Linux package (Omnibus)" >}}
 
+1. If the `crontab` command is not installed, install the cron package for your operating system
+   and start the cron service.
+   For example:
+
+   - Amazon Linux 2023:
+
+     ```shell
+     sudo dnf install cronie
+     sudo systemctl enable --now crond
+     ```
+
+   - Debian:
+
+     ```shell
+     sudo apt-get install cron
+     ```
+
 1. Edit the crontab for the `root` user:
 
    ```shell
@@ -1408,7 +1425,7 @@ or they cause a GitLab outage.
 When the GitLab backup or restore task is used with PgBouncer, the
 following error message is shown:
 
-```ruby
+```plaintext
 ActiveRecord::StatementInvalid: PG::UndefinedTable
 ```
 

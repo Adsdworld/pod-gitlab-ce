@@ -30,18 +30,26 @@ describe('ManualVariableTable', () => {
 
   describe('when component is created', () => {
     describe('reveal/hide button', () => {
-      it('should render the button when has permissions', () => {
-        createComponent();
-
-        expect(findButton().exists()).toBe(true);
-      });
-
-      it('should not render the button when does not have permissions', () => {
-        createComponent({
-          canReadVariables: false,
+      describe('when has permissions', () => {
+        beforeEach(() => {
+          createComponent();
         });
 
-        expect(findButton().exists()).toBe(false);
+        it('should render the button', () => {
+          expect(findButton().exists()).toBe(true);
+        });
+      });
+
+      describe('when does not have permissions', () => {
+        beforeEach(() => {
+          createComponent({
+            canReadVariables: false,
+          });
+        });
+
+        it('should not render the button', () => {
+          expect(findButton().exists()).toBe(false);
+        });
       });
     });
 
@@ -64,17 +72,21 @@ describe('ManualVariableTable', () => {
         expect(findPaginator().exists()).toBe(false);
       });
 
-      it('should render paginator when data is greater than 15', () => {
-        const mockData = generateVariablePairs(16);
+      describe('when data is greater than 15', () => {
+        beforeEach(() => {
+          const mockData = generateVariablePairs(16);
 
-        createComponent(
-          {
-            manualVariablesCount: mockData.length,
-          },
-          mockData,
-        );
+          createComponent(
+            {
+              manualVariablesCount: mockData.length,
+            },
+            mockData,
+          );
+        });
 
-        expect(findPaginator().exists()).toBe(true);
+        it('should render paginator', () => {
+          expect(findPaginator().exists()).toBe(true);
+        });
       });
     });
   });
@@ -90,24 +102,32 @@ describe('ManualVariableTable', () => {
       expect(button.text()).toBe('Hide values');
     });
 
-    it('should reveal the values when click on the button', async () => {
-      const mockData = generateVariablePairs(15);
+    describe('with 15 variables', () => {
+      let mockData;
+      let values;
 
-      createComponent(
-        {
-          manualVariablesCount: mockData.length,
-        },
-        mockData,
-      );
+      beforeEach(() => {
+        mockData = generateVariablePairs(15);
 
-      const values = findValues();
-      expect(values).toHaveLength(mockData.length);
+        createComponent(
+          {
+            manualVariablesCount: mockData.length,
+          },
+          mockData,
+        );
 
-      expect(values.wrappers.every((w) => w.text() === '****')).toBe(true);
+        values = findValues();
+      });
 
-      await findButton().trigger('click');
+      it('should reveal the values', async () => {
+        expect(values).toHaveLength(mockData.length);
 
-      expect(values.wrappers.map((w) => w.text())).toStrictEqual(mockData.map((d) => d.value));
+        expect(values.wrappers.every((w) => w.text() === '****')).toBe(true);
+
+        await findButton().trigger('click');
+
+        expect(values.wrappers.map((w) => w.text())).toStrictEqual(mockData.map((d) => d.value));
+      });
     });
   });
 });

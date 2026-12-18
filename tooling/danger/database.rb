@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module Database
       TIMESTAMP_MATCHER = /(?<timestamp>\d{14})/
       MIGRATION_MATCHER = %r{\A(ee/)?db/(geo/)?(post_)?migrate/}
-      MODEL_PATHS = %r{\A(ee/)?app/models/}
+      MODEL_PATHS = %r{\A#{ProjectHelper::DOMAIN_PREFIX}(ee/)?app/models/}
       MODEL_CHANGES = %r{^[^#\n]*?(?:scope :|where\(|joins\()}
       MIGRATION_TYPE_WARNING_MESSAGE = <<~MSG
         Please make sure that the migration is of an [appropriate type](
@@ -88,6 +90,14 @@ module Tooling
 
         migrations.each do |filename|
           Tooling::Danger::PreventColumnAdditionSuggestion.new(filename, context: self).suggest
+        end
+      end
+
+      def check_not_null_column_disabled(file_names)
+        migrations = file_names.select { |f| f.match?(MIGRATION_MATCHER) }
+
+        migrations.each do |filename|
+          Tooling::Danger::NotNullColumnSuggestion.new(filename, context: self).suggest
         end
       end
     end

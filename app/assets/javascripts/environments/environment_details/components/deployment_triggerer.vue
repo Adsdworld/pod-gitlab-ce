@@ -20,7 +20,7 @@ export default {
 };
 </script>
 <template>
-  <gl-avatar-link v-if="triggerer" :href="triggerer.webUrl">
+  <gl-avatar-link v-if="triggerer" :href="triggerer.webPath">
     <gl-avatar v-gl-tooltip :title="triggerer.name" :src="triggerer.avatarUrl" :size="24" />
   </gl-avatar-link>
 </template>

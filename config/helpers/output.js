@@ -1,8 +1,6 @@
 const { IS_PRODUCTION, WEBPACK_OUTPUT_PATH, WEBPACK_PUBLIC_PATH } = require('../webpack.constants');
 
-function buildOutput({ hashChunks } = {}) {
-  const hashed = IS_PRODUCTION && hashChunks !== false;
-
+function buildOutput({ hashChunks, hashed = IS_PRODUCTION && hashChunks !== false } = {}) {
   return {
     path: WEBPACK_OUTPUT_PATH,
     publicPath: WEBPACK_PUBLIC_PATH,

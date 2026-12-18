@@ -5,16 +5,16 @@ require 'spec_helper'
 RSpec.describe Gitlab::ExclusiveLeaseHelpers, :clean_gitlab_redis_shared_state do
   include ::ExclusiveLeaseHelpers
 
-  let(:class_instance) { (Class.new { include ::Gitlab::ExclusiveLeaseHelpers }).new }
+  let(:class_instance) { Class.new { include ::Gitlab::ExclusiveLeaseHelpers }.new }
   let(:unique_key) { SecureRandom.hex(10) }
 
   describe '#in_lock' do
-    subject { class_instance.in_lock(unique_key, **options) {} }
+    subject { class_instance.in_lock(unique_key, **options) { nil } }
 
     let(:options) { {} }
 
     context 'when unique key is not set' do
-      let(:unique_key) {}
+      let(:unique_key) { nil }
 
       it 'raises an error' do
         expect { subject }.to raise_error ArgumentError

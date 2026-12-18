@@ -43,13 +43,16 @@ To load DAP components in a feature page by default, include the shared context
 
 ### Duo agentic chat feature specs
 
-Agentic chat feature-spec coverage is consolidated in `ee/spec/features/duo_chat/agentic_chat_smoke_spec.rb`. We strongly
+Agentic chat feature-spec coverage is consolidated in two files under `ee/spec/features/duo_chat/`. We strongly
 suggest to prefer the `MSW` integration suite at `ee/spec/frontend/integration/ai_duo_panel/duo_agentic_chat/` over adding
 a new feature spec to test Agentic Chat.
 
-Implement a feature spec when you want to test an interaction between agentic chat and other features. For example, the
-`agentic_chat_smoke_spec.rb` test suite exercises opening agentic chat using Call-to-Action buttons in the Work Item, Pipeline,
-and Merge Request pages.
+- `agentic_chat_smoke_spec.rb` holds every agentic chat example that needs a running duo-workflow-service, and carries the
+  `:duo_workflow_service` tag. Do not add a tagged agentic chat example to any other file.
+- `agentic_chat_call_to_action_buttons_spec.rb` holds the examples that open agentic chat from a Call-to-Action button
+  on the Work Item, job, and blob pages. They need a browser but no duo-workflow-service, so they stay untagged.
+
+Implement a feature spec when you want to test an interaction between agentic chat and other features.
 
 ### Run DAP feature tests when making a change in AI Gateway
 

@@ -59,7 +59,7 @@ query getUserPersonalAccessTokens(
               name
               fullName
               fullPath
-              webUrl
+              webPath
               avatarUrl
             }
             group {
@@ -67,7 +67,7 @@ query getUserPersonalAccessTokens(
               name
               fullName
               fullPath
-              webUrl
+              webPath
               avatarUrl
               projectsCount
               descendantGroupsCount
@@ -77,7 +77,7 @@ query getUserPersonalAccessTokens(
               name
               fullName: nameWithNamespace
               fullPath
-              webUrl
+              webPath
               avatarUrl
             }
             permissions {

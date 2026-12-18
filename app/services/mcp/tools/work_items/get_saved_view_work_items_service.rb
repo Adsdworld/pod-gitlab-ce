@@ -6,8 +6,9 @@ module Mcp
       class GetSavedViewWorkItemsService < Base::GraphqlService
         container_arguments record: { saved_view_id: ->(id) { container_from_saved_view(id) } }
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'Get a saved view and its work items from a GitLab group or project.',
           description: 'Fetch a saved view and its work items list from a namespace',
           input_schema: {
             type: 'object',
@@ -50,8 +51,7 @@ module Mcp
         protected
 
         def graphql_tool_class
-          # Not used directly since we orchestrate two tools
-          raise NotImplementedError
+          Mcp::Tools::WorkItems::GetSavedViewTool
         end
 
         def perform_v0_1_0(arguments)
@@ -77,11 +77,6 @@ module Mcp
           ::Mcp::Tools::Base::Response.success(formatted_content, combined)
         end
 
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
-        end
-
         private
 
         def container_from_saved_view(id)
@@ -102,15 +97,7 @@ module Mcp
         end
 
         def execute_saved_view_tool(arguments)
-          tool = Mcp::Tools::WorkItems::GetSavedViewTool.new(
-            current_user: current_user,
-            params: arguments,
-            version: version,
-            access_token: access_token,
-            request: request
-          )
-
-          tool.execute
+          build_graphql_tool(arguments).execute
         end
 
         def execute_work_items_tool(arguments, saved_view)
@@ -122,7 +109,8 @@ module Mcp
             ),
             version: version,
             access_token: access_token,
-            request: request
+            request: request,
+            **recorded_lookups
           )
 
           result = tool.execute

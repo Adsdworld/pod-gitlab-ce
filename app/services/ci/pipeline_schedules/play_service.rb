@@ -28,7 +28,7 @@ module Ci
       private
 
       def check_access!(schedule)
-        raise Gitlab::Access::AccessDeniedError unless can?(current_user, :play_pipeline_schedule, schedule)
+        raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :play_pipeline_schedule, schedule)
       end
 
       # Returns a throttled ServiceResponse, or nil when the call may proceed.

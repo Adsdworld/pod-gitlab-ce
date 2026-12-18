@@ -9,9 +9,7 @@ class AddIndexToMergeRequestDiffsOnHeadCommitShaBytea < Gitlab::Database::Migrat
   COLUMN     = :head_commit_sha_bytea
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/635
     add_concurrent_index TABLE_NAME, COLUMN, name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

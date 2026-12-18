@@ -41,6 +41,7 @@ export default {
         text: this.isLastDeployment
           ? s__('Environments|Re-deploy to environment')
           : s__('Environments|Rollback environment'),
+        extraAttrs: { 'data-testid': 'environment-rollback-button' },
       },
     };
   },

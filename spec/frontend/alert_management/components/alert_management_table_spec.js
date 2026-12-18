@@ -4,6 +4,7 @@ import {
   GlLoadingIcon,
   GlDisclosureDropdown,
   GlAvatar,
+  GlAvatarLink,
   GlLink,
 } from '@gitlab/ui';
 import { mount } from '@vue/test-utils';
@@ -331,54 +332,73 @@ describe('AlertManagementTable', () => {
       expect(findSeverityFields().at(0).text()).toBe('Critical');
     });
 
-    it('renders Unassigned when no assignees present', async () => {
-      await mountComponent({
-        data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
-        loading: false,
-      });
+    describe('when no assignees present', () => {
+      it('renders Unassigned', async () => {
+        await mountComponent({
+          data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
+          loading: false,
+        });
 
-      expect(findAssignees().at(0).text()).toBe('Unassigned');
+        expect(findAssignees().at(0).text()).toBe('Unassigned');
+      });
     });
 
-    it('renders user avatar when assignee present', async () => {
-      await mountComponent({
-        data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
-        loading: false,
+    describe('when assignee present', () => {
+      it('renders user avatar', async () => {
+        await mountComponent({
+          data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
+          loading: false,
+        });
+
+        const avatar = findAssignees().at(1).findComponent(GlAvatar);
+        const { name, avatarUrl } = mockAlerts[1].assignees.nodes[0];
+
+        expect(avatar.exists()).toBe(true);
+        expect(avatar.attributes('label')).toBe(name);
+        expect(avatar.props('src')).toBe(avatarUrl);
       });
-
-      const avatar = findAssignees().at(1).findComponent(GlAvatar);
-      const { name, avatarUrl } = mockAlerts[1].assignees.nodes[0];
-
-      expect(avatar.exists()).toBe(true);
-      expect(avatar.attributes('label')).toBe(name);
-      expect(avatar.props('src')).toBe(avatarUrl);
     });
 
-    it('navigates to the detail page when alert row is clicked', async () => {
+    it('links the assignee avatar to the assignee `webPath`', async () => {
       await mountComponent({
         data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
         loading: false,
       });
 
-      expect(visitUrl).not.toHaveBeenCalled();
+      const avatarLink = findAssignees().at(1).findComponent(GlAvatarLink);
 
-      findAlerts().at(0).trigger('click');
-      expect(visitUrl).toHaveBeenCalledWith('/1527542/details', false);
+      expect(avatarLink.attributes('href')).toBe(mockAlerts[1].assignees.nodes[0].webPath);
     });
 
-    it('navigates to the detail page in new tab when alert row is clicked with the metaKey', async () => {
-      await mountComponent({
-        data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
-        loading: false,
+    describe('when alert row is clicked', () => {
+      it('navigates to the detail page', async () => {
+        await mountComponent({
+          data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
+          loading: false,
+        });
+
+        expect(visitUrl).not.toHaveBeenCalled();
+
+        findAlerts().at(0).trigger('click');
+        expect(visitUrl).toHaveBeenCalledWith('/1527542/details', false);
       });
+    });
 
-      expect(visitUrl).not.toHaveBeenCalled();
+    describe('when alert row is clicked with the metaKey', () => {
+      it('navigates to the detail page in new tab', async () => {
+        await mountComponent({
+          data: { alerts: { list: mockAlerts }, alertsCount, errored: false },
+          loading: false,
+        });
 
-      findAlerts().at(0).trigger('click', {
-        metaKey: true,
+        expect(visitUrl).not.toHaveBeenCalled();
+
+        findAlerts().at(0).trigger('click', {
+          metaKey: true,
+        });
+
+        expect(visitUrl).toHaveBeenCalledWith('/1527542/details', true);
       });
-
-      expect(visitUrl).toHaveBeenCalledWith('/1527542/details', true);
     });
 
     describe('alert issue links', () => {
@@ -389,65 +409,73 @@ describe('AlertManagementTable', () => {
         });
       });
 
-      it('shows "None" when no link exists', () => {
-        expect(findIssueFields().at(0).text()).toBe('None');
+      describe('when no link exists', () => {
+        it('shows "None"', () => {
+          expect(findIssueFields().at(0).text()).toBe('None');
+        });
       });
 
-      it('renders a link when one exists with the issue state and title tooltip', () => {
-        const issueField = findIssueFields().at(1);
-        const tooltip = getBinding(issueField.element, 'gl-tooltip');
+      describe('when one exists', () => {
+        it('renders a link with the issue state and title tooltip', () => {
+          const issueField = findIssueFields().at(1);
+          const tooltip = getBinding(issueField.element, 'gl-tooltip');
 
-        expect(issueField.text()).toBe(`#1 (closed)`);
-        expect(issueField.attributes('href')).toBe('/gitlab-org/gitlab/-/issues/incident/1');
-        expect(issueField.attributes('title')).toBe('My test issue');
-        expect(tooltip).not.toBe(undefined);
+          expect(issueField.text()).toBe(`#1 (closed)`);
+          expect(issueField.attributes('href')).toBe('/gitlab-org/gitlab/-/issues/incident/1');
+          expect(issueField.attributes('title')).toBe('My test issue');
+          expect(tooltip).not.toBe(undefined);
+        });
       });
     });
 
     describe('handle date fields', () => {
-      it('should display time ago dates when values provided', async () => {
-        await mountComponent({
-          data: {
-            alerts: {
-              list: [
-                {
-                  iid: '1',
-                  title: 'SyntaxError: Invalid or unexpected token',
-                  status: 'acknowledged',
-                  startedAt: '2020-03-17T23:18:14.996Z',
-                  severity: 'high',
-                  assignees: { nodes: [] },
-                },
-              ],
+      describe('when values provided', () => {
+        it('should display time ago dates', async () => {
+          await mountComponent({
+            data: {
+              alerts: {
+                list: [
+                  {
+                    iid: '1',
+                    title: 'SyntaxError: Invalid or unexpected token',
+                    status: 'acknowledged',
+                    startedAt: '2020-03-17T23:18:14.996Z',
+                    severity: 'high',
+                    assignees: { nodes: [] },
+                  },
+                ],
+              },
+              alertsCount,
+              errored: false,
             },
-            alertsCount,
-            errored: false,
-          },
-          loading: false,
+            loading: false,
+          });
+          expect(findDateFields()).toHaveLength(1);
         });
-        expect(findDateFields()).toHaveLength(1);
       });
 
-      it('should not display time ago dates when values not provided', async () => {
-        await mountComponent({
-          data: {
-            alerts: {
-              list: [
-                {
-                  iid: '1',
-                  status: 'acknowledged',
-                  startedAt: null,
-                  severity: 'high',
-                  assignees: { nodes: [] },
-                },
-              ],
+      describe('when values not provided', () => {
+        it('should not display time ago dates', async () => {
+          await mountComponent({
+            data: {
+              alerts: {
+                list: [
+                  {
+                    iid: '1',
+                    status: 'acknowledged',
+                    startedAt: null,
+                    severity: 'high',
+                    assignees: { nodes: [] },
+                  },
+                ],
+              },
+              alertsCount,
+              errored: false,
             },
-            alertsCount,
-            errored: false,
-          },
-          loading: false,
+            loading: false,
+          });
+          expect(findDateFields().exists()).toBe(false);
         });
-        expect(findDateFields().exists()).toBe(false);
       });
 
       describe('New Alert indicator', () => {
@@ -455,22 +483,26 @@ describe('AlertManagementTable', () => {
 
         const newAlert = { ...oldAlert, isNew: true };
 
-        it('should highlight the row when alert is new', async () => {
-          await mountComponent({
-            data: { alerts: { list: [newAlert] }, alertsCount, errored: false },
-            loading: false,
-          });
+        describe('when alert is new', () => {
+          it('should highlight the row', async () => {
+            await mountComponent({
+              data: { alerts: { list: [newAlert] }, alertsCount, errored: false },
+              loading: false,
+            });
 
-          expect(findAlerts().at(0).classes()).toContain('new-alert');
+            expect(findAlerts().at(0).classes()).toContain('new-alert');
+          });
         });
 
-        it('should not highlight the row when alert is not new', async () => {
-          await mountComponent({
-            data: { alerts: { list: [oldAlert] }, alertsCount, errored: false },
-            loading: false,
-          });
+        describe('when alert is not new', () => {
+          it('should not highlight the row', async () => {
+            await mountComponent({
+              data: { alerts: { list: [oldAlert] }, alertsCount, errored: false },
+              loading: false,
+            });
 
-          expect(findAlerts().at(0).classes()).not.toContain('new-alert');
+            expect(findAlerts().at(0).classes()).not.toContain('new-alert');
+          });
         });
       });
     });

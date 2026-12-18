@@ -1118,7 +1118,7 @@ which is mostly `3` by default.
 To view `repository_git_size`:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects**.
+1. In the left sidebar, select **Instance overview** > **Projects**.
 1. In the **Repository** column, view the Git object size.
 
 For the initial provisioning target, start with three times

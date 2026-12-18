@@ -14,6 +14,8 @@ export default {
     testDirective,
   },
   components: {
+    // Tests how @vue/compat converts a plain loader.
+    // eslint-disable-next-line local-rules/vue-require-define-async-component
     AsyncChild: () => import('./child_with_slot.vue'),
   },
 };

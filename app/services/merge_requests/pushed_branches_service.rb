@@ -33,9 +33,9 @@ module MergeRequests
     private
 
     def branch_names
-      params[:changes].map do |change|
+      params[:changes].filter_map do |change|
         Gitlab::Git.branch_name(change[:ref])
-      end.compact
+      end
     end
     strong_memoize_attr :branch_names
   end

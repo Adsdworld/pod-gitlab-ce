@@ -2,7 +2,7 @@
 
 module Types
   module Ci
-    # rubocop: disable Graphql/AuthorizeTypes
+    # rubocop: disable Graphql/AuthorizeTypes -- generated instructions, no record to authorize
     class RunnerSetupType < BaseObject
       graphql_name 'RunnerSetup'
 
@@ -11,5 +11,6 @@ module Types
       field :register_instructions, GraphQL::Types::String, null: true,
         description: 'Instructions for registering the runner. The actual registration tokens are not included in the commands. Instead, a placeholder `$REGISTRATION_TOKEN` is shown.'
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

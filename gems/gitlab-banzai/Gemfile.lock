@@ -76,25 +76,25 @@ GEM
     diff_match_patch (0.1.0)
     drb (2.2.3)
     erubi (1.13.1)
-    gitlab-glfm-markdown (0.0.47)
+    gitlab-glfm-markdown (0.1.2)
       rb_sys (~> 0.9.128)
-    gitlab-glfm-markdown (0.0.47-aarch64-linux-gnu)
+    gitlab-glfm-markdown (0.1.2-aarch64-linux-gnu)
       rb_sys (~> 0.9.128)
-    gitlab-glfm-markdown (0.0.47-arm64-darwin)
+    gitlab-glfm-markdown (0.1.2-arm64-darwin)
       rb_sys (~> 0.9.128)
-    gitlab-glfm-markdown (0.0.47-x86_64-darwin)
+    gitlab-glfm-markdown (0.1.2-x86_64-darwin)
       rb_sys (~> 0.9.128)
-    gitlab-glfm-markdown (0.0.47-x86_64-linux-gnu)
+    gitlab-glfm-markdown (0.1.2-x86_64-linux-gnu)
       rb_sys (~> 0.9.128)
-    gitlab-styles (14.1.0)
-      rubocop (= 1.81.7)
-      rubocop-capybara (= 2.21.0)
-      rubocop-factory_bot (= 2.26.1)
-      rubocop-graphql (= 1.5.4)
-      rubocop-performance (= 1.23.1)
-      rubocop-rails (= 2.29.1)
-      rubocop-rspec (= 3.4.0)
-      rubocop-rspec_rails (= 2.30.0)
+    gitlab-styles (15.0.0)
+      rubocop (= 1.92.1)
+      rubocop-capybara (= 3.1.0)
+      rubocop-factory_bot (= 2.28.0)
+      rubocop-graphql (= 1.8.0)
+      rubocop-performance (= 1.27.0)
+      rubocop-rails (= 2.38.0)
+      rubocop-rspec (= 3.10.2)
+      rubocop-rspec_rails (= 2.33.0)
     html-pipeline (2.14.3)
       activesupport (>= 2)
       nokogiri (>= 1.4)
@@ -184,39 +184,49 @@ GEM
       binding_of_caller
       rspec-parameterized-core (< 2)
     rspec-support (3.13.7)
-    rubocop (1.81.7)
-      json (~> 2.3)
+    rubocop (1.92.1)
+      json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
       lint_roller (~> 1.1.0)
-      parallel (~> 1.10)
+      parallel (>= 1.10)
       parser (>= 3.3.0.2)
       rainbow (>= 2.2.2, < 4.0)
-      regexp_parser (>= 2.9.3, < 3.0)
-      rubocop-ast (>= 1.47.1, < 2.0)
+      regexp_parser (>= 2.11.3, < 3.0)
+      rubocop-ast (>= 1.49.0, < 2.0)
       ruby-progressbar (~> 1.7)
       unicode-display_width (>= 2.4.0, < 4.0)
-    rubocop-ast (1.50.0)
+    rubocop-ast (1.53.0)
+      ast (~> 2.4)
       parser (>= 3.3.7.2)
-      prism (~> 1.7)
-    rubocop-capybara (2.21.0)
-      rubocop (~> 1.41)
-    rubocop-factory_bot (2.26.1)
-      rubocop (~> 1.61)
-    rubocop-graphql (1.5.4)
-      rubocop (>= 1.50, < 2)
-    rubocop-performance (1.23.1)
-      rubocop (>= 1.48.1, < 2.0)
-      rubocop-ast (>= 1.31.1, < 2.0)
-    rubocop-rails (2.29.1)
+      prism (>= 1.7)
+      racc
+    rubocop-capybara (3.1.0)
+      lint_roller (~> 1.1)
+      rubocop (~> 1.89)
+    rubocop-factory_bot (2.28.0)
+      lint_roller (~> 1.1)
+      rubocop (~> 1.72, >= 1.72.1)
+    rubocop-graphql (1.8.0)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89, < 2)
+    rubocop-performance (1.27.0)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.47.1, < 2.0)
+    rubocop-rails (2.38.0)
       activesupport (>= 4.2.0)
+      lint_roller (~> 1.1)
       rack (>= 1.1)
-      rubocop (>= 1.52.0, < 2.0)
-      rubocop-ast (>= 1.31.1, < 2.0)
-    rubocop-rspec (3.4.0)
-      rubocop (~> 1.61)
-    rubocop-rspec_rails (2.30.0)
-      rubocop (~> 1.61)
-      rubocop-rspec (~> 3, >= 3.0.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.44.0, < 2.0)
+    rubocop-rspec (3.10.2)
+      lint_roller (~> 1.1)
+      regexp_parser (>= 2.0)
+      rubocop (~> 1.86, >= 1.86.2)
+    rubocop-rspec_rails (2.33.0)
+      lint_roller (~> 1.1)
+      rubocop (~> 1.89)
+      rubocop-rspec (~> 3.5)
     ruby-progressbar (1.13.0)
     sanitize (7.0.0)
       crass (~> 1.0.2)
@@ -248,8 +258,8 @@ PLATFORMS
 DEPENDENCIES
   gitlab-banzai!
   gitlab-diff!
-  gitlab-glfm-markdown (~> 0.0.47)
-  gitlab-styles (~> 14.1)
+  gitlab-glfm-markdown (~> 0.1.2)
+  gitlab-styles (~> 15.0)
   gitlab-utils!
   rinku (= 2.0.0)
   rspec (~> 3.13)
@@ -277,12 +287,12 @@ CHECKSUMS
   erubi (1.13.1) sha256=a082103b0885dbc5ecf1172fede897f9ebdb745a4b97a5e8dc63953db1ee4ad9
   gitlab-banzai (0.1.0)
   gitlab-diff (0.1.0)
-  gitlab-glfm-markdown (0.0.47) sha256=18750a90885235d879da654e077be2daac0581c232ff9e8e92a44b0820adb6f6
-  gitlab-glfm-markdown (0.0.47-aarch64-linux-gnu) sha256=5d1b04c37ab1aeb2a3502b9341211f93a82f1be1e8cc3e2e6d14de5d65ab78e1
-  gitlab-glfm-markdown (0.0.47-arm64-darwin) sha256=75b65bee07bb728aa2667f2081d285fefc792a7245d9d5913ab0a572022e8543
-  gitlab-glfm-markdown (0.0.47-x86_64-darwin) sha256=11ccddb3b21b7bbeac03cd1b06500c372a523c9c8d44ee509cbc0a73cfed9e52
-  gitlab-glfm-markdown (0.0.47-x86_64-linux-gnu) sha256=0e5a664760a8563b8c3581adbe28435041f3a8699d6a1cd796a16f32e8a72836
-  gitlab-styles (14.1.0) sha256=f39bc5619636bad3690d574438d70b865f48e38d57a38d7823bdeff2a90d2d5a
+  gitlab-glfm-markdown (0.1.2) sha256=976b2b36a28f05808538bb4164aace7787aae05e565bf86dbe4c96255087fb90
+  gitlab-glfm-markdown (0.1.2-aarch64-linux-gnu) sha256=a4084bf133f351a06f5712f5b1c558ab5a7cf993c5149f628f86554775bd8ef2
+  gitlab-glfm-markdown (0.1.2-arm64-darwin) sha256=0a3f3308e366c344f6b38aa472e9b50193f8145a56beddccd03a07bb6f3595da
+  gitlab-glfm-markdown (0.1.2-x86_64-darwin) sha256=df69950a325ccd569758d18e18b36220e95faed477e5023d1d9bdb08cfe996bd
+  gitlab-glfm-markdown (0.1.2-x86_64-linux-gnu) sha256=2e8811a353fc9b1c354420d4302100b4102dcdac58816788d3872abde1e53737
+  gitlab-styles (15.0.0) sha256=e24b48a5c4f4a715991918859b6976579c08575aa6afd8700b849baca4e57994
   gitlab-utils (0.2.0)
   html-pipeline (2.14.3) sha256=8a1d4d7128b2141913387cac0f8ba898bb6812557001acc0c2b46910f59413a0
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
@@ -329,15 +339,15 @@ CHECKSUMS
   rspec-parameterized-core (1.0.1) sha256=31819939c433f58b59f83d1bcd08697ca74ea7e44e2a207f7445934f88461aab
   rspec-parameterized-table_syntax (1.0.1) sha256=ffead8f21f0711b3cdf8b74386f2ef7ac93b39c40b60658a5eda97072580f2fc
   rspec-support (3.13.7) sha256=0640e5570872aafefd79867901deeeeb40b0c9875a36b983d85f54fb7381c47c
-  rubocop (1.81.7) sha256=6fb5cc298c731691e2a414fe0041a13eb1beed7bab23aec131da1bcc527af094
-  rubocop-ast (1.50.0) sha256=b9ca88300da0803ee222ad20cdb30494c0a784eed06fdc35d254b06d662788db
-  rubocop-capybara (2.21.0) sha256=5d264efdd8b6c7081a3d4889decf1451a1cfaaec204d81534e236bc825b280ab
-  rubocop-factory_bot (2.26.1) sha256=8de13cd4edcee5ca800f255188167ecef8dbfc3d1fae9f15734e9d2e755392aa
-  rubocop-graphql (1.5.4) sha256=2d888d40b08577daf1e74ca4623be1e3058c1a93543d5a7220818f561a254192
-  rubocop-performance (1.23.1) sha256=f22f86a795f5e6a6180aac2c6fc172534b173a068d6ed3396d6460523e051b82
-  rubocop-rails (2.29.1) sha256=41c2fcf48d5d62f4a5f574d5f1c97bbaf4cba88ee367936c98b3422d047b17aa
-  rubocop-rspec (3.4.0) sha256=8721c13b6a8c9530a7ac481cea9423022f946fcf72428bda8289f8b57e4d4885
-  rubocop-rspec_rails (2.30.0) sha256=888112e83f9d7ef7ad2397e9d69a0b9614a4bae24f072c399804a180f80c4c46
+  rubocop (1.92.1) sha256=a905381a5344215a79abcfe80f6c94366447e6a55347c9a525b5a24990e33f62
+  rubocop-ast (1.53.0) sha256=027984d28485d6502ae4c72f9341080f54f538599f5dbb54f81875a4ddcad574
+  rubocop-capybara (3.1.0) sha256=1712900b04178272b643f7bffa385f7b1d157c4f83a0ad502ae10690e18f5096
+  rubocop-factory_bot (2.28.0) sha256=4b17fc02124444173317e131759d195b0d762844a71a29fe8139c1105d92f0cb
+  rubocop-graphql (1.8.0) sha256=b3714aa5d9bbd1680d928439de71a0aa21e31318a0ae808d591ba8b40eb94745
+  rubocop-performance (1.27.0) sha256=eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce
+  rubocop-rails (2.38.0) sha256=6e2b7c532efa95e3050371bec20b8f5b025662acead8bc70ee31f0e3e6fa2f06
+  rubocop-rspec (3.10.2) sha256=0b3e2ecc592cd10ecbf0095bb58d1e357905276e069643523cc19eb7495f65e2
+  rubocop-rspec_rails (2.33.0) sha256=669e0a7a9a5fca6d6ccaf853ac65b5b8bdfde3519f604616f2c5278cbf565689
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   sanitize (7.0.0) sha256=269d1b9d7326e69307723af5643ec032ff86ad616e72a3b36d301ac75a273984
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1

@@ -10,9 +10,12 @@ module Mcp
         include Mcp::Tools::Concerns::UrlParser
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'jobPlay',
           graphql_operation: load_graphql('jobs/play_job.mutation.graphql')
         }
+
+        def governed_containers
+          [resolve_target.first]
+        end
 
         def build_variables
           job = find_job!
@@ -40,7 +43,7 @@ module Mcp
 
           job = processed_result.dig(:structuredContent, 'job')
 
-          return ::Mcp::Tools::Base::Response.error('Operation returned no job data') if job.blank?
+          return mutation_response_without_details('Operation returned no job data') if job.blank?
 
           payload = format_job(job)
           formatted_content = [{ type: 'text', text: Gitlab::Json.dump(payload) }]

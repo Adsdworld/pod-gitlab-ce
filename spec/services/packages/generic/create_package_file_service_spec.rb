@@ -10,7 +10,7 @@ RSpec.describe Packages::Generic::CreatePackageFileService, feature_category: :p
   let_it_be(:pipeline) { create(:ci_pipeline, user: user) }
   let_it_be(:file_name) { 'myfile.tar.gz.1' }
 
-  let(:build) { double('build', pipeline: pipeline) }
+  let(:build) { instance_double(::Ci::Build, pipeline: pipeline) }
 
   let(:service) { described_class.new(project, user, params) }
 
@@ -45,7 +45,8 @@ RSpec.describe Packages::Generic::CreatePackageFileService, feature_category: :p
 
     before do
       FileUtils.touch(temp_file)
-      allow(::Packages::Generic::FindOrCreatePackageService).to receive(:new).with(project, user, package_params).and_return(package_service)
+      allow(::Packages::Generic::FindOrCreatePackageService)
+        .to receive(:new).with(project, user, package_params).and_return(package_service)
       allow(package_service).to receive(:execute).and_return(ServiceResponse.success(payload: { package: package }))
     end
 
@@ -183,8 +184,8 @@ RSpec.describe Packages::Generic::CreatePackageFileService, feature_category: :p
         end
 
         context 'with multiple files for the same package and the same pipeline' do
-          let(:file_2_params) { params.merge(file_name:  'myfile.tar.gz.2', file: file2) }
-          let(:file_3_params) { params.merge(file_name:  'myfile.tar.gz.3', file: file3) }
+          let(:file_2_params) { params.merge(file_name: 'myfile.tar.gz.2', file: file2) }
+          let(:file_3_params) { params.merge(file_name: 'myfile.tar.gz.3', file: file3) }
 
           let(:temp_file2) { Tempfile.new("test2") }
           let(:temp_file3) { Tempfile.new("test3") }
@@ -195,8 +196,11 @@ RSpec.describe Packages::Generic::CreatePackageFileService, feature_category: :p
           before do
             FileUtils.touch(temp_file2)
             FileUtils.touch(temp_file3)
-            expect(::Packages::Generic::FindOrCreatePackageService).to receive(:new).with(project, user, package_params).and_return(package_service).exactly(3).times
-            expect(package_service).to receive(:execute).and_return(ServiceResponse.success(payload: { package: package })).exactly(3).times
+            expect(::Packages::Generic::FindOrCreatePackageService)
+              .to receive(:new).with(project, user, package_params).and_return(package_service).exactly(3).times
+            expect(package_service)
+              .to receive(:execute).and_return(ServiceResponse.success(payload: { package: package }))
+              .exactly(3).times
           end
 
           after do

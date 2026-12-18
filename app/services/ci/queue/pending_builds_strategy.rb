@@ -67,8 +67,15 @@ module Ci
           # Builds are ordered by projects that have the fewest running builds.
           # This keeps projects that create many builds at once from hogging capacity but
           # has the downside of penalizing projects with lots of builds created in a short period of time
+          #
+          # The eligible CTE is a plan fence: MATERIALIZED keeps Postgres reading
+          # ci_pending_builds in one pass instead of walking
+          # index_ci_pending_builds_on_project_id (30k -> 5.9k buffers in review plans).
+          eligible_cte = ::Gitlab::SQL::CTE.new(:eligible, relation, materialized: true)
+
           relation
-            .with(running_builds_for_shared_runners_cte.to_arel)
+            .with(eligible_cte.to_arel, running_builds_for_shared_runners_cte.to_arel)
+            .from('eligible AS ci_pending_builds')
             .joins("LEFT JOIN project_builds ON ci_pending_builds.project_id = project_builds.project_id")
             .order(Arel.sql('COALESCE(project_builds.running_builds, 0) ASC'), 'ci_pending_builds.build_id ASC')
         end

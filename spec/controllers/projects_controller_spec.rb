@@ -258,7 +258,7 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
         sign_in(user)
       end
 
-      User.project_views.keys.each do |project_view|
+      User.project_views.each_key do |project_view|
         context "with #{project_view} view set" do
           before do
             user.update!(project_view: project_view)
@@ -280,7 +280,7 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
         sign_in(user)
       end
 
-      User.project_views.keys.each do |project_view|
+      User.project_views.each_key do |project_view|
         context "with #{project_view} view set" do
           before do
             user.update!(project_view: project_view)
@@ -571,7 +571,7 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
       subject { get :show, params: { namespace_id: public_project.namespace.path, id: public_project.path } }
 
       let(:ancestor_notice_regex) do
-        %r{The parent group is pending deletion\. This project will be <strong>permanently deleted</strong> on <strong>.*</strong>\.}
+        %r{The #{Regexp.escape(public_project.group.name)} group is pending deletion\. This project will be <strong>permanently deleted</strong> on <strong>.*</strong>\.}
       end
 
       context 'when the parent group has not been scheduled for deletion' do
@@ -725,6 +725,33 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
       sign_in(user)
     end
 
+    context 'when rate limiting' do
+      let(:current_user) { user }
+
+      before do
+        group.add_owner(user)
+      end
+
+      def request
+        post :archive, params: { namespace_id: project.namespace.path, id: project.path }
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :project_archive, use_second_scope: false
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+        group.add_owner(user)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :project_archive do
+        def request
+          post :archive, params: { namespace_id: project.namespace.path, id: project.path }
+        end
+      end
+    end
+
     context 'for a user with the ability to archive a project' do
       before do
         group.add_owner(user)
@@ -766,6 +793,33 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
 
     before do
       sign_in(user)
+    end
+
+    context 'when rate limiting' do
+      let(:current_user) { user }
+
+      before do
+        group.add_owner(user)
+      end
+
+      def request
+        post :unarchive, params: { namespace_id: project.namespace.path, id: project.path }
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :project_archive, use_second_scope: false
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+        group.add_owner(user)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :project_archive do
+        def request
+          post :unarchive, params: { namespace_id: project.namespace.path, id: project.path }
+        end
+      end
     end
 
     context 'for a user with the ability to unarchive a project' do
@@ -903,6 +957,33 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
       sign_in(admin)
     end
 
+    context 'when rate limiting' do
+      let(:current_user) { user }
+
+      before do
+        project.add_owner(user)
+        sign_in(user)
+      end
+
+      def request
+        put :update, params: { namespace_id: project.namespace.path, id: project.path, project: { description: 'New description' } }
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_update, use_second_scope: false
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :namespace_update do
+        def request
+          put :update, params: { namespace_id: project.namespace.path, id: project.path, project: { description: 'New description' } }
+        end
+      end
+    end
+
     shared_examples_for 'updating a project' do
       context 'when there is a conflicting project path' do
         let(:random_name) { "project-#{SecureRandom.hex(8)}" }
@@ -963,7 +1044,7 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
             expect { update_project path: 'renamed_path' }
               .not_to change { project.reload.path }
 
-            expect(controller).to set_flash[:alert].to(s_(message))
+            expect(controller).to set_flash.now[:alert].to(s_(message))
             expect(response).to have_gitlab_http_status(:ok)
           end
         end
@@ -1236,7 +1317,7 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
     end
   end
 
-  describe '#transfer', :enable_admin_mode do
+  describe '#transfer', :enable_admin_mode, :clean_gitlab_redis_rate_limiting do
     render_views
 
     let(:project) { create(:project) }
@@ -1260,6 +1341,43 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
         expect(project.namespace).to eq(old_namespace)
         expect(response).to redirect_to(edit_project_path(project))
         expect(flash[:alert]).to eq flash_message
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :project_transfer, use_second_scope: false do
+      let(:current_user) { admin }
+
+      before do
+        sign_in(admin)
+      end
+
+      def request
+        put :transfer, params: {
+          namespace_id: project.namespace.path, new_namespace_id: new_namespace.id, id: project.path
+        }, format: :js
+      end
+    end
+
+    context 'when the namespace_transfer_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_transfer_rate_limit: false)
+        sign_in(admin)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        put :transfer, params: {
+          namespace_id: project.namespace.path, new_namespace_id: new_namespace.id, id: project.path
+        }, format: :js
+
+        expect(rate_limit_state)
+          .to include('applimiter_project_transfer:limit_project_transfers_by_user_log:allow')
       end
     end
 
@@ -1419,6 +1537,51 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
         end
       end
     end
+
+    context 'when rate limiting project deletion' do
+      let(:current_user) { user }
+
+      context 'when scheduling the project for deletion' do
+        before do
+          allow(::Projects::MarkForDeletionService).to receive_message_chain(:new, :execute)
+            .and_return(ServiceResponse.success)
+        end
+
+        def request
+          delete :destroy, params: { namespace_id: project.namespace, id: project }
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :project_delete_api, use_second_scope: false
+      end
+
+      context 'when permanently deleting a project that is scheduled for deletion' do
+        let_it_be_with_reload(:project) { create(:project, group: group, marked_for_deletion_at: Date.current) }
+
+        before do
+          allow(::Projects::DestroyService).to receive_message_chain(:new, :async_execute)
+        end
+
+        def request
+          delete :destroy, params: { namespace_id: project.namespace, id: project, permanently_delete: true }
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :project_permanent_delete_api, use_second_scope: false
+      end
+
+      context 'when the group_and_project_delete_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(group_and_project_delete_rate_limit: false)
+          allow(::Projects::MarkForDeletionService).to receive_message_chain(:new, :execute)
+            .and_return(ServiceResponse.success)
+        end
+
+        it_behaves_like 'unthrottled endpoint', rate_limit_key: :project_delete_api do
+          def request
+            delete :destroy, params: { namespace_id: project.namespace, id: project }
+          end
+        end
+      end
+    end
   end
 
   describe 'POST #restore', feature_category: :groups_and_projects do
@@ -1426,6 +1589,41 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
 
     before do
       sign_in(user)
+    end
+
+    context 'when rate limiting' do
+      let(:current_user) { user }
+
+      def request
+        post :restore, params: { namespace_id: project.namespace, project_id: project }
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_restore, use_second_scope: false
+    end
+
+    context 'when the user cannot restore the project' do
+      let_it_be(:other_project) { create(:project, :aimed_for_deletion, :public) }
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        post :restore, params: { namespace_id: other_project.namespace, project_id: other_project }
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :namespace_restore, anything)
+      end
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :namespace_restore do
+        def request
+          post :restore, params: { namespace_id: project.namespace, project_id: project }
+        end
+      end
     end
 
     it 'restores project deletion' do
@@ -1527,6 +1725,38 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
 
       post :toggle_star, params: { namespace_id: project.namespace, id: public_project }
       expect(user.starred?(public_project)).to be_falsey
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :project_star, use_second_scope: false do
+      let(:current_user) { user }
+
+      before do
+        sign_in(user)
+      end
+
+      def request
+        post :toggle_star, params: { namespace_id: public_project.namespace, id: public_project }
+      end
+    end
+
+    context 'when the project_star_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(project_star_rate_limit: false)
+        sign_in(user)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post :toggle_star, params: { namespace_id: public_project.namespace, id: public_project }
+
+        expect(rate_limit_state).to include('applimiter_project_star:limit_project_stars_by_user_log:allow')
+      end
     end
   end
 
@@ -2007,6 +2237,97 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
       end
     end
 
+    shared_examples 'rate limits project export per top-level namespace' do
+      let_it_be(:root_group) { create(:group) }
+      let_it_be(:subgroup) { create(:group, parent: root_group) }
+      let_it_be(:other_group) { create(:group) }
+      let_it_be(:group_project) { create(:project, group: root_group) }
+      let_it_be(:subgroup_project) { create(:project, group: subgroup) }
+      let_it_be(:other_group_project) { create(:project, group: other_group) }
+
+      before_all do
+        root_group.add_maintainer(user)
+        other_group.add_maintainer(user)
+      end
+
+      before do
+        stub_application_setting(project_export_limit: 100)
+      end
+
+      def request_export(target)
+        post action, params: { namespace_id: target.namespace, id: target }
+      end
+
+      context 'when a limit is set and the flag is disabled' do
+        before do
+          stub_application_setting(project_export_limit_per_root_namespace: 1)
+          stub_feature_flags(project_export_by_root_namespace_rate_limit: false)
+        end
+
+        it 'logs the second export in the same top-level group without rejecting it', :request_store do
+          request_export(group_project)
+          request_export(subgroup_project)
+
+          expect(response).to have_gitlab_http_status(:found)
+          expect(Gitlab::Instrumentation::RateLimitState.payload[:rate_limit_state])
+            .to include('applimiter_project_export_by_root_namespace:limit_project_exports_by_root_namespace_log:log')
+        end
+      end
+
+      context 'when a limit is set' do
+        before do
+          stub_application_setting(project_export_limit_per_root_namespace: 1)
+          stub_feature_flags(project_export_by_root_namespace_rate_limit: true)
+        end
+
+        it 'returns 429 for a project in the same top-level group, including subgroups' do
+          request_export(group_project)
+          expect(response).to have_gitlab_http_status(:found)
+
+          request_export(subgroup_project)
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+
+        it 'does not throttle a project in a different top-level group' do
+          request_export(group_project)
+          request_export(other_group_project)
+
+          expect(response).to have_gitlab_http_status(:found)
+        end
+      end
+
+      context 'when a limit is set and the namespace has no traversal_ids' do
+        before do
+          stub_application_setting(project_export_limit_per_root_namespace: 1)
+          stub_feature_flags(project_export_by_root_namespace_rate_limit: true)
+          Namespace.where(id: root_group.id).update_all(traversal_ids: [])
+        end
+
+        it 'keys on namespace_id so projects in the same namespace are throttled together' do
+          sibling_project = create(:project, group: root_group)
+          [group_project, sibling_project].each { |project| project.add_maintainer(user) }
+
+          request_export(group_project)
+          request_export(sibling_project)
+
+          expect(response).to have_gitlab_http_status(:too_many_requests)
+        end
+      end
+
+      context 'when the limit is 0' do
+        before do
+          stub_application_setting(project_export_limit_per_root_namespace: 0)
+        end
+
+        it 'does not throttle' do
+          request_export(group_project)
+          request_export(subgroup_project)
+
+          expect(response).to have_gitlab_http_status(:found)
+        end
+      end
+    end
+
     describe '#export' do
       let(:action) { :export }
 
@@ -2087,6 +2408,10 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
 
       context 'when the endpoint receives requests above the limit', :clean_gitlab_redis_rate_limiting do
         include_examples 'rate limits project export endpoint'
+      end
+
+      context 'with the per top-level namespace limit', :clean_gitlab_redis_rate_limiting do
+        include_examples 'rate limits project export per top-level namespace'
       end
     end
 
@@ -2212,6 +2537,10 @@ RSpec.describe ProjectsController, feature_category: :groups_and_projects do
 
       context 'when the endpoint receives requests above the limit', :clean_gitlab_redis_rate_limiting do
         include_examples 'rate limits project export endpoint'
+      end
+
+      context 'with the per top-level namespace limit', :clean_gitlab_redis_rate_limiting do
+        include_examples 'rate limits project export per top-level namespace'
       end
     end
   end

@@ -240,6 +240,13 @@ RSpec.describe ::API::MlModelPackages, feature_category: :mlops do
         it_behaves_like 'process ml model package upload'
       end
 
+      context 'when the model is marked for deletion' do
+        let(:marked_model) { create(:ml_models, project: project, deleted_on: Time.current) }
+        let(:version_id) { create(:ml_model_versions, :with_package, model: marked_model).id }
+
+        it { is_expected.to have_gitlab_http_status(:not_found) }
+      end
+
       context 'when a file with the same name was uploaded before' do
         before do
           stub_package_file_object_storage(enabled: false)
@@ -404,6 +411,13 @@ RSpec.describe ::API::MlModelPackages, feature_category: :mlops do
         let_it_be(:model_version_without_package) { create(:ml_model_versions, model: model, version: '0.2.0') }
 
         let(:version_id) { model_version_without_package.id }
+
+        it { is_expected.to have_gitlab_http_status(:not_found) }
+      end
+
+      context 'when the model is marked for deletion' do
+        let(:marked_model) { create(:ml_models, project: project, deleted_on: Time.current) }
+        let(:version_id) { create(:ml_model_versions, :with_package, model: marked_model).id }
 
         it { is_expected.to have_gitlab_http_status(:not_found) }
       end

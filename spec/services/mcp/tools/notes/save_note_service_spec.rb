@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :public) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
   let_it_be(:work_item) { create(:work_item, :issue, project: project, iid: 42) }
 
   let(:service) { described_class.new(name: 'save_note') }
@@ -17,6 +17,91 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server
 
   before do
     service.set_cred(current_user: user)
+  end
+
+  describe 'resolvable parameter' do
+    let(:arguments) do
+      { method: 'create_note', project_id: project.id.to_s,
+        merge_request_iid: merge_request.iid, body: 'Finding', resolvable: true }
+    end
+
+    it 'accepts the opt-in and returns a resolvable thread', :aggregate_failures do
+      result = service.execute(request: request, params: { arguments: arguments })
+
+      expect(result[:isError]).to be(false)
+      expect(result[:structuredContent]['note']['resolvable']).to be(true)
+      expect(merge_request.notes.order(:id).last).to be_resolvable
+    end
+
+    context 'without permission to access a private merge request' do
+      let_it_be(:private_project) { create(:project, :private) }
+      let_it_be(:private_merge_request) do
+        create(:merge_request, :skip_diff_creation, source_project: private_project)
+      end
+
+      it 'returns an error without creating a note', :aggregate_failures do
+        arguments[:project_id] = private_project.id.to_s
+        arguments[:merge_request_iid] = private_merge_request.iid
+        result = nil
+
+        expect { result = service.execute(request: request, params: { arguments: arguments }) }
+          .not_to change { private_merge_request.notes.count }
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('Merge request not found or inaccessible')
+      end
+    end
+
+    it 'rejects resolvable: true on a work item without creating a note', :aggregate_failures do
+      result = nil
+      params = {
+        arguments: {
+          method: 'create_note',
+          project_id: project.id.to_s,
+          work_item_iid: work_item.iid,
+          body: 'Finding',
+          resolvable: true
+        }
+      }
+
+      expect { result = service.execute(request: request, params: params) }
+        .not_to change { work_item.notes.count }
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include(
+        'Validation error: resolvable: true is only supported for merge requests'
+      )
+    end
+
+    it 'rejects the parameter on replies', :aggregate_failures do
+      arguments.merge!(method: 'reply_discussion', discussion_id: 'discussion')
+      result = service.execute(request: request, params: { arguments: arguments })
+
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include("Parameters not valid for method 'reply_discussion': resolvable")
+    end
+
+    context 'when method is omitted' do
+      before do
+        arguments.delete(:method)
+      end
+
+      it 'infers create_note and creates a resolvable thread', :aggregate_failures do
+        result = service.execute(request: request, params: { arguments: arguments })
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]['note']['resolvable']).to be(true)
+        expect(merge_request.notes.order(:id).last).to be_resolvable
+      end
+
+      it 'infers reply_discussion when discussion_id is provided and rejects resolvable', :aggregate_failures do
+        arguments[:discussion_id] = 'discussion'
+        result = service.execute(request: request, params: { arguments: arguments })
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include(
+          "Parameters not valid for method 'reply_discussion': resolvable"
+        )
+      end
+    end
   end
 
   describe 'class configuration' do
@@ -83,6 +168,11 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server
               'Lines beginning with "/" are rejected to avoid triggering quick actions such as /merge',
             maxLength: 1_048_576
           },
+          resolvable: {
+            type: 'boolean',
+            description: 'For create_note on merge requests only, set true to start a resolvable thread. ' \
+              'Omit or set false to create a plain comment. True is rejected for other noteables.'
+          },
           internal: {
             type: 'boolean',
             description: 'Mark note as internal (visible only to members with at least the Reporter role)'
@@ -103,6 +193,43 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server
   end
 
   describe '#execute' do
+    context 'with a write-only granular token on a private project' do
+      let_it_be(:private_project) { create(:project, :private, developers: [user]) }
+      let_it_be(:private_work_item) { create(:work_item, :issue, project: private_project) }
+      let_it_be_with_reload(:discussion_note) do
+        create(:discussion_note_on_issue, project: private_project, noteable: private_work_item)
+      end
+
+      let(:token) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+          permissions: [:update_work_item])
+      end
+
+      let(:params) do
+        { arguments: { method: 'resolve_discussion', discussion_id: discussion_note.discussion_id, resolved: true } }
+      end
+
+      before do
+        service.set_cred(current_user: user, access_token: token)
+      end
+
+      it 'reports success after resolving the discussion without permission to read it', :aggregate_failures do
+        result = nil
+
+        expect { result = service.execute(request: request, params: params) }
+          .to change { discussion_note.reload.resolved? }.from(false).to(true)
+
+        expect(result[:isError]).to be(false)
+        expect(result[:content].first[:text]).to include(
+          'Operation completed successfully.',
+          'The token needs these permissions to read the result:',
+          'Work Item: Read'
+        )
+        expect(result[:content].first[:text]).not_to include('Do not repeat', 'Access denied')
+        expect(result[:structuredContent]).to be_empty
+      end
+    end
+
     context 'with a merge request target' do
       let(:params) do
         { arguments: { project_id: project.id.to_s, merge_request_iid: merge_request.iid, body: 'Test comment' } }
@@ -284,7 +411,7 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server
 
     context 'when the merge request is in a project the user cannot see' do
       let_it_be(:hidden_merge_request) do
-        create(:merge_request, source_project: create(:project, :repository, :private))
+        create(:merge_request, :skip_diff_creation, source_project: create(:project, :private))
       end
 
       let(:params) { { arguments: { url: ::Gitlab::UrlBuilder.build(hidden_merge_request), body: 'Test' } } }
@@ -307,6 +434,106 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteService, feature_category: :mcp_server
 
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('Merge request not found')
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    let_it_be(:discussion_note) { create(:discussion_note_on_issue, project: project, noteable: work_item) }
+
+    def governed(discussion_id)
+      service.governed_containers(
+        { method: 'resolve_discussion', discussion_id: discussion_id, resolved: true }.with_indifferent_access
+      )
+    end
+
+    it 'governs resolve_discussion by the container holding the discussion' do
+      expect(governed(discussion_note.discussion_id).containers).to contain_exactly(project)
+    end
+
+    it 'governs by no container for a Note Global ID with a null discussion ID' do
+      note = Note.find(discussion_note.id)
+      note.update_column(:discussion_id, nil)
+
+      expect(governed("gid://gitlab/Note/#{note.id}").containers).to be_empty
+    end
+
+    it 'governs resolution only by the discussion project when project_id names another project' do
+      other_project = create(:project, :public)
+      arguments = {
+        method: 'resolve_discussion', project_id: other_project.id.to_s,
+        discussion_id: discussion_note.discussion_id, resolved: true
+      }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to contain_exactly(project)
+    end
+
+    it 'reads a Discussion Global ID' do
+      expect(governed("gid://gitlab/Discussion/#{discussion_note.discussion_id}").containers)
+        .to contain_exactly(project)
+    end
+
+    it 'governs by no container for an unknown discussion' do
+      expect(governed(SecureRandom.hex(20)).containers).to be_empty
+    end
+
+    it 'governs by no container for a url that is not a string, so schema validation answers' do
+      arguments = { method: 'create_note', url: 123, body: 'x' }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to be_empty
+    end
+
+    context 'with a discussion on each kind of noteable' do
+      let_it_be(:noteable_group) { create(:group) }
+      let_it_be(:noteable_project) { create(:project, :public, :repository, group: noteable_group) }
+
+      def self.noteable_cases
+        cases = [
+          ['AlertManagement::Alert', -> { create(:note_on_alert, project: noteable_project) }, :noteable_project],
+          ['Commit', -> { create(:note_on_commit, project: noteable_project) }, :noteable_project],
+          ['DesignManagement::Design', -> { create(:note_on_design, project: noteable_project) }, :noteable_project],
+          ['Issue', -> { create(:note_on_issue, project: noteable_project) }, :noteable_project],
+          ['WorkItem', -> {
+            create(:note, noteable: create(:work_item, :group_level, namespace: noteable_group),
+              namespace: noteable_group, project: nil)
+          }, :noteable_group],
+          ['MergeRequest', -> {
+            create(:note_on_merge_request, project: noteable_project,
+              noteable: create(:merge_request, :skip_diff_creation, source_project: noteable_project))
+          }, :noteable_project],
+          ['ProjectSnippet', -> { create(:note_on_project_snippet, project: noteable_project) }, :noteable_project],
+          ['PersonalSnippet', -> { create(:note_on_personal_snippet) }, nil],
+          ['WikiPage::Meta', -> { create(:note, :on_project_level_wiki, project: noteable_project) }, :noteable_project]
+        ]
+
+        return cases unless Gitlab.ee?
+
+        cases + [
+          ['Epic', -> {
+            create(:note, noteable: create(:epic, group: noteable_group), namespace: noteable_group, project: nil)
+          }, :noteable_group],
+          ['Vulnerability', -> { create(:note_on_vulnerability, project: noteable_project) }, :noteable_project],
+          ['ComplianceManagement::Projects::ComplianceViolation', -> {
+            violation = create(:project_compliance_violation, namespace: noteable_group, project: noteable_project)
+            create(:note, noteable: violation, project: noteable_project)
+          }, :noteable_project],
+          ['WikiPage::Meta', -> { create(:note, :on_group_level_wiki, namespace: noteable_group) }, :noteable_group]
+        ]
+      end
+
+      noteable_cases.each do |type, build_note, expected|
+        it "governs a discussion on #{type} by #{expected || 'no container'}" do
+          note = instance_exec(&build_note)
+          containers = governed(note.discussion_id).containers
+
+          expect(containers).to eq(expected ? [public_send(expected)] : [])
+        end
+      end
+
+      it 'has a case for every Noteable', :eager_load do
+        noteables = ObjectSpace.each_object(Class).select { |klass| Noteable > klass && klass.name }.map(&:name)
+
+        expect(self.class.noteable_cases.map(&:first).uniq).to match_array(noteables.uniq - ['Snippet'])
       end
     end
   end

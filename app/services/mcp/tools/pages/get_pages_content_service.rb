@@ -22,8 +22,9 @@ module Mcp
         INDEX_FILE = 'index.html'
         NOT_FOUND = 'Pages site not found or inaccessible'
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Read the content published at a GitLab Pages URL.',
           description: 'Read the content published at a GitLab Pages URL as text, including private ' \
             'Pages sites the authenticated user may view. The URL is resolved against the Pages sites ' \
             'of this GitLab instance and the file is read from the current deployment, so the result ' \
@@ -197,7 +198,7 @@ module Mcp
 
         def read_from_archive
           with_archive_io do |io|
-            limited_io = ::Mcp::Tools::ByteLimitedIo.new(
+            limited_io = ::Gitlab::Mcp::ByteLimitedIo.new(
               io, max_bytes: MAX_CENTRAL_DIRECTORY_BYTES + Zip::CentralDirectory::MAX_END_OF_CDS_SIZE
             )
             zip_file = Zip::File.open_buffer(limited_io)
@@ -206,7 +207,7 @@ module Mcp
             entry = find_entry(zip_file)
             entry ? read_entry(entry) : entry_not_found_error
           end
-        rescue ::Mcp::Tools::ByteLimitedIo::LimitExceeded
+        rescue ::Gitlab::Mcp::ByteLimitedIo::LimitExceeded
           central_directory_too_large_error
         rescue ::Gitlab::HttpIO::FailedToGetChunkError, Zip::Error, Zlib::Error
           archive_unreadable_error
@@ -214,7 +215,7 @@ module Mcp
 
         def with_archive_io
           io = deployment.file.open
-          io = RangedZipIo.new(io) if io.is_a?(::Gitlab::HttpIO)
+          io = ::Gitlab::Mcp::RangedZipIo.new(io) if io.is_a?(::Gitlab::HttpIO)
 
           yield io
         ensure

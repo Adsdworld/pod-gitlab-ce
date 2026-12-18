@@ -95,8 +95,8 @@ RSpec.describe Timelogs::TimelogsFinder, feature_category: :team_planning do
         let(:params) { { project_id: non_existing_record_id } }
 
         it 'returns an empty list and does not raise an exception' do
-          expect(finder_results).to be_empty
           expect { finder_results }.not_to raise_error
+          expect(finder_results).to be_empty
         end
       end
     end

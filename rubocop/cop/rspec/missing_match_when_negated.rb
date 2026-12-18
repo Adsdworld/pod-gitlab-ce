@@ -69,23 +69,23 @@ module RuboCop
 
         DOM_QUERY_METHODS = (CAPYBARA_QUERY_METHODS | GITLAB_DOM_HELPERS).freeze
 
-        BLOCK_TYPES = %i[block numblock].freeze
+        BLOCK_TYPES = %i[block numblock itblock].freeze
 
         # @!method matcher_define_block?(node)
         def_node_matcher :matcher_define_block?, <<~PATTERN
-          ({block numblock}
+          (any_block
             (send (const (const {nil? cbase} :RSpec) :Matchers) :define _)
             _ _)
         PATTERN
 
         # @!method match_block?(node)
         def_node_matcher :match_block?, <<~PATTERN
-          ({block numblock} (send nil? :match) _ _)
+          (any_block (send nil? :match) _ _)
         PATTERN
 
         # @!method match_when_negated_block?(node)
         def_node_matcher :match_when_negated_block?, <<~PATTERN
-          ({block numblock} (send nil? :match_when_negated) _ _)
+          (any_block (send nil? :match_when_negated) _ _)
         PATTERN
 
         def on_block(node)
@@ -99,6 +99,7 @@ module RuboCop
           add_offense(match_block.send_node)
         end
         alias_method :on_numblock, :on_block
+        alias_method :on_itblock, :on_block
 
         private
 

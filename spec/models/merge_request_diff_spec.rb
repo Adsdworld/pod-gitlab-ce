@@ -76,7 +76,6 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
 
     context 'when feature flag "optimized_commit_storage" is disabled' do
       before do
-        stub_feature_flags(disable_message_attribute_on_mr_diff_commits: false)
         stub_feature_flags(optimized_commit_storage: false)
       end
 
@@ -91,6 +90,18 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
       expect(GraphqlTriggers).to receive(:merge_request_diff_generated).with(merge_request)
 
       merge_request.create_merge_request_diff
+    end
+
+    it 'does not re-select the merge request, its project and its route', :aggregate_failures do
+      merge_request = create(:merge_request, :skip_diff_creation)
+
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        merge_request.create_merge_request_diff
+      end
+
+      expect(recorder.log).not_to include(a_string_matching(/FROM "merge_requests"/))
+      expect(recorder.log).not_to include(a_string_matching(/FROM (?:"projects"|find_projects_by_id)/))
+      expect(recorder.log).not_to include(a_string_matching(/FROM "routes"/))
     end
 
     context 'when creating a new merge request' do
@@ -222,6 +233,50 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
         end
       end
     end
+
+    describe 'count columns' do
+      let_it_be_with_reload(:merge_request) { create(:merge_request, :skip_diff_creation) }
+
+      def count_queries(&block)
+        ActiveRecord::QueryRecorder.new(&block).log
+          .grep(/SELECT COUNT\(\*\) FROM "merge_request_diff_(commits|files)"/)
+      end
+
+      it 'writes the counts of the inserted rows without counting them again', :aggregate_failures do
+        diff = nil
+
+        expect(count_queries { diff = merge_request.merge_request_diffs.create! }).to be_empty
+        expect(diff.reload).to have_attributes(commits_count: 29, files_count: 20)
+        expect(diff).to have_attributes(
+          commits_count: diff.merge_request_diff_commits.count,
+          files_count: diff.merge_request_diff_files.count
+        )
+      end
+
+      it 'caps files_count at FILES_COUNT_SENTINEL' do
+        stub_const("#{described_class}::FILES_COUNT_SENTINEL", 5)
+
+        expect(merge_request.merge_request_diffs.create!.reload.read_attribute(:files_count)).to eq(5)
+      end
+
+      it 'writes the counts when the save after the inserts fails' do
+        diff = merge_request.merge_request_diffs.build
+        allow(diff).to receive(:save).and_return(false)
+
+        diff.save!
+
+        expect(diff.reload).to have_attributes(commits_count: 29, files_count: 20)
+      end
+
+      it 'counts the rows again on a later save' do
+        diff = merge_request.merge_request_diffs.create!
+        MergeRequestDiffFile.where(merge_request_diff_id: diff.id).delete_all
+
+        diff.save!
+
+        expect(diff.reload.files_count).to eq(0)
+      end
+    end
   end
 
   describe '.by_head_commit_sha' do
@@ -244,46 +299,23 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
   end
 
-  describe '.ordinal_for' do
-    let_it_be(:merge_request) { create(:merge_request) }
-    let_it_be(:sha) { Digest::SHA1.hexdigest(SecureRandom.hex) }
-    let_it_be(:diff) { create(:merge_request_diff, merge_request: merge_request, head_commit_sha: sha) }
+  describe '.not_by_head_commit_sha' do
+    subject(:not_by_head_commit_sha) { described_class.not_by_head_commit_sha(sha) }
 
-    subject(:ordinal_for) { merge_request.merge_request_diffs.ordinal_for(sha) }
+    context "with given sha equal to the diff's head_commit_sha" do
+      let(:sha) { diff_with_commits.head_commit_sha }
 
-    it "returns the diff's id" do
-      expect(ordinal_for).to eq(diff.id)
-    end
-
-    it 'orders a later revision above an earlier one' do
-      later_sha = Digest::SHA1.hexdigest(SecureRandom.hex)
-      create(:merge_request_diff, merge_request: merge_request, head_commit_sha: later_sha)
-
-      expect(merge_request.merge_request_diffs.ordinal_for(later_sha)).to be > ordinal_for
-    end
-
-    it 'returns nil for a sha with no diff' do
-      unknown_sha = Digest::SHA1.hexdigest(SecureRandom.hex)
-
-      expect(merge_request.merge_request_diffs.ordinal_for(unknown_sha)).to be_nil
-    end
-
-    context 'when the same sha has been pushed more than once' do
-      it 'returns the newest row, so a force-push back to it counts as current' do
-        intermediate_sha = Digest::SHA1.hexdigest(SecureRandom.hex)
-        create(:merge_request_diff, merge_request: merge_request, head_commit_sha: intermediate_sha)
-        repushed = create(:merge_request_diff, merge_request: merge_request, head_commit_sha: sha)
-
-        expect(merge_request.merge_request_diffs.ordinal_for(sha)).to eq(repushed.id)
-        expect(merge_request.merge_request_diffs.ordinal_for(sha))
-          .to be > merge_request.merge_request_diffs.ordinal_for(intermediate_sha)
+      it 'does not return the merge request diff' do
+        expect(not_by_head_commit_sha).not_to include(diff_with_commits)
       end
     end
 
-    it 'is scoped to the relation it is called on' do
-      other_merge_request = create(:merge_request)
+    context "with given sha not equal to the diff's head_commit_sha" do
+      let(:sha) { diff_with_commits.base_commit_sha }
 
-      expect(other_merge_request.merge_request_diffs.ordinal_for(sha)).to be_nil
+      it 'returns the merge request diff' do
+        expect(not_by_head_commit_sha).to include(diff_with_commits)
+      end
     end
   end
 
@@ -382,20 +414,6 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
           )
 
         expect(result).to contain_exactly(merge_request_diff, forked_mr_diff_2, forked_mr_diff)
-      end
-    end
-
-    context 'when commit_sha_scope_logger is disabled' do
-      let(:sha) { 'b83d6e391c22777fca1ed3012fce84f633d7fed0' }
-
-      before do
-        stub_feature_flags(commit_sha_scope_logger: false)
-      end
-
-      it 'does not log' do
-        expect(Gitlab::AppLogger).not_to receive(:info)
-
-        by_commit_sha
       end
     end
 
@@ -546,6 +564,34 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
           expect(described_class.ids_for_external_storage_migration(limit: 1)).to contain_exactly(merged.id)
           expect(described_class.ids_for_external_storage_migration(limit: 2)).to contain_exactly(merged.id, closed.id)
         end
+      end
+
+      it 'fills the remaining limit with not-latest diffs', :aggregate_failures do
+        another_outdated = merge_request.create_merge_request_diff
+        merge_request.update_column(:latest_merge_request_diff_id, latest.id)
+        outdated_ids = [outdated.id, another_outdated.id]
+
+        ids = described_class.ids_for_external_storage_migration(limit: 3)
+
+        expect(ids - outdated_ids).to contain_exactly(merged.id, closed.id)
+        expect(ids & outdated_ids).to be_one
+      end
+
+      it 'selects outdated diff ids without referencing merge_requests in the same statement', :aggregate_failures do
+        recorder = ActiveRecord::QueryRecorder.new do
+          described_class.ids_for_external_storage_migration(limit: 1000)
+        end
+
+        diff_table_statements = recorder.log.grep(/\bmerge_request_diffs\b/)
+
+        expect(diff_table_statements).not_to be_empty
+        expect(diff_table_statements.grep(/\bmerge_requests\b/)).to be_empty
+      end
+
+      it 'ignores diffs of merge requests without a latest diff id' do
+        merge_request.update_column(:latest_merge_request_diff_id, nil)
+
+        is_expected.to contain_exactly(closed.id, merged.id)
       end
     end
 
@@ -849,8 +895,18 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     it { expect(first_diff.reload).not_to be_latest }
   end
 
-  shared_examples_for 'merge request diffs' do |reuse_diff_fixture = false|
+  shared_examples_for 'merge request diffs' do
     let_it_be_with_reload(:merge_request) { create(:merge_request) }
+
+    shared_context 'with a reused diff' do
+      # Refind, not reload, so memoized compare and raw diffs do not leak between examples.
+      let_it_be_with_refind(:diff_with_commits) { create(:merge_request).merge_request_diff }
+
+      # The diff is created before the external diffs setting is stubbed, so move it here when that setting needs it.
+      before do
+        diff_with_commits.migrate_files_to_external_storage!
+      end
+    end
 
     context 'when it was not cleaned by the system' do
       let!(:diff) { merge_request.merge_request_diff.reload }
@@ -903,7 +959,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     describe '#diffs_in_batch' do
-      let_it_be_with_reload(:diff_with_commits) { create(:merge_request).merge_request_diff } if reuse_diff_fixture
+      include_context 'with a reused diff'
 
       let(:diff_options) { {} }
 
@@ -1035,7 +1091,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     describe '#paginated_diffs' do
-      let_it_be_with_reload(:diff_with_commits) { create(:merge_request).merge_request_diff } if reuse_diff_fixture
+      include_context 'with a reused diff'
 
       shared_examples 'diffs with generated files check' do
         it 'checks generated files' do
@@ -1110,7 +1166,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     describe '#diffs_for_streaming' do
-      let_it_be_with_reload(:diff_with_commits) { create(:merge_request).merge_request_diff } if reuse_diff_fixture
+      include_context 'with a reused diff'
 
       shared_examples 'diffs with generated files check' do
         it 'checks generated files' do
@@ -1171,7 +1227,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     describe '#diffs_for_streaming_by_changed_paths' do
-      let_it_be_with_reload(:diff_with_commits) { create(:merge_request).merge_request_diff } if reuse_diff_fixture
+      include_context 'with a reused diff'
 
       let(:diff_refs) { diff_with_commits.diff_refs }
       let(:expected_block) { proc {} }
@@ -1199,7 +1255,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     describe '#diffs' do
-      let_it_be_with_reload(:diff_with_commits) { create(:merge_request).merge_request_diff } if reuse_diff_fixture
+      include_context 'with a reused diff'
 
       let(:diff_options) { {} }
 
@@ -1235,6 +1291,31 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
           let(:diff_options) do
             { ignore_whitespace_change: true }
           end
+        end
+      end
+
+      context 'when repository fallback is requested for an overflowed diff' do
+        before do
+          allow(diff_with_commits).to receive(:overflow?).and_return(true)
+        end
+
+        it 'returns stored diffs without a comparison when no paths are requested' do
+          expect(CompareService).not_to receive(:new)
+
+          diffs = diff_with_commits.diffs(fallback_on_overflow: true)
+
+          expect(diffs).to be_a(Gitlab::Diff::FileCollection::MergeRequestDiff)
+        end
+
+        it 'returns the empty stored collection when the comparison is unavailable', :aggregate_failures do
+          expect_next_instance_of(CompareService) do |service|
+            expect(service).to receive(:execute).and_return(nil)
+          end
+
+          diffs = diff_with_commits.diffs(fallback_on_overflow: true, paths: ['absent-from-stored-diff.txt'])
+
+          expect(diffs).to be_a(Gitlab::Diff::FileCollection::MergeRequestDiff)
+          expect(diffs.diff_paths).to be_empty
         end
       end
 
@@ -1574,7 +1655,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
 
       context 'with diffs that contain a null byte' do
         let(:filename) { 'test-null.txt' }
-        let(:content) { ("a" * 10000) + "\x00" }
+        let(:content) { "#{'a' * 10000}\x00" }
         let(:project) { create(:project, :repository) }
         let(:branch) { 'null-data' }
         let(:target_branch) { 'master' }
@@ -1672,7 +1753,7 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
   end
 
   describe 'internal diffs configured' do
-    include_examples 'merge request diffs', true
+    include_examples 'merge request diffs'
   end
 
   describe 'external diffs on disk always enabled' do
@@ -1681,6 +1762,14 @@ RSpec.describe MergeRequestDiff, feature_category: :code_review_workflow do
     end
 
     include_examples 'merge request diffs'
+
+    context 'with a reused diff' do
+      include_context 'with a reused diff'
+
+      it 'stores the reused diff externally' do
+        expect(diff_with_commits).to be_stored_externally
+      end
+    end
   end
 
   describe 'external diffs in object storage always enabled' do

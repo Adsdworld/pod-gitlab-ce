@@ -30,12 +30,21 @@ module Mutations
           artifact = authorized_find!(id: id)
 
           if artifact.destroy
+            audit_destroy(artifact)
             { errors: [] }
           else
             { errors: artifact.errors.full_messages }
           end
         end
+
+        private
+
+        def audit_destroy(artifact)
+          # overridden in EE
+        end
       end
     end
   end
 end
+
+Mutations::Ci::JobArtifact::Destroy.prepend_mod_with('Mutations::Ci::JobArtifact::Destroy')

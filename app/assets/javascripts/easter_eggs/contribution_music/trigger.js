@@ -4,8 +4,7 @@ import { createPlayer, isAudioSupported, midiToFrequency } from './synth';
 import { buildPitches, buildWeeks, deriveSettings } from './utils';
 import { DAYS_IN_THE_WEEK, SCALES, VOICES } from './constants';
 
-// Cells of both the legacy and the Vue activity calendar, so this works whichever is on.
-const CELL_SELECTOR = '.user-contrib-cell, .user-contribution-graph-cell';
+const CELL_SELECTOR = '.user-contribution-graph-cell';
 const CLICKS_TO_OPEN = 5;
 const CLICK_WINDOW_MS = 1000;
 const TONE_SECONDS = 1.5;
@@ -13,7 +12,6 @@ const TONE_VOICE = VOICES[2];
 
 const topOf = (element) => Math.round(element.getBoundingClientRect().top);
 
-// Measured rather than read from markup, since the two calendars structure weeks differently.
 const rowOf = (cell) => {
   const tops = [...new Set([...document.querySelectorAll(CELL_SELECTOR)].map(topOf))].sort(
     (a, b) => a - b,

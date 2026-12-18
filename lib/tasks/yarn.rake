@@ -6,7 +6,7 @@ namespace :yarn do
     unless system('yarn --version', out: File::NULL)
       warn(
         Rainbow('Error: Yarn executable was not detected in the system.').red,
-        Rainbow('Download Yarn at https://yarnpkg.com/en/docs/install').green
+        Rainbow('Download Yarn at https://yarnpkg.com/getting-started/install').green
       )
       abort
     end
@@ -14,9 +14,10 @@ namespace :yarn do
 
   desc 'Install Node dependencies with Yarn'
   task install: ['yarn:available'] do
-    unless system('yarn install --pure-lockfile --ignore-engines --prefer-offline')
-      abort Rainbow('Error: Unable to install node modules.').red
-    end
+    # Yarn 4 ignores NODE_ENV, so production installs skip devDependencies with `focus`, as Yarn 1 did.
+    command = ENV['NODE_ENV'] == 'production' ? 'yarn workspaces focus --production' : 'yarn install --immutable'
+
+    abort Rainbow('Error: Unable to install node modules.').red unless system(command)
   end
 
   desc 'Remove Node dependencies'

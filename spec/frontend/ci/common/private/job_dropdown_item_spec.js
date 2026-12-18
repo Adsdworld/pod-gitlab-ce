@@ -85,13 +85,12 @@ describe('JobDropdownItem', () => {
   });
 
   describe('job status', () => {
-    it.each`
+    describe.each`
       statusGroup  | shouldHaveFailedClass
       ${'success'} | ${false}
       ${'failed'}  | ${true}
-    `(
-      'when status is $statusGroup, failed class presence should be $shouldHaveFailedClass',
-      ({ statusGroup, shouldHaveFailedClass }) => {
+    `('when status is $statusGroup', ({ statusGroup, shouldHaveFailedClass }) => {
+      beforeEach(() => {
         const failedJob = {
           ...mockJobInfo,
           detailedStatus: {
@@ -101,10 +100,12 @@ describe('JobDropdownItem', () => {
         };
 
         createComponent({ props: { job: failedJob } });
+      });
 
+      it(`${shouldHaveFailedClass ? 'adds' : 'does not add'} the failed class`, () => {
         expect(wrapper.classes().includes('ci-job-item-failed')).toBe(shouldHaveFailedClass);
-      },
-    );
+      });
+    });
   });
 
   describe('details path', () => {

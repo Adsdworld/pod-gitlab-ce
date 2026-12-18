@@ -18,10 +18,10 @@ module Gitlab
         # Issue only quick actions definition
         desc { _('Set due date') }
         explanation do |due_date|
-          _("Sets the due date to %{due_date}.") % { due_date: due_date.strftime('%b %-d, %Y') } if due_date
+          format(_("Sets the due date to %{due_date}."), due_date: due_date.strftime('%b %-d, %Y')) if due_date
         end
         execution_message do |due_date|
-          _("Set the due date to %{due_date}.") % { due_date: due_date.strftime('%b %-d, %Y') } if due_date
+          format(_("Set the due date to %{due_date}."), due_date: due_date.strftime('%b %-d, %Y')) if due_date
         end
         params '<in 2 days | this Friday | December 31st>'
         types Issue
@@ -57,7 +57,7 @@ module Gitlab
         desc { _('Move issue from one column of the board to another') }
         explanation do |target_list_name|
           label = find_label_references(target_list_name).first
-          _("Moves issue to %{label} column in the board.") % { label: label } if label
+          format(_("Moves issue to %{label} column in the board."), label: label) if label
         end
         params '~"Target column"'
         types Issue
@@ -80,7 +80,7 @@ module Gitlab
               quick_action_target.labels.on_project_boards(quick_action_target.project_id).id_not_in(label_id).pluck(:id) # rubocop: disable CodeReuse/ActiveRecord
             @updates[:add_label_ids] = [label_id]
 
-            message = _("Moved issue to %{label} column in the board.") % { label: labels_to_reference(labels).first }
+            message = format(_("Moved issue to %{label} column in the board."), label: labels_to_reference(labels).first)
           end
 
           @execution_message[:board_move] = message
@@ -162,7 +162,7 @@ module Gitlab
                 @updates[:target_clone_container] = target_container
                 @updates[:clone_with_notes] = with_notes
                 @updates[:target_work_item_type_id] = target_type.id if target_type
-                _("Cloned this item to %{path_to_group_or_project}.") % { path_to_group_or_project: target_container_path || target_container.full_path }
+                format(_("Cloned this item to %{path_to_group_or_project}."), path_to_group_or_project: target_container_path || target_container.full_path)
               end
             end
 
@@ -217,7 +217,7 @@ module Gitlab
               else
                 @updates[:target_container] = target_container
                 @updates[:target_work_item_type_id] = target_type.id if target_type
-                _("Moved this item to %{path_to_container}.") % { path_to_container: target_container_path }
+                format(_("Moved this item to %{path_to_container}."), path_to_container: target_container_path)
               end
             end
 
@@ -227,14 +227,14 @@ module Gitlab
         desc { _('Create a merge request') }
         explanation do |branch_name = nil|
           if branch_name
-            _("Creates branch '%{branch_name}' and a merge request to resolve this issue.") % { branch_name: branch_name }
+            format(_("Creates branch '%{branch_name}' and a merge request to resolve this issue."), branch_name: branch_name)
           else
             _('Creates a branch and a merge request to resolve this issue.')
           end
         end
         execution_message do |branch_name = nil|
           if branch_name
-            _("Created branch '%{branch_name}' and a merge request to resolve this issue.") % { branch_name: branch_name }
+            format(_("Created branch '%{branch_name}' and a merge request to resolve this issue."), branch_name: branch_name)
           else
             _('Created a branch and a merge request to resolve this issue.')
           end
@@ -291,7 +291,8 @@ module Gitlab
         condition do
           quick_action_target.persisted? &&
             Ability.allowed?(current_user, :"admin_#{quick_action_target.to_ability_name}", quick_action_target) &&
-            quick_action_target.resource_parent.is_a?(Project)
+            quick_action_target.resource_parent.is_a?(Project) &&
+            ::ServiceDesk.enabled?(quick_action_target.resource_parent)
         end
         command :add_email do |emails = ""|
           response = ::IssueEmailParticipants::CreateService.new(
@@ -393,7 +394,7 @@ module Gitlab
         types Issue
         condition do
           quick_action_target.work_item_type&.incident? &&
-            Ability.allowed?(current_user, :admin_incident_management_timeline_event, quick_action_target)
+            Ability.allowed?(current_user, :create_timeline_event, quick_action_target)
         end
         parse_params do |event_params|
           Gitlab::QuickActions::TimelineTextAndDateTimeSeparator.new(event_params).execute
@@ -425,13 +426,9 @@ module Gitlab
       def mark_as_duplicate_message(canonical_item, for_explain)
         canonical_item_url = Gitlab::UrlBuilder.build(canonical_item)
         if for_explain
-          _("Closes this %{work_item_type}. Marks as related to, and a duplicate of, %{duplicate_param}.") % {
-            work_item_type: quick_action_target.work_item_type.name, duplicate_param: canonical_item_url
-          }
+          format(_("Closes this %{work_item_type}. Marks as related to, and a duplicate of, %{duplicate_param}."), work_item_type: quick_action_target.work_item_type.name, duplicate_param: canonical_item_url)
         else
-          _("Closed this %{work_item_type}. Marked as related to, and a duplicate of, %{duplicate_param}.") % {
-            work_item_type: quick_action_target.work_item_type.name, duplicate_param: canonical_item_url
-          }
+          format(_("Closed this %{work_item_type}. Marked as related to, and a duplicate of, %{duplicate_param}."), work_item_type: quick_action_target.work_item_type.name, duplicate_param: canonical_item_url)
         end
       end
 
@@ -442,37 +439,25 @@ module Gitlab
 
       def insufficient_permission_message(for_explain)
         if for_explain
-          _('Cannot mark this %{work_item_type} as duplicate due to insufficient permissions.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Cannot mark this %{work_item_type} as duplicate due to insufficient permissions.'), work_item_type: quick_action_target.work_item_type.name)
         else
-          _('Failed to mark this %{work_item_type} as duplicate due to insufficient permissions.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Failed to mark this %{work_item_type} as duplicate due to insufficient permissions.'), work_item_type: quick_action_target.work_item_type.name)
         end
       end
 
       def same_item_message(for_explain)
         if for_explain
-          _('Cannot mark the %{work_item_type} as duplicate of itself.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Cannot mark the %{work_item_type} as duplicate of itself.'), work_item_type: quick_action_target.work_item_type.name)
         else
-          _('Failed to mark the %{work_item_type} as duplicate of itself.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Failed to mark the %{work_item_type} as duplicate of itself.'), work_item_type: quick_action_target.work_item_type.name)
         end
       end
 
       def item_not_found_message(for_explain)
         if for_explain
-          _('Cannot mark this %{work_item_type} as a duplicate because referenced item was not found.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Cannot mark this %{work_item_type} as a duplicate because referenced item was not found.'), work_item_type: quick_action_target.work_item_type.name)
         else
-          _('Failed to mark this %{work_item_type} as a duplicate because referenced item was not found.') % {
-            work_item_type: quick_action_target.work_item_type.name
-          }
+          format(_('Failed to mark this %{work_item_type} as a duplicate because referenced item was not found.'), work_item_type: quick_action_target.work_item_type.name)
         end
       end
 

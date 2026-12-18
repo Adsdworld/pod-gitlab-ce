@@ -41,6 +41,20 @@ RSpec.describe ProtectedBranches::CacheService, :clean_gitlab_redis_cache, featu
         expect(service.fetch('not-found') { true }).to be(false)
       end
 
+      it 'sets the TTL on the first write only' do
+        redis_key = ProtectedBranch::CacheKey.new(entity).to_s
+        ttl = -> { Gitlab::Redis::Cache.with { |redis| redis.ttl(redis_key) } }
+
+        service.fetch('main') { true }
+
+        expect(ttl.call).to be_within(5).of(described_class::CACHE_EXPIRE_IN.to_i)
+
+        Gitlab::Redis::Cache.with { |redis| redis.expire(redis_key, 100) }
+        service.fetch('not-found') { false }
+
+        expect(ttl.call).to be_between(1, 100)
+      end
+
       context 'when CACHE_LIMIT is exceeded' do
         before do
           stub_const("#{described_class.name}::CACHE_LIMIT", 2)
@@ -160,6 +174,39 @@ RSpec.describe ProtectedBranches::CacheService, :clean_gitlab_redis_cache, featu
     end
 
     it_behaves_like 'execute with entity'
+
+    describe '#refresh' do
+      let(:service) { described_class.new(entity, user) }
+
+      let_it_be(:other_projects) { create_list(:project, 2, group: entity) }
+
+      it 'unlinks every project key in one batch', :aggregate_failures do
+        projects = [project, *other_projects]
+        projects.each { |p| described_class.new(p, user).fetch('main') { true } }
+        project_keys = projects.map { |p| ProtectedBranch::CacheKey.new(p).to_s }
+        cluster = Gitlab::Redis::Cache.with { |redis| Gitlab::Redis::ClusterUtil.cluster?(redis) }
+
+        # The recorder does not capture pipelined commands, so on Redis
+        # Cluster we assert on the batch helper instead.
+        if cluster
+          expect(Gitlab::Redis::ClusterUtil).to receive(:batch_unlink)
+            .with(match_array(project_keys), anything).once.and_call_original
+        end
+
+        recorder = RedisCommands::Recorder.new { service.refresh }
+
+        Gitlab::Redis::Cache.with do |redis|
+          expect(project_keys.sum { |key| redis.exists(key) }).to eq(0)
+        end
+
+        unless cluster
+          # Group key plus one multi-key UNLINK.
+          unlinks = recorder.by_command('unlink')
+          expect(unlinks.count).to eq(2)
+          expect(unlinks).to include(a_collection_including(*project_keys))
+        end
+      end
+    end
   end
 end
 # rubocop:enable Style/RedundantFetchBlock

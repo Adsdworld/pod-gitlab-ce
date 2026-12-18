@@ -4,6 +4,7 @@ require 'fast_spec_helper'
 
 require_relative '../../support/webmock'
 require_relative '../../../scripts/pipeline/set_pipeline_name'
+require 'yaml'
 
 RSpec.describe SetPipelineName, feature_category: :tooling do
   include StubENV
@@ -35,7 +36,8 @@ RSpec.describe SetPipelineName, feature_category: :tooling do
       'CI_PIPELINE_NAME' => original_pipeline_name,
       'CI_PROJECT_ID' => project_id,
       'PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE' => 'xxx',
-      'CI_MERGE_REQUEST_LABELS' => merge_request_labels.empty? ? nil : merge_request_labels.join(',')
+      'CI_MERGE_REQUEST_LABELS' => merge_request_labels.empty? ? nil : merge_request_labels.join(','),
+      'GLCI_PIPELINE_EXPERIMENT' => nil
     )
 
     stub_request(:put, put_url).to_return(status: 200, body: 'OK')
@@ -133,6 +135,62 @@ RSpec.describe SetPipelineName, feature_category: :tooling do
           expect(WebMock).to have_requested(:put, put_url).with { |req| req.body.include?('opts:foo-bar,bar-baz') }
         end
       end
+
+      it 'does not add a pipeline experiment' do
+        instance.execute
+
+        expect(WebMock).to have_requested(:put, put_url).with { |req| req.body.exclude?('experiment:') }
+      end
+
+      context 'when the pipeline runs a pipeline experiment' do
+        before do
+          stub_env('GLCI_PIPELINE_EXPERIMENT', 'baseline')
+        end
+
+        it 'adds the pipeline experiment last' do
+          instance.execute
+
+          expect(WebMock).to have_requested(:put, put_url).with { |req| req.body.end_with?(', experiment:baseline]') }
+        end
+      end
+
+      context 'when the pipeline experiment variable is empty' do
+        before do
+          stub_env('GLCI_PIPELINE_EXPERIMENT', '')
+        end
+
+        it 'does not add a pipeline experiment' do
+          instance.execute
+
+          expect(WebMock).to have_requested(:put, put_url).with { |req| req.body.exclude?('experiment:') }
+        end
+      end
+
+      context 'when the pipeline experiment name is not a plain name' do
+        where(:experiment) { ['tier:3', 'baseline, tier:3', 'Baseline', 'spec-only', 'try-spec-only'] }
+
+        with_them do
+          before do
+            stub_env('GLCI_PIPELINE_EXPERIMENT', experiment)
+          end
+
+          it 'does not add a pipeline experiment and prints a warning' do
+            expect(instance).to receive(:puts).with(/Ignoring GLCI_PIPELINE_EXPERIMENT=/)
+
+            instance.execute
+
+            expect(WebMock).to have_requested(:put, put_url).with { |req| req.body.exclude?('experiment:') }
+          end
+        end
+      end
+    end
+  end
+
+  describe '.valid_experiment_name?' do
+    it 'accepts the name of the active experiment' do
+      config = YAML.safe_load_file(File.expand_path('../../../.gitlab/ci/experiments/active.gitlab-ci.yml', __dir__))
+
+      expect(described_class.valid_experiment_name?(config.dig('variables', 'GLCI_PIPELINE_EXPERIMENT'))).to be(true)
     end
   end
 

@@ -47,7 +47,7 @@ RSpec.describe 'ActionCable', feature_category: :redis do
     before do
       stub_env('ACTION_CABLE_DISABLE_REQUEST_FORGERY_PROTECTION', disable_request_forgery_protection.to_s)
       stub_rails_env(rails_env) if rails_env
-      stub_config_setting(relative_url_root: '/gitlab/root', url: 'example.com', https: true)
+      stub_config_setting(relative_url_root: '/gitlab/root', base_url: 'https://example.com', https: true)
 
       load Rails.root.join('config/initializers/action_cable.rb')
     end
@@ -89,19 +89,19 @@ RSpec.describe 'ActionCable', feature_category: :redis do
       context 'when in test' do
         let(:rails_env) { 'test' }
 
-        it { is_expected.to eq(['example.com']) }
+        it { is_expected.to eq(['https://example.com']) }
       end
 
       context 'when in development' do
         let(:rails_env) { 'development' }
 
-        it { is_expected.to eq(['example.com']) }
+        it { is_expected.to eq(['https://example.com']) }
       end
 
       context 'when in production' do
         let(:rails_env) { 'production' }
 
-        it { is_expected.to be_nil }
+        it { is_expected.to eq(['https://example.com']) }
       end
     end
 
@@ -174,15 +174,15 @@ RSpec.describe 'ActionCable', feature_category: :redis do
         load_config
       end
 
-      it 'returns localhost' do
-        expect(config.allowed_request_origins).to eq(["http://localhost"])
+      it 'returns the external URL' do
+        expect(config.allowed_request_origins).to eq([Gitlab.config.gitlab.base_url])
       end
 
       context 'when in production' do
         let(:rails_env) { 'production' }
 
-        it 'returns nil' do
-          expect(config.allowed_request_origins).to be_nil
+        it 'returns the external URL' do
+          expect(config.allowed_request_origins).to eq([Gitlab.config.gitlab.base_url])
         end
       end
     end

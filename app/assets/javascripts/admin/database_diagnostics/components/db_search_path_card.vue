@@ -1,6 +1,5 @@
 <script>
 import { GlAlert, GlCard, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import DbSchemasSection from './db_schemas_section.vue';
 import DiagnosticsSection from './diagnostics_section.vue';
 
@@ -28,12 +27,6 @@ export default {
       return this.payload.findings || [];
     },
   },
-  i18n: {
-    header: s__('DatabaseDiagnostics|Database: %{name}'),
-    searchPath: s__('DatabaseDiagnostics|Search path'),
-    currentUserLabel: s__('DatabaseDiagnostics|Current user:'),
-    searchPathLabel: s__('DatabaseDiagnostics|Search path:'),
-  },
 };
 </script>
 
@@ -42,7 +35,7 @@ export default {
     <gl-card class="gl-w-full">
       <template #header>
         <h3 class="gl-heading-5 !gl-mb-0">
-          <gl-sprintf :message="$options.i18n.header">
+          <gl-sprintf :message="s__('DatabaseDiagnostics|Database: %{name}')">
             <template #name>{{ dbName }}</template>
           </gl-sprintf>
         </h3>
@@ -54,18 +47,18 @@ export default {
 
       <template v-else>
         <diagnostics-section
-          :title="$options.i18n.searchPath"
+          :title="s__('DatabaseDiagnostics|Search path')"
           :severity="payload.severity"
           :findings="findings"
           testid-prefix="search-path"
         >
           <p class="gl-text-sm gl-text-subtle">
             <span data-testid="current-user">
-              <strong>{{ $options.i18n.currentUserLabel }}</strong>
+              <strong>{{ s__('DatabaseDiagnostics|Current user:') }}</strong>
               <code>{{ payload.current_user }}</code>
             </span>
             <span class="gl-ml-3" data-testid="search-path">
-              <strong>{{ $options.i18n.searchPathLabel }}</strong>
+              <strong>{{ s__('DatabaseDiagnostics|Search path:') }}</strong>
               <code>{{ payload.search_path }}</code>
             </span>
           </p>

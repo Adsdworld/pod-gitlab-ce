@@ -60,7 +60,12 @@ export default {
       return !this.isSearchEmpty && this.issues.length && !this.loading;
     },
     helpIconTitle() {
-      return this.helpText || this.$options.i18n.helpText;
+      return (
+        this.helpText ||
+        __(
+          'These existing issues have a similar title. It might be better to comment there instead of creating another similar issue.',
+        )
+      );
     },
     suggestionsTitle() {
       return this.title || __('Similar issues');
@@ -72,11 +77,6 @@ export default {
         this.issues = [];
       }
     },
-  },
-  i18n: {
-    helpText: __(
-      'These existing issues have a similar title. It might be better to comment there instead of creating another similar issue.',
-    ),
   },
 };
 </script>

@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class Database < Task
-      def self.id = 'db'
+      def self.id
+        'db'
+      end
 
       def human_name
         _('database')

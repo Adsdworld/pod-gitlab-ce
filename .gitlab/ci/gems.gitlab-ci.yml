@@ -24,7 +24,9 @@
         # The RuboCop configuration that each gem in gems/ inherits
         - "gems/config/**/*"
         # Gems load the monolith cops: https://gitlab.com/gitlab-org/gitlab/-/issues/419915
-        - "rubocop/**/*"
+        - "rubocop/**/*.rb"
+        - "rubocop/*.yml"
+        - "rubocop/cop/api/config/**/*"
       variables:
         GLCI_GEMS_TEST_ALL: "true"
     - if: '$CI_MERGE_REQUEST_EVENT_TYPE == "merged_result" || $CI_MERGE_REQUEST_EVENT_TYPE == "detached"'
@@ -32,6 +34,7 @@
         - "{gems,vendor/gems}/**/*"
 
 gems:dependency_graph:
+  description: "Generates the child pipeline that tests only gems affected by the changed files"
   extends:
     - .with-ruby-slim-image
     - .repo-from-artifacts
@@ -54,6 +57,7 @@ gems:dependency_graph:
       - tmp/gems-pipeline.yml
 
 gems:test:
+  description: "Catches breakage in in-repo gems from changes to them or to gems they depend on"
   extends:
     - .gems:rules:dependency-graph
   needs:
@@ -64,6 +68,10 @@ gems:test:
       optional: true
   inherit:
     variables: false
+  variables:
+    # The child pipeline does not inherit the global GIT_DEPTH, so policy-injected jobs
+    # would fully clone the repository and overflow the job log.
+    GIT_DEPTH: "1"
   trigger:
     include:
       - artifact: tmp/gems-pipeline.yml

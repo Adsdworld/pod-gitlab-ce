@@ -53,7 +53,7 @@ const forbiddenDataAttrs = defaultConfig.FORBID_ATTR;
 const acceptedDataAttrs = ['data-random', 'data-custom'];
 
 describe('~/lib/dompurify', () => {
-  it('uses local configuration when given', () => {
+  it('uses a local configuration passed to sanitize', () => {
     // As dompurify uses a "Persistent Configuration", it might
     // ignore config, this check verifies we respect
     // https://github.com/cure53/DOMPurify#persistent-configuration
@@ -102,12 +102,12 @@ describe('~/lib/dompurify', () => {
   });
 
   describe('handles style attributes correctly', () => {
-    it('does remove all styles when style is forbidden', () => {
+    it('does remove all styles for a forbidden style attribute', () => {
       const htmlStyle = '<span style="background-color: red; color: green; width: 100%;">hello</a>';
       expect(sanitize(htmlStyle, { FORBID_ATTR: ['style'] })).toBe('<span>hello</span>');
     });
 
-    it("doesn't remove background-color from GlLabel style when style is forbidden", () => {
+    it("doesn't remove background-color from GlLabel style for a forbidden style attribute", () => {
       const htmlStyle =
         '<span class="gl-label-text" style="background-color: red; color: green; width: 100%;">hello</a>';
       expect(sanitize(htmlStyle, { FORBID_ATTR: ['style'] })).toBe(
@@ -215,20 +215,32 @@ describe('~/lib/dompurify', () => {
       expect(el.getAttribute('rel')).toBe('noreferrer noopener');
     });
 
-    it('does not update `rel` values when target is not `_blank`', () => {
-      const html = `<a href="https://example.com" target="_self" rel="help">internal</a>`;
-      const el = getSanitizedNode(html);
+    describe('when target is not `_blank`', () => {
+      let el;
 
-      expect(el.getAttribute('target')).toBe('_self');
-      expect(el.getAttribute('rel')).toBe('help');
+      beforeEach(() => {
+        const html = `<a href="https://example.com" target="_self" rel="help">internal</a>`;
+        el = getSanitizedNode(html);
+      });
+
+      it('does not update `rel` values', () => {
+        expect(el.getAttribute('target')).toBe('_self');
+        expect(el.getAttribute('rel')).toBe('help');
+      });
     });
 
-    it('does not update `rel` values when target attribute is not present', () => {
-      const html = `<a href="https://example.com">link</a>`;
-      const el = getSanitizedNode(html);
+    describe('when target attribute is not present', () => {
+      let el;
 
-      expect(el.hasAttribute('target')).toBe(false);
-      expect(el.hasAttribute('rel')).toBe(false);
+      beforeEach(() => {
+        const html = `<a href="https://example.com">link</a>`;
+        el = getSanitizedNode(html);
+      });
+
+      it('does not update `rel` values', () => {
+        expect(el.hasAttribute('target')).toBe(false);
+        expect(el.hasAttribute('rel')).toBe(false);
+      });
     });
   });
 
@@ -277,7 +289,7 @@ describe('~/lib/dompurify', () => {
       expect(sanitize(html)).toBe(html);
     });
 
-    it('does not remove the data-name or data-unicode-version attributes even when ALLOW_DATA_ATTR is false', () => {
+    it('does not remove the data-name or data-unicode-version attributes with ALLOW_DATA_ATTR set to false', () => {
       const input = `<gl-emoji data-evil="nope" title="thumbs up" data-name="thumbsup" data-unicode-version="6.0">👍</gl-emoji>`;
       const expected = `<gl-emoji title="thumbs up" data-name="thumbsup" data-unicode-version="6.0">👍</gl-emoji>`;
       expect(sanitize(input, { ...defaultConfig, ALLOW_DATA_ATTR: false })).toBe(expected);

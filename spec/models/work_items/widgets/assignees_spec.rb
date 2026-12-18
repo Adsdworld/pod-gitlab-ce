@@ -26,7 +26,7 @@ RSpec.describe WorkItems::Widgets::Assignees, feature_category: :team_planning d
       let(:resource_parent) { build_stubbed(:project) }
 
       it 'checks the ability with the correct permission' do
-        expect(Ability).to receive(:allowed?).with(user, :admin_project_member, resource_parent)
+        expect(Ability).to receive(:allowed?).with(user, :create_project_member, resource_parent)
 
         execute
       end
@@ -42,7 +42,7 @@ RSpec.describe WorkItems::Widgets::Assignees, feature_category: :team_planning d
       let(:resource_parent) { build_stubbed(:group) }
 
       it 'checks the ability with the correct permission' do
-        expect(Ability).to receive(:allowed?).with(user, :admin_group_member, resource_parent)
+        expect(Ability).to receive(:allowed?).with(user, :create_group_member, resource_parent)
 
         execute
       end

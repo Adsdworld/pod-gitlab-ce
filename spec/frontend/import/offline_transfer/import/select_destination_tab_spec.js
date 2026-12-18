@@ -76,12 +76,16 @@ describe('SelectDestinationTab', () => {
       expect(defaultHandler).not.toHaveBeenCalled();
     });
 
-    it('changes destination when the existing group card is clicked', async () => {
-      await findExistingGroupCard().trigger('click');
+    describe('when the existing group card is clicked', () => {
+      beforeEach(async () => {
+        await findExistingGroupCard().trigger('click');
+      });
 
-      expect(wrapper.emitted('destination-input')).toEqual([
-        [{ type: existingGroup, parentGroup: null }],
-      ]);
+      it('changes destination', () => {
+        expect(wrapper.emitted('destination-input')).toEqual([
+          [{ type: existingGroup, parentGroup: null }],
+        ]);
+      });
     });
   });
 
@@ -131,12 +135,16 @@ describe('SelectDestinationTab', () => {
         expect(findParentListbox().props('toggleText')).toBe('Flight');
       });
 
-      it('emits the whole selected group when a parent is chosen', () => {
-        findParentListbox().vm.$emit('select', 'space');
+      describe('when a parent is chosen', () => {
+        beforeEach(() => {
+          findParentListbox().vm.$emit('select', 'space');
+        });
 
-        expect(wrapper.emitted('destination-input')).toEqual([
-          [{ type: existingGroup, parentGroup: spaceGroup }],
-        ]);
+        it('emits the whole selected group', () => {
+          expect(wrapper.emitted('destination-input')).toEqual([
+            [{ type: existingGroup, parentGroup: spaceGroup }],
+          ]);
+        });
       });
 
       it('and then changes to top-level clears the parent group', () => {
@@ -197,25 +205,33 @@ describe('SelectDestinationTab', () => {
       expect(captureException).toHaveBeenCalledWith(queryError);
     });
 
-    it('refetches when the user retries', async () => {
-      handler.mockResolvedValue(mockGroupsResponse);
+    describe('when the user retries', () => {
+      beforeEach(async () => {
+        handler.mockResolvedValue(mockGroupsResponse);
 
-      findFetchError().vm.$emit('primary-action');
-      await waitForPromises();
+        findFetchError().vm.$emit('primary-action');
+        await waitForPromises();
+      });
 
-      expect(handler).toHaveBeenCalledTimes(2);
-      expect(findParentListbox().props('items')).toHaveLength(mockGroups.length);
+      it('refetches', () => {
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(findParentListbox().props('items')).toHaveLength(mockGroups.length);
+      });
     });
 
-    it('clears the error when a later fetch succeeds', async () => {
-      handler.mockResolvedValue(mockGroupsResponse);
+    describe('when a later fetch succeeds', () => {
+      beforeEach(async () => {
+        handler.mockResolvedValue(mockGroupsResponse);
 
-      await wrapper.setProps({ destinationSelection: { type: topLevel, parentGroup: null } });
-      await wrapper.setProps({ destinationSelection: existingGroupValue });
-      await waitForPromises();
+        await wrapper.setProps({ destinationSelection: { type: topLevel, parentGroup: null } });
+        await wrapper.setProps({ destinationSelection: existingGroupValue });
+        await waitForPromises();
+      });
 
-      expect(findFetchError().exists()).toBe(false);
-      expect(findParentListbox().props('items')).toHaveLength(mockGroups.length);
+      it('clears the error', () => {
+        expect(findFetchError().exists()).toBe(false);
+        expect(findParentListbox().props('items')).toHaveLength(mockGroups.length);
+      });
     });
   });
 

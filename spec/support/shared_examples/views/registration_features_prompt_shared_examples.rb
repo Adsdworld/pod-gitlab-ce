@@ -21,9 +21,7 @@ RSpec.shared_examples 'renders registration features prompt' do |disabled_field|
   include_context 'with registration features prompt subject'
 
   it 'renders a placeholder input with registration features message', :aggregate_failures do
-    if disabled_field
-      expect(registration_features_prompt_subject).to have_field(disabled_field, disabled: true)
-    end
+    expect(registration_features_prompt_subject).to have_field(disabled_field, disabled: true) if disabled_field
 
     expect(registration_features_prompt_subject).to have_content(format(s_("RegistrationFeatures|Want to %{feature_title} for free?"), feature_title: s_('RegistrationFeatures|use this feature')))
     expect(registration_features_prompt_subject).to have_link(s_('RegistrationFeatures|Registration Features Program'))
@@ -34,9 +32,7 @@ RSpec.shared_examples 'does not render registration features prompt' do |disable
   include_context 'with registration features prompt subject'
 
   it 'does not render a placeholder input with registration features message', :aggregate_failures do
-    if disabled_field
-      expect(registration_features_prompt_subject).not_to have_field(disabled_field, disabled: true)
-    end
+    expect(registration_features_prompt_subject).not_to have_field(disabled_field, disabled: true) if disabled_field
 
     expect(registration_features_prompt_subject).not_to have_content(format(s_("RegistrationFeatures|Want to %{feature_title} for free?"), feature_title: s_('RegistrationFeatures|use this feature')))
     expect(registration_features_prompt_subject).not_to have_link(s_('RegistrationFeatures|Registration Features Program'))

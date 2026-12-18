@@ -4,25 +4,30 @@ module Mcp
   module Tools
     module Repositories
       class GetRepositoryFileTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Gitlab::Utils::StrongMemoize
         include ::Mcp::Tools::Concerns::UrlParser
         include ::Mcp::Tools::Concerns::ResourceFinder
+        include ::Mcp::Tools::Concerns::LineWindow
 
-        DEFAULT_LIMIT = 500
-        MAX_LIMIT = 2000
-        MAX_WINDOW_BYTES = 32.kilobytes
+        FETCH_TRUNCATED_NOTE = 'This file is larger than the read limit, so total_lines counts only the portion ' \
+          'that was retrieved. size_bytes is the full size.'
 
         def self.build_query
           load_graphql('repositories/get_repository_file.query.graphql')
         end
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: build_query
         }
 
+        def governed_containers
+          [project]
+        end
+
         # Authorize read_code before the query, since ref/path extraction and the
         # exclusion check read the repository before the GraphQL fetch runs.
+        override :execute
         def execute
           return excluded_response if file_excluded?(target[:project], target[:path])
 
@@ -47,13 +52,19 @@ module Mcp
 
         private
 
-        def target
+        def project
           args = normalize(params)
           identifier = project_identifier(args)
-          project = find_project!(identifier)
-          authorize_read_code!(project, identifier)
-          validate_numeric_project_id_consistency!(project, identifier, args[:project_id]) if args[:url].present?
-          ref, path, ref_type = resolve_ref_and_path(project, args)
+
+          find_project!(identifier).tap do |project|
+            authorize_read_code!(project, identifier)
+            validate_numeric_project_id_consistency!(project, identifier, args[:project_id]) if args[:url].present?
+          end
+        end
+        strong_memoize_attr :project
+
+        def target
+          ref, path, ref_type = resolve_ref_and_path(project, normalize(params))
 
           { project: project, ref: ref, path: path, ref_type: ref_type }
         end
@@ -158,107 +169,24 @@ module Mcp
           size = node['rawSize'].to_i
           fetch_truncated = size > data.bytesize
 
-          lines = data.lines
-          total = lines.size
-          offset = [args[:offset].to_i, 0].max
-          limit = args[:limit] || DEFAULT_LIMIT
-          line_byte_offset = args[:line_byte_offset].to_i
-          window = lines[offset, limit] || []
-
-          if line_byte_offset > 0 && window.any?
-            validate_line_byte_offset!(window.first, offset, line_byte_offset)
-            window[0] = window.first.byteslice(line_byte_offset..)
-          end
-
-          window, cap_reason, cut = cap_window_bytes(window)
-          last = offset + window.size
-          remaining = [total - last, 0].max
+          window = line_window(
+            data,
+            offset: args[:offset], limit: args[:limit], line_byte_offset: args[:line_byte_offset], subject: 'file'
+          )
+          instruction = [window[:system_instruction], (FETCH_TRUNCATED_NOTE if fetch_truncated)].compact.join(' ')
 
           payload = {
             path: target[:path],
             ref: target[:ref],
-            metadata: {
-              total_lines: total,
-              returned_lines: window.empty? ? nil : { start: offset + 1, end: last },
-              truncated: window.size < total || fetch_truncated || cap_reason.present?,
+            metadata: window[:metadata].merge(
+              truncated: window[:metadata][:truncated] || fetch_truncated,
               size_bytes: size
-            },
-            content: window.join
+            ),
+            content: window[:content]
           }
-
-          instruction = system_instruction(
-            offset: offset, limit: limit, total: total,
-            remaining: remaining, empty: window.empty?, file_truncated: fetch_truncated,
-            cap_reason: cap_reason,
-            continuation: { offset: last, line_byte_offset: line_byte_offset, next_byte: line_byte_offset + cut.to_i }
-          )
           payload[:system_instruction] = instruction if instruction.present?
 
           success(payload)
-        end
-
-        def validate_line_byte_offset!(line, offset, line_byte_offset)
-          if line_byte_offset >= line.bytesize
-            raise ArgumentError,
-              "line_byte_offset #{line_byte_offset} is past the end of line #{offset + 1}, " \
-                "which is #{line.bytesize} bytes. Use the line_byte_offset that system_instruction gives."
-          end
-
-          return if line.byteslice(line_byte_offset..).valid_encoding?
-
-          raise ArgumentError,
-            "line_byte_offset #{line_byte_offset} is inside a multi-byte character on line #{offset + 1}. " \
-              "Use the line_byte_offset that system_instruction gives."
-        end
-
-        def cap_window_bytes(window)
-          capped = []
-          bytes = 0
-
-          window.each do |line|
-            break if capped.any? && bytes + line.bytesize > MAX_WINDOW_BYTES
-
-            capped << line
-            bytes += line.bytesize
-            break if bytes >= MAX_WINDOW_BYTES
-          end
-
-          if capped.size == 1 && bytes > MAX_WINDOW_BYTES
-            head = capped.first.byteslice(0, MAX_WINDOW_BYTES).scrub('')
-
-            return [[head], :line_cut, head.bytesize]
-          end
-
-          [capped, capped.size < window.size ? :dropped_lines : nil]
-        end
-
-        def system_instruction(offset:, limit:, total:, remaining:, empty:, file_truncated:, cap_reason:, continuation:)
-          notes = []
-
-          if empty && total > 0
-            notes << "Offset #{offset} is past the end of the file (#{total} lines). " \
-              "Call again with an offset below #{total}."
-          elsif remaining > 0 && cap_reason != :line_cut
-            byte_offset_reset = continuation[:line_byte_offset] > 0 ? ', "line_byte_offset": 0' : ''
-            notes << "File truncated. Remaining lines: #{remaining}. To view more, call again with " \
-              "{\"offset\": #{continuation[:offset]}, \"limit\": #{limit}#{byte_offset_reset}}."
-          end
-
-          case cap_reason
-          when :line_cut
-            notes << "Line #{offset + 1} is longer than the #{MAX_WINDOW_BYTES} byte response limit and was cut. " \
-              "To read the rest of the line, call again with " \
-              "{\"offset\": #{offset}, \"line_byte_offset\": #{continuation[:next_byte]}}."
-          when :dropped_lines
-            notes << "The window was shortened to stay within the #{MAX_WINDOW_BYTES} byte response limit."
-          end
-
-          if file_truncated
-            notes << "This file is larger than the read limit, so total_lines counts only the portion that " \
-              "was retrieved. size_bytes is the full size."
-          end
-
-          notes.join(' ')
         end
 
         def success(payload)

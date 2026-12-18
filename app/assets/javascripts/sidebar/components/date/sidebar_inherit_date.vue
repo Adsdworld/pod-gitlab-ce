@@ -59,8 +59,6 @@ export default {
     },
   },
   i18n: {
-    fixed: __('Fixed:'),
-    inherited: __('Inherited:'),
     remove: __('remove'),
     noDate: __('None'),
   },
@@ -77,7 +75,7 @@ export default {
         class="gl-pr-2"
       >
         <span :class="dateIsFixed ? 'gl-font-bold gl-text-default' : 'gl-text-subtle'">
-          {{ $options.i18n.fixed }}
+          {{ __('Fixed:') }}
         </span>
       </gl-form-radio>
       <sidebar-formatted-date
@@ -98,7 +96,7 @@ export default {
         class="gl-pr-2"
       >
         <span :class="!dateIsFixed ? 'gl-font-bold gl-text-default' : 'gl-text-disalbed'">
-          {{ $options.i18n.inherited }}
+          {{ __('Inherited:') }}
         </span>
       </gl-form-radio>
       <sidebar-formatted-date

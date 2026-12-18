@@ -36,7 +36,7 @@ export default {
       });
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.observer.disconnect();
   },
   methods: {

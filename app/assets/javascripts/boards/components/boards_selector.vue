@@ -23,14 +23,6 @@ const MIN_BOARDS_TO_VIEW_RECENT = 10;
 
 export default {
   name: 'BoardsSelector',
-  i18n: {
-    fetchBoardsError: s__('Boards|An error occurred while fetching boards. Please try again.'),
-    headerText: s__('Boards|Switch board'),
-    noResultsText: s__('Boards|No matching boards found'),
-    hiddenBoardsText: s__(
-      'Boards|Some of your boards are hidden, add a license to see them again.',
-    ),
-  },
   components: {
     BoardForm,
     GlButton,
@@ -147,7 +139,7 @@ export default {
   created() {
     this.handleSearch = debounce(this.setFilterTerm, DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
   },
-  destroyed() {
+  unmounted() {
     this.handleSearch.cancel();
   },
   methods: {
@@ -205,7 +197,7 @@ export default {
         error(error) {
           setError({
             error,
-            message: this.$options.i18n.fetchBoardsError,
+            message: s__('Boards|An error occurred while fetching boards. Please try again.'),
           });
         },
       });
@@ -281,8 +273,8 @@ export default {
         searchable
         :searching="loading"
         toggle-class="gl-min-w-20"
-        :header-text="$options.i18n.headerText"
-        :no-results-text="$options.i18n.noResultsText"
+        :header-text="s__('Boards|Switch board')"
+        :no-results-text="s__('Boards|No matching boards found')"
         :loading="isCurrentBoardLoading"
         :items="listBoxItems"
         :toggle-text="boardName"

@@ -27,7 +27,10 @@ RSpec.describe Tooling::Danger::Specs::MatchWithArraySuggestion, feature_categor
       " expect(foo).to(eq(['bar', 'baz']))",
       " expect(foo).to(eq([bar, baz]))",
       " expect(foo).to(eq(['bar']))",
-      " foo.eq(['bar'])"
+      " foo.eq(['bar'])",
+      " expect(foo).to eq([['bar', { baz: 1, qux: 2 }]])",
+      " expect(foo).to eq([foo(1, 2)])",
+      " expect(foo).to eq([['bar', 'baz'], ['qux']])"
     ]
   end
 
@@ -41,7 +44,10 @@ RSpec.describe Tooling::Danger::Specs::MatchWithArraySuggestion, feature_categor
       "+ expect(foo).to eq ['bar', 'baz']",
       "+ expect(foo).to(match(['bar', 'baz']))",
       "+ expect(foo).to(eq(['bar', 'baz']))",
-      "+ expect(foo).to(eq([bar, baz]))"
+      "+ expect(foo).to(eq([bar, baz]))",
+      "+ expect(foo).to eq([['bar', { baz: 1, qux: 2 }]])",
+      "+ expect(foo).to eq([foo(1, 2)])",
+      "+ expect(foo).to eq([['bar', 'baz'], ['qux']])"
     ]
   end
 
@@ -89,7 +95,8 @@ RSpec.describe Tooling::Danger::Specs::MatchWithArraySuggestion, feature_categor
       { suggested_line: " expect(foo).to match_array ['bar', 'baz']", number: 8 },
       { suggested_line: " expect(foo).to(match_array(['bar', 'baz']))", number: 9 },
       { suggested_line: " expect(foo).to(match_array(['bar', 'baz']))", number: 10 },
-      { suggested_line: " expect(foo).to(match_array([bar, baz]))", number: 11 }
+      { suggested_line: " expect(foo).to(match_array([bar, baz]))", number: 11 },
+      { suggested_line: " expect(foo).to match_array([['bar', 'baz'], ['qux']])", number: 16 }
     ].each do |test_case|
       comment = format(template, suggested_line: test_case[:suggested_line])
       expect(specs).to receive(:markdown).with(comment, file: filename, line: test_case[:number])

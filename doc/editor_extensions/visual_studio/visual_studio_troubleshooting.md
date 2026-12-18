@@ -19,14 +19,14 @@ If GitLab Duo Chat or GitLab Duo Code Suggestions are not available in Visual St
   are on.
 - Ensure that [Admin mode is disabled](../../administration/settings/sign_in_restrictions.md#turn-off-admin-mode-for-your-session).
 - Check that GitLab Duo Agentic Chat is enabled:
-  1. In Visual Studio, go to **Tools** > **Options** > **GitLab**.
-  1. Under **GitLab**, select **General**.
-  1. Check that **Enable Agentic Duo Chat** is set to **True**.
+  1. In Visual Studio, go to {{< external-ui text="Tools" >}} > {{< external-ui text="Options" >}} > {{< external-ui text="GitLab" >}}.
+  1. Under {{< external-ui text="GitLab" >}}, select {{< external-ui text="General" >}}.
+  1. Check that {{< external-ui text="Enable GitLab Duo Agentic Chat" >}} is set to {{< external-ui text="True" >}}.
 - Check that Code Suggestions is enabled:
   1. In Visual Studio, on the bottom status bar, check the GitLab icon's tooltip for the current
      status of the feature.
-  1. If Code Suggestions is not enabled, in the top bar, select **Extensions** > **GitLab** >
-     **Toggle Code Suggestions**.
+  1. If Code Suggestions is not enabled, in the top bar, select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}} >
+     {{< external-ui text="Toggle Code Suggestions" >}}.
 
 For support with Code Suggestions, see [troubleshooting Code Suggestions](../../user/project/repository/code_suggestions/troubleshooting.md#microsoft-visual-studio-troubleshooting).
 
@@ -45,11 +45,11 @@ If the connection to the GitLab Duo Agent Platform fails with a WebSocket error 
 
 ## View more logs
 
-More logs are available in the **GitLab Extension Output** window:
+More logs are available in the {{< external-ui text="Output" >}} window:
 
-1. In Visual Studio, in the top bar, go to the **Tools** > **Options** menu.
-1. Find the **GitLab** option, and set **Log Level** to **Debug**.
-1. Go to **View** > **Output** to open the extension log. In the dropdown list, select **GitLab Extension** as the log filter.
+1. In Visual Studio, in the top bar, go to the {{< external-ui text="Tools" >}} > {{< external-ui text="Options" >}} menu.
+1. Find the {{< external-ui text="GitLab" >}} option, and set {{< external-ui text="Log level" >}} to {{< external-ui text="Debug" >}}.
+1. Go to {{< external-ui text="View" >}} > {{< external-ui text="Output" >}} to open the extension log. In the dropdown list, select {{< external-ui text="GitLab Extension" >}} as the log filter.
 1. Verify that the debug log contains similar output:
 
    ```shell
@@ -82,13 +82,13 @@ Gather this information from affected users, and provide it in your bug report:
    1. [Enable debug logs](#view-more-logs).
    1. [Retrieve log files](#view-activity-log).
 1. Diagnostics output:
-   1. With Visual Studio open, on the top banner, select **Help** > **About Microsoft Visual Studio**.
-   1. On the dialog, select **Copy Info** to copy all the required information for this section to your clipboard.
+   1. With Visual Studio open, on the top banner, select {{< external-ui text="Help" >}} > {{< external-ui text="About Microsoft Visual Studio" >}}.
+   1. On the dialog, select {{< external-ui text="Copy Info" >}} to copy all the required information for this section to your clipboard.
 1. System details:
-   1. With Visual Studio open, on the top banner, select **Help** > **About Microsoft Visual Studio**.
-   1. On the dialog, select **System Info** to see more detailed information.
-   1. For **OS type and version**: Copy the `OS Name` and `Version`.
-   1. For **Machine specifications (CPU, RAM)**: copy the `Processor` and `Installed Physical Memory (RAM)` sections.
+   1. With Visual Studio open, on the top banner, select {{< external-ui text="Help" >}} > {{< external-ui text="About Microsoft Visual Studio" >}}.
+   1. On the dialog, select {{< external-ui text="System Info" >}} to see more detailed information.
+   1. For **OS type and version**: Copy the {{< external-ui text="OS Name" >}} and {{< external-ui text="Version" >}}.
+   1. For **Machine specifications (CPU, RAM)**: copy the {{< external-ui text="Processor" >}} and {{< external-ui text="Installed Physical Memory (RAM)" >}} sections.
 1. Describe the scope of impact. How many users are affected?
 1. Describe how to reproduce the error. Include a screen recording, if possible.
 1. Describe how other GitLab Duo features are affected:

@@ -10,8 +10,8 @@ import {
 } from '@gitlab/ui';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import { s__ } from '~/locale';
+import { CONTINUOUS_SYNC_STAGE } from '../../constants';
 
-const SYNC_STAGE = 'continuous_sync';
 const SYNC_POPOVER_ID = 'import-settings-sync-full-list';
 
 export default {
@@ -43,10 +43,10 @@ export default {
   emits: ['input', 'update:expanded'],
   computed: {
     syncStage() {
-      return this.stages.find(({ name }) => name === SYNC_STAGE);
+      return this.stages.find(({ name }) => name === CONTINUOUS_SYNC_STAGE);
     },
     otherStages() {
-      return this.stages.filter(({ name }) => name !== SYNC_STAGE);
+      return this.stages.filter(({ name }) => name !== CONTINUOUS_SYNC_STAGE);
     },
   },
   methods: {

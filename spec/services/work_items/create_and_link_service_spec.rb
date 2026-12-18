@@ -94,7 +94,7 @@ RSpec.describe WorkItems::CreateAndLinkService, feature_category: :portfolio_man
         end
 
         it 'returns a link creation error message' do
-          expect(service_result.errors).to contain_exactly(/it's not allowed to add this type of parent item/)
+          expect(service_result.errors).to contain_exactly(/Task items cannot have Task items as children/)
         end
       end
     end

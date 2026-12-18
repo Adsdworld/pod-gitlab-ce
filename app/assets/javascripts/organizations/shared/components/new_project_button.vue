@@ -1,15 +1,9 @@
 <script>
 import { GlButton, GlTooltipDirective } from '@gitlab/ui';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 
 export default {
   name: 'NewProjectButton',
-  i18n: {
-    newProjectButtonDisabledTooltip: s__(
-      'Organization|Projects are hosted/created in groups. Before creating a project, you must create a group.',
-    ),
-    newProject: __('New project'),
-  },
   directives: {
     GlTooltip: GlTooltipDirective,
   },
@@ -22,7 +16,11 @@ export default {
       return this.canCreateProject && this.newProjectPath;
     },
     tooltip() {
-      return this.hasGroups ? null : this.$options.i18n.newProjectButtonDisabledTooltip;
+      return this.hasGroups
+        ? null
+        : s__(
+            'Organization|Projects are hosted/created in groups. Before creating a project, you must create a group.',
+          );
     },
   },
 };
@@ -39,7 +37,7 @@ export default {
       :disabled="!hasGroups"
       category="primary"
       variant="confirm"
-      >{{ $options.i18n.newProject }}</gl-button
+      >{{ __('New project') }}</gl-button
     ></span
   >
 </template>

@@ -8,7 +8,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataContentService, feature_category:
   let(:service) { described_class.new(nuspec_file_content) }
 
   describe '#execute' do
-    subject { service.execute.payload }
+    subject(:metadata_content) { service.execute.payload }
 
     context 'with nuspec file content' do
       context 'with dependencies' do
@@ -17,7 +17,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataContentService, feature_category:
         it { is_expected.to have_key(:package_dependencies) }
 
         it 'extracts dependencies' do
-          dependencies = subject[:package_dependencies]
+          dependencies = metadata_content[:package_dependencies]
 
           expect(dependencies).to include(name: 'Moqi', version: '2.5.6')
             .and include(name: 'Castle.Core')
@@ -32,14 +32,14 @@ RSpec.describe Packages::Nuget::ExtractMetadataContentService, feature_category:
         it { is_expected.to have_key(:package_types) }
 
         it 'extracts package types' do
-          expect(subject[:package_types]).to include('SymbolsPackage')
+          expect(metadata_content[:package_types]).to include('SymbolsPackage')
         end
       end
 
       context 'with a nuspec file with metadata' do
         let(:nuspec_filepath) { 'packages/nuget/with_metadata.nuspec' }
 
-        it { expect(subject[:package_tags].sort).to eq(%w[foo bar test tag1 tag2 tag3 tag4 tag5].sort) }
+        it { expect(metadata_content[:package_tags].sort).to eq(%w[foo bar test tag1 tag2 tag3 tag4 tag5].sort) }
       end
     end
 
@@ -55,7 +55,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataContentService, feature_category:
           icon_url: 'https://opensource.org/files/osi_keyhole_300X300_90ppi_0.png'
         }
 
-        expect(subject.slice(*expected_metadata.keys)).to eq(expected_metadata)
+        expect(metadata_content.slice(*expected_metadata.keys)).to eq(expected_metadata)
       end
     end
 
@@ -63,7 +63,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataContentService, feature_category:
       let(:nuspec_filepath) { 'packages/nuget/with_empty_groups.nuspec' }
 
       it 'extracts target frameworks with no dependencies' do
-        expect(subject[:package_dependencies])
+        expect(metadata_content[:package_dependencies])
           .to include(name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETFramework4.5",
             target_framework: '.NETFramework4.5')
           .and include(name: "#{::Packages::Nuget::EMPTY_DEPENDENCY_PREFIX}-.NETCore4.5",

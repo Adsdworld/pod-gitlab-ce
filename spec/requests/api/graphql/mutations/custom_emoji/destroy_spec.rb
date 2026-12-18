@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Deletion of custom emoji', feature_category: :shared do
+RSpec.describe 'Deletion of custom emoji', feature_category: :code_review_workflow do
   include GraphqlHelpers
 
   let_it_be(:group) { create(:group) }

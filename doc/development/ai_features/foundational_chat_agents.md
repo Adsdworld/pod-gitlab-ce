@@ -312,6 +312,11 @@ same merge request, update `flow_version` to that major version and remove
 
 The accepted values are the same as for [foundational flows](foundational_flows.md).
 
+When `start_duo_session` starts an agent with `coding_environment: 'none'`, the session runs on
+Workhorse instead of in a CI job. With the `mcp_all_foundational_agents_on_workhorse` feature flag,
+every foundational agent started this way runs on Workhorse. The session gets the privileges that
+web chat grants, so the agent runs without its file and command tools, as it does in web chat.
+
 ## Suggested questions
 
 GitLab Duo chat shows suggested question chips on the empty chat screen. By default, these questions
@@ -496,7 +501,7 @@ Internal context categories (for example, `my_context`) must not be shown in the
 through GraphQL. Custom category names are not registered in the `AiAdditionalContextCategory` enum,
 and serialization causes errors.
 
-Filter them in `ee/app/assets/javascripts/ai/duo_agentic_chat/utils/workflow_utils.js`:
+Filter them in `ee/app/assets/javascripts/ai/shared/utils/chat_message_utils.js`:
 
 ```javascript
 const INTERNAL_CATEGORIES = new Set(['my_context']);

@@ -55,8 +55,7 @@ module API
     # Support the deprecated `/version` route.
     # See https://gitlab.com/gitlab-org/gitlab/-/issues/366287
     desc 'Retrieves version information for the GitLab instance' do
-      detail 'This feature was introduced in GitLab 8.13 and deprecated in 15.5. ' \
-             'We recommend you instead use the Metadata API.'
+      detail 'Retrieves metadata information for the GitLab instance. Deprecated. Use `GET /metadata` instead.'
       success Entities::Metadata
       failure [
         { code: 401, message: 'Unauthorized' }

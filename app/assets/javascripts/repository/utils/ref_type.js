@@ -7,3 +7,7 @@ export const getRefType = (refType) => {
 
   return type?.toUpperCase() || null;
 };
+
+const FULL_COMMIT_SHA_REGEX = /^([0-9a-f]{40}|[0-9a-f]{64})$/i;
+
+export const isCommitSha = (ref) => FULL_COMMIT_SHA_REGEX.test(ref);

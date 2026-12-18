@@ -3,6 +3,9 @@
 class Profiles::EmailsController < Profiles::ApplicationController
   include SafeFormatHelper
 
+  skip_before_action :check_two_factor_requirement,
+    if: -> { action_name == 'index' && current_user && !current_user.primary_email_verified? }
+
   before_action :find_email, only: [:destroy, :resend_confirmation_instructions]
   before_action -> { check_rate_limit!(:profile_add_new_email, scope: { user: current_user }, redirect_back: true) },
     only: [:create]

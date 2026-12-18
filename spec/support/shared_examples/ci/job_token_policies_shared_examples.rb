@@ -2,7 +2,6 @@
 
 RSpec.shared_examples 'enforcing job token policies' do |policies, expected_success_status: :success,
     allow_public_access_for_enabled_project_features: nil|
-
   shared_examples 'capturing job token policies' do
     it 'captures the policies' do
       expect(::Ci::JobToken::Authorization).to receive(:capture_job_token_policies)

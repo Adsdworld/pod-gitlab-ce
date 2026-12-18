@@ -87,7 +87,7 @@ export default {
       <runner-type-badge :type="runner.runnerType" />
     </div>
     <div
-      v-if="runner.version || runner.description"
+      v-if="firstVersion || runner.description"
       class="gl-mb-2 gl-inline-flex gl-text-subtle @md/panel:gl-mb-0"
     >
       <template v-if="firstVersion">

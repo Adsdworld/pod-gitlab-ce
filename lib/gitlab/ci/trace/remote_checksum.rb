@@ -10,6 +10,12 @@ module Gitlab
       class RemoteChecksum
         include Gitlab::Utils::StrongMemoize
 
+        # S3 uses the MD5 as the ETag only for single-part objects that are
+        # unencrypted or encrypted with SSE-S3, not with SSE-KMS or DSSE-KMS.
+        AWS_MD5_ETAG_ENCRYPTIONS = [nil, 'AES256'].freeze
+        AWS_ENCRYPTION_HEADER = 'x-amz-server-side-encryption'
+        MD5_HEX_PATTERN = /\A\h{32}\z/
+
         def initialize(trace_artifact)
           @trace_artifact = trace_artifact
         end
@@ -57,8 +63,21 @@ module Gitlab
             .unpack1('H*')
         end
 
+        # @return [String, nil] the ETag, or nil when S3 did not use the MD5 as the ETag
         def checksum_from_aws
-          upload_attributes.fetch(:etag)
+          etag = upload_attributes.fetch(:etag)
+          return unless AWS_MD5_ETAG_ENCRYPTIONS.include?(aws_encryption)
+          return unless MD5_HEX_PATTERN.match?(etag)
+
+          etag
+        end
+
+        # @note fog-aws maps only the lowercase header to `:encryption`. S3-compatible
+        #   stores such as MinIO send it as `X-Amz-Server-Side-Encryption`.
+        # @return [String, nil] the server-side encryption of the object
+        def aws_encryption
+          upload_attributes[:encryption] ||
+            upload_attributes.find { |key, _| AWS_ENCRYPTION_HEADER.casecmp?(key.to_s) }&.last
         end
 
         # Carrierwave caches attributes for the local file and does not replace

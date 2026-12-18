@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.shared_examples 'avoids N+1 database queries in the package registry' do |factory = :npm_package|
-  it do
+  it 'avoids N+1 database queries' do
     control = ActiveRecord::QueryRecorder.new { finder.execute }
 
     create_list(factory, 2, project: project, name: package_name).each do |npm_package|

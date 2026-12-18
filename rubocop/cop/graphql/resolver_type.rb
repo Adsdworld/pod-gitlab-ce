@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop checks for missing GraphQL type annotations on resolvers
+      # Checks for missing GraphQL type annotations on resolvers
       #
       # @example
       #

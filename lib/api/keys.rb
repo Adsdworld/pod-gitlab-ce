@@ -11,6 +11,11 @@ module API
       desc 'Retrieve user by SSH key ID' do
         detail 'Retrieves user by SSH key ID. Administrators only.'
         success Entities::SSHKeyWithUser
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['keys']
       end
       params do
@@ -28,7 +33,13 @@ module API
       desc 'Retrieve user by SSH key fingerprint' do
         detail 'Retrieves user by SSH key or deploy key fingerprint. For a deploy key, the response also includes ' \
           'the projects that use the key. Deploy keys are bound to the creating user. Administrators only.'
-        success Entities::SSHKeyWithUser
+        success [{ code: 200, model: Entities::SSHKeyWithUser }, { code: 200, model: Entities::DeployKeyWithUser }]
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags ['keys']
       end
       params do

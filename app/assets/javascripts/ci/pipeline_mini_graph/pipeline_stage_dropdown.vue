@@ -127,7 +127,7 @@ export default {
       }
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.unsubscribeFromJobUpdates();
   },
   methods: {

@@ -32,6 +32,36 @@ RSpec.describe Resolvers::MergeRequestPipelinesResolver, feature_category: :cont
     expect(resolve_pipelines).to contain_exactly(pipeline)
   end
 
+  it 'preloads the project of the pipelines' do
+    expect(resolve_pipelines.to_a).to all(satisfy { |resolved| resolved.association(:project).loaded? })
+  end
+
+  context 'when several merge requests are resolved in one batch' do
+    let_it_be(:other_merge_request) { create(:merge_request) }
+
+    before do
+      other_merge_request.project.add_developer(current_user)
+    end
+
+    it 'preloads the project of the pipelines' do
+      connections = nil
+      recorder = ActiveRecord::QueryRecorder.new do
+        connections = batch_sync do
+          [merge_request, other_merge_request].map do |mr|
+            resolve(described_class, obj: mr, ctx: { current_user: current_user })
+          end
+        end
+      end
+
+      pipelines = connections.first.to_a
+
+      # One pipelines query for both merge requests: they resolved in the same batch
+      expect(recorder.log.count { |sql| sql.include?(Ci::Pipeline.table_name) }).to eq(1)
+      expect(pipelines).to contain_exactly(pipeline)
+      expect(pipelines).to all(satisfy { |resolved| resolved.association(:project).loaded? })
+    end
+  end
+
   describe 'with archived project' do
     let(:archived_project) { create(:project, :archived) }
     let(:merge_request) { create(:merge_request, source_project: archived_project) }

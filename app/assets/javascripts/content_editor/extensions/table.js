@@ -9,6 +9,7 @@ import {
 } from '~/lib/utils/table_sticky_header';
 import { __ } from '~/locale';
 import { ALERT_EVENT } from '../constants';
+import { htmlAttributes } from '../services/html_attributes';
 import { getMarkdownSource } from '../services/markdown_source';
 import { shouldRenderHTMLTable } from '../services/serializer/table';
 
@@ -19,6 +20,7 @@ export default Table.extend({
         default: null,
         parseHTML: (element) => Boolean(getMarkdownSource(element)),
       },
+      ...htmlAttributes(['dir', 'lang', 'align'], { ignoredValues: { dir: 'auto' } }),
     };
   },
 
@@ -34,7 +36,7 @@ export default Table.extend({
     // but keep the table inside left-aligned
     return [
       'div',
-      {},
+      { class: 'markdown-table' },
       [
         'div',
         { class: STICKY_TABLE_WRAPPER_CLASSES.join(' ') },

@@ -1,10 +1,12 @@
 <script>
-import { GlButton, GlEmptyState, GlKeysetPagination, GlIcon } from '@gitlab/ui';
+import { defineAsyncComponent } from 'vue';
+import { GlButton, GlEmptyState, GlKeysetPagination, GlIcon, GlSprintf } from '@gitlab/ui';
 import { InternalEvents } from '~/tracking';
 import { isValidDate, localeDateFormat, newDate } from '~/lib/utils/datetime_utility';
 import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import { createAlert } from '~/alert';
-import { s__ } from '~/locale';
+import { ERROR_POLICY_ALL } from '~/lib/graphql';
+import { s__, sprintf } from '~/locale';
 import {
   FILTERED_SEARCH_TERM,
   OPERATOR_IS,
@@ -31,6 +33,7 @@ import { BRANCH_REF_TYPE, TAG_REF_TYPE } from '~/vue_shared/components/ref/const
 import { extractFirstPathSegment } from '~/repository/utils/url_utility';
 import commitsQuery from '../graphql/queries/commits.query.graphql';
 import { groupCommitsByDay } from '../utils/commit_grouping';
+import { toCommitDateRange } from '../utils/date_filters';
 import CommitListRefSelector from './commit_list_ref_selector.vue';
 import CommitListActions from './commit_list_actions.vue';
 import CommitsMergeRequestButton from './commits_merge_request_button.vue';
@@ -52,14 +55,16 @@ export default {
     GlEmptyState,
     GlIcon,
     GlKeysetPagination,
+    GlSprintf,
     PageSizeSelector,
     CommitListRefSelector,
     CommitListActions,
     CommitsMergeRequestButton,
     CommitListItem,
     CommitFilteredSearch,
-    CommitListMirrorStatus: () =>
-      import('ee_component/projects/commits/components/commit_list_mirror_status.vue'),
+    CommitListMirrorStatus: defineAsyncComponent(
+      () => import('ee_component/projects/commits/components/commit_list_mirror_status.vue'),
+    ),
   },
   mixins: [InternalEvents.mixin()],
   inject: {
@@ -105,6 +110,9 @@ export default {
         ? `refs/${this.currentRefType}/${this.currentRef}`
         : this.currentRef;
     },
+    dateRange() {
+      return toCommitDateRange(this.committedAfterFilter, this.committedBeforeFilter);
+    },
     groupedCommits() {
       return groupCommitsByDay(this.commits);
     },
@@ -137,6 +145,9 @@ export default {
   apollo: {
     commits: {
       query: commitsQuery,
+      skip() {
+        return this.dateRange.isReversed;
+      },
       variables() {
         return {
           projectPath: this.projectFullPath,
@@ -147,8 +158,8 @@ export default {
           author: this.authorFilter,
           query: this.messageFilter,
           path: this.currentPath,
-          committedAfter: this.committedAfterFilter,
-          committedBefore: this.committedBeforeFilter,
+          committedAfter: this.dateRange.committedAfter,
+          committedBefore: this.dateRange.committedBefore,
         };
       },
       watchLoading(isLoading) {
@@ -158,11 +169,14 @@ export default {
           performanceMarkAndMeasure({ sync: true, mark: COMMIT_LIST_MARK_FETCHING_DATA });
         }
       },
+      // Keep the commits that loaded when a field fails on some of them.
+      errorPolicy: ERROR_POLICY_ALL,
       update(data) {
-        return data.project?.repository?.commits?.nodes || [];
+        // A failed non-null field nulls its whole commit.
+        return data.project?.repository?.commits?.nodes?.filter(Boolean) || [];
       },
-      result({ data, error }) {
-        this.hasError = Boolean(error);
+      result({ data, error, errors }) {
+        this.hasError = Boolean(error || errors?.length);
         this.pageInfo = data?.project?.repository?.commits?.pageInfo || {};
 
         if (performance.getEntriesByName(COMMIT_LIST_MARK_RENDERING_DATA).length) return;
@@ -196,10 +210,21 @@ export default {
         });
       },
       error(error) {
+        const { graphQLErrors = [] } = error;
+        const errors = [...new Set(graphQLErrors.map(({ message }) => message))].join(' ');
+        const onCommitFields =
+          graphQLErrors.length && graphQLErrors.every(({ path }) => path?.includes('nodes'));
+
         createAlert({
-          message:
-            error.message ||
-            s__('Commits|Something went wrong while loading commits. Please try again.'),
+          message: onCommitFields
+            ? sprintf(
+                s__("Commits|Some commit details couldn't be loaded: %{errors}"),
+                { errors },
+                false,
+              )
+            : errors ||
+              error.message ||
+              s__('Commits|Something went wrong while loading commits. Please try again.'),
           captureError: true,
           error,
         });
@@ -422,7 +447,33 @@ export default {
       <commit-list-mirror-status :current-ref="currentRef" :current-ref-type="currentRefType" />
     </template>
 
-    <template v-if="groupedCommits.length">
+    <gl-empty-state
+      v-if="dateRange.isReversed"
+      :title="s__('Commits|Invalid date range')"
+      illustration-name="empty-search-md"
+      data-testid="commits-invalid-date-range-state"
+    >
+      <template #description>
+        <gl-sprintf
+          :message="
+            s__(
+              `Commits|Choose a %{boldStart}Committed after%{boldEnd} date that's on or before the %{boldStart}Committed before%{boldEnd} date.`,
+            )
+          "
+        >
+          <template #bold="{ content }">
+            <strong>{{ content }}</strong>
+          </template>
+        </gl-sprintf>
+      </template>
+      <template #actions>
+        <gl-button data-testid="clear-filters-button" @click="clearFilters">
+          {{ __('Clear filters') }}
+        </gl-button>
+      </template>
+    </gl-empty-state>
+
+    <template v-else-if="groupedCommits.length">
       <ol class="gl-my-5 gl-list-none gl-p-0">
         <li
           v-for="group in groupedCommits"

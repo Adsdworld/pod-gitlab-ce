@@ -21,7 +21,7 @@ module QA
           otps.size >= 3 && otps[-1] == otps[-2] && otps[-1] != otps[-3]
         end
 
-        QA::Runtime::Logger.debug("Fetched OTP: #{otps.last}")
+        QA::Runtime::Logger.debug("Fetched a fresh OTP")
         otps.last
       end
     end

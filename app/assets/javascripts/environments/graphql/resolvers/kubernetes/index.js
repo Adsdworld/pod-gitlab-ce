@@ -94,7 +94,7 @@ export const watchEvents = async ({
   const queryField = 'k8sEvents';
 
   const updateQueryCache = (data) => {
-    const result = data.map(mapEventItem);
+    const result = data.map((item) => mapEventItem(item));
     client.writeQuery({
       query,
       variables: { configuration, namespace, involvedObjectName },
@@ -202,7 +202,7 @@ export const kubernetesQueries = {
 
         watchServices({ configuration, namespace, client });
 
-        return items.map(mapWorkloadItem);
+        return items.map((item) => mapWorkloadItem(item));
       })
       .catch(async (err) => {
         try {
@@ -260,7 +260,7 @@ export const kubernetesQueries = {
     const eventsApi = coreV1Api.listCoreV1NamespacedEvent({ namespace, fieldSelector });
     return eventsApi
       .then((res) => {
-        const data = res.items?.map(mapEventItem) ?? [];
+        const data = res.items?.map((item) => mapEventItem(item)) ?? [];
 
         watchEvents({
           client,

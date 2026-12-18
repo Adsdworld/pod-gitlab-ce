@@ -19,7 +19,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api("/groups/#{group.id}/clusters", current_user) }
+      subject { get api("/groups/#{group.id}/clusters", current_user) }
     end
 
     context 'non-authorized user' do
@@ -80,7 +80,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api("/groups/#{group.id}/clusters/#{cluster_id}", current_user) }
+      subject { get api("/groups/#{group.id}/clusters/#{cluster_id}", current_user) }
     end
 
     context 'non-authorized user' do
@@ -206,15 +206,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { post api("/groups/#{group.id}/clusters/user", current_user), params: cluster_params }
-    end
-
-    context 'non-authorized user' do
-      it 'responds with 403' do
-        post api("/groups/#{group.id}/clusters/user", unauthorized_user), params: cluster_params
-
-        expect(response).to have_gitlab_http_status(:forbidden)
-      end
+      subject { post api("/groups/#{group.id}/clusters/user", current_user), params: cluster_params }
     end
 
     context 'authorized user' do
@@ -337,7 +329,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
   end
 
-  describe 'PUT /groups/:id/clusters/:cluster_id' do
+  describe 'POST /groups/:id/clusters/user with multiple clusters' do
     let(:api_url) { 'https://kubernetes.example.com' }
 
     let(:platform_kubernetes_attributes) do
@@ -397,7 +389,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { put api("/groups/#{group.id}/clusters/#{cluster.id}", current_user), params: update_params }
+      subject { put api("/groups/#{group.id}/clusters/#{cluster.id}", current_user), params: update_params }
     end
 
     context 'non-authorized user' do
@@ -548,7 +540,7 @@ RSpec.describe API::GroupClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { delete api("/groups/#{group.id}/clusters/#{cluster.id}", current_user), params: cluster_params }
+      subject { delete api("/groups/#{group.id}/clusters/#{cluster.id}", current_user), params: cluster_params }
     end
 
     context 'non-authorized user' do

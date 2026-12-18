@@ -1,3 +1,4 @@
+# @feature_category: infrastructure_as_code
 #import "../fragments/state.fragment.graphql"
 #import "~/graphql_shared/fragments/page_info.fragment.graphql"
 

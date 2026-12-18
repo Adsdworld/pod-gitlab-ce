@@ -13,7 +13,7 @@ module Organizations
     defer_on_database_health_signal :gitlab_main, [:organizations, :namespaces], 1.minute
 
     def handle_event(event)
-      organization_id = event.data[:organization_id]
+      organization_id = event.event_data[:organization_id]
 
       organization = Organizations::Organization.find_by_id(organization_id)
       return unless organization

@@ -59,17 +59,15 @@ RSpec.describe Integrations::Propagation::BulkCreateService, feature_category: :
       it 'propagates JSONB filters data correctly' do
         filter = {
           'global' => {
+            'type' => 'group',
+            'match' => 'any',
             'rules' => [
-              { 'field' => 'user.id', 'operator' => 'eq', 'value' => 1 }
-            ]
-          },
-          'push' => {
-            'rules' => [
-              { 'field' => 'object_kind', 'operator' => 'eq', 'value' => 'work_item' }
+              { 'field' => 'user.id', 'operator' => 'eq', 'value' => 1 },
+              { 'field' => 'user.username', 'operator' => 'in', 'value' => %w[alice bob] }
             ]
           }
         }
-        integration.update!(filter: filter)
+        integration.update_column(:filter, filter)
 
         execute_service
 
@@ -350,6 +348,89 @@ RSpec.describe Integrations::Propagation::BulkCreateService, feature_category: :
           expect(integration.data_fields.project_id).to eq(integration.project_id)
           expect(integration.data_fields.organization_id).to eq(integration.organization_id)
         end
+      end
+    end
+
+    context 'when some records already have an integration' do
+      let_it_be(:project1) { create(:project, group: group) }
+      let_it_be(:project2) { create(:project, group: group) }
+      let_it_be(:project3) { create(:project, group: group) }
+      let_it_be_with_reload(:integration) do
+        create(:jira_integration, :group, group: group, inherit_from_id: instance_integration.id)
+      end
+
+      let_it_be(:existing_project1_integration) do
+        create(:jira_integration, project: project1, inherit_from_id: instance_integration.id)
+      end
+
+      it 'pairs data fields with the correct records when insert_all skips conflicting records' do
+        described_class.new(integration, [project1, project2, project3], 'project').execute
+
+        integration2 = Integration.find_by(project: project2)
+        integration3 = Integration.find_by(project: project3)
+
+        expect(integration2.data_fields.project_id).to eq(project2.id)
+        expect(integration3.data_fields.project_id).to eq(project3.id)
+        expect(existing_project1_integration.reload.data_fields.project_id).to eq(project1.id)
+      end
+
+      context 'with Slack integration' do
+        let_it_be(:existing_project1_slack_integration) do
+          create(:gitlab_slack_application_integration, project: project1,
+            inherit_from_id: group_slack_integration.id,
+            slack_integration: build(:slack_integration,
+              project: project1,
+              team_id: 'group_team_id',
+              team_name: 'group_team_name',
+              alias: project1.full_path,
+              bot_access_token: 'group_bot_access_token',
+              organization: nil,
+              authorized_scope_names: %w[group_scope1 group_scope2]
+            )
+          )
+        end
+
+        it 'pairs slack integration and alias with the correct records' do
+          described_class.new(group_slack_integration, [project1, project2, project3], 'project').execute
+
+          integration2 = Integration.find_by(project: project2)
+          integration3 = Integration.find_by(project: project3)
+
+          expect(integration2.slack_integration.project_id).to eq(project2.id)
+          expect(integration2.slack_integration.alias).to eq(project2.full_path)
+          expect(integration3.slack_integration.project_id).to eq(project3.id)
+          expect(integration3.slack_integration.alias).to eq(project3.full_path)
+          expect(existing_project1_slack_integration.reload.slack_integration.project_id).to eq(project1.id)
+        end
+      end
+    end
+
+    context 'when all records already have an integration' do
+      let_it_be(:project1) { create(:project, group: group) }
+      let_it_be(:integration) do
+        create(:jira_integration, :group, group: group, inherit_from_id: instance_integration.id)
+      end
+
+      let_it_be(:existing_project1_integration) do
+        create(:jira_integration, project: project1, inherit_from_id: instance_integration.id)
+      end
+
+      it 'completes without error and makes no changes' do
+        expect do
+          described_class.new(integration, [project1], 'project').execute
+        end.not_to change { Integration.count }
+      end
+    end
+
+    context 'when batch is empty' do
+      let_it_be(:integration) do
+        create(:jira_integration, :group, group: group, inherit_from_id: instance_integration.id)
+      end
+
+      it 'completes without error and makes no changes' do
+        expect do
+          described_class.new(integration, [], 'project').execute
+        end.not_to change { Integration.count }
       end
     end
   end

@@ -265,7 +265,7 @@ RSpec.describe Gitlab::Database::LoadBalancing::Setup, feature_category: :databa
       end
 
       # Make load balancer to force init with a dedicated replicas connections
-      models.each do |_, model|
+      models.each_value do |model|
         described_class.new(model).tap do |subject|
           subject.configuration.hosts = [subject.configuration.db_config.host]
           subject.setup

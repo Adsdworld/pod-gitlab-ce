@@ -22,13 +22,56 @@ enabling you to see statistics about the resources that OpenTofu creates,
 modifies, or destroys.
 
 > [!warning]
-> Like any other job artifact, OpenTofu plan data is viewable by anyone with the Guest role on the repository.
-> Neither OpenTofu nor GitLab encrypts the plan file by default. If your OpenTofu `plan.json` or `plan.cache`
-> files include sensitive data like passwords, access tokens, or certificates, you should
-> encrypt the plan output or modify the project visibility settings. You should also disable
-> [public pipelines](../../../ci/pipelines/settings.md#change-pipeline-visibility-for-non-project-members-in-public-projects)
-> and set the [artifact's public flag to false](../../../ci/yaml/_index.md#artifactspublic) (`public: false`).
-> This setting ensures artifacts are accessible only to GitLab administrators and project members with the Reporter, Developer, Maintainer, or Owner role.
+> OpenTofu plan data is a job artifact.
+> Who can view it depends on the
+> [`artifacts:access`](../../../ci/yaml/_index.md#artifactsaccess) setting of the job that creates it.
+> Neither OpenTofu nor GitLab encrypts the plan file by default.
+> If your OpenTofu `plan.json` or `plan.cache` files include sensitive data like passwords,
+> access tokens, or certificates, you should encrypt the plan output or restrict access
+> to the artifacts with `artifacts:access`.
+> You should also disable
+> [public pipelines](../../../ci/pipelines/settings.md#change-pipeline-visibility-for-non-project-members-in-public-projects).
+
+### Permissions to view OpenTofu plan information
+
+{{< history >}}
+
+- [Changed](https://about.gitlab.com/releases/2026/10/12/patch-release-gitlab-19-4-2-released/) to show only the reports you can download in GitLab 19.2.8, 19.3.5, 19.4.2, and 19.5.
+
+{{< /history >}}
+
+The merge request widget shows plan information only from OpenTofu report artifacts
+that you can download.
+The `artifacts:access` setting of the plan job controls who can download them.
+If the job doesn't set `artifacts:access`, the default is `all`.
+
+| `artifacts:access` | Who can see the artifacts                           |
+|--------------------|-----------------------------------------------------|
+| `all`              | Users who can view the pipeline                     |
+| `developer`        | Users with the Developer, Maintainer, or Owner role |
+| `maintainer`       | Users with the Maintainer or Owner role             |
+| `none`             | No users                                            |
+
+If you can't download any of the OpenTofu report artifacts in the pipeline,
+the widget shows `0 Terraform reports failed to generate` and no plan information.
+
+The OpenTofu CI/CD component sets `artifacts:access` to `none` for plan jobs by default.
+To show plan information in merge requests, set the access input of the component
+to `developer` or `maintainer`.
+For example, with the `validate-plan-apply` template:
+
+```yaml
+include:
+  - component: $CI_SERVER_FQDN/components/opentofu/validate-plan-apply@<VERSION>
+    inputs:
+      opentofu_version: <OPENTOFU_VERSION>
+      plan_artifacts_access: developer
+```
+
+The input name depends on the template.
+For example, `validate-plan-apply` and `job-templates` use `plan_artifacts_access`,
+and `plan` and `validate-plan` use `artifacts_access`.
+The access setting also applies to the `plan.cache` file, which can contain sensitive data.
 
 ## Configure OpenTofu report artifacts
 
@@ -108,3 +151,67 @@ To manually configure a GitLab OpenTofu Report artifact:
    plan output present in the pipeline logs:
 
    ![Terraform plan logs](img/terraform_plan_log_v13_0.png)
+
+## Check OpenTofu or Terraform plans with Open Policy Agent
+
+You can use [Open Policy Agent (OPA)](https://www.openpolicyagent.org/docs/latest/terraform/)
+in a CI/CD job to evaluate OpenTofu or Terraform plan files against Rego policies
+before changes merge.
+
+If you use the OpenTofu CI/CD component, use its
+[`policy-enforcement` template](https://gitlab.com/components/opentofu#policy-enforcement-with-open-policy-agent-opa-experimental).
+To add a policy check job without the component:
+
+1. Export the plan file to JSON in your `plan` job and save it as a job artifact:
+
+   ```yaml
+   plan:
+     stage: build
+     script:
+       - tofu plan -out=plan.cache
+       - tofu show -json plan.cache > plan-full.json
+     artifacts:
+       paths:
+         - plan-full.json
+       access: none
+   ```
+
+   For Terraform, replace `tofu` with `terraform`.
+   If this job also uploads an OpenTofu report for the merge request widget,
+   set `access` to `developer` or `maintainer` so the widget can show plan information.
+
+1. In your repository, create a Rego policy file in a `policy/` directory, for example
+   `policy/terraform.rego`.
+   This example policy fails the check when the plan deletes any resource:
+
+   ```rego
+   package terraform.analysis
+
+   import rego.v1
+
+   deny contains msg if {
+     some rc in input.resource_changes
+     "delete" in rc.change.actions
+     msg := sprintf("Deletion is not allowed for resource %s", [rc.address])
+   }
+   ```
+
+1. Add a policy check job to your `.gitlab-ci.yml` file that evaluates the JSON plan
+   with `opa eval`:
+
+   ```yaml
+   policy_check:
+     stage: test
+     image:
+       name: openpolicyagent/opa:<OPA_VERSION>-debug
+       entrypoint: [""]
+     needs:
+       - plan
+     script:
+       - opa eval --data policy/ --input plan-full.json --fail-defined "data.terraform.analysis.deny[_]"
+   ```
+
+If any `deny` rule matches, the `policy_check` job fails with a non-zero exit code.
+To block merging when policy checks fail,
+[require a successful pipeline for merge](../../project/merge_requests/auto_merge.md#require-a-successful-pipeline-for-merge)
+in your project settings.

@@ -52,7 +52,7 @@ describe('SignInOauthButton', () => {
     store = useJiraConnectSubscriptions();
 
     wrapper = shallowMount(SignInOauthButton, {
-      pinia,
+      global: { plugins: [pinia] },
       slots,
       provide: {
         oauthMetadata: mockOauthMetadata,
@@ -138,7 +138,7 @@ describe('SignInOauthButton', () => {
         const pinia = createTestingPinia();
         store = useJiraConnectSubscriptions();
         wrapper = shallowMount(SignInOauthButton, {
-          pinia,
+          global: { plugins: [pinia] },
           provide: { oauthMetadata },
           propsData: { gitlabBasePath: basePath },
         });

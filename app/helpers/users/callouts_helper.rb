@@ -2,13 +2,20 @@
 
 module Users
   module CalloutsHelper
+    include Gitlab::Utils::StrongMemoize
+
     GKE_CLUSTER_INTEGRATION = 'gke_cluster_integration'
     OPENSSL_CALLOUT = 'openssl_callout'
     UNFINISHED_TAG_CLEANUP_CALLOUT = 'unfinished_tag_cleanup_callout'
     REGISTRATION_ENABLED_CALLOUT_ALLOWED_CONTROLLER_PATHS = [/^root/, /^dashboard\S*/, /^admin\S*/].freeze
     SINGLE_ORIGIN_FALLBACK_CALLOUT_ALLOWED_CONTROLLER_PATHS = [/^root/, /^dashboard\S*/, /^admin\S*/].freeze
     SINGLE_ORIGIN_FALLBACK_CALLOUT = 'single_origin_fallback_callout'
+    ORGANIZATION_ROLLOUT_CALLOUT_ALLOWED_CONTROLLER_PATHS = [
+      /^root/, /^dashboard\S*/, %r{^admin(?!/organizations/)\S*}
+    ].freeze
+    ORGANIZATION_ROLLOUT_CALLOUT = 'organization_rollout_callout'
     WEB_HOOK_DISABLED = 'web_hook_disabled'
+    WEB_HOOK_DELIVERY_LOGGING_CALLOUT = 'web_hook_delivery_logging_callout'
     BRANCH_RULES_TIP_CALLOUT = 'branch_rules_tip_callout'
     TRANSITION_TO_JIHU_CALLOUT = 'transition_to_jihu_callout'
     PERIOD_IN_TERRAFORM_STATE_NAME_ALERT = 'period_in_terraform_state_name_alert'
@@ -91,6 +98,27 @@ module Users
         SINGLE_ORIGIN_FALLBACK_CALLOUT_ALLOWED_CONTROLLER_PATHS.any? { |path| controller_path.match?(path) } &&
         WebIde::ExtensionMarketplace.single_origin_fallback_enabled?
     end
+
+    def show_organization_rollout_callout?
+      return false if Gitlab.com?
+      return false unless current_user&.can_admin_all_resources?
+
+      return false unless ORGANIZATION_ROLLOUT_CALLOUT_ALLOWED_CONTROLLER_PATHS.any? do |path|
+        controller.controller_path.match?(path)
+      end
+
+      return false if user_dismissed?(ORGANIZATION_ROLLOUT_CALLOUT)
+
+      organization = organization_rollout_callout_organization
+      organization.present? && ::Organizations::Release.enabled?(:org_admin_area, organization)
+    end
+
+    def organization_rollout_callout_organization
+      # rubocop:disable Gitlab/AvoidDefaultOrganization -- the callout announces the instance-wide organization rollout
+      ::Organizations::Organization.default_organization
+      # rubocop:enable Gitlab/AvoidDefaultOrganization
+    end
+    strong_memoize_attr :organization_rollout_callout_organization
 
     def show_feature_library_shimmer?
       !user_dismissed?(FEATURE_LIBRARY_SHIMMER)

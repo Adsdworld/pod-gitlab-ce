@@ -32,6 +32,7 @@ const note = {
     username: 'foo-bar',
     avatarUrl: 'https://gitlab.com/avatar',
     webUrl: 'https://gitlab.com/user',
+    webPath: '/user',
   },
   awardEmoji: mockAwardEmoji,
   body: 'test',
@@ -268,7 +269,7 @@ describe('Design note component', () => {
       });
 
       expect(findUserAvatarLink().attributes()).toMatchObject({
-        href: note.author.webUrl,
+        href: note.author.webPath,
         'data-user-id': '1',
         'data-username': `${note.author.username}`,
       });
@@ -276,6 +277,7 @@ describe('Design note component', () => {
 
     it('should render author details', () => {
       expect(findUserLink().exists()).toBe(true);
+      expect(findUserLink().attributes('href')).toBe(note.author.webPath);
     });
 
     it('should render a time ago tooltip if note has createdAt property', () => {

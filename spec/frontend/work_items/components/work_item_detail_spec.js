@@ -1,5 +1,5 @@
 import { GlAlert, GlEmptyState } from '@gitlab/ui';
-import Vue, { nextTick } from 'vue';
+import Vue, { h, nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
@@ -15,6 +15,7 @@ import possibleTypes from '~/graphql_shared/possible_types.json';
 import { config as issuableClientConfig } from '~/graphql_shared/issuable_client';
 import BaseLayout from '~/vue_shared/components/base_layout.vue';
 import DetailLayout from '~/vue_shared/components/detail_layout.vue';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import ServiceDeskEnabledAlert from '~/work_items/components/service_desk_enabled_alert.vue';
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
 import WorkItemLoading from '~/work_items/components/work_item_loading.vue';
@@ -30,7 +31,7 @@ import WorkItemTree from '~/work_items/components/work_item_links/work_item_tree
 import WorkItemRelationships from '~/work_items/components/work_item_relationships/work_item_relationships.vue';
 import WorkItemNotes from '~/work_items/components/work_item_notes.vue';
 import WorkItemStickyHeader from '~/work_items/components/work_item_sticky_header.vue';
-import WorkItemTicketModal from '~/work_items/components/work_item_ticket_modal.vue';
+import WorkItemTestCaseModal from '~/work_items/components/work_item_test_case_modal.vue';
 import WorkItemTitle from '~/work_items/components/work_item_title.vue';
 import WorkItemAbuseModal from '~/work_items/components/work_item_abuse_modal.vue';
 import WorkItemDetailPanel from '~/work_items/components/work_item_detail_panel.vue';
@@ -49,19 +50,17 @@ import workItemUpdatedSubscription from '~/work_items/graphql/work_item_updated.
 import getAllowedWorkItemChildTypes from '~/work_items/graphql/work_item_allowed_children.query.graphql';
 import workspacePermissionsQuery from '~/work_items/graphql/workspace_permissions.query.graphql';
 import workItemLinkedItemsQuery from '~/work_items/graphql/work_item_linked_items.query.graphql';
-import workItemLinkedResourcesQuery from '~/work_items/graphql/work_item_linked_resources.query.graphql';
-import workItemLinkedResourcesUpdatedSubscription from '~/work_items/graphql/work_item_linked_resources.subscription.graphql';
 import workItemNotesByIidQuery from '~/work_items/graphql/notes/work_item_notes_by_iid.query.graphql';
 
 import {
   workItemByIidResponseFactory,
-  workItemLinkedResourcesResponseFactory,
   workItemQueryResponse,
   mockParent,
   workItemLinkedItemsResponse,
   objectiveType,
   epicType,
   mockBlockingLinkedItem,
+  testCaseType,
   ticketType,
   allowedChildrenTypesResponse,
   mockProjectPermissionsQueryResponse,
@@ -69,7 +68,6 @@ import {
   mockUploadSkippedDesignMutationResponse,
   mockUploadErrorDesignMutationResponse,
   mockWorkItemNotesByIidResponse,
-  withNotesFeatures,
 } from 'ee_else_ce_jest/work_items/mock_data';
 
 jest.mock('~/lib/utils/common_utils');
@@ -131,6 +129,7 @@ describe('WorkItemDetail component', () => {
   const findAlert = () => wrapper.findComponent(GlAlert);
   const findEmptyState = () => wrapper.findComponent(GlEmptyState);
   const findWorkItemLoading = () => wrapper.findComponent(WorkItemLoading);
+  const findPageHeading = () => wrapper.findComponent(PageHeading);
   const findWorkItemActions = () => wrapper.findComponent(WorkItemActions);
   const findWorkItemTitle = () => wrapper.findComponent(WorkItemTitle);
   const findCreatedUpdated = () => wrapper.findComponent(WorkItemCreatedUpdated);
@@ -160,25 +159,17 @@ describe('WorkItemDetail component', () => {
   const findDesignUploadButtonObserver = () =>
     wrapper.findComponentByTestId('design-upload-button-observer');
   const findWorkItemDetailInfo = () => wrapper.findByTestId('info-alert');
-  const findShowSidebarButton = () =>
-    wrapper.findComponentByTestId('work-item-show-sidebar-button');
+  const findDetailLayout = () => wrapper.findComponent(DetailLayout);
   const findDetailLayoutContainer = () => wrapper.findByTestId('detail-layout-container');
   const findRootNode = () => wrapper.findByTestId('work-item-detail');
   const findRefetchAlert = () => wrapper.findByTestId('work-item-refetch-alert');
   const findUserCalloutDismisser = () => wrapper.findComponent(UserCalloutDismisser);
-  const findWorkItemTicketModal = () => wrapper.findComponent(WorkItemTicketModal);
+  const findWorkItemTestCaseModal = () => wrapper.findComponent(WorkItemTestCaseModal);
   const findServiceDeskEnabledAlert = () => wrapper.findComponent(ServiceDeskEnabledAlert);
 
   const mockDragEvent = ({ types = ['Files'], files = [], items = [] }) => {
     return { dataTransfer: { types, files, items } };
   };
-
-  const linkedResourcesSuccessHandler = jest
-    .fn()
-    .mockResolvedValue(workItemLinkedResourcesResponseFactory());
-  const linkedResourcesSubscriptionHandler = jest
-    .fn()
-    .mockResolvedValue({ data: { workItemUpdated: null } });
 
   // The work items app runs on the `issuable_client` cache config, whose merge functions decide
   // what survives a refetch.
@@ -197,7 +188,6 @@ describe('WorkItemDetail component', () => {
     workspacePermissionsHandler = workspacePermissionsAllowedHandler,
     uploadDesignMutationHandler = uploadSuccessDesignMutationHandler,
     allowedChildrenTypesHandler = allowedChildrenTypesSuccessHandler,
-    showSidebar = true,
     lastRealtimeUpdatedAt = new Date('2023-01-01T12:00:00.000Z'),
     scopedSlots = {},
     stubs = {},
@@ -213,8 +203,6 @@ describe('WorkItemDetail component', () => {
         [workspacePermissionsQuery, workspacePermissionsHandler],
         [uploadDesignMutation, uploadDesignMutationHandler],
         [workItemLinkedItemsQuery, workItemLinkedItemsSuccessHandler],
-        [workItemLinkedResourcesQuery, linkedResourcesSuccessHandler],
-        [workItemLinkedResourcesUpdatedSubscription, linkedResourcesSubscriptionHandler],
       ],
       {},
       cacheOptions,
@@ -232,7 +220,6 @@ describe('WorkItemDetail component', () => {
       },
       data() {
         return {
-          showSidebar,
           lastRealtimeUpdatedAt,
         };
       },
@@ -255,6 +242,7 @@ describe('WorkItemDetail component', () => {
         WorkItemWeight: true,
         WorkItemIteration: true,
         WorkItemHealthStatus: true,
+        WorkItemLinkedResources: true,
         WorkItemErrorTracking,
         ...stubs,
       },
@@ -271,6 +259,7 @@ describe('WorkItemDetail component', () => {
 
   afterEach(() => {
     setWindowLocation('');
+    localStorage.removeItem('work_item_show_sidebar');
   });
 
   it.each`
@@ -314,6 +303,10 @@ describe('WorkItemDetail component', () => {
       expect(findWorkItemLoading().exists()).toBe(true);
       expect(findWorkItemTitle().exists()).toBe(false);
     });
+
+    it('hides the page heading', () => {
+      expect(findPageHeading().exists()).toBe(false);
+    });
   });
 
   describe('when loaded', () => {
@@ -338,7 +331,6 @@ describe('WorkItemDetail component', () => {
     it('calls the work item updated subscription', () => {
       expect(workItemUpdatedSubscriptionHandler).toHaveBeenCalledWith({
         id,
-        useWorkItemFeatures: true,
       });
     });
 
@@ -415,73 +407,73 @@ describe('WorkItemDetail component', () => {
     });
   });
 
-  describe('ticket migration callout', () => {
-    const ticketHandler = jest.fn().mockReturnValue(
+  describe('test case migration callout', () => {
+    const testCaseHandler = jest.fn().mockReturnValue(
       workItemByIidResponseFactory({
-        workItemType: ticketType,
+        workItemType: testCaseType,
         canUpdate: true,
         canDelete: true,
       }),
     );
-    const ticketMigrationEnabledProvide = { glFeatures: { workItemTicketMigration: true } };
+    const testCaseMigrationEnabledProvide = { glFeatures: { workItemTestCaseMigration: true } };
 
-    it('does not render the callout when the work item type is not Ticket', async () => {
-      createComponent({ provide: ticketMigrationEnabledProvide });
+    it('does not render the callout when the work item type is not Test Case', async () => {
+      createComponent({ provide: testCaseMigrationEnabledProvide });
       await mockApollo.resolveAll();
 
       expect(findUserCalloutDismisser().exists()).toBe(false);
     });
 
-    it('does not render the callout when the workItemTicketMigration feature flag is disabled', async () => {
-      createComponent({ handler: ticketHandler });
+    it('does not render the callout if the workItemTestCaseMigration feature flag is disabled', async () => {
+      createComponent({ handler: testCaseHandler });
       await mockApollo.resolveAll();
 
       expect(findUserCalloutDismisser().exists()).toBe(false);
     });
 
-    it('renders the callout with the correct feature name when the work item type is Ticket and the feature flag is enabled', async () => {
-      createComponent({ handler: ticketHandler, provide: ticketMigrationEnabledProvide });
+    it('renders the callout with the correct feature name when the work item type is Test Case and the feature flag is enabled', async () => {
+      createComponent({ handler: testCaseHandler, provide: testCaseMigrationEnabledProvide });
       await mockApollo.resolveAll();
 
-      expect(findUserCalloutDismisser().props('featureName')).toBe('work_item_ticket_migration');
+      expect(findUserCalloutDismisser().props('featureName')).toBe('work_item_test_case_migration');
     });
 
-    it('renders the ticket modal when the callout should be shown', async () => {
+    it('renders the test case modal when the callout should be shown', async () => {
       createComponent({
-        handler: ticketHandler,
-        provide: ticketMigrationEnabledProvide,
+        handler: testCaseHandler,
+        provide: testCaseMigrationEnabledProvide,
         stubs: { UserCalloutDismisser: makeMockUserCalloutDismisser({ shouldShowCallout: true }) },
       });
       await mockApollo.resolveAll();
 
-      expect(findWorkItemTicketModal().exists()).toBe(true);
+      expect(findWorkItemTestCaseModal().exists()).toBe(true);
     });
 
-    it('does not render the ticket modal when the callout has already been dismissed', async () => {
+    it('does not render the test case modal when the callout has already been dismissed', async () => {
       createComponent({
-        handler: ticketHandler,
-        provide: ticketMigrationEnabledProvide,
+        handler: testCaseHandler,
+        provide: testCaseMigrationEnabledProvide,
         stubs: {
           UserCalloutDismisser: makeMockUserCalloutDismisser({ shouldShowCallout: false }),
         },
       });
       await mockApollo.resolveAll();
 
-      expect(findWorkItemTicketModal().exists()).toBe(false);
+      expect(findWorkItemTestCaseModal().exists()).toBe(false);
     });
 
     it('dismisses the callout when the modal emits `hide`', async () => {
       const dismiss = jest.fn();
       createComponent({
-        handler: ticketHandler,
-        provide: ticketMigrationEnabledProvide,
+        handler: testCaseHandler,
+        provide: testCaseMigrationEnabledProvide,
         stubs: {
           UserCalloutDismisser: makeMockUserCalloutDismisser({ dismiss, shouldShowCallout: true }),
         },
       });
       await mockApollo.resolveAll();
 
-      findWorkItemTicketModal().vm.$emit('hide');
+      findWorkItemTestCaseModal().vm.$emit('hide');
 
       expect(dismiss).toHaveBeenCalled();
     });
@@ -544,7 +536,6 @@ describe('WorkItemDetail component', () => {
           id: 'gid://gitlab/WorkItem/1',
           confidential: true,
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -590,6 +581,81 @@ describe('WorkItemDetail component', () => {
       await mockApollo.resolveMutation(updateWorkItemMutation);
 
       expect(clearDraftSpy).toHaveBeenCalled();
+    });
+
+    describe('when saving edits', () => {
+      const workItemId = workItemByIidQueryResponse.data.namespace.workItem.id;
+      let mutationHandler;
+
+      const saveEdits = async () => {
+        findWorkItemDescription().vm.$emit('update-work-item', {});
+        await mockApollo.resolveMutation(updateWorkItemMutation);
+      };
+
+      beforeEach(async () => {
+        mutationHandler = jest.fn().mockReturnValue({
+          data: {
+            workItemUpdate: {
+              workItem: workItemByIidQueryResponse.data.namespace.workItem,
+              errors: [],
+            },
+          },
+        });
+        createComponent({ mutationHandler });
+        await mockApollo.resolveAll();
+      });
+
+      it('sends no update before save', () => {
+        expect(mutationHandler).not.toHaveBeenCalled();
+      });
+
+      describe('when only the title is edited', () => {
+        beforeEach(async () => {
+          findWorkItemTitle().vm.$emit('update-draft', 'New title');
+          await saveEdits();
+        });
+
+        it('sends the title without a description widget', () => {
+          expect(mutationHandler).toHaveBeenCalledWith(
+            expect.objectContaining({ input: { id: workItemId, title: 'New title' } }),
+          );
+        });
+      });
+
+      describe('when the title and description are edited', () => {
+        beforeEach(async () => {
+          findWorkItemTitle().vm.$emit('update-draft', 'New title');
+          findWorkItemDescription().vm.$emit('update-draft', 'New description');
+          await saveEdits();
+        });
+
+        it('sends the title and the description', () => {
+          expect(mutationHandler).toHaveBeenCalledWith(
+            expect.objectContaining({
+              input: {
+                id: workItemId,
+                title: 'New title',
+                descriptionWidget: { description: 'New description' },
+              },
+            }),
+          );
+        });
+      });
+
+      describe('when the description is cleared', () => {
+        beforeEach(async () => {
+          findWorkItemDescription().vm.$emit('update-draft', '');
+          await saveEdits();
+        });
+
+        it('sends the empty description', () => {
+          expect(mutationHandler).toHaveBeenCalledWith(
+            expect.objectContaining({
+              input: { id: workItemId, title: undefined, descriptionWidget: { description: '' } },
+            }),
+          );
+        });
+      });
     });
 
     it('does not call clearDraft when description is unsuccessfully updated', async () => {
@@ -650,7 +716,6 @@ describe('WorkItemDetail component', () => {
               id: 'gid://gitlab/WorkItem/1',
               descriptionWidget: { taskListToggle },
             },
-            useWorkItemFeatures: true,
           });
         });
       });
@@ -819,6 +884,14 @@ describe('WorkItemDetail component', () => {
         expect(findWorkItemActions().exists()).toBe(false);
         expect(findWorkItemTwoColumnViewContainer().exists()).toBe(false);
         expect(wrapper.findByTestId('widgets-slot').exists()).toBe(false);
+      });
+
+      it('does not render the attributes sidebar so the empty state spans the full width', () => {
+        expect(findRightSidebar().exists()).toBe(false);
+        expect(wrapper.findByTestId('detail-layout-sidebar').exists()).toBe(false);
+        expect(findDetailLayoutContainer().classes()).not.toContain(
+          'gl-detail-layout-container-has-sidebar',
+        );
       });
     });
   });
@@ -1120,6 +1193,15 @@ describe('WorkItemDetail component', () => {
       expect(findNotesWidget().props('canCreateNote')).toBeDefined();
     });
 
+    it('passes no assignees to the notes widget when the type has no assignees', async () => {
+      createComponent({
+        handler: () => workItemByIidResponseFactory({ features: { assignees: null } }),
+      });
+      await mockApollo.resolveAll();
+
+      expect(findNotesWidget().props('assignees')).toEqual([]);
+    });
+
     it('emits `duo-question-answered` when the notes widget emits it', async () => {
       createComponent();
       await mockApollo.resolveAll();
@@ -1193,6 +1275,28 @@ describe('WorkItemDetail component', () => {
       await nextTick();
 
       expect(findWorkItemAbuseModal().exists()).toBe(false);
+    });
+
+    it('reports the posting user of a note instead of its author', async () => {
+      findNotesWidget().vm.$emit('open-report-abuse', {
+        url: 'note-url',
+        author: { id: 'gid://gitlab/User/1' },
+        postingUser: { id: 'gid://gitlab/User/99' },
+      });
+      await nextTick();
+
+      expect(findWorkItemAbuseModal().props('reportedUserId')).toBe(99);
+    });
+
+    it('reports the author of a note without a posting user', async () => {
+      findNotesWidget().vm.$emit('open-report-abuse', {
+        url: 'note-url',
+        author: { id: 'gid://gitlab/User/1' },
+        postingUser: null,
+      });
+      await nextTick();
+
+      expect(findWorkItemAbuseModal().props('reportedUserId')).toBe(1);
     });
   });
 
@@ -1404,7 +1508,7 @@ describe('WorkItemDetail component', () => {
         scopedSlots: {
           widgets(props) {
             slotProps = props;
-            return this.$createElement('div');
+            return h('div');
           },
         },
       });
@@ -1617,28 +1721,49 @@ describe('WorkItemDetail component', () => {
 
   describe('shows sidebar based on view options', () => {
     it('when sidebar is shown based on view options', async () => {
-      createComponent({ showSidebar: true });
+      localStorage.setItem('work_item_show_sidebar', 'true');
+      createComponent();
       await mockApollo.resolveAll();
-      expect(findShowSidebarButton().exists()).toBe(false);
-      expect(findRightSidebar().classes()).not.toContain('@md/panel:gl-hidden');
-      expect(findDetailLayoutContainer().classes()).toContain(
-        'gl-detail-layout-container-has-sidebar',
+      expect(findDetailLayout().props('showSidebar')).toBe(true);
+      expect(findDetailLayoutContainer().classes()).not.toContain(
+        'gl-detail-layout-sidebar-collapsed',
       );
     });
     it('when sidebar is hidden based on view options', async () => {
-      createComponent({ showSidebar: false });
+      localStorage.setItem('work_item_show_sidebar', 'false');
+      createComponent();
       await mockApollo.resolveAll();
-      expect(findShowSidebarButton().exists()).toBe(true);
-      expect(findRightSidebar().classes()).toContain('@md/panel:gl-hidden');
-      expect(findDetailLayoutContainer().classes()).not.toContain(
-        'gl-detail-layout-container-has-sidebar',
-      );
+      expect(findDetailLayout().props('showSidebar')).toBe(false);
+      expect(findDetailLayoutContainer().classes()).toContain('gl-detail-layout-sidebar-collapsed');
+      expect(findRightSidebar().exists()).toBe(true);
     });
-    it('when show sidebar button is used', async () => {
-      createComponent({ showSidebar: false });
+    it('starts with the stored hidden sidebar, before the work item loads', () => {
+      localStorage.setItem('work_item_show_sidebar', 'false');
+      createComponent();
+
+      expect(findDetailLayout().props()).toMatchObject({ loading: true, showSidebar: false });
+      expect(findWorkItemLoading().props('sidebar')).toBe(false);
+    });
+
+    it('adds the layout sidebar toggle, hidden while the sidebar stacks', async () => {
+      createComponent();
       await mockApollo.resolveAll();
-      findShowSidebarButton().vm.$emit('click');
-      expect(findRightSidebar().isVisible()).toBe(true);
+      expect(findDetailLayout().props()).toMatchObject({
+        sidebarToggle: true,
+        keepSidebarWhenStacked: true,
+      });
+    });
+
+    it('shows the sidebar when the layout toggle is used', async () => {
+      localStorage.setItem('work_item_show_sidebar', 'false');
+      createComponent();
+      await mockApollo.resolveAll();
+      findDetailLayout().vm.$emit('toggle-sidebar', true);
+      await nextTick();
+      expect(findDetailLayout().props('showSidebar')).toBe(true);
+      expect(findDetailLayoutContainer().classes()).not.toContain(
+        'gl-detail-layout-sidebar-collapsed',
+      );
     });
   });
 
@@ -1654,7 +1779,7 @@ describe('WorkItemDetail component', () => {
       it('tracks when sidebar is toggled', async () => {
         const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
 
-        findWorkItemActions().vm.$emit('toggle-sidebar');
+        findDetailLayout().vm.$emit('toggle-sidebar', false);
         await nextTick();
 
         expect(trackEventSpy).toHaveBeenCalledWith(
@@ -1665,25 +1790,7 @@ describe('WorkItemDetail component', () => {
           undefined,
         );
 
-        findWorkItemActions().vm.$emit('toggle-sidebar');
-        await nextTick();
-
-        expect(trackEventSpy).toHaveBeenCalledWith(
-          'change_work_item_sidebar_visibility',
-          {
-            label: 'true',
-          },
-          undefined,
-        );
-      });
-
-      it('tracks when show sidebar button is clicked', async () => {
-        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
-
-        createComponent({ showSidebar: false });
-        await mockApollo.resolveAll();
-
-        findShowSidebarButton().vm.$emit('click');
+        findDetailLayout().vm.$emit('toggle-sidebar', true);
         await nextTick();
 
         expect(trackEventSpy).toHaveBeenCalledWith(
@@ -1755,11 +1862,10 @@ describe('WorkItemDetail component', () => {
     describe('with the issuable cache config', () => {
       // Notes are fetched by their own query and stored under the work item's `features`,
       // which the work item query also selects (without `discussions`).
-      const notesVariables = { fullPath: 'group/project', iid: '1', useWorkItemFeatures: true };
+      const notesVariables = { fullPath: 'group/project', iid: '1' };
       const { namespace } = workItemByIidQueryResponse.data;
       const { workItem } = namespace;
-      const notesWorkItem = withNotesFeatures(mockWorkItemNotesByIidResponse).data.namespace
-        .workItem;
+      const notesWorkItem = mockWorkItemNotesByIidResponse.data.namespace.workItem;
       const toIds = (discussions) => discussions.nodes.map((discussion) => discussion.id);
       const discussionIds = toIds(notesWorkItem.features.notes.discussions);
       let handler;

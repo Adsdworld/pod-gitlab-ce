@@ -99,21 +99,25 @@ describe('deprecatedJQueryDropdown', () => {
     expect($('.dropdown-content li:first-child').text()).toBe('<script>alert("testing");</script>');
   });
 
-  it('should output HTML when highlighting', () => {
-    test.projectsData[0].name_with_namespace = 'testing';
-    $('.dropdown-input .dropdown-input-field').val('test');
+  describe('when highlighting', () => {
+    beforeEach(() => {
+      test.projectsData[0].name_with_namespace = 'testing';
+      $('.dropdown-input .dropdown-input-field').val('test');
 
-    initDropDown.call(this, false, true, {
-      highlight: true,
+      initDropDown.call(this, false, true, {
+        highlight: true,
+      });
+
+      test.dropdownButtonElement.click();
     });
 
-    test.dropdownButtonElement.click();
+    it('should output HTML', () => {
+      expect($('.dropdown-content li:first-child').text()).toBe('testing');
 
-    expect($('.dropdown-content li:first-child').text()).toBe('testing');
-
-    expect($('.dropdown-content li:first-child a').html()).toBe(
-      '<b>t</b><b>e</b><b>s</b><b>t</b>ing',
-    );
+      expect($('.dropdown-content li:first-child a').html()).toBe(
+        '<b>t</b><b>e</b><b>s</b><b>t</b>ing',
+      );
+    });
   });
 
   describe('that is open', () => {
@@ -209,27 +213,33 @@ describe('deprecatedJQueryDropdown', () => {
       expect(document.activeElement).toEqual(document.querySelector(SEARCH_INPUT_SELECTOR));
     });
 
-    it('should focus on input when opening for the second time after transition', () => {
-      remoteCallback();
-      test.dropdownContainerElement.trigger({
-        type: 'keyup',
-        which: ARROW_KEYS.ESC,
-        keyCode: ARROW_KEYS.ESC,
+    describe('when opening for the second time after transition', () => {
+      beforeEach(() => {
+        remoteCallback();
+        test.dropdownContainerElement.trigger({
+          type: 'keyup',
+          which: ARROW_KEYS.ESC,
+          keyCode: ARROW_KEYS.ESC,
+        });
+        test.dropdownButtonElement.click();
+        test.dropdownContainerElement.trigger('transitionend');
       });
-      test.dropdownButtonElement.click();
-      test.dropdownContainerElement.trigger('transitionend');
 
-      expect(document.activeElement).toBeDefined();
-      expect(document.activeElement).toEqual(document.querySelector(SEARCH_INPUT_SELECTOR));
+      it('should focus on input', () => {
+        expect(document.activeElement).toBeDefined();
+        expect(document.activeElement).toEqual(document.querySelector(SEARCH_INPUT_SELECTOR));
+      });
     });
   });
 
   describe('input focus with array data', () => {
-    it('should focus input when passing array data to drop down', () => {
+    beforeEach(() => {
       initDropDown.call(this, false, true);
       test.dropdownButtonElement.click();
       test.dropdownContainerElement.trigger('transitionend');
+    });
 
+    it('should focus input', () => {
       expect(document.activeElement).toBeDefined();
       expect(document.activeElement).toEqual(document.querySelector(SEARCH_INPUT_SELECTOR));
     });
@@ -290,7 +300,7 @@ describe('deprecatedJQueryDropdown', () => {
       });
     });
 
-    it('should return an empty .separator li when when appropriate', () => {
+    it('should return an empty .separator li for a separator item', () => {
       const dropdown = basicDropdown();
       const sep = { type: 'separator' };
       const li = dropdown.renderItem(sep);
@@ -299,7 +309,7 @@ describe('deprecatedJQueryDropdown', () => {
       expect(li.childNodes).toHaveLength(0);
     });
 
-    it('should return an empty .divider li when when appropriate', () => {
+    it('should return an empty .divider li for a divider item', () => {
       const dropdown = basicDropdown();
       const div = { type: 'divider' };
       const li = dropdown.renderItem(div);
@@ -308,7 +318,7 @@ describe('deprecatedJQueryDropdown', () => {
       expect(li.childNodes).toHaveLength(0);
     });
 
-    it('should return a .dropdown-header li with the correct content when when appropriate', () => {
+    it('should return a .dropdown-header li with the correct content for a header item', () => {
       const dropdown = basicDropdown();
       const text = 'My Header';
       const header = { type: 'header', content: text };
@@ -339,19 +349,25 @@ describe('deprecatedJQueryDropdown', () => {
         expect(link).toHaveAttr('data-track-property', 'suggestion-category');
       });
 
-      it('defaults property to no_category when category not provided', () => {
-        const dropdown = dropdownWithOptions({
-          trackSuggestionClickedLabel: 'some_value_for_label',
-        });
-        const item = {
-          id: 'some-element-id',
-          text: 'the link text',
-          url: 'http://example.com',
-        };
-        const li = dropdown.renderItem(item);
-        const link = li.querySelector('a');
+      describe('when category not provided', () => {
+        let link;
 
-        expect(link).toHaveAttr('data-track-property', 'no-category');
+        beforeEach(() => {
+          const dropdown = dropdownWithOptions({
+            trackSuggestionClickedLabel: 'some_value_for_label',
+          });
+          const item = {
+            id: 'some-element-id',
+            text: 'the link text',
+            url: 'http://example.com',
+          };
+          const li = dropdown.renderItem(item);
+          link = li.querySelector('a');
+        });
+
+        it('defaults property to no_category', () => {
+          expect(link).toHaveAttr('data-track-property', 'no-category');
+        });
       });
     });
   });

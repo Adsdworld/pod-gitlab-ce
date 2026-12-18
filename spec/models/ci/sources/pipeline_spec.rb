@@ -4,7 +4,12 @@ require 'spec_helper'
 
 RSpec.describe Ci::Sources::Pipeline, feature_category: :continuous_integration do
   it { is_expected.to belong_to(:project) }
-  it { is_expected.to belong_to(:pipeline) }
+
+  it 'belongs to a pipeline through composite keys, as the inverse of its source_pipeline' do
+    is_expected.to belong_to(:pipeline).class_name('Ci::Pipeline')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:source_pipeline)
+  end
 
   it 'belongs to a Ci::Build through the source_job_id foreign key' do
     is_expected.to belong_to(:build).class_name('Ci::Build')
@@ -14,7 +19,12 @@ RSpec.describe Ci::Sources::Pipeline, feature_category: :continuous_integration 
   it { is_expected.to belong_to(:source_project).class_name('::Project') }
   it { is_expected.to belong_to(:source_job) }
   it { is_expected.to belong_to(:source_bridge) }
-  it { is_expected.to belong_to(:source_pipeline) }
+
+  it "belongs to a source_pipeline through composite keys, as the inverse of its sourced_pipelines" do
+    is_expected.to belong_to(:source_pipeline).class_name("Ci::Pipeline")
+      .with_query_constraints([:source_pipeline_id, :source_partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:sourced_pipelines)
+  end
 
   it { is_expected.to validate_presence_of(:project) }
   it { is_expected.to validate_presence_of(:pipeline) }

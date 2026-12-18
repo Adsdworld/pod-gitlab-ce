@@ -11,11 +11,6 @@
       flex: 1 auto;
       margin-right: 10px;
       min-width: 0;
-
-      .issue-weight-icon,
-      .issue-estimate-icon {
-        vertical-align: sub;
-      }
     }
 
     .issuable-info,
@@ -103,43 +98,6 @@
     .avatar-counter {
       line-height: $gl-line-height-16;
       border: 0;
-    }
-  }
-}
-
-.issuable-list-container,
-.planning-view {
-  .sticky-filter {
-    position: fixed;
-    top: $calc-application-header-height;
-    width: 100%;
-    padding-right: 2rem;
-
-    // Fixed layout width constraint
-    .container-limited & {
-      max-width: $fixed-layout-width;
-
-      :where(.page-with-panels) & {
-        padding-right: 1rem !important;
-      }
-    }
-
-    // XL breakpoint adjustments
-    @media (min-width: $breakpoint-xl) {
-
-      // Super sidebar adjustments at XL
-      .page-with-super-sidebar & {
-        width: calc(100% - #{$super-sidebar-width});
-      }
-
-      .page-with-super-sidebar-collapsed & {
-        width: 100%;
-      }
-    }
-
-    // Panel-specific overrides
-    :where(.page-with-panels) & {
-      width: 100% !important;
     }
   }
 }

@@ -54,7 +54,7 @@ module Ci
     end
 
     def destroy_artifacts
-      Ci::JobArtifacts::DestroyBatchService.new(build.job_artifacts).execute
+      Ci::JobArtifacts::DestroyBatchService.new(build.job_artifacts, current_user: current_user).execute
     end
 
     def erase_trace!
@@ -63,6 +63,14 @@ module Ci
 
     def update_erased!
       build.update(erased_by: current_user, erased_at: Time.current, artifacts_expire_at: nil)
+
+      record_erase if Feature.enabled?(:track_job_interventions, build.project)
+    end
+
+    def record_erase
+      Ci::JobIntervention.record_erase(build: build, user: current_user, erased_at: build.erased_at)
+    rescue StandardError => e
+      Gitlab::ErrorTracking.track_exception(e, project_id: project.id, job_id: build.id)
     end
   end
 end

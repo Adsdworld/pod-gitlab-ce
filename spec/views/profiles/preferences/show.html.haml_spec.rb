@@ -49,30 +49,6 @@ RSpec.describe 'profiles/preferences/show', feature_category: :user_profile do
     end
   end
 
-  describe 'with the preferences_tabs feature flag disabled' do
-    before do
-      stub_feature_flags(preferences_tabs: false)
-      allow(view).to receive(:integration_views).and_return([])
-
-      render
-    end
-
-    it 'renders every section inside the form without tabs' do
-      expect(rendered).not_to have_css('.gl-tabs-nav')
-      expect(rendered).not_to have_css('.tab-pane', visible: :all)
-      expect(rendered).to have_css('form#profile-preferences-form #color-mode')
-      expect(rendered).to have_css('form#profile-preferences-form #default-views')
-      expect(rendered).to have_css('form#profile-preferences-form #code')
-      expect(rendered).to have_css('form#profile-preferences-form #time-preferences')
-    end
-
-    it 'keeps the section anchors of the untabbed page' do
-      expect(rendered).to have_css('#appearance #color-mode')
-      expect(rendered).to have_css('#behavior #enabled_following')
-      expect(rendered).to have_css('#localization #time-preferences')
-    end
-  end
-
   describe 'integrations tab' do
     before do
       allow(view).to receive(:integration_views).and_return([{ name: 'sourcegraph' }])
@@ -145,6 +121,10 @@ RSpec.describe 'profiles/preferences/show', feature_category: :user_profile do
 
     it 'has option for Render whitespace characters in the Web IDE' do
       expect(rendered).to have_unchecked_field('Render whitespace characters in the Web IDE', visible: :all)
+    end
+
+    it 'has option for using Shift+Enter to insert a line break' do
+      expect(rendered).to have_unchecked_field('Use Shift+Enter to insert a line break', visible: :all)
     end
   end
 

@@ -42,7 +42,7 @@ RSpec.describe Database::PreventCrossJoins, :suppress_gitlab_schemas_validate_co
         end
       end
 
-      context 'when allow_cross_joins_across_databases is used' do
+      context 'when allow_cross_joins_across_databases is used with nested calls' do
         it 'does not raise exception' do
           expect { main_and_ci_query_allowlist_nested }.not_to raise_error
         end

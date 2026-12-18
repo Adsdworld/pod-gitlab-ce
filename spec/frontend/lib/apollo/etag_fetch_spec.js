@@ -100,12 +100,16 @@ describe('createEtagFetch', () => {
         expect(response.headers.get('content-type')).toBe('application/json');
       });
 
-      it('does not send If-None-Match when the variables differ', async () => {
-        fetchFn.mockResolvedValueOnce(mockResponse({ etag: 'W/"1"', body: DATA }));
+      describe('when the variables differ', () => {
+        beforeEach(async () => {
+          fetchFn.mockResolvedValueOnce(mockResponse({ etag: 'W/"1"', body: DATA }));
 
-        await etagFetch(URL, etagOptions(JSON.stringify({ variables: { first: 30 } })));
+          await etagFetch(URL, etagOptions(JSON.stringify({ variables: { first: 30 } })));
+        });
 
-        expect(fetchFn.mock.calls[1][1].headers['If-None-Match']).toBeUndefined();
+        it('does not send If-None-Match', () => {
+          expect(fetchFn.mock.calls[1][1].headers['If-None-Match']).toBeUndefined();
+        });
       });
 
       describe('200 with a new eTag', () => {

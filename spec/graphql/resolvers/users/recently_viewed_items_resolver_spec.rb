@@ -11,7 +11,7 @@ RSpec.describe Resolvers::Users::RecentlyViewedItemsResolver, feature_category: 
   describe '#resolve' do
     let_it_be(:user) { create(:user) }
     let_it_be(:issue) { create(:issue) }
-    let_it_be(:merge_request) { create(:merge_request) }
+    let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
     let_it_be(:wiki_page_meta) { create(:wiki_page_meta) }
 
     let(:work_item_service) { instance_double(Gitlab::Search::RecentWorkItems) }
@@ -161,6 +161,66 @@ RSpec.describe Resolvers::Users::RecentlyViewedItemsResolver, feature_category: 
 
       # Unknown item type should be filtered out (returns false in else clause)
       expect(results).to be_empty
+    end
+  end
+
+  describe '#resolve with organization isolation', :clean_gitlab_redis_shared_state do
+    let_it_be_with_reload(:organization) { create(:organization) }
+    let_it_be(:other_organization) { create(:organization) }
+    let_it_be(:user) { create(:user, organization: organization) }
+    let_it_be(:project) { create(:project, :public, organization: organization) }
+    let_it_be(:other_project) { create(:project, :public, organization: other_organization) }
+    let_it_be(:wiki_page_meta) { create(:wiki_page_meta, project: project) }
+    let_it_be(:other_wiki_page_meta) { create(:wiki_page_meta, project: other_project) }
+
+    let(:current_organization) { organization }
+
+    subject(:items) do
+      resolve(described_class, obj: user, ctx: { current_user: user, current_organization: organization })
+        .map(&:item)
+    end
+
+    before do
+      Gitlab::Search::RecentWikiPages.new(user: user).log_view(wiki_page_meta)
+      Gitlab::Search::RecentWikiPages.new(user: user).log_view(other_wiki_page_meta)
+    end
+
+    context 'when the current organization is isolated' do
+      include_context 'with an isolated current organization'
+
+      it 'returns only wiki pages from the current organization' do
+        expect(items).to contain_exactly(wiki_page_meta)
+      end
+
+      context 'when the GraphQL context has no current organization' do
+        subject(:items) { resolve(described_class, obj: user, ctx: { current_user: user }).map(&:item) }
+
+        it 'returns wiki pages from the current organization' do
+          expect(items).to contain_exactly(wiki_page_meta)
+        end
+      end
+
+      context 'when more recent views of other organizations fill the limit' do
+        before do
+          create_list(:wiki_page_meta, Gitlab::Search::RecentItems::SEARCH_LIMIT, project: other_project).each do |meta|
+            Gitlab::Search::RecentWikiPages.new(user: user).log_view(meta)
+          end
+        end
+
+        it 'still returns wiki pages from the current organization' do
+          expect(items).to contain_exactly(wiki_page_meta)
+        end
+      end
+    end
+
+    context 'when the current organization is not isolated' do
+      before do
+        stub_current_data_context(organization: organization)
+      end
+
+      it 'returns wiki pages from all organizations' do
+        expect(items).to contain_exactly(wiki_page_meta, other_wiki_page_meta)
+      end
     end
   end
 

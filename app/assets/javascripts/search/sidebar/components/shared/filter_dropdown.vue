@@ -49,10 +49,6 @@ export default {
     },
   },
   emits: ['hide', 'reset', 'search', 'selected'],
-  i18n: {
-    noSearchResultsText: s__('GlobalSearch|No matching results'),
-    noLoadResultsText: s__('GlobalSearch|No results found'),
-  },
   data() {
     return {
       query: '',
@@ -67,8 +63,8 @@ export default {
     },
     noResultsText() {
       return this.isSearching
-        ? this.$options.i18n.noSearchResultsText
-        : this.$options.i18n.noLoadResultsText;
+        ? s__('GlobalSearch|No matching results')
+        : s__('GlobalSearch|No results found');
     },
     hasError() {
       return Boolean(this.error);

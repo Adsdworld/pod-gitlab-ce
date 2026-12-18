@@ -37,7 +37,7 @@ export default {
     </h3>
     <ul
       data-testid="feature-library-recommended-grid"
-      class="gl-mb-0 gl-grid gl-list-none gl-grid-cols-1 gl-gap-3 gl-p-0 sm:gl-grid-cols-2 md:gl-grid-cols-3"
+      class="gl-mb-0 gl-grid gl-list-none gl-grid-cols-1 gl-gap-x-7 gl-gap-y-1 gl-p-0 sm:gl-grid-cols-2"
     >
       <feature-library-item
         v-for="item in items"

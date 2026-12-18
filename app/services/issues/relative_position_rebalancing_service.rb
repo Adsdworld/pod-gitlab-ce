@@ -78,28 +78,34 @@ module Issues
       namespace_ids.each do |namespace_id|
         caching.cache_current_namespace_id(namespace_id)
 
-        # Already scoped to a single namespace, so no positioning-root filter is needed here
-        # (it would also be fragile against a stale relative_positioning_namespace_id right
-        # after a transfer). Flag-aware ordering only, to read from the current position column.
-        scope = Issue
+        scope = WorkItems::Position
+          .select(:work_item_id, :relative_position)
           .where(namespace_id: namespace_id)
-          .order_by_relative_position
-          .with_non_null_relative_position
-          .select(:id, :relative_position)
+          .where.not(relative_position: nil)
+          .order(prefetch_order)
 
         with_retry(PREFETCH_ISSUES_BATCH_SIZE, 100) do |batch_size|
-          # The union optimization drops the `work_item_positions` JOIN (breaking the
-          # ORDER BY), so disable it only when the flag routes ordering through the join.
-          Gitlab::Pagination::Keyset::Iterator
-            .new(scope: scope,
-              use_union_optimization: !Issue.read_relative_positions_from_work_item_positions?)
-            .each_batch(of: batch_size) do |batch|
-              caching.cache_issue_ids(batch)
-            end
+          Gitlab::Pagination::Keyset::Iterator.new(scope: scope).each_batch(of: batch_size) do |batch|
+            caching.cache_issue_ids(batch)
+          end
         end
       end
 
       caching.remove_current_namespace_id_cache
+    end
+
+    def prefetch_order
+      positions = WorkItems::Position.arel_table
+
+      # Non-nullable columns make the cursor a row comparison, which the
+      # `(namespace_id, relative_position)` index serves as a range on every page.
+      Gitlab::Pagination::Keyset::Order.build(%i[relative_position work_item_id].map do |column|
+        Gitlab::Pagination::Keyset::ColumnOrderDefinition.new(
+          attribute_name: column.to_s,
+          order_expression: positions[column].asc,
+          nullable: :not_nullable
+        )
+      end)
     end
     # rubocop: enable CodeReuse/ActiveRecord
 
@@ -155,26 +161,11 @@ module Issues
          SELECT *
          FROM (VALUES #{values}) as t (id, pos)
         )
-        #{rebalance_update_target}
+        UPDATE work_item_positions
+        SET relative_position = cte.new_pos, updated_at = NOW()
+        FROM cte
+        WHERE work_item_id = cte_id
       SQL
-    end
-
-    def rebalance_update_target
-      if Issue.write_relative_positions_to_work_item_positions?(root_namespace)
-        <<~SQL
-          UPDATE work_item_positions
-          SET relative_position = cte.new_pos, updated_at = NOW()
-          FROM cte
-          WHERE work_item_id = cte_id
-        SQL
-      else
-        <<~SQL
-          UPDATE #{Issue.table_name}
-          SET relative_position = cte.new_pos
-          FROM cte
-          WHERE cte_id = id
-        SQL
-      end
     end
 
     def gaps

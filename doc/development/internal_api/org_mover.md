@@ -35,12 +35,18 @@ Clients pass the token in the `Gitlab-Org-Mover-Api-Request` header. The token m
 
 A missing or invalid token returns `401`. If a public key file cannot be read, the endpoint returns `500`.
 
-Each maintenance endpoint is also gated per organization by the `org_mover_maintenance_api` feature flag, checked
-with the target organization as the actor. When the flag is disabled for the organization, or the
-organization does not exist, the endpoint returns `404`. The flag is disabled by default and is enabled
-per organization only for the duration of a move.
-Operators must never enable it globally.
-Operators must disable it after the move completes, because it does not expire on its own.
+Each maintenance endpoint is also gated by the `org_mover_maintenance_api` feature flag, checked
+with the target organization as the actor.
+The flag is enabled by default, so the control plane can move organizations without a manual step.
+To stop Org Mover from changing the maintenance state of organizations on a cell,
+disable the flag on that cell.
+This also blocks cancel and exit for organizations that are already in maintenance.
+When the flag is disabled, or the organization does not exist, the endpoint returns `404`.
+
+Do not set the flag for one organization, on or off.
+Any state set for an organization turns the flag off for every organization
+that is not explicitly enabled.
+To go back to the default, delete the flag.
 
 ## Maintenance lifecycle
 
@@ -122,7 +128,8 @@ Example response:
 
 When the organization is ready, `ready` is `true` and `blocking_reason` is `null`. Otherwise,
 `blocking_reason` names the first check that failed: `active batched background migrations`,
-`pending migrations`, or `active CI jobs`.
+`pending migrations`, or `active CI jobs`. Only regular schema migrations count as
+`pending migrations`. Pending post-deployment migrations do not block maintenance.
 The readiness checks are not complete yet, so more reasons might be added. For progress, see
 [work item 602822](https://gitlab.com/gitlab-org/gitlab/-/work_items/602822).
 
@@ -237,10 +244,13 @@ Use a GET command to get the Org Mover manifest of this cell, as an `orgmover.ma
 in JSON. The manifest lists the databases, tables, object storage sources, and Gitaly repository
 sources that a move must carry. GitLab generates it on each request, from the table dictionary in
 `db/docs` and the live columns of each table, so it matches the running GitLab version.
+Each Gitaly storage under `gitaly.storages` has the `gitaly_address` of its Gitaly node as `address`.
+The manifest never carries a Gitaly token.
 
 The manifest describes the cell, not an organization, so this endpoint takes no `organization_id`.
-It is gated by the `org_mover_manifest_api` feature flag, checked for the instance. When the flag is
-disabled, the endpoint returns `404`.
+It is gated by the `org_mover_manifest_api` feature flag, checked for the instance.
+The flag is enabled by default.
+When the flag is disabled, the endpoint returns `404`.
 
 ```plaintext
 GET /internal/org_mover/manifest
@@ -274,7 +284,7 @@ Example response, shortened:
   },
   "generated_at": "2026-11-05T04:00:00Z",
   "object_storage": {
-    "storages": { "uploads": {} },
+    "storages": { "uploads": { "provider": "AWS", "bucket": "uploads", "region": "us-east-1", "path_style": false } },
     "sources": [
       {
         "database": { "name": "gitlab_main", "table": "project_uploads" },
@@ -284,7 +294,7 @@ Example response, shortened:
     ]
   },
   "gitaly": {
-    "storages": { "default": {} },
+    "storages": { "default": { "address": "tcp://10.24.1.94:8075" } },
     "sources": [
       {
         "database": { "name": "gitlab_main", "table": "project_repositories" },
@@ -294,5 +304,11 @@ Example response, shortened:
   }
 }
 ```
+
+Each object storage under `object_storage.storages` has the `bucket` and the connection settings of its
+GitLab location, such as `provider`, `region`, `endpoint`, `path_style`, and `bucket_prefix`.
+When `bucket_prefix` is set, GitLab stores each object at `<bucket_prefix>/<key>`, with a `/` between them.
+A location with object storage disabled, or with no bucket, has an empty entry.
+The manifest never carries object storage credentials.
 
 The response is large: on a development instance it lists about 1,000 tables and is about 550 KB.

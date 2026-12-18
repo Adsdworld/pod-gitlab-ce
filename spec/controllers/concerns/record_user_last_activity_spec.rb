@@ -78,7 +78,8 @@ RSpec.describe RecordUserLastActivity, feature_category: :seat_cost_management d
           .to publish_event(Users::ActivityEvent)
           .with({
             user_id: user.id,
-            namespace_id: context.root_ancestor.id
+            namespace_id: context.root_ancestor.id,
+            namespace_type: context.root_ancestor.type
           })
       end
     end

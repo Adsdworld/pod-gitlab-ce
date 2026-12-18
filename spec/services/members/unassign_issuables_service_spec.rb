@@ -77,7 +77,7 @@ RSpec.describe Members::UnassignIssuablesService, feature_category: :groups_and_
 
       it 'returns the counts for issues and merge requests', :aggregate_failures do
         expect(subject).to be_success
-        expect(subject.payload).to eq(
+        expect(subject.payload).to include(
           processed_issues_count: issue_count,
           skipped_issues_count: 0,
           still_assigned_issues_count: 0,

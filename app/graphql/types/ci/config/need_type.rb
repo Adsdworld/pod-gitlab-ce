@@ -13,5 +13,6 @@ module Types
           description: 'Name of the need.'
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

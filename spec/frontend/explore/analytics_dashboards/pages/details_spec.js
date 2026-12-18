@@ -1,10 +1,12 @@
-import Vue, { nextTick } from 'vue';
+import Vue, { nextTick, reactive } from 'vue';
 import VueApollo from 'vue-apollo';
 import {
   GlAlert,
   GlDashboardLayout,
   GlEmptyState,
   GlExperimentBadge,
+  GlLink,
+  GlSprintf,
   GlTabs,
   GlTab,
 } from '@gitlab/ui';
@@ -15,7 +17,7 @@ import setWindowLocation from 'helpers/set_window_location_helper';
 import { stubComponent } from 'helpers/stub_component';
 import { TEST_HOST } from 'helpers/test_constants';
 import ExploreAnalyticsDashboard from '~/explore/analytics_dashboards/pages/details.vue';
-import DashboardFilters from '~/explore/analytics_dashboards/components/dashboard_filters.vue';
+import DashboardFilters from 'ee_else_ce/explore/analytics_dashboards/components/dashboard_filters.vue';
 import DashboardLoader from '~/explore/analytics_dashboards/components/dashboard_loader.vue';
 import SectionHeader from '~/explore/analytics_dashboards/components/section_header.vue';
 import AnalyticsDashboardPanel from '~/explore/analytics_dashboards/components/analytics_dashboard_panel.vue';
@@ -27,7 +29,12 @@ import {
 } from '~/performance/constants';
 import { markLoadStep, PanelsInViewTimer } from '~/explore/analytics_dashboards/load_performance';
 import getDashboardQuery from '~/explore/analytics_dashboards/graphql/get_dashboard.query.graphql';
-import { EVENT_VIEW_DASHBOARD, trackDashboardEvent } from '~/explore/analytics_dashboards/tracking';
+import {
+  EVENT_VIEW_DASHBOARD,
+  EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+  trackDashboardEvent,
+  trackOrganizationDashboardEvent,
+} from '~/explore/analytics_dashboards/tracking';
 import {
   mockCustomDashboard,
   mockDashboardResponse,
@@ -41,6 +48,7 @@ jest.mock('~/alert');
 jest.mock('~/explore/analytics_dashboards/tracking', () => ({
   ...jest.requireActual('~/explore/analytics_dashboards/tracking'),
   trackDashboardEvent: jest.fn(),
+  trackOrganizationDashboardEvent: jest.fn(),
 }));
 jest.mock('~/explore/analytics_dashboards/load_performance');
 
@@ -57,12 +65,14 @@ describe('ExploreAnalyticsDashboardDetails', () => {
     routeParams = { slug: '3' },
     stubs = {},
     scopedSlots = {},
+    glFeatures = {},
   } = {}) => {
     wrapper = shallowMountExtended(ExploreAnalyticsDashboard, {
       apolloProvider: requestHandlers || mockResolvedQuery(),
       provide: {
         breadcrumbState: mockBreadcrumbState,
         exploreAnalyticsDashboardsPath: '/explore/analytics_dashboards',
+        glFeatures,
       },
       mocks: { $route: { params: routeParams } },
       stubs: { DashboardLoader, ...stubs },
@@ -81,6 +91,12 @@ describe('ExploreAnalyticsDashboardDetails', () => {
   const currentScopeParam = () => new URLSearchParams(window.location.search).get('scope');
 
   const mockGroup = { id: 1, name: 'GitLab.org', fullPath: 'gitlab-org', type: 'Group' };
+  const mockOrganization = {
+    id: null,
+    name: 'Organization',
+    fullPath: '@organization',
+    type: 'Organization',
+  };
   const mockProject = {
     id: 2,
     name: 'GitLab',
@@ -268,6 +284,34 @@ describe('ExploreAnalyticsDashboardDetails', () => {
       });
     });
 
+    describe('when dashboard-filters emits set-scope with the organization', () => {
+      beforeEach(() => selectScope(mockOrganization));
+
+      it('sets the organization, and no group or project', () => {
+        expect(findDashboardLayout().props('filters')).toMatchObject({
+          groups: [],
+          projects: [],
+          organization: true,
+        });
+      });
+
+      it('counts as a selected scope, so panels render', () => {
+        expect(findEmptyState().exists()).toBe(false);
+      });
+
+      it('leaves the reset button disabled, as the organization is the default', () => {
+        expect(findResetButton().props('disabled')).toBe(true);
+      });
+
+      it('tracks the organization event rather than a namespace one', () => {
+        expect(trackOrganizationDashboardEvent).toHaveBeenCalledWith(
+          EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+          expect.anything(),
+        );
+        expect(trackDashboardEvent).not.toHaveBeenCalled();
+      });
+    });
+
     describe('when dashboard-filters emits set-scope with a project', () => {
       beforeEach(() => selectScope(mockProject));
 
@@ -412,6 +456,69 @@ describe('ExploreAnalyticsDashboardDetails', () => {
     });
   });
 
+  describe('the description link', () => {
+    const description = 'What this dashboard shows.';
+    const findDescription = () => wrapper.findByTestId('description');
+    const findDescriptionLink = () => wrapper.findComponent(GlLink);
+    const descriptionLayoutStub = {
+      props: ['config'],
+      template: `<div><slot name="description"><p data-testid="description">{{ config.description }}</p></slot></div>`,
+    };
+
+    const createWithDescriptionLink = (descriptionLink, options) =>
+      createWithFilters(
+        filtersLoaderStubFor({ title: 'Dashboard', description, descriptionLink, panels: [] }),
+        { stubs: { GlDashboardLayout: descriptionLayoutStub, GlSprintf }, ...options },
+      );
+
+    afterEach(() => {
+      window.gon.relative_url_root = '';
+    });
+
+    it('renders the docs link after the description', async () => {
+      await createWithDescriptionLink({ text: 'Learn more', url: '/help/user/analytics' });
+
+      expect(findDescription().text()).toMatch(/^What this dashboard shows.\s+Learn more$/);
+      expect(findDescriptionLink().props('href')).toBe('/help/user/analytics');
+    });
+
+    it('prefixes the docs link with the relative URL root', async () => {
+      window.gon.relative_url_root = '/gitlab';
+      await createWithDescriptionLink({ text: 'Learn more', url: '/help/user/analytics' });
+
+      expect(findDescriptionLink().props('href')).toBe('/gitlab/help/user/analytics');
+    });
+
+    it('opens an absolute link in a new tab, without the relative URL root', async () => {
+      window.gon.relative_url_root = '/gitlab';
+      await createWithDescriptionLink({ text: 'Learn more', url: 'https://docs.gitlab.com' });
+
+      expect(findDescriptionLink().props()).toMatchObject({
+        href: 'https://docs.gitlab.com',
+        target: '_blank',
+        showExternalIcon: true,
+      });
+    });
+
+    it('joins the link and the description-append slot with "and"', async () => {
+      await createWithDescriptionLink(
+        { text: 'Learn more', url: '/help/user/analytics' },
+        { scopedSlots: { 'description-append': '<a href="/credits">Credits</a>' } },
+      );
+
+      expect(findDescription().text()).toMatch(
+        /^What this dashboard shows.\s+Learn more\s+and\s+Credits$/,
+      );
+    });
+
+    it('renders no link when the dashboard has none', async () => {
+      await createWithDescriptionLink(undefined);
+
+      expect(findDescription().text()).toBe(description);
+      expect(findDescriptionLink().exists()).toBe(false);
+    });
+  });
+
   describe('the status badge', () => {
     const findTitle = () => wrapper.findByTestId('title');
     const findStatusBadge = () => wrapper.findComponent(GlExperimentBadge);
@@ -553,6 +660,7 @@ describe('ExploreAnalyticsDashboardDetails', () => {
       ['set-scope', [mockGroup]],
       ['set-scope', [mockGroup, mockProject]],
       ['set-date-range', { dateRangeOption: '7d' }],
+      ['set-search-filters', { author: [{ value: 'root', operator: '=' }] }],
     ])('enables the reset button after dashboard-filters emits %s', async (event, payload) => {
       await createWithFilters();
 
@@ -645,6 +753,16 @@ describe('ExploreAnalyticsDashboardDetails', () => {
       expect(findScopePaths()).toEqual(['gitlab-org/gitlab', 'gitlab-com', 'gitlab-org']);
     });
 
+    it('leaves the param out for the organization, which a blank scope already means', async () => {
+      setWindowLocation('?scope=gitlab-org');
+      await createWithFilters();
+
+      await selectScope(mockOrganization);
+
+      expect(currentScopeParam()).toBe(null);
+      expect(findScopePaths()).toEqual([]);
+    });
+
     it('writes the selected path to the param', async () => {
       await createWithFilters();
 
@@ -707,6 +825,372 @@ describe('ExploreAnalyticsDashboardDetails', () => {
 
       it('starts the remounted picker with no selection', () => {
         expect(findScopePaths()).toEqual([]);
+      });
+    });
+  });
+
+  describe('the workforce units URL param', () => {
+    const unitGid = (id) => `gid://gitlab/Workforce::Unit/${id}`;
+    const config = { panels: [], filters: { workforceUnit: { enabled: true } } };
+    const currentUnitsParam = () =>
+      new URLSearchParams(window.location.search).get('workforce_units');
+    const findUnits = () => findDashboardFilters().props('workforceUnits');
+    const panelFilters = () => findDashboardLayout().props('filters');
+    const knownIds = [74, 5, 7, 9].map((id) => unitGid(id));
+    const reportAvailability = async (available, unitIds = available ? knownIds : []) => {
+      const units = unitIds.map((id) => ({ id }));
+      findDashboardFilters().vm.$emit('workforce-units-ready', available, units);
+      await waitForPromises();
+    };
+
+    afterEach(() => setWindowLocation(TEST_HOST));
+
+    it('starts with no units when the param is absent', async () => {
+      await createWithFilters(filtersLoaderStubFor(config));
+      await reportAvailability(true);
+
+      expect(findUnits()).toEqual([]);
+      expect(panelFilters()).not.toHaveProperty('workforceUnits');
+    });
+
+    describe('before the picker reports', () => {
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74');
+        await createWithFilters(filtersLoaderStubFor(config));
+      });
+
+      it('gives the panels no workforce unit binding', () => {
+        expect(panelFilters()).not.toHaveProperty('workforceUnits');
+      });
+
+      it('holds the panels back', async () => {
+        await createWithFilters(
+          filtersLoaderStubFor({
+            filters: config.filters,
+            panels: [{ title: 'Panel', visualization: { type: 'glql', slug: 'panel' } }],
+          }),
+          { stubs: { GlDashboardLayout: panelLayoutStub } },
+        );
+        await selectGroup();
+
+        expect(wrapper.findComponent(AnalyticsDashboardPanel).exists()).toBe(false);
+
+        await reportAvailability(true);
+
+        expect(wrapper.findComponent(AnalyticsDashboardPanel).exists()).toBe(true);
+      });
+    });
+
+    describe('when the picker reports it is available', () => {
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74,x,5');
+        await createWithFilters(filtersLoaderStubFor(config));
+        await reportAvailability(true);
+      });
+
+      it('turns the numeric ids of the param into GIDs, ignoring anything else', () => {
+        expect(findUnits()).toEqual([unitGid(74), unitGid(5)]);
+        expect(panelFilters().workforceUnits).toEqual([unitGid(74), unitGid(5)]);
+      });
+
+      it('writes the numeric ids to the param and passes the GIDs to the panels', async () => {
+        findDashboardFilters().vm.$emit('set-workforce-units', [unitGid(7), unitGid(9)]);
+        await waitForPromises();
+
+        expect(currentUnitsParam()).toBe('7,9');
+        expect(panelFilters().workforceUnits).toEqual([unitGid(7), unitGid(9)]);
+      });
+
+      it('drops the param when the selection is cleared', async () => {
+        findDashboardFilters().vm.$emit('set-workforce-units', []);
+        await waitForPromises();
+
+        expect(currentUnitsParam()).toBeNull();
+        expect(panelFilters()).not.toHaveProperty('workforceUnits');
+      });
+    });
+
+    describe('when the param names units the user cannot read', () => {
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74,999&view=0');
+        await createWithFilters(filtersLoaderStubFor(config));
+        await reportAvailability(true, [unitGid(74), unitGid(5)]);
+      });
+
+      it('keeps only the units the filter found', () => {
+        expect(findUnits()).toEqual([unitGid(74)]);
+        expect(panelFilters().workforceUnits).toEqual([unitGid(74)]);
+      });
+
+      it('rewrites the param and keeps the others', () => {
+        expect(currentUnitsParam()).toBe('74');
+        expect(new URLSearchParams(window.location.search).get('view')).toBe('0');
+      });
+    });
+
+    describe('when another dashboard is loaded in place, as from the Apollo cache', () => {
+      const panelConfig = {
+        filters: config.filters,
+        panels: [{ title: 'Panel', visualization: { type: 'glql', slug: 'panel' } }],
+      };
+      const loaderStub = filtersLoaderStubFor(panelConfig);
+      let routeParams;
+      const openDashboard = async (search, slug) => {
+        setWindowLocation(search);
+        routeParams.slug = slug;
+        wrapper.findComponent(loaderStub).vm.$emit('loaded', { config: panelConfig });
+        await waitForPromises();
+      };
+
+      const findFilterKey = () => findDashboardFilters().props('workforceUnitFilterKey');
+      const findPanel = () => wrapper.findComponent(AnalyticsDashboardPanel);
+
+      beforeEach(async () => {
+        routeParams = reactive({ slug: 'dap_impact' });
+        setWindowLocation('?workforce_units=74');
+        await createWithFilters(loaderStub, {
+          routeParams,
+          stubs: { GlDashboardLayout: panelLayoutStub },
+        });
+        await selectGroup();
+        await reportAvailability(true);
+      });
+
+      describe('with a URL that names other units', () => {
+        beforeEach(() => openDashboard('?workforce_units=5,999', 'other_dashboard'));
+
+        it('remounts the unit filter to check them', () => {
+          expect(findFilterKey()).toBe(1);
+          expect(findUnits()).toEqual([unitGid(5), unitGid(999)]);
+        });
+
+        it('holds the panels back until the filter reports', async () => {
+          expect(findPanel().exists()).toBe(false);
+
+          await reportAvailability(true, [unitGid(5)]);
+
+          expect(findPanel().props('filters').workforceUnits).toEqual([unitGid(5)]);
+          expect(currentUnitsParam()).toBe('5');
+        });
+      });
+
+      it('keeps the unit filter for a URL that names the same units', async () => {
+        await openDashboard('?workforce_units=74', 'other_dashboard');
+
+        expect(findFilterKey()).toBe(0);
+        expect(findPanel().props('filters').workforceUnits).toEqual([unitGid(74)]);
+      });
+
+      it('clears the units for a URL that names none, keeping the unit filter', async () => {
+        await openDashboard(TEST_HOST, 'other_dashboard');
+
+        expect(findFilterKey()).toBe(0);
+        expect(findUnits()).toEqual([]);
+        expect(findPanel().props('filters')).not.toHaveProperty('workforceUnits');
+      });
+    });
+
+    describe('when the picker reports it is unavailable', () => {
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74&view=0');
+        await createWithFilters(filtersLoaderStubFor(config));
+        await reportAvailability(false);
+      });
+
+      it('drops the ids from the panel filters', () => {
+        expect(panelFilters()).not.toHaveProperty('workforceUnits');
+        expect(findUnits()).toEqual([]);
+      });
+
+      it('removes the stray param and keeps the others', () => {
+        expect(currentUnitsParam()).toBeNull();
+        expect(new URLSearchParams(window.location.search).get('view')).toBe('0');
+      });
+
+      it('does not count a hidden selection as an active filter', () => {
+        expect(findResetButton().props('disabled')).toBe(true);
+      });
+    });
+
+    it('never binds units on a dashboard without the workforce unit filter', async () => {
+      setWindowLocation('?workforce_units=74');
+
+      await createWithFilters();
+      await reportAvailability(true);
+
+      expect(panelFilters()).not.toHaveProperty('workforceUnits');
+    });
+
+    describe('when the units fail to load', () => {
+      const panelConfig = {
+        filters: config.filters,
+        panels: [{ title: 'Panel', visualization: { type: 'glql', slug: 'panel' } }],
+      };
+
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74');
+        await createWithFilters(filtersLoaderStubFor(panelConfig), {
+          stubs: { GlDashboardLayout: panelLayoutStub },
+        });
+        await selectGroup();
+
+        findDashboardFilters().vm.$emit('workforce-units-error', new Error('boom'));
+        await waitForPromises();
+      });
+
+      it('keeps the selection in the URL for the next visit', () => {
+        expect(currentUnitsParam()).toBe('74');
+        expect(findUnits()).toEqual([unitGid(74)]);
+      });
+
+      it('renders the panels without the workforce unit binding', () => {
+        const panel = wrapper.findComponent(AnalyticsDashboardPanel);
+
+        expect(panel.exists()).toBe(true);
+        expect(panel.props('filters')).not.toHaveProperty('workforceUnits');
+      });
+    });
+
+    describe('when the filter reports a failure after it reported the selection', () => {
+      const error = new Error('boom');
+      const reportFailure = async (isSelectionChecked) => {
+        findDashboardFilters().vm.$emit('workforce-units-error', error, isSelectionChecked);
+        await waitForPromises();
+      };
+
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74');
+        await createWithFilters(filtersLoaderStubFor(config));
+        await reportAvailability(true);
+      });
+
+      describe('with the selection checked before the failure', () => {
+        beforeEach(() => reportFailure(true));
+
+        it('keeps the selection applied', () => {
+          expect(panelFilters().workforceUnits).toEqual([unitGid(74)]);
+        });
+
+        it('tells the user', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'Failed to load workforce units. Please try again.',
+            error,
+            captureError: false,
+          });
+        });
+      });
+
+      describe('with a selection that could not be checked again', () => {
+        beforeEach(() => reportFailure(false));
+
+        it('takes the selection away from the panels and keeps it in the URL', () => {
+          expect(panelFilters()).not.toHaveProperty('workforceUnits');
+          expect(currentUnitsParam()).toBe('74');
+        });
+      });
+    });
+
+    describe('while the panels wait for the picker', () => {
+      const layoutWithEmptyState = {
+        ...panelLayoutStub,
+        template: `
+          <div>
+            <slot name="filters" />
+            <slot name="empty-state" />
+          </div>
+        `,
+      };
+      const findLoading = () => wrapper.find('[data-testid="workforce-units-loading"]');
+
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74');
+        await createWithFilters(filtersLoaderStubFor(config), {
+          stubs: { GlDashboardLayout: layoutWithEmptyState },
+        });
+        await selectGroup();
+      });
+
+      it('shows a loading state instead of a blank area', () => {
+        expect(findLoading().exists()).toBe(true);
+      });
+
+      it('replaces it once the picker reports', async () => {
+        await reportAvailability(true);
+
+        expect(findLoading().exists()).toBe(false);
+      });
+
+      it('replaces it when the load fails', async () => {
+        findDashboardFilters().vm.$emit('workforce-units-error', new Error('boom'));
+        await waitForPromises();
+
+        expect(findLoading().exists()).toBe(false);
+      });
+    });
+
+    it('tells the user when the units fail to load', async () => {
+      const error = new Error('boom');
+      await createWithFilters(filtersLoaderStubFor(config));
+
+      findDashboardFilters().vm.$emit('workforce-units-error', error);
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Failed to load workforce units. Please try again.',
+        error,
+        captureError: false,
+      });
+    });
+
+    it('keeps a scope load error visible when the units also fail to load', async () => {
+      const scopeAlert = { dismiss: jest.fn() };
+      createAlert.mockReturnValueOnce(scopeAlert).mockReturnValueOnce({ dismiss: jest.fn() });
+      await createWithFilters(filtersLoaderStubFor(config));
+
+      findDashboardFilters().vm.$emit('error', new Error('scope'));
+      findDashboardFilters().vm.$emit('workforce-units-error', new Error('units'));
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledTimes(2);
+      expect(scopeAlert.dismiss).not.toHaveBeenCalled();
+    });
+
+    describe('reset', () => {
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=7&view=0');
+        await createWithFilters(filtersLoaderStubFor(config));
+      });
+
+      it('is disabled while the selection is not yet known to be usable', () => {
+        expect(findResetButton().props('disabled')).toBe(true);
+      });
+
+      it('is enabled by the unit selection alone', async () => {
+        await reportAvailability(true);
+
+        expect(findResetButton().props('disabled')).toBe(false);
+      });
+
+      it('hands the units the filter listed back to the remounted filter instead of refetching', async () => {
+        const listed = knownIds.map((id) => ({ id }));
+        findDashboardFilters().vm.$emit('workforce-units-loaded', listed);
+        await reportAvailability(true);
+
+        findResetButton().vm.$emit('click');
+        await waitForPromises();
+
+        expect(findDashboardFilters().props('workforceUnitsLoaded')).toEqual(listed);
+      });
+
+      it('clears the units and keeps the other params', async () => {
+        await reportAvailability(true);
+
+        findResetButton().vm.$emit('click');
+        await waitForPromises();
+
+        expect(currentUnitsParam()).toBeNull();
+        expect(findUnits()).toEqual([]);
+        expect(new URLSearchParams(window.location.search).get('view')).toBe('0');
       });
     });
   });
@@ -879,6 +1363,118 @@ describe('ExploreAnalyticsDashboardDetails', () => {
           startDate: null,
           endDate: null,
         });
+      });
+    });
+  });
+
+  describe('the filtered search tokens', () => {
+    const filteredSearchConfig = {
+      panels: [],
+      filters: { filteredSearch: { enabled: true, options: [{ token: 'target_branch' }] } },
+    };
+    const mainBranch = { 'target-branch': [{ value: 'main', operator: '=' }] };
+
+    const createWithFilteredSearch = (config = filteredSearchConfig) =>
+      createWithFilters(filtersLoaderStubFor(config));
+
+    const selectTokens = async (searchFilters) => {
+      findDashboardFilters().vm.$emit('set-search-filters', searchFilters);
+      await waitForPromises();
+    };
+
+    afterEach(() => setWindowLocation(TEST_HOST));
+
+    it('restores the tokens from the params on load', async () => {
+      setWindowLocation('?target-branch[]=main');
+
+      await createWithFilteredSearch();
+
+      expect(findDashboardFilters().props('searchFilters')).toEqual(mainBranch);
+      expect(findDashboardLayout().props('filters')).toMatchObject({ searchFilters: mainBranch });
+    });
+
+    it('ignores the params of tokens and operators the dashboard does not offer', async () => {
+      setWindowLocation('?author[]=root&not[label][]=bug&not[target-branch][]=main');
+
+      await createWithFilteredSearch();
+
+      expect(findDashboardLayout().props('filters')).toMatchObject({ searchFilters: {} });
+    });
+
+    it('ignores token params when the dashboard has no filtered search', async () => {
+      setWindowLocation('?target-branch[]=main');
+
+      await createWithFilteredSearch({ panels: [] });
+
+      expect(findDashboardLayout().props('filters')).not.toHaveProperty('searchFilters');
+    });
+
+    it('tells the filters whether a namespace is selected', async () => {
+      await createWithFilteredSearch();
+
+      expect(findDashboardFilters().props('hasNamespace')).toBe(false);
+
+      await selectGroup();
+
+      expect(findDashboardFilters().props('hasNamespace')).toBe(true);
+    });
+
+    describe('when the tokens change', () => {
+      beforeEach(async () => {
+        setWindowLocation('?scope=gitlab-org');
+        await createWithFilteredSearch();
+        await selectTokens(mainBranch);
+      });
+
+      it('hands them to the panels', () => {
+        expect(findDashboardLayout().props('filters')).toMatchObject({ searchFilters: mainBranch });
+      });
+
+      it('writes them to the params, keeping the others', () => {
+        expect(window.location.search).toBe('?scope=gitlab-org&target-branch%5B%5D=main');
+      });
+
+      it('clears the param of a removed token', async () => {
+        await selectTokens({});
+
+        expect(window.location.search).toBe('?scope=gitlab-org');
+      });
+    });
+
+    describe('when the params name a token without brackets', () => {
+      beforeEach(async () => {
+        setWindowLocation('?scope=gitlab-org&target-branch=main');
+        await createWithFilteredSearch();
+      });
+
+      it('clears it when the token is removed', async () => {
+        await selectTokens({});
+
+        expect(window.location.search).toBe('?scope=gitlab-org');
+      });
+
+      it('rewrites it with brackets when the tokens change', async () => {
+        await selectTokens({ 'target-branch': [{ value: 'develop', operator: '=' }] });
+
+        expect(window.location.search).toBe('?scope=gitlab-org&target-branch%5B%5D=develop');
+      });
+    });
+
+    describe('when the filters are reset', () => {
+      beforeEach(async () => {
+        await createWithFilteredSearch();
+        await selectTokens(mainBranch);
+
+        findResetButton().vm.$emit('click');
+        await waitForPromises();
+      });
+
+      it('clears the tokens', () => {
+        expect(findDashboardFilters().props('searchFilters')).toEqual({});
+      });
+
+      it('clears the params', () => {
+        expect(window.location.search).toBe('');
       });
     });
   });
@@ -1398,6 +1994,69 @@ describe('ExploreAnalyticsDashboardDetails', () => {
     });
   });
 
+  describe('panel heading levels', () => {
+    const sectionEntry = {
+      id: 'section',
+      section: { title: 'Adoption tiers' },
+      gridAttributes: { xPos: 0, yPos: 1, width: 12, height: 1 },
+    };
+    const panelEntry = {
+      id: 'panel',
+      title: 'Active users',
+      visualization: { type: 'SingleStat' },
+    };
+
+    beforeEach(async () => {
+      const views = [
+        {
+          title: 'Overview',
+          panels: [
+            { ...panelEntry, gridAttributes: { xPos: 0, yPos: 0, width: 4, height: 1 } },
+            sectionEntry,
+          ],
+        },
+        {
+          title: 'Details',
+          panels: [
+            { ...panelEntry, gridAttributes: { xPos: 0, yPos: 2, width: 4, height: 1 } },
+            sectionEntry,
+          ],
+        },
+        {
+          title: 'Auto-positioned panel',
+          panels: [{ ...panelEntry, gridAttributes: { width: 4, height: 1 } }, sectionEntry],
+        },
+      ];
+
+      await createWithFilters(filtersLoaderStubFor({ views }), {
+        stubs: { GlDashboardLayout: panelLayoutStub },
+      });
+      await selectGroup();
+    });
+
+    it('provides a page-level heading', () => {
+      expect(wrapper.find('h1').text()).toBe('GitLab Intelligence');
+    });
+
+    it('uses a level 3 heading before the first section', () => {
+      expect(wrapper.findComponent(AnalyticsDashboardPanel).props('titleTag')).toBe('h3');
+    });
+
+    it('uses a level 4 heading when the selected view places the panel under a section', async () => {
+      findViewsTabs().vm.$emit('input', 1);
+      await waitForPromises();
+
+      expect(wrapper.findComponent(AnalyticsDashboardPanel).props('titleTag')).toBe('h4');
+    });
+
+    it('uses a level 4 heading when the grid places an auto-positioned panel after a section', async () => {
+      findViewsTabs().vm.$emit('input', 2);
+      await waitForPromises();
+
+      expect(wrapper.findComponent(AnalyticsDashboardPanel).props('titleTag')).toBe('h4');
+    });
+  });
+
   describe('panel load priority', () => {
     // The first configured panel sits below the second, so its priority proves the order
     // comes from the grid position rather than the config order.
@@ -1618,7 +2277,142 @@ describe('ExploreAnalyticsDashboardDetails', () => {
       expect(wrapper.findComponent(AnalyticsDashboardPanel).exists()).toBe(true);
     });
   });
+  describe('dashboard theme', () => {
+    const themeClasses = () =>
+      [...document.body.classList].filter((name) => name.startsWith('dashboard-theme-'));
+
+    const loadDashboard = async ({ theme, glFeatures = {}, routeParams }) => {
+      createComponent({ glFeatures, routeParams });
+      await waitForPromises();
+      findDashboardLoader().vm.$emit('loaded', {
+        config: { ...mockCustomDashboard.config, theme },
+      });
+      await nextTick();
+    };
+
+    it('uses the theme the dashboard names when the flag is on', async () => {
+      await loadDashboard({ theme: 'modern', glFeatures: { analyticsDashboardThemes: true } });
+
+      expect(themeClasses()).toEqual(['dashboard-theme-modern']);
+    });
+
+    it('stays classic when the flag is off', async () => {
+      await loadDashboard({ theme: 'modern' });
+
+      expect(themeClasses()).toEqual([]);
+    });
+
+    it('stays classic when the dashboard names no theme', async () => {
+      await loadDashboard({ theme: undefined, glFeatures: { analyticsDashboardThemes: true } });
+
+      expect(themeClasses()).toEqual([]);
+    });
+
+    it('removes the theme from the page when the dashboard is left', async () => {
+      await loadDashboard({ theme: 'modern', glFeatures: { analyticsDashboardThemes: true } });
+
+      expect(themeClasses()).toEqual(['dashboard-theme-modern']);
+
+      wrapper.destroy();
+
+      expect(themeClasses()).toEqual([]);
+    });
+
+    it('drops the previous theme when switching to another dashboard', async () => {
+      const routeParams = reactive({ slug: 'dap_impact' });
+      await loadDashboard({
+        theme: 'modern',
+        glFeatures: { analyticsDashboardThemes: true },
+        routeParams,
+      });
+
+      expect(themeClasses()).toEqual(['dashboard-theme-modern']);
+
+      routeParams.slug = 'duo_and_sdlc_trends';
+      await nextTick();
+
+      expect(themeClasses()).toEqual([]);
+    });
+
+    describe('header', () => {
+      // Like GlDashboardLayout: renders the description slot, or its own plain description.
+      const headerLayoutStub = {
+        props: ['config'],
+        template: `
+          <div>
+            <slot name="description"><p data-testid="description">{{ config.description }}</p></slot>
+            <slot name="filters" />
+          </div>`,
+      };
+      const findDescription = () => wrapper.findByTestId('description');
+
+      const loadHeader = ({ theme, glFeatures = {} }) =>
+        createWithFilters(
+          filtersLoaderStubFor({
+            title: 'DAP Impact',
+            description: 'See what your AI spend produced.',
+            theme,
+            panels: [],
+            views: [
+              { title: 'Overview', panels: [] },
+              { title: 'Adoption', panels: [] },
+            ],
+          }),
+          { stubs: { GlDashboardLayout: headerLayoutStub }, glFeatures },
+        );
+
+      it('quiets the description and turns the view tabs into a track in a theme', async () => {
+        await loadHeader({ theme: 'modern', glFeatures: { analyticsDashboardThemes: true } });
+
+        expect(findDescription().classes()).toContain('gl-text-subtle');
+        expect(findViewsTabs().classes()).toContain('explore-dashboard-pill-tabs');
+        expect(Object.values(findViewsTabs().props('navClass'))).toEqual([true]);
+        findViewTabs().wrappers.forEach((tab) => {
+          const [[classes, applied]] = Object.entries(tab.props('titleLinkClass'));
+
+          expect(classes).toContain('explore-dashboard-pill-tab');
+          expect(applied).toBe(true);
+        });
+      });
+
+      it('keeps the classic header when the dashboard has no theme', async () => {
+        await loadHeader({ theme: 'modern' });
+
+        expect(findDescription().classes()).not.toContain('gl-text-subtle');
+        expect(findViewsTabs().classes()).not.toContain('explore-dashboard-pill-tabs');
+        expect(Object.values(findViewsTabs().props('navClass'))).toEqual([false]);
+        findViewTabs().wrappers.forEach((tab) => {
+          expect(Object.values(tab.props('titleLinkClass'))).toEqual([false]);
+        });
+      });
+    });
+
+    describe('reset button', () => {
+      it.each`
+        scenario                                        | theme        | glFeatures                            | category
+        ${'drops the border on a themed dashboard'}     | ${'modern'}  | ${{ analyticsDashboardThemes: true }} | ${'tertiary'}
+        ${'keeps the border when the flag is off'}      | ${'modern'}  | ${{}}                                 | ${'secondary'}
+        ${'keeps the border without a dashboard theme'} | ${undefined} | ${{ analyticsDashboardThemes: true }} | ${'secondary'}
+      `('$scenario', async ({ theme, glFeatures, category }) => {
+        await createWithFilters(filtersLoaderStubFor({ panels: [], theme }), { glFeatures });
+
+        expect(findResetButton().props('category')).toBe(category);
+      });
+    });
+  });
+
   describe('usage tracking', () => {
+    const FILTER_TRACKING_DEBOUNCE_MS = 1000;
+
+    // The shared lodash mock runs debounce synchronously unless it is given a timeout.
+    beforeEach(() => {
+      global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = FILTER_TRACKING_DEBOUNCE_MS;
+    });
+
+    afterEach(() => {
+      global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+    });
+
     const configWithViews = {
       panels: [],
       views: [
@@ -1635,6 +2429,10 @@ describe('ExploreAnalyticsDashboardDetails', () => {
     const createTracked = (routeParams = { slug: 'dap_impact' }) =>
       createWithFilters(filtersLoaderStubFor(configWithViews), { routeParams });
 
+    const unitGid = (id) => `gid://gitlab/Workforce::Unit/${id}`;
+    const trackedProperties = (call = trackDashboardEvent.mock.calls.length - 1) =>
+      trackDashboardEvent.mock.calls[call][2];
+
     describe('when the scope is first set', () => {
       beforeEach(async () => {
         await createTracked();
@@ -1646,7 +2444,12 @@ describe('ExploreAnalyticsDashboardDetails', () => {
           [
             EVENT_VIEW_DASHBOARD,
             [mockGroup, mockProject],
-            { label: 'dap_impact', property: 'Overview' },
+            expect.objectContaining({
+              label: 'dap_impact',
+              property: 'Overview',
+              trigger: 'scope',
+              workforce_unit_count: 0,
+            }),
           ],
         ]);
       });
@@ -1657,23 +2460,315 @@ describe('ExploreAnalyticsDashboardDetails', () => {
         expect(trackDashboardEvent).toHaveBeenLastCalledWith(
           EVENT_VIEW_DASHBOARD,
           [mockGroup, mockProject],
-          { label: 'dap_impact', property: 'Work' },
+          expect.objectContaining({ property: 'Work', trigger: 'view' }),
         );
       });
 
       it('tracks a view of the new scope when the user changes it', async () => {
         await selectScope(mockProject);
 
-        expect(trackDashboardEvent).toHaveBeenLastCalledWith(EVENT_VIEW_DASHBOARD, [mockProject], {
-          label: 'dap_impact',
-          property: 'Overview',
+        expect(trackDashboardEvent).toHaveBeenLastCalledWith(
+          EVENT_VIEW_DASHBOARD,
+          [mockProject],
+          expect.objectContaining({ property: 'Overview', trigger: 'scope' }),
+        );
+      });
+
+      describe('date range changes', () => {
+        const range = {
+          dateRangeOption: 'custom',
+          startDate: new Date(2026, 0, 1),
+          endDate: new Date(2026, 0, 30),
+        };
+
+        it('tracks nothing until the changes stop', async () => {
+          await selectDateRange(range);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS - 1);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+        });
+
+        it('tracks the final range once with the number of days', async () => {
+          await selectDateRange({ ...range, endDate: new Date(2026, 0, 10) });
+          await selectDateRange(range);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(2);
+          expect(trackDashboardEvent).toHaveBeenLastCalledWith(
+            EVENT_VIEW_DASHBOARD,
+            [mockGroup, mockProject],
+            expect.objectContaining({ trigger: 'date_range', date_range_days: 30 }),
+          );
+        });
+
+        it('sends no day count while the range has no dates', async () => {
+          await selectDateRange({ dateRangeOption: '90d' });
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackedProperties().date_range_days).toBeUndefined();
+        });
+
+        it('drops a pending change when a scope change already reports the new range', async () => {
+          await selectDateRange(range);
+          await selectScope(mockProject);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(2);
+          expect(trackedProperties()).toMatchObject({ trigger: 'scope', date_range_days: 30 });
+        });
+
+        it('drops a pending change when a view switch already reports the new range', async () => {
+          await selectDateRange(range);
+          await switchView(1);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(2);
+          expect(trackedProperties()).toMatchObject({ trigger: 'view', date_range_days: 30 });
+        });
+
+        it('drops a pending change when the page is destroyed', async () => {
+          await selectDateRange(range);
+          wrapper.destroy();
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+        });
+      });
+    });
+
+    describe('workforce unit changes', () => {
+      const unitConfig = { ...configWithViews, filters: { workforceUnit: { enabled: true } } };
+      const emitUnits = async (ids) => {
+        findDashboardFilters().vm.$emit(
+          'set-workforce-units',
+          ids.map((id) => unitGid(id)),
+        );
+        await waitForPromises();
+      };
+
+      describe('with the filter enabled', () => {
+        beforeEach(async () => {
+          await createWithFilters(filtersLoaderStubFor(unitConfig), {
+            routeParams: { slug: 'dap_impact' },
+          });
+          findDashboardFilters().vm.$emit('workforce-units-ready', true);
+          await selectGroup();
+        });
+
+        it('sends one event with the count as soon as the units are picked', async () => {
+          await emitUnits([7, 9, 11]);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(2);
+          expect(trackedProperties()).toMatchObject({
+            trigger: 'workforce_unit',
+            workforce_unit_count: 3,
+          });
+        });
+
+        it('still sends the event when the page is destroyed right after the pick', async () => {
+          await emitUnits([7]);
+          wrapper.destroy();
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(2);
+        });
+
+        it('sends no unit IDs', async () => {
+          await emitUnits([7, 9]);
+
+          expect(JSON.stringify(trackedProperties())).not.toContain('Workforce');
+        });
+
+        it('tracks nothing when a stale selection is dropped for a user without a hierarchy', async () => {
+          await emitUnits([7]);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+          trackDashboardEvent.mockClear();
+
+          findDashboardFilters().vm.$emit('workforce-units-ready', false);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).not.toHaveBeenCalled();
+        });
+
+        it('tracks nothing when selected units the user cannot list are dropped', async () => {
+          await emitUnits([7, 9]);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+          trackDashboardEvent.mockClear();
+
+          findDashboardFilters().vm.$emit('workforce-units-ready', true, [{ id: unitGid(7) }]);
+          jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+          expect(trackDashboardEvent).not.toHaveBeenCalled();
+
+          await selectScope(mockProject);
+
+          expect(trackedProperties()).toMatchObject({ workforce_unit_count: 1 });
+        });
+
+        it('sends a count of 0 once the units are cleared', async () => {
+          await emitUnits([]);
+
+          expect(trackedProperties()).toMatchObject({ workforce_unit_count: 0 });
         });
       });
 
-      it('does not track another view when the date range changes', async () => {
-        await selectDateRange({ dateRangeOption: '90d' });
+      it('counts 0 when the dashboard has no workforce unit filter', async () => {
+        await createTracked();
+        await selectGroup();
+        await emitUnits([7]);
 
-        expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+        expect(trackedProperties()).toMatchObject({
+          trigger: 'workforce_unit',
+          workforce_unit_count: 0,
+        });
+      });
+
+      it('tracks nothing until a scope is selected', async () => {
+        await createTracked();
+        await emitUnits([7]);
+
+        expect(trackDashboardEvent).not.toHaveBeenCalled();
+      });
+
+      describe('on a link that names workforce units', () => {
+        beforeEach(async () => {
+          setWindowLocation('?workforce_units=7,9');
+          await createWithFilters(filtersLoaderStubFor(unitConfig), {
+            routeParams: { slug: 'dap_impact' },
+          });
+          await selectGroup();
+        });
+
+        afterEach(() => setWindowLocation(TEST_HOST));
+
+        it('waits for the unit filter before sending the scope event', () => {
+          expect(trackDashboardEvent).not.toHaveBeenCalled();
+        });
+
+        it('sends the scope event with the loaded count once the filter reports', () => {
+          findDashboardFilters().vm.$emit('workforce-units-ready', true, [
+            { id: unitGid(7) },
+            { id: unitGid(9) },
+          ]);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+          expect(trackedProperties()).toMatchObject({ trigger: 'scope', workforce_unit_count: 2 });
+        });
+
+        it('counts only the units that survive the load', () => {
+          findDashboardFilters().vm.$emit('workforce-units-ready', true, [{ id: unitGid(7) }]);
+
+          expect(trackedProperties()).toMatchObject({ trigger: 'scope', workforce_unit_count: 1 });
+        });
+
+        it('sends the scope event once when the scope changes while waiting', async () => {
+          await selectScope(mockProject);
+          findDashboardFilters().vm.$emit('workforce-units-ready', true, [{ id: unitGid(7) }]);
+
+          expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+        });
+
+        it('sends the scope event with a count of 0 when the units fail to load', () => {
+          findDashboardFilters().vm.$emit('workforce-units-error', new Error('failed'));
+
+          expect(trackedProperties()).toMatchObject({ trigger: 'scope', workforce_unit_count: 0 });
+        });
+
+        describe('when the date range or view changes while waiting', () => {
+          const range = {
+            dateRangeOption: 'custom',
+            startDate: new Date(2026, 0, 1),
+            endDate: new Date(2026, 0, 30),
+          };
+          const unitsReady = () =>
+            findDashboardFilters().vm.$emit('workforce-units-ready', true, [
+              { id: unitGid(7) },
+              { id: unitGid(9) },
+            ]);
+
+          it('holds a date range event and sends it with the loaded count', async () => {
+            await selectDateRange(range);
+            jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+
+            expect(trackDashboardEvent).not.toHaveBeenCalled();
+
+            unitsReady();
+
+            expect(trackedProperties()).toMatchObject({ workforce_unit_count: 2 });
+          });
+
+          it('holds a view event and sends it with the loaded count', async () => {
+            await switchView(1);
+
+            expect(trackDashboardEvent).not.toHaveBeenCalled();
+
+            unitsReady();
+
+            expect(trackedProperties()).toMatchObject({ workforce_unit_count: 2 });
+          });
+
+          it('folds the change into the one scope event', async () => {
+            await selectDateRange(range);
+            await switchView(1);
+            jest.advanceTimersByTime(FILTER_TRACKING_DEBOUNCE_MS);
+            unitsReady();
+
+            expect(trackDashboardEvent).toHaveBeenCalledTimes(1);
+            expect(trackedProperties()).toMatchObject({
+              trigger: 'scope',
+              property: 'Work',
+              workforce_unit_count: 2,
+              date_range_days: 30,
+            });
+          });
+        });
+
+        it('sends nothing when the scope is cleared before the filter reports', async () => {
+          await clearScope();
+          findDashboardFilters().vm.$emit('workforce-units-ready', true, [{ id: unitGid(7) }]);
+
+          expect(trackDashboardEvent).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe('when the organization is selected', () => {
+      beforeEach(async () => {
+        await createTracked();
+        await selectScope(mockOrganization);
+      });
+
+      it('tracks a view of the organization', () => {
+        expect(trackOrganizationDashboardEvent.mock.calls).toEqual([
+          [
+            EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+            expect.objectContaining({
+              label: 'dap_impact',
+              property: 'Overview',
+              trigger: 'scope',
+            }),
+          ],
+        ]);
+      });
+
+      it('tracks a view of the new view when the user switches views', async () => {
+        await switchView(1);
+
+        expect(trackOrganizationDashboardEvent).toHaveBeenLastCalledWith(
+          EVENT_VIEW_DASHBOARD_BY_ORGANIZATION,
+          expect.objectContaining({ label: 'dap_impact', property: 'Work', trigger: 'view' }),
+        );
+      });
+
+      it('tracks the namespace event once the user picks a group instead', async () => {
+        await selectGroup();
+
+        expect(trackDashboardEvent).toHaveBeenCalledWith(
+          EVENT_VIEW_DASHBOARD,
+          [mockGroup],
+          expect.anything(),
+        );
+        expect(trackOrganizationDashboardEvent).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -1681,7 +2776,7 @@ describe('ExploreAnalyticsDashboardDetails', () => {
       await createTracked({ slug: '3' });
       await selectGroup();
 
-      expect(trackDashboardEvent.mock.calls[0][2]).toEqual({ label: 'custom', property: '' });
+      expect(trackDashboardEvent.mock.calls[0][2]).toMatchObject({ label: 'custom', property: '' });
     });
 
     it('tracks nothing until a scope is selected', async () => {
@@ -1810,6 +2905,52 @@ describe('ExploreAnalyticsDashboardDetails', () => {
         expect(findTimer().cancel).toHaveBeenCalled();
         expect(PanelsInViewTimer).toHaveBeenCalledTimes(1);
       });
+    });
+
+    describe('with workforce units in the URL', () => {
+      const unitsConfig = { ...config, filters: { workforceUnit: { enabled: true } } };
+
+      afterEach(() => setWindowLocation(TEST_HOST));
+
+      beforeEach(async () => {
+        setWindowLocation('?workforce_units=74');
+        await createWithConfig(unitsConfig);
+        await selectGroup();
+      });
+
+      it('does not time while the panels are held back', () => {
+        expect(PanelsInViewTimer).not.toHaveBeenCalled();
+      });
+
+      it('times from the panels being released once the picker reports', async () => {
+        findDashboardFilters().vm.$emit('workforce-units-ready', true, [
+          { id: 'gid://gitlab/Workforce::Unit/74' },
+        ]);
+        await waitForPromises();
+
+        expect(PanelsInViewTimer).toHaveBeenCalledTimes(1);
+        expect(PanelsInViewTimer).toHaveBeenCalledWith({
+          expectedPanels: 2,
+          onDone: expect.any(Function),
+        });
+      });
+
+      it('times from the panels being released when the units fail to load', async () => {
+        findDashboardFilters().vm.$emit('workforce-units-error', new Error('boom'));
+        await waitForPromises();
+
+        expect(PanelsInViewTimer).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('does not restart the timer when the picker reports with nothing held back', async () => {
+      await createWithConfig({ ...config, filters: { workforceUnit: { enabled: true } } });
+      await selectGroup();
+
+      findDashboardFilters().vm.$emit('workforce-units-ready', true, []);
+      await waitForPromises();
+
+      expect(PanelsInViewTimer).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -1,9 +1,8 @@
 <script>
-import { GlButton, GlTruncate, GlIcon, GlFormGroup, GlPopover } from '@gitlab/ui';
+import { GlFormGroup } from '@gitlab/ui';
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapActions, mapGetters } from 'vuex';
 import { __, s__ } from '~/locale';
-import { ESC_KEY } from '~/lib/utils/keys';
 import { getParameterByName } from '~/lib/utils/url_utility';
 import TagSearch from './tag_search.vue';
 import TagCreate from './tag_create.vue';
@@ -11,16 +10,12 @@ import TagCreate from './tag_create.vue';
 export default {
   name: 'TagFieldNew',
   components: {
-    GlTruncate,
-    GlButton,
-    GlIcon,
     GlFormGroup,
-    GlPopover,
     TagSearch,
     TagCreate,
   },
   data() {
-    return { id: 'release-tag-name', newTagName: '', show: false, isInputDirty: false };
+    return { id: 'release-tag-name', newTagName: '', isInputDirty: false };
   },
   computed: {
     ...mapState('editNew', ['release']),
@@ -67,23 +62,10 @@ export default {
         this.setNewTag();
       }
 
-      this.hidePopover();
+      this.$refs.tagSearch.close();
     },
     markInputAsDirty() {
       this.isInputDirty = true;
-    },
-    showPopover() {
-      this.show = true;
-    },
-    hidePopover() {
-      this.show = false;
-      // gl-button doesn't expose focus method, but we can find button element by id
-      document.getElementById(this.id)?.focus();
-    },
-    onPopoverKeyUp(e) {
-      if (e.code === ESC_KEY) {
-        this.hidePopover();
-      }
     },
   },
 };
@@ -99,34 +81,20 @@ export default {
       :invalid-feedback="tagFeedback"
       optional
     >
-      <gl-button :id="id" class="gl-w-30 !gl-px-0" @click="showPopover">
-        <span class="gl-flex gl-w-28 gl-justify-between">
-          <gl-truncate :text="buttonText" class="gl-max-w-26" />
-          <gl-icon class="gl-button-icon gl-new-dropdown-chevron" name="chevron-down" />
-        </span>
-      </gl-button>
-      <gl-popover
-        :show="show"
-        :target="id"
-        :title="title"
-        :css-classes="['gl-z-200', 'release-tag-selector']"
-        placement="bottom"
-        triggers="manual"
-        container="content-body"
-        show-close-button
-        @close-button-clicked="hidePopover"
-        @hide.once="markInputAsDirty"
+      <tag-search
+        ref="tagSearch"
+        v-model="newTagName"
+        :toggle-id="id"
+        :toggle-text="buttonText"
+        :header-text="title"
+        @create="startCreate"
+        @select="selected"
+        @hidden.once="markInputAsDirty"
       >
-        <div class="gl-border-t-1 gl-border-strong gl-border-t-solid" @keyup="onPopoverKeyUp">
-          <tag-create
-            v-if="isCreating"
-            v-model="newTagName"
-            @create="selected(newTagName)"
-            @cancel="setSearching"
-          />
-          <tag-search v-else v-model="newTagName" @create="startCreate" @select="selected" />
-        </div>
-      </gl-popover>
+        <template #create>
+          <tag-create v-model="newTagName" @create="selected(newTagName)" @cancel="setSearching" />
+        </template>
+      </tag-search>
     </gl-form-group>
   </div>
 </template>

@@ -10,12 +10,12 @@ module Ci
     self.primary_key = :id
 
     query_constraints :id, :partition_id
-    partitionable scope: :job, partitioned: true
+    partitionable partitioned: true
 
     belongs_to :job,
-      ->(job_message) { in_partition(job_message) },
       class_name: 'Ci::Processable',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:job_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :job_messages
 
     validates :project_id, presence: true

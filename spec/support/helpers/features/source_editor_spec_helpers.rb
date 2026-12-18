@@ -4,12 +4,15 @@
 #
 module Features
   module SourceEditorSpecHelpers
-    include ActionView::Helpers::JavaScriptHelper
-
     def editor_set_value(value)
       editor = find('.monaco-editor')
-      uri = editor['data-uri']
-      execute_script("localMonaco.getModel('#{uri}').setValue('#{escape_javascript(value)}')")
+
+      # WebDriver waits for the returned promise, and raises if it rejects.
+      page.evaluate_script(
+        'loadLocalMonaco().then((editor) => editor.getModel(arguments[0]).setValue(arguments[1]))',
+        editor['data-uri'],
+        value
+      )
 
       # We only check that the first line is present because when the content is long,
       # only a part of the text will be rendered in the DOM due to scrolling

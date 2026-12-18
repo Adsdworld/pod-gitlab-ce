@@ -97,7 +97,7 @@ RSpec.describe Diffs::OverflowWarningComponent, feature_category: :source_code_m
     end
 
     # Compare revisions or Merge Request create page
-    context "both conditions fail" do
+    context "when both conditions fail" do
       before do
         allow(component).to receive_messages(commit?: false, merge_request?: false)
         render_inline component

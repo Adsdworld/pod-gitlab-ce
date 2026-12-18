@@ -8,9 +8,8 @@ title: Local sandbox
 
 {{< details >}}
 
-- Tier: Premium, Ultimate
+- Tier: [Free](../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
-- Status: Experiment
 
 {{< /details >}}
 
@@ -19,6 +18,11 @@ title: Local sandbox
 - [Introduced](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.80.0) as an [experiment](../policy/development_stages_support.md#experiment) in GitLab for VS Code 6.80.0, during the GitLab 19.0 release.
 - [Introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v8.94.0) as an [experiment](../policy/development_stages_support.md#experiment) in GitLab Duo CLI 8.94.0, during the GitLab 19.1 release.
 - Sandbox configuration file [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v9.4.0) in GitLab Language Server 9.4.0 and GitLab Duo CLI 9.4.0, during the GitLab 19.3 release.
+- The `network.allowLocalBinding` key [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.3.0) in GitLab Language Server 10.3.0 and GitLab Duo CLI 10.3.0, during the GitLab 19.6 release.
+- Removal of environment variables by name and of proxy variables that contain credentials [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.6.0) in GitLab Language Server 10.6.0 and GitLab Duo CLI 10.6.0, during the GitLab 19.7 release.
+- Creation of a default sandbox configuration file [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.8.0) in GitLab Language Server 10.8.0, GitLab Duo CLI 10.8.0, GitLab for VS Code 7.11.1, and GitLab Duo plugin for JetBrains IDEs 3.58.0, during the GitLab 19.7 release.
+- Sandbox setting in stable builds [introduced](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/releases/v3.58.0) in GitLab Duo plugin for JetBrains IDEs 3.58.0, during the GitLab 19.7 release.
+- [Generally available](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5057) in GitLab Duo CLI 10.8.0, GitLab for VS Code 7.11.1, and GitLab Duo plugin for JetBrains IDEs 3.58.0, during the GitLab 19.7 release.
 
 {{< /history >}}
 
@@ -42,7 +46,17 @@ Local MCP servers that use the `stdio` transport run in the same kind of sandbox
 
 The sandbox removes known credential environment variables, such as `GITLAB_TOKEN`,
 `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY`, and `SSH_AUTH_SOCK`, from the environment of
-processes in the sandbox. Other environment variables are not removed.
+processes in the sandbox.
+
+For agent actions, the sandbox also removes:
+
+- Variables with a name that contains `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, or `CREDENTIAL`,
+  or that ends in `_KEY`. The match ignores letter case.
+- Variables with a name that ends in `_PROXY`, such as `HTTPS_PROXY` or `https_proxy`, and a
+  value that contains `@`. An `@` in a proxy URL indicates a username or password.
+
+All other environment variables are kept. For local MCP servers, the sandbox removes only
+the known credential environment variables.
 
 By default, the sandbox also blocks:
 
@@ -115,8 +129,6 @@ Alternatively, on the bottom status bar, select **Duo** ({{< icon name="tanuki-a
 
 {{< tab title="JetBrains IDEs" >}}
 
-The sandbox setting is available only in alpha builds of the GitLab Duo plugin for JetBrains IDEs.
-
 1. In your IDE, in the top bar, select your IDE's name, then select **Settings**.
 1. In the left sidebar, select **Tools** > **GitLab Duo**.
 1. Under **GitLab Duo Agent Platform**, select the **Enable Sandboxing** checkbox.
@@ -144,7 +156,7 @@ export DUO_SANDBOX_ENABLED=true
 
 ## Check sandbox status
 
-To check whether the sandbox is on and available:
+To check the sandbox status:
 
 {{< tabs >}}
 
@@ -174,16 +186,18 @@ For details, open the Command Palette, run **GitLab: Diagnostics**, and go to th
    ```
 
 1. Run the `/doctor` command.
-1. Go to the **Sandbox** section.
+1. Go to the **Sandbox config** section.
 
-The **Sandbox** section reports on the current session only. If you start the CLI without
-`--sandbox true` or `DUO_SANDBOX_ENABLED=true`, the section shows the sandbox as turned off.
+The **Sandbox config** section reports whether your [sandbox configuration file](#customize-sandbox-rules)
+is valid. It does not show whether the sandbox is on, whether your platform is supported, or
+whether the dependencies are installed.
+If the sandbox is on but cannot start, see [troubleshooting](#troubleshooting).
 
 {{< /tab >}}
 
 {{< /tabs >}}
 
-Each status check reports whether:
+In VS Code and JetBrains IDEs, each status check reports whether:
 
 - Process sandboxing is enabled in settings.
 - Process sandboxing is supported on this platform.
@@ -254,7 +268,9 @@ Your rules apply to every workspace.
 
 To customize sandbox rules:
 
-1. Create a `sandbox.json` file in the [file location](#file-location).
+1. Open the `sandbox.json` file in the [file location](#file-location).
+   GitLab Duo creates this file with no rules the first time it runs with the sandbox on.
+   If the file does not exist, create it.
 1. Add the rules you need. For example, to let agents install packages from the npm registry
    and read a directory in your home directory:
 
@@ -302,6 +318,7 @@ The file supports the following keys. Unless stated otherwise, each key takes a 
 | `filesystem.denyWrite` | Paths processes in the sandbox cannot write to. |
 | `network.allowedDomains` | Hosts processes in the sandbox can connect to. To allow a specific port, use `host:port`. |
 | `network.deniedDomains` | Hosts processes in the sandbox cannot connect to. |
+| `network.allowLocalBinding` | Boolean. On macOS, set to `true` to let processes in the sandbox listen on any local address, including addresses reachable from your network, and connect to any port on `localhost`. This setting weakens the sandbox. It has no effect on Linux. The default is `false`. |
 | `srt.enableWeakerNestedSandbox` | Boolean. On Linux, set to `true` to run in a container that does not support the full sandbox. This setting weakens the sandbox. |
 | `srt.ignoreViolations` | Object that maps command patterns to lists of paths. Blocked access to these paths is not reported. |
 
@@ -311,8 +328,13 @@ Your rules add to the default rules. You cannot remove:
 - Network access to your GitLab instance.
 - The blocked write paths in the workspace.
 
-If the file is not valid JSON or contains a key that is not in this table, GitLab Duo ignores
-the whole file and uses the default rules. The error is written to the GitLab Duo log.
+If the file cannot be read, is not valid JSON, contains a key the sandbox does not support, or
+has a value of the wrong type, the sandbox does not start. Agent actions and local MCP servers
+fail with an error until you fix the file and restart the GitLab Duo CLI or your editor.
+The GitLab Duo log shows the exact location of the error.
+
+If the `--sandbox-config` option or `DUO_SANDBOX_CONFIG` points to a file that does not exist,
+the GitLab Duo CLI does not start. The error starts with `Sandbox config not found at`.
 
 ## Configure the sandbox for an MCP server
 
@@ -396,6 +418,25 @@ To resolve this issue, turn off the sandbox:
 - In the GitLab Duo CLI, unset the `DUO_SANDBOX_ENABLED` and `DUO_SANDBOX_CONFIG` environment
   variables, then start the CLI without the `--sandbox` and `--sandbox-config` options.
 
+### Error: `Sandboxing is on, but your sandbox config file (sandbox.json) is invalid`
+
+You might get this error when the [sandbox configuration file](#configuration-file-reference)
+has one of these problems:
+
+- The file is not valid JSON.
+- The file contains a key the sandbox does not support.
+- A value in the file has the wrong type.
+- The file cannot be read. For example, you do not have permission to read the file, or
+  `--sandbox-config` or `DUO_SANDBOX_CONFIG` points to a directory.
+
+Until you fix the problem, agent actions and local MCP servers fail.
+
+To resolve this issue:
+
+1. Correct the file, or the path you set for it. To find the file and the location of each error,
+   in the GitLab Duo CLI, run `/doctor`. In your editor, check the GitLab Duo log.
+1. Restart the GitLab Duo CLI or your editor.
+
 ### Error: `Operation is blocked by sandbox.`
 
 You might get this error when an agent action tries to read, write, or connect to something
@@ -403,6 +444,30 @@ that the sandbox rules block.
 
 To resolve this issue, if the agent needs the access, add a rule to your
 [sandbox configuration file](#customize-sandbox-rules).
+
+### Command cannot find an environment variable
+
+When an agent runs a command, you might get an error that an environment variable is not set.
+
+This issue occurs when the sandbox removes the variable from agent actions. For the variables
+the sandbox removes, see [how the sandbox works](#how-the-sandbox-works).
+
+To find which variable the sandbox removed:
+
+1. Turn on debug logs:
+   - In VS Code, [enable debug logs](visual_studio_code/troubleshooting.md#enable-debug-logs).
+   - In JetBrains IDEs,
+     [enable GitLab Language Server debug logs](jetbrains_ide/jetbrains_troubleshooting.md#enable-gitlab-language-server-debug-logs).
+   - In the GitLab Duo CLI, debug logs are on by default. If you set the `--log-level` option
+     or the `LOG_LEVEL` environment variable, set it to `debug`.
+1. Run the command again.
+1. Search the logs for these messages:
+   - `was scrubbed from sandboxed environment`: The sandbox removed a known credential
+     environment variable. Each message names one variable.
+   - `Removed from the sandboxed environment`: The sandbox removed variables because of
+     their name or proxy value. The message lists the names of the variables.
+
+You cannot configure the sandbox to keep a removed variable.
 
 ### MCP server fails to start
 

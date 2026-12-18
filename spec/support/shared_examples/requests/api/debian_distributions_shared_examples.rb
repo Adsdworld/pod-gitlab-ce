@@ -8,9 +8,7 @@ RSpec.shared_examples 'Debian distributions GET request' do |status, body = nil|
 
     expect(response).to have_gitlab_http_status(status)
 
-    unless body.nil?
-      expect(response.body).to match(body)
-    end
+    expect(response.body).to match(body) unless body.nil?
   end
 end
 
@@ -29,9 +27,7 @@ RSpec.shared_examples 'Debian distributions PUT request' do |status, body|
       expect(response).to have_gitlab_http_status(status)
       expect(response.media_type).to eq('application/json')
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   else
     it "returns #{status}#{and_body}", :aggregate_failures do
@@ -39,9 +35,7 @@ RSpec.shared_examples 'Debian distributions PUT request' do |status, body|
 
       expect(response).to have_gitlab_http_status(status)
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   end
 end
@@ -59,9 +53,7 @@ RSpec.shared_examples 'Debian distributions DELETE request' do |status, body|
       expect(response).to have_gitlab_http_status(status)
       expect(response.media_type).to eq('application/json')
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   else
     it "returns #{status}#{and_body}", :aggregate_failures do
@@ -69,9 +61,7 @@ RSpec.shared_examples 'Debian distributions DELETE request' do |status, body|
 
       expect(response).to have_gitlab_http_status(status)
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   end
 end
@@ -91,9 +81,7 @@ RSpec.shared_examples 'Debian distributions POST request' do |status, body|
       expect(response).to have_gitlab_http_status(status)
       expect(response.media_type).to eq('application/json')
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   else
     it "returns #{status}#{and_body}", :aggregate_failures do
@@ -101,9 +89,7 @@ RSpec.shared_examples 'Debian distributions POST request' do |status, body|
 
       expect(response).to have_gitlab_http_status(status)
 
-      unless body.nil?
-        expect(response.body).to match(body)
-      end
+      expect(response.body).to match(body) unless body.nil?
     end
   end
 end

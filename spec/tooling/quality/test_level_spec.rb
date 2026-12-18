@@ -142,7 +142,9 @@ RSpec.describe Quality::TestLevel, feature_category: :tooling do
 
     describe 'performance' do
       it 'memoizes the pattern for a given level' do
-        expect(subject.pattern(:system).object_id).to eq(subject.pattern(:system).object_id)
+        pattern = subject.pattern(:system)
+
+        expect(subject.pattern(:system)).to be(pattern)
       end
 
       it 'freezes the pattern for a given level' do
@@ -245,7 +247,9 @@ RSpec.describe Quality::TestLevel, feature_category: :tooling do
 
     describe 'performance' do
       it 'memoizes the regexp for a given level' do
-        expect(subject.regexp(:system).object_id).to eq(subject.regexp(:system).object_id)
+        regexp = subject.regexp(:system)
+
+        expect(subject.regexp(:system)).to be(regexp)
       end
 
       it 'freezes the regexp for a given level' do

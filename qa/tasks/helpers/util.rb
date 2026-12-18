@@ -40,7 +40,7 @@ module Task
         parse_body(response).fetch(:changes, []).map do |change|
           {
             path: change[:new_path],
-            **change.slice(:new_file, :deleted_file, :diff)
+            **change.slice(:new_file, :deleted_file, :renamed_file, :diff)
           }
         end
       end

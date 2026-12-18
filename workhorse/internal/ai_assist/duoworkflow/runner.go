@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync/atomic"
 	"time"
 
+	"github.com/gorilla/websocket"
 	redis "github.com/redis/go-redis/v9"
 	pb "gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/clients/gopb/contract"
 	"google.golang.org/protobuf/proto"
@@ -78,6 +80,11 @@ type runner struct {
 	// stopSignal, if set, lets Rails stop a run whose client cannot send a
 	// stop of its own.
 	stopSignal *stopSignal
+
+	// abnormalCloseStopSignal, if set, is checked once when a WebSocket read
+	// fails with an unrecognized close, such as 1006 after a CI job was
+	// canceled. It is never polled.
+	abnormalCloseStopSignal *stopSignal
 }
 
 func newRunner(client clientTransport, rails *api.API, backend http.Handler, relativeURLRoot string, r *http.Request, cfg *api.DuoWorkflow, rdb *redis.Client) (*runner, error) {
@@ -94,7 +101,7 @@ func newRunner(client clientTransport, rails *api.API, backend http.Handler, rel
 		}
 	}
 
-	sess := newSession(r)
+	sess := newSessionWithClientIP(r, cfg.ClientIP)
 
 	start := time.Now()
 	streamManager, err := newStreamManager(sess, cfg)
@@ -107,7 +114,7 @@ func newRunner(client clientTransport, rails *api.API, backend http.Handler, rel
 	// Servers that fail to initialize are reported one by one; the run goes
 	// ahead without their tools.
 	start = time.Now()
-	mcpManager, _ := newMcpManager(rails, sess, cfg.McpServers, mcpSetupTimeout(cfg))
+	mcpManager, _ := newMcpManager(rails, sess, cfg.McpServers, mcpServerSetupTimeout, cfg.SkipInternalMcpHandshake)
 	if len(cfg.McpServers) > 0 {
 		sessionSetupDurationSeconds.WithLabelValues(setupStageMCP).Observe(time.Since(start).Seconds())
 	}
@@ -154,14 +161,6 @@ func gitlabToken(cfg *api.DuoWorkflow) string {
 	return cfg.Service.Headers["x-gitlab-oauth-token"]
 }
 
-func mcpSetupTimeout(cfg *api.DuoWorkflow) time.Duration {
-	if cfg.TimeoutMcpSetup {
-		return mcpServerSetupTimeout
-	}
-
-	return 0
-}
-
 func (r *runner) Execute(ctx context.Context) error {
 	// Arm the transport before any goroutine reads from it, so liveness
 	// tracking is in place from the very first client event.
@@ -177,7 +176,9 @@ func (r *runner) Execute(ctx context.Context) error {
 
 	r.stop.agentDone.Add(1)
 
-	go r.handleClientEvents(errCh)
+	pingTimeoutDone := make(chan struct{})
+	var pingTimeoutStarted atomic.Bool
+	go r.handleClientEvents(errCh, &pingTimeoutStarted, pingTimeoutDone)
 	go func() {
 		defer r.stop.agentDone.Done()
 		r.handleAgentMessages(ctx, errCh)
@@ -187,7 +188,15 @@ func (r *runner) Execute(ctx context.Context) error {
 		go r.watchStopSignal(ctx, errCh)
 	}
 
-	return <-errCh
+	err := <-errCh
+	if pingTimeoutStarted.Load() {
+		select {
+		case <-pingTimeoutDone:
+		case <-ctx.Done():
+		case <-time.After(r.stopTimeout() + lockReleaseTimeout + wsTimeoutCloseDeadline):
+		}
+	}
+	return err
 }
 
 // watchStopSignal stops the workflow once Rails has signaled that it was
@@ -246,19 +255,11 @@ func (r *runner) keepaliveClient(ctx context.Context, errCh chan<- error) {
 	}
 }
 
-func (r *runner) handleClientEvents(errCh chan<- error) {
+func (r *runner) handleClientEvents(errCh chan<- error, pingTimeoutStarted *atomic.Bool, pingTimeoutDone chan struct{}) {
 	for {
 		event, err := r.client.ReadClientEvent()
 		if err != nil {
-			if reason, ok := r.client.ReadError(err); ok {
-				r.teardown.record(clientDisconnectReason(reason))
-				errCh <- r.stopAndWrapError("handleClientEvents", reason, err)
-			} else {
-				// Not an orderly disconnect, so no stop request is sent and the
-				// stream is torn down locally instead.
-				r.teardown.record(teardownClientReadFailed)
-				errCh <- fmt.Errorf("handleClientEvents: failed to read a client event: %w", err)
-			}
+			errCh <- r.handleClientReadError(err, pingTimeoutStarted, pingTimeoutDone)
 			return
 		}
 
@@ -266,7 +267,85 @@ func (r *runner) handleClientEvents(errCh chan<- error) {
 			errCh <- err
 			return
 		}
+
+		// Send can block this loop, and gorilla dispatches pongs only inside a read,
+		// so a pong that arrived during Send has not refreshed the deadline yet.
+		if err := rearmClientReadDeadline(r.client); err != nil {
+			r.teardown.record(teardownClientReadFailed)
+			errCh <- fmt.Errorf("handleClientEvents: failed to rearm client read deadline: %w", err)
+			return
+		}
 	}
+}
+
+func (r *runner) handleClientReadError(err error, pingTimeoutStarted *atomic.Bool, pingTimeoutDone chan struct{}) error {
+	reason, ok := r.client.ReadError(err)
+	if !ok {
+		// A stopped workflow whose client vanished (e.g. its CI job was
+		// canceled) still needs a stop request so DWS ends the stream with OK.
+		if r.abnormalCloseStopSignal != nil && r.abnormalCloseStopSignal.requested(r.session.Context(), r.session) {
+			closeCode := -1
+			var closeErr *websocket.CloseError
+			if errors.As(err, &closeErr) {
+				closeCode = closeErr.Code
+			}
+			r.session.logger().WithFields(log.Fields{"close_code": closeCode}).Info("handleClientEvents: abnormal close with stop signal, stopping the run")
+			r.teardown.record(teardownStopRequested)
+			if stopErr := r.stopAndWrapError("handleClientEvents", reasonStopRequested, err); stopErr != nil {
+				return fmt.Errorf("%w; the client read failed: %w", stopErr, err)
+			}
+			return nil
+		}
+
+		// Not an orderly disconnect, so no stop request is sent and the
+		// stream is torn down locally instead.
+		r.teardown.record(teardownClientReadFailed)
+		return fmt.Errorf("handleClientEvents: failed to read a client event: %w", err)
+	}
+
+	r.teardown.record(clientDisconnectReason(reason))
+	if reason != reasonPongTimeout {
+		return r.stopAndWrapError("handleClientEvents", reason, err)
+	}
+
+	pingTimeoutStarted.Store(true)
+	defer close(pingTimeoutDone)
+
+	if stopErr := r.stopAndWrapError("handleClientEvents", reason, err); stopErr != nil {
+		return stopErr
+	}
+	// Only after DWS acknowledges the stop, release the lock before sending
+	// the retryable 1001 so the reconnect can acquire it.
+	r.lease.release(r.session.Context())
+	if closeErr := closeClientForPingTimeout(r.client); closeErr != nil {
+		r.session.logger().WithError(closeErr).Info("handleClientEvents: ping-timeout close failed")
+	}
+	return nil
+}
+
+type pingTimeoutCloser interface {
+	closeForClientPingTimeout() error
+}
+
+type readDeadlineRearmer interface {
+	rearmReadDeadline() error
+}
+
+// rearmClientReadDeadline is a no-op for transports without a read deadline.
+func rearmClientReadDeadline(client clientTransport) error {
+	rearmer, ok := client.(readDeadlineRearmer)
+	if !ok {
+		return nil
+	}
+	return rearmer.rearmReadDeadline()
+}
+
+func closeClientForPingTimeout(client clientTransport) error {
+	closer, ok := client.(pingTimeoutCloser)
+	if !ok {
+		return nil
+	}
+	return closer.closeForClientPingTimeout()
 }
 
 // stopAndWrapError sends a StopWorkflowRequest and returns the result. If the
@@ -343,23 +422,45 @@ func (r *runner) handleWorkflowEnd() {
 	}
 }
 
+func (r *runner) teardownLogFields(extra log.Fields) log.Fields {
+	fields := log.Fields{
+		"teardown_reason": r.teardown.load().String(),
+	}
+	if age, ok := secondsSinceLastClientFrame(r.client); ok {
+		fields["seconds_since_last_client_frame"] = age
+	}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	return fields
+}
+
+func secondsSinceLastClientFrame(client clientTransport) (float64, bool) {
+	type frameAge interface {
+		secondsSinceLastClientFrame() (float64, bool)
+	}
+	if t, ok := client.(frameAge); ok {
+		return t.secondsSinceLastClientFrame()
+	}
+	return 0, false
+}
+
 func (r *runner) logClose(name string, err error) error {
+	fields := r.teardownLogFields(log.Fields{
+		"connection_type": name,
+	})
 	if err != nil {
-		r.session.logger().WithFields(log.Fields{
-			"connection_type": name,
-		}).WithError(err).Error("failed to close")
+		r.session.logger().WithFields(fields).WithError(err).Error("failed to close")
 	} else {
-		r.session.logger().WithFields(log.Fields{
-			"connection_type": name,
-		}).Info("closed")
+		r.session.logger().WithFields(fields).Info("closed")
 	}
 	return err
 }
 
 func (r *runner) Close() error {
-	// Deferred so the lock is released even if closing panics. It still runs
-	// last, once the stream to DWS is closed, so a reconnect elsewhere can't run
-	// alongside it. Shutdown releases earlier on purpose, as it is draining.
+	// Defer release so closing panics cannot leak the lease.
+	// Normally the DWS stream closes first. Acknowledged ping-timeout stops and
+	// Shutdown release early for reconnects. Failed stops keep the lease until Close.
 	defer func() {
 		r.lease.release(r.session.Context())
 		r.session.Close()
@@ -436,6 +537,12 @@ func (r *runner) handleClientEvent(response *pb.ClientEvent) error {
 		// workflow ID, whether or not locking is enabled.
 		r.session.setWorkflowID(startReq.WorkflowID)
 
+		// Rails only clears the signal before a server-side turn, so one left by
+		// an earlier stop would stop this run on its first abnormal close.
+		if r.abnormalCloseStopSignal != nil {
+			r.abnormalCloseStopSignal.clear(r.session.Context(), r.session)
+		}
+
 		for _, tool := range startReq.McpTools {
 			tool.Trusted = nil
 		}
@@ -443,13 +550,19 @@ func (r *runner) handleClientEvent(response *pb.ClientEvent) error {
 
 		startReq.McpTools = append(startReq.McpTools, r.mcpManager.Tools()...)
 		startReq.PreapprovedTools = append(startReq.PreapprovedTools, r.mcpManager.PreApprovedTools()...)
-		startReq.ClientCapabilities = append(
-			intersectClientCapabilities(startReq.ClientCapabilities),
-			intersectServerCapabilities(r.serverCapabilities)...,
-		)
-		r.session.logger().WithFields(log.Fields{
+		clientCapabilities, withheld := intersectClientCapabilities(startReq.ClientCapabilities, r.serverCapabilities)
+		clientCapabilities = append(clientCapabilities, intersectServerCapabilities(r.serverCapabilities)...)
+		startReq.ClientCapabilities = clientCapabilities
+
+		fields := log.Fields{
 			"client_capabilities": startReq.ClientCapabilities,
-		}).Info("Sending startRequest")
+			"agent_mode":          startReq.GetAgentMode().String(),
+		}
+		if len(withheld) > 0 {
+			fields["withheld_client_capabilities"] = withheld
+		}
+
+		r.session.logger().WithFields(fields).Info("Sending startRequest")
 	}
 
 	if err := r.streamManager.Send(response); err != nil {
@@ -470,9 +583,9 @@ func (r *runner) handleClientEvent(response *pb.ClientEvent) error {
 
 func (r *runner) stopWorkflow(reason string, closeErr error) error {
 	return r.stop.request(func() error {
-		r.session.logger().WithFields(log.Fields{
+		r.session.logger().WithFields(r.teardownLogFields(log.Fields{
 			"close_error": closeErr.Error(),
-		}).Info("stopWorkflow: sending stop workflow request...")
+		})).Info("stopWorkflow: sending stop workflow request...")
 
 		stopRequest := &pb.ClientEvent{
 			Response: &pb.ClientEvent_StopWorkflow{

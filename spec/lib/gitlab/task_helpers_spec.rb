@@ -79,6 +79,51 @@ RSpec.describe Gitlab::TaskHelpers do
     end
   end
 
+  describe '#os_name' do
+    before do
+      allow(subject).to receive(:run_command).and_return(nil)
+      allow(File).to receive(:readable?).and_return(false)
+    end
+
+    it 'returns the lsb_release output' do
+      allow(subject).to receive(:run_command).with(%w[lsb_release -irs]).and_return("Ubuntu\n24.04\n")
+
+      expect(subject.os_name).to eq('Ubuntu 24.04')
+    end
+
+    context 'when a release file is readable' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:path, :content, :expected) do
+        '/etc/system-release' | 'Fedora release 40'                          | 'Fedora release 40'
+        '/etc/debian_version' | '12.5'                                       | 'Debian 12.5'
+        '/etc/SuSE-release'   | 'openSUSE 15.5'                              | 'openSUSE 15.5'
+        '/etc/os-release'     | %(NAME="Arch"\nPRETTY_NAME="Arch Linux"\n) | 'Arch Linux'
+      end
+
+      with_them do
+        before do
+          allow(File).to receive(:readable?).with(path).and_return(true)
+          allow(File).to receive(:read).with(path).and_return(content)
+        end
+
+        it 'returns the OS name from the file' do
+          expect(subject.os_name).to eq(expected)
+        end
+      end
+    end
+
+    it 'returns the macOS version' do
+      allow(subject).to receive(:run_command).with(%w[sw_vers -productVersion]).and_return('15.1')
+
+      expect(subject.os_name).to eq('Mac OS X 15.1')
+    end
+
+    it 'returns nil when the OS is unknown' do
+      expect(subject.os_name).to be_nil
+    end
+  end
+
   describe '#run_command' do
     it 'runs command and return the output' do
       expect(subject.run_command(%w[echo it works!])).to eq("it works!\n")

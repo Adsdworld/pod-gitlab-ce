@@ -246,6 +246,45 @@ RSpec.describe Gitlab::Config::Entry::Validators, feature_category: :pipeline_co
         end
       end
     end
+
+    context 'with array_values: true and allow_hash_values: true' do
+      before do
+        klass.instance_eval do
+          validates :config, variables: { array_values: true, allow_hash_values: true }
+        end
+
+        allow(instance).to receive(:config).and_return(config)
+      end
+
+      where(:config, :valid_result) do
+        { foo: { bar: 'baz' } }          | true
+        { foo: [{ bar: 'baz' }, 'qux'] } | true
+        { foo: ['bar'] }                 | true
+        { foo: 1.5 }                     | false
+        { foo: [nil] }                   | false
+        { foo: nil }                     | false
+      end
+
+      with_them do
+        it 'validates the instance' do
+          expect(instance.valid?).to be(valid_result)
+        end
+      end
+    end
+
+    context 'with array_values: true and hash values not allowed' do
+      before do
+        klass.instance_eval do
+          validates :config, variables: { array_values: true }
+        end
+
+        allow(instance).to receive(:config).and_return({ foo: [{ bar: 'baz' }] })
+      end
+
+      it 'is invalid' do
+        expect(instance.valid?).to be(false)
+      end
+    end
   end
 
   describe described_class::ArrayOfIntegersOrIntegerValidator do
@@ -575,22 +614,143 @@ RSpec.describe Gitlab::Config::Entry::Validators, feature_category: :pipeline_co
             expect(instance.errors.messages_for(:config)).to include(/#{error_message}/) unless valid_result
           end
         end
+
+        context 'with a valid duration' do
+          let(:config) { '30m' }
+
+          it 'parses the value once and does not parse the limit again' do
+            expect(ChronicDuration).to receive(:parse).once.with('30m').and_call_original
+
+            expect(instance).to be_valid
+          end
+        end
       end
 
-      context 'when both limit and value are empty' do
-        before do
-          klass.instance_eval do
-            validates :config, duration: { limit: '' }
+      context 'when the limit uses the custom parser' do
+        let(:parser) do
+          Module.new do
+            def self.validate_duration(value)
+              value == 'max' ? 1.hour.to_i : ChronicDuration.parse(value)
+            end
           end
-
-          allow(instance).to receive(:config).and_return('')
         end
 
-        it 'validates duration and applies limit' do
+        before do
+          duration_parser = parser
+
+          klass.instance_eval do
+            validates :config, duration: { parser: duration_parser, limit: 'max' }
+          end
+
+          allow(instance).to receive(:config).and_return(config)
+        end
+
+        where(:config, :valid_result, :error_message) do
+          '30m'     | true  | nil
+          '2h'      | false | 'should not exceed the limit'
+          'invalid' | false | 'should be a duration'
+        end
+
+        with_them do
+          it 'parses the limit with the parser' do
+            expect(instance.valid?).to eq(valid_result)
+
+            expect(instance.errors.messages_for(:config)).to include(/#{error_message}/) unless valid_result
+          end
+        end
+      end
+
+      context 'when the value is invalid and a limit is set' do
+        before do
+          klass.instance_eval do
+            validates :config, duration: { limit: '1h' }
+          end
+
+          allow(instance).to receive(:config).and_return('invalid')
+        end
+
+        it 'adds both errors' do
           expect(instance).to be_invalid
 
-          expect(instance.errors.messages_for(:config)).to include(/should be a duration/)
-                                                       .and include(/should not exceed the limit/)
+          expect(instance.errors.messages_for(:config))
+            .to contain_exactly('should be a duration', 'should not exceed the limit')
+        end
+      end
+
+      context 'when the limit is invalid' do
+        where(limit: ['', 'invalid', '0'])
+
+        with_them do
+          it 'raises when the validation is defined' do
+            duration_limit = limit
+
+            expect do
+              klass.instance_eval do
+                validates :config, duration: { limit: duration_limit }
+              end
+            end.to raise_error(ArgumentError, /Invalid duration limit/)
+          end
+        end
+
+        it 'raises when the parser does not return a number for the limit' do
+          expect do
+            klass.instance_eval do
+              validates :config, duration: { parser: ::Gitlab::Ci::Build::DurationParser, limit: 'never' }
+            end
+          end.to raise_error(ArgumentError, /Invalid duration limit: "never"/)
+        end
+      end
+
+      context 'when ci_config_duration_validator_parse_once is disabled' do
+        let(:parser) do
+          Module.new do
+            def self.validate_duration(value)
+              value == 'max' ? 1.hour.to_i : ChronicDuration.parse(value)
+            end
+          end
+        end
+
+        before do
+          stub_feature_flags(ci_config_duration_validator_parse_once: false)
+
+          duration_options = options
+
+          klass.instance_eval do
+            validates :config, duration: duration_options
+          end
+
+          allow(instance).to receive(:config).and_return(config)
+        end
+
+        where(:options, :config, :errors) do
+          { limit: '1h' }                        | '30m'     | []
+          { limit: '1h' }                        | '2h'      | ['should not exceed the limit']
+          { limit: '1h' }                        | 'invalid' | ['should be a duration', 'should not exceed the limit']
+          { limit: '1h' }                        | ''        | ['should be a duration', 'should not exceed the limit']
+          { limit: '1h' }                        | 30        | ['should be a duration', 'should not exceed the limit']
+          { parser: ref(:parser) }               | 'max'     | []
+          { parser: ref(:parser), limit: 'max' } | '30m'     | ['should not exceed the limit']
+          { parser: ref(:parser), limit: 'max' } | 'invalid' | ['should be a duration', 'should not exceed the limit']
+        end
+
+        with_them do
+          it 'keeps the errors of the previous validation' do
+            instance.valid?
+
+            expect(instance.errors.messages_for(:config)).to match_array(errors)
+          end
+        end
+
+        context 'with a valid duration and a limit' do
+          let(:options) { { limit: '1h' } }
+          let(:config) { '30m' }
+
+          it 'parses the value twice and the limit on every validation' do
+            expect(ChronicDuration).to receive(:parse).twice.with('30m').and_call_original
+            expect(ChronicDuration).to receive(:parse).once.with('1h').and_call_original
+
+            expect(instance).to be_valid
+          end
         end
       end
     end

@@ -195,19 +195,4 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, 'end to end', :aggr
 
     expect(stored([invited_owner])).to match_array(expected([invited_owner]))
   end
-
-  # Turning computing off again, as in a rollback, before the Sidekiq flag goes back on.
-  it 'hands project changes made once computing is off to the old workers', :sidekiq_inline do
-    stub_feature_flags(authz_refresh_compute_projects: false)
-    ProjectMember.insert_all([{ source_id: root_project.id, source_type: 'Project', type: 'ProjectMember',
-                                notification_level: 3, member_namespace_id: root_project.project_namespace_id,
-                                access_level: Gitlab::Access::MAINTAINER, user_id: newcomer.id }])
-
-    expect(AuthorizedProjectUpdate::ProjectRecalculatePerUserWorker).to receive(:perform_async)
-      .with(root_project.id, newcomer.id).and_call_original
-
-    drain
-
-    expect(stored([newcomer])).to contain_exactly([newcomer.id, root_project.id, Gitlab::Access::MAINTAINER])
-  end
 end

@@ -16,9 +16,7 @@ module Gitlab
 
           validations do
             validate do
-              unless hash? || string?
-                errors.add(:config, 'should be a hash or a string')
-              end
+              errors.add(:config, 'should be a hash or a string') unless hash? || string?
             end
 
             validates :name, presence: true

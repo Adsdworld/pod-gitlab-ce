@@ -64,9 +64,7 @@ class ProjectMember < Member
 
   override :access_level_inclusion
   def access_level_inclusion
-    unless access_level.in?(Gitlab::Access.all_values)
-      errors.add(:access_level, "is not included in the list")
-    end
+    errors.add(:access_level, "is not included in the list") unless access_level.in?(Gitlab::Access.all_values)
   end
 
   # This method is overridden in the test environment, see stubbed_member.rb
@@ -99,9 +97,9 @@ class ProjectMember < Member
   override :post_destroy_member_hook
   def post_destroy_member_hook
     if expired?
-      event_service.expired_leave_project(self.project, self.user)
+      event_service.expired_leave_project(project, user)
     else
-      event_service.leave_project(self.project, self.user)
+      event_service.leave_project(project, user)
     end
 
     super

@@ -12,7 +12,7 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
 
   before_all do
     group.add_owner(user)
-    new_organization.add_owner(user)
+    ::Organizations::OrganizationUser.create_owner(new_organization, user)
   end
 
   describe '#execute' do
@@ -247,6 +247,10 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
             .where.not(organization_id: new_organization.id).pluck(:id)
         end
 
+        def row_version(namespace)
+          Namespace.id_in(namespace.id).pick(Arel.sql('ctid::text'))
+        end
+
         it 'is not considered already transferred without a completion mark' do
           # Simulate a partial run: root moved and source recorded, but no completion mark.
           group.update_column(:organization_id, new_organization.id)
@@ -274,6 +278,20 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
           expect(source_project_ids).to be_empty
         end
 
+        it 'does not rewrite rows that already moved' do
+          group.update_column(:organization_id, new_organization.id)
+          subgroup.update_column(:organization_id, new_organization.id)
+          group.state_metadata['organization_transfer_source_id'] = old_organization.id
+          group.namespace_details.save!
+
+          moved_version = row_version(subgroup)
+          pending_version = row_version(nested_subgroup)
+
+          expect(service.execute).to be_success
+          expect(row_version(subgroup)).to eq(moved_version)
+          expect(row_version(nested_subgroup)).not_to eq(pending_version)
+        end
+
         it 'reports a fully converged group as already transferred' do
           expect(service.execute).to be_success
 
@@ -299,6 +317,62 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
 
           expect(service.execute).to be_error
           expect(group.reset.state_metadata['organization_transfer_completed_organization_id']).to be_nil
+        end
+      end
+
+      context 'when a batch update waits on a row lock' do
+        let(:lock_timeouts) { 1 }
+
+        before do
+          stub_const("#{described_class}::LOCK_RETRY_TIMING", [[0.1.seconds, 0], [0.1.seconds, 0]])
+
+          remaining = lock_timeouts
+          connection = ApplicationRecord.connection
+          allow(connection).to receive(:execute).and_call_original
+          allow(connection).to receive(:execute).with(/SET LOCAL lock_timeout/).and_wrap_original do |method, *args|
+            next method.call(*args) if remaining == 0
+
+            remaining -= 1
+            raise ActiveRecord::LockWaitTimeout
+          end
+        end
+
+        it 'runs every namespace and project UPDATE under a lock_timeout' do
+          log = ActiveRecord::QueryRecorder.new { service.execute }.log
+          update_indexes = log.each_index.select do |index|
+            log[index].match?(/UPDATE "(namespaces|projects)" SET "organization_id"/)
+          end
+
+          expect(update_indexes).not_to be_empty
+          expect(update_indexes.map { |index| log[index - 1] }).to all(match(/SET LOCAL lock_timeout/))
+        end
+
+        it 'retries the batch and completes the transfer' do
+          expect(service.execute).to be_success
+          expect(ApplicationRecord.connection).to have_received(:execute)
+            .with(/SET LOCAL lock_timeout/).at_least(2).times
+          expect(subgroup.reload.organization_id).to eq(new_organization.id)
+          expect(nested_project.reload.organization_id).to eq(new_organization.id)
+        end
+
+        context 'when every attempt times out' do
+          let(:lock_timeouts) { Float::INFINITY }
+
+          it 'returns an error and leaves the transfer resumable' do
+            result = service.execute
+
+            expect(result).to be_error
+            expect(result.message).to include('configured attempts to obtain locks are exhausted')
+            expect(subgroup.reload.organization_id).to eq(old_organization.id)
+            expect(group.reset.state_metadata['organization_transfer_source_id']).to eq(old_organization.id)
+
+            RSpec::Mocks.space.proxy_for(ApplicationRecord.connection).reset
+            resumed = described_class.new(group: group.reset, new_organization: new_organization, current_user: user)
+
+            expect(resumed.execute).to be_success
+            expect(subgroup.reload.organization_id).to eq(new_organization.id)
+            expect(nested_project.reload.organization_id).to eq(new_organization.id)
+          end
         end
       end
 
@@ -1538,6 +1612,136 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
         end
       end
 
+      context 'for import placeholder users' do
+        let_it_be_with_reload(:group_placeholder_detail) do
+          create(:import_placeholder_user_details,
+            placeholder_user: create(:user, :placeholder, organization: old_organization),
+            namespace: group,
+            organization: old_organization)
+        end
+
+        it 'moves the group placeholder users and their details to the new organization' do
+          service.execute
+
+          expect(group_placeholder_detail.placeholder_user.reload.organization_id).to eq(new_organization.id)
+          expect(group_placeholder_detail.reload.organization_id).to eq(new_organization.id)
+        end
+
+        context 'when organization_transfer_placeholder_users is disabled' do
+          before do
+            stub_feature_flags(organization_transfer_placeholder_users: false)
+          end
+
+          it 'leaves the placeholder users in the source organization and still transfers the group' do
+            expect(Organizations::Transfer::UsersService).not_to receive(:new)
+
+            expect(service.execute).to be_success
+            expect(group_placeholder_detail.placeholder_user.reload.organization_id).to eq(old_organization.id)
+            expect(group.reload.organization_id).to eq(new_organization.id)
+          end
+        end
+
+        it 'does not move placeholder users owned by a sibling group in the same organization' do
+          other_group = create(:group, organization: old_organization)
+          other_detail = create(:import_placeholder_user_details,
+            placeholder_user: create(:user, :placeholder, organization: old_organization),
+            namespace: other_group,
+            organization: old_organization)
+
+          service.execute
+
+          expect(other_detail.placeholder_user.reload.organization_id).to eq(old_organization.id)
+          expect(other_detail.reload.organization_id).to eq(old_organization.id)
+        end
+
+        it 'skips the transfer when no placeholder users remain in the source organization' do
+          group_placeholder_detail.placeholder_user.update_column(:organization_id, new_organization.id)
+
+          expect(Organizations::Transfer::UsersService).not_to receive(:new)
+          expect(service.execute).to be_success
+        end
+
+        it 'does not move non-placeholder users referenced by a detail in the group' do
+          human_detail = create(:import_placeholder_user_details,
+            placeholder_user: create(:user, :placeholder, organization: old_organization),
+            namespace: group,
+            organization: old_organization)
+          human_detail.placeholder_user.update_column(:user_type, :human)
+
+          service.execute
+
+          expect(human_detail.placeholder_user.reload.organization_id).to eq(old_organization.id)
+        end
+
+        context 'when batching placeholder user transfers' do
+          include_context 'with transfer batch size of 1'
+
+          let_it_be_with_refind(:batch_placeholder_details) do
+            Array.new(3) do
+              create(:import_placeholder_user_details,
+                placeholder_user: create(:user, :placeholder, organization: old_organization),
+                namespace: group,
+                organization: old_organization)
+            end
+          end
+
+          let(:execute_service) { service.execute }
+          let(:expected_batch_queries) do
+            { 'import_placeholder_user_details' => 3 }
+          end
+
+          it 'processes all placeholder users across multiple batches' do
+            service.execute
+
+            batch_placeholder_details.each do |detail|
+              expect(detail.placeholder_user.reload.organization_id).to eq(new_organization.id)
+              expect(detail.reload.organization_id).to eq(new_organization.id)
+            end
+          end
+
+          it_behaves_like 'generates batched transfer queries'
+        end
+      end
+
+      context 'for the namespace import user' do
+        let_it_be_with_reload(:import_user) { Gitlab::Import::ImportUserCreator.new(portable: group).execute }
+
+        it 'moves the import user and its personal namespace to the new organization' do
+          expect(service.execute).to be_success
+          expect(import_user.reload.organization_id).to eq(new_organization.id)
+          expect(import_user.namespace.reload.organization_id).to eq(new_organization.id)
+        end
+
+        context 'when organization_transfer_placeholder_users is disabled' do
+          before do
+            stub_feature_flags(organization_transfer_placeholder_users: false)
+          end
+
+          it 'leaves the import user and its personal namespace in the source organization' do
+            expect(service.execute).to be_success
+            expect(import_user.reload.organization_id).to eq(old_organization.id)
+            expect(import_user.namespace.reload.organization_id).to eq(old_organization.id)
+            expect(group.reload.organization_id).to eq(new_organization.id)
+          end
+        end
+
+        it 'skips the transfer when the import user is no longer in the source organization' do
+          import_user.update_column(:organization_id, new_organization.id)
+
+          expect(Organizations::Transfer::UsersService).not_to receive(:new)
+          expect(service.execute).to be_success
+        end
+
+        it 'does not move the import user of a sibling group in the same organization' do
+          other_group = create(:group, organization: old_organization)
+          other_import_user = Gitlab::Import::ImportUserCreator.new(portable: other_group).execute
+
+          service.execute
+
+          expect(other_import_user.reload.organization_id).to eq(old_organization.id)
+        end
+      end
+
       context 'when transferring topics' do
         let!(:old_topic) { create(:topic, name: 'rails', organization: old_organization) }
         let!(:project_topic) { create(:project_topic, project: project, topic: old_topic) }
@@ -1845,7 +2049,7 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
         end
 
         before_all do
-          new_organization.add_owner(non_group_owner)
+          ::Organizations::OrganizationUser.create_owner(new_organization, non_group_owner)
         end
 
         it 'returns error ServiceResponse' do
@@ -2059,7 +2263,7 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
         end
 
         let_it_be_with_refind(:group_runner_manager) do
-          create(:ci_runner_machine, runner: group_runner)
+          create(:ci_runner_manager, runner: group_runner)
         end
 
         let_it_be_with_refind(:group_runner_tagging) do
@@ -2071,7 +2275,7 @@ RSpec.describe Organizations::Transfer::GroupsService, :aggregate_failures, feat
         end
 
         let_it_be_with_refind(:project_runner_manager) do
-          create(:ci_runner_machine, runner: project_runner)
+          create(:ci_runner_manager, runner: project_runner)
         end
 
         let_it_be_with_refind(:project_runner_tagging) do

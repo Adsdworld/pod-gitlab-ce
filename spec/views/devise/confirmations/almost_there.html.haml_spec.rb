@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'devise/confirmations/almost_there' do
+RSpec.describe 'devise/confirmations/almost_there', feature_category: :system_access do
   subject { render(template: 'devise/confirmations/almost_there') }
 
   describe 'confirmations text' do

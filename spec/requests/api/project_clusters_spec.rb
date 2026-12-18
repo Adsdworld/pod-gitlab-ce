@@ -18,7 +18,7 @@ RSpec.describe API::ProjectClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api("/projects/#{project.id}/clusters", developer_user) }
+      subject { get api("/projects/#{project.id}/clusters", developer_user) }
     end
 
     context 'non-authorized user' do
@@ -77,7 +77,7 @@ RSpec.describe API::ProjectClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { get api("/projects/#{project.id}/clusters/#{cluster_id}", developer_user) }
+      subject { get api("/projects/#{project.id}/clusters/#{cluster_id}", developer_user) }
     end
 
     context 'non-authorized user' do
@@ -203,15 +203,7 @@ RSpec.describe API::ProjectClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { post api("/projects/#{project.id}/clusters/user", maintainer_user), params: cluster_params }
-    end
-
-    context 'non-authorized user' do
-      it 'responds with 403' do
-        post api("/projects/#{project.id}/clusters/user", developer_user), params: cluster_params
-
-        expect(response).to have_gitlab_http_status(:forbidden)
-      end
+      subject { post api("/projects/#{project.id}/clusters/user", maintainer_user), params: cluster_params }
     end
 
     context 'authorized user' do
@@ -390,7 +382,7 @@ RSpec.describe API::ProjectClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { put api("/projects/#{project.id}/clusters/#{cluster.id}", maintainer_user), params: update_params }
+      subject { put api("/projects/#{project.id}/clusters/#{cluster.id}", maintainer_user), params: update_params }
     end
 
     context 'non-authorized user' do
@@ -534,7 +526,7 @@ RSpec.describe API::ProjectClusters, feature_category: :deployment_management do
     end
 
     include_examples ':certificate_based_clusters feature flag API responses' do
-      let(:subject) { delete api("/projects/#{project.id}/clusters/#{cluster.id}", maintainer_user), params: cluster_params }
+      subject { delete api("/projects/#{project.id}/clusters/#{cluster.id}", maintainer_user), params: cluster_params }
     end
 
     context 'non-authorized user' do

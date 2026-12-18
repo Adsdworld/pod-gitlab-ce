@@ -23,9 +23,9 @@ RSpec.describe Ci::Observability::ExportService, feature_category: :observabilit
     end
   end
 
-  shared_context 'with observability settings' do |url|
+  shared_context 'with observability settings' do |url = 'https://example.com'|
     let(:observability_settings) do
-      instance_double(Observability::GroupO11ySetting, otel_https_endpoint: url || 'https://example.com')
+      instance_double(Observability::GroupO11ySetting, otel_https_endpoint: url)
     end
 
     before do
@@ -72,6 +72,19 @@ RSpec.describe Ci::Observability::ExportService, feature_category: :observabilit
         allow(Observability::GroupO11ySetting).to receive(:observability_setting_for)
           .with(project)
           .and_return(nil)
+      end
+
+      it 'does not export data' do
+        expect(service).not_to receive(:export_data)
+        service.execute
+      end
+    end
+
+    context 'when otel endpoint is not configured' do
+      include_context 'with observability settings', nil
+
+      before do
+        allow(service).to receive(:should_export?).and_return(true)
       end
 
       it 'does not export data' do

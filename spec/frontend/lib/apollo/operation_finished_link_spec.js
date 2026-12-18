@@ -32,25 +32,37 @@ describe('getOperationFinishedLink', () => {
     expect(getOperationFinishedLink()).toEqual(expect.any(ApolloLink));
   });
 
-  it('creates link when no callbacks provided', async () => {
-    const link = getOperationFinishedLink();
-    await testApolloLink(link);
+  describe('when no callbacks are provided', () => {
+    beforeEach(async () => {
+      const link = getOperationFinishedLink();
+      await testApolloLink(link);
+    });
 
-    expect(calls).toEqual([]);
+    it('creates a link that calls no callback', () => {
+      expect(calls).toEqual([]);
+    });
   });
 
-  it('does not throw when started callback is not provided', async () => {
-    const link = getOperationFinishedLink({ finished: finishedSpy });
-    await testApolloLink(link);
+  describe('when the started callback is not provided', () => {
+    beforeEach(async () => {
+      const link = getOperationFinishedLink({ finished: finishedSpy });
+      await testApolloLink(link);
+    });
 
-    expect(calls).toEqual(['finished']);
+    it('does not throw', () => {
+      expect(calls).toEqual(['finished']);
+    });
   });
 
-  it('does not throw when finished callback is not provided', async () => {
-    const link = getOperationFinishedLink({ started: startedSpy });
-    await testApolloLink(link);
+  describe('when the finished callback is not provided', () => {
+    beforeEach(async () => {
+      const link = getOperationFinishedLink({ started: startedSpy });
+      await testApolloLink(link);
+    });
 
-    expect(calls).toEqual(['started']);
+    it('does not throw', () => {
+      expect(calls).toEqual(['started']);
+    });
   });
 
   describe('successful operations', () => {
@@ -94,7 +106,7 @@ describe('getOperationFinishedLink', () => {
   });
 
   describe('error operations', () => {
-    it('calls finished callback when operation errors', async () => {
+    it('calls finished callback', async () => {
       const errorLink = new ApolloLink(
         () =>
           new Observable((observer) => {
@@ -140,35 +152,46 @@ describe('getOperationFinishedLink', () => {
       expect(unsubscribeSpy).toHaveBeenCalled();
     });
 
-    it('calls finished exactly once when unsubscribed before the operation completes', () => {
-      const pendingLink = new ApolloLink(() => new Observable(() => {}));
+    describe('when the operation has not completed', () => {
+      beforeEach(() => {
+        const pendingLink = new ApolloLink(() => new Observable(() => {}));
 
-      const link = getOperationFinishedLink({ started: startedSpy, finished: finishedSpy }).concat(
-        pendingLink,
-      );
+        const link = getOperationFinishedLink({
+          started: startedSpy,
+          finished: finishedSpy,
+        }).concat(pendingLink);
 
-      subscription = execute(link, { operationName: 'test' }).subscribe({});
+        subscription = execute(link, { operationName: 'test' }).subscribe({});
+      });
 
-      expect(calls).toEqual(['started']);
+      it('calls finished exactly once after unsubscribing', () => {
+        expect(calls).toEqual(['started']);
 
-      subscription.unsubscribe();
+        subscription.unsubscribe();
 
-      expect(calls).toEqual(['started', 'finished']);
-      expect(finishedSpy).toHaveBeenCalledTimes(1);
+        expect(calls).toEqual(['started', 'finished']);
+        expect(finishedSpy).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('does not call finished again when unsubscribed after the operation completes', async () => {
-      const link = getOperationFinishedLink({ started: startedSpy, finished: finishedSpy }).concat(
-        new ApolloLink(() => Observable.of({})),
-      );
+    describe('when the operation has completed', () => {
+      beforeEach(async () => {
+        const link = getOperationFinishedLink({
+          started: startedSpy,
+          finished: finishedSpy,
+        }).concat(new ApolloLink(() => Observable.of({})));
 
-      await new Promise((resolve) => {
-        createSubscription(link, { complete: resolve });
+        await new Promise((resolve) => {
+          createSubscription(link, { complete: resolve });
+        });
       });
-      subscription.unsubscribe();
 
-      expect(calls).toEqual(['started', 'finished']);
-      expect(finishedSpy).toHaveBeenCalledTimes(1);
+      it('does not call finished again after unsubscribing', () => {
+        subscription.unsubscribe();
+
+        expect(calls).toEqual(['started', 'finished']);
+        expect(finishedSpy).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

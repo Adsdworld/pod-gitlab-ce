@@ -212,10 +212,15 @@ class EventCreateService
       resource_parent,
       current_user,
       status,
+      author_id: event_author(record, current_user, status).id,
       fingerprint: fingerprint,
       target_id: record.id,
       target_type: record.class.name
     )
+  end
+
+  def event_author(_record, current_user, _status)
+    Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user)
   end
 
   # If creating several events, this method will insert them all in a single
@@ -226,8 +231,7 @@ class EventCreateService
   def create_record_events(tuples, current_user)
     base_attrs = {
       created_at: Time.now.utc,
-      updated_at: Time.now.utc,
-      author_id: Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user).id
+      updated_at: Time.now.utc
     }
 
     attribute_sets = tuples.map do |record, status, fingerprint|
@@ -236,7 +240,13 @@ class EventCreateService
 
       parent_attrs(record.resource_parent, current_user)
         .merge(base_attrs)
-        .merge(action: action, fingerprint: fingerprint, target_id: record.id, target_type: record.class.name)
+        .merge(
+          action: action,
+          author_id: event_author(record, current_user, status).id,
+          fingerprint: fingerprint,
+          target_id: record.id,
+          target_type: record.class.name
+        )
     end
 
     Event.insert_all(attribute_sets, returning: %w[id])
@@ -279,12 +289,7 @@ class EventCreateService
 
     Users::ActivityService.new(author: current_user, namespace: namespace, project: project).execute
 
-    Gitlab::EventStore.publish(
-      Users::ActivityEvent.new(data: {
-        user_id: current_user.id,
-        namespace_id: project.root_ancestor.id
-      })
-    )
+    Gitlab::EventStore.publish(Users::ActivityEvent.build(user: current_user, resource_parent: project))
   end
 
   def create_event(resource_parent, current_user, status, attributes = {})
@@ -292,7 +297,7 @@ class EventCreateService
       action: status,
       author_id: Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user).id
     )
-    attributes.merge!(parent_attrs(resource_parent, current_user))
+    attributes.merge!(parent_attrs(resource_parent, current_user, as_association: true))
 
     event = if attributes[:fingerprint].present?
               Event.safe_find_or_create_by!(attributes)
@@ -317,17 +322,18 @@ class EventCreateService
     event
   end
 
-  def parent_attrs(resource_parent, current_user)
-    resource_parent_attr = case resource_parent
-                           when Project
-                             :project_id
-                           when Group
-                             :group_id
-                           end
-
-    return { personal_namespace_id: current_user.namespace_id }.compact unless resource_parent_attr
-
-    { resource_parent_attr => resource_parent.id }
+  # `as_association: true` assigns the project itself instead of its ID, so that
+  # `Event#update_project` reuses it instead of selecting the row again. `insert_all` callers
+  # need the ID, and run no callbacks. No callback reads `group`, so groups keep the ID form.
+  def parent_attrs(resource_parent, current_user, as_association: false)
+    case resource_parent
+    when Project
+      as_association ? { project: resource_parent } : { project_id: resource_parent.id }
+    when Group
+      { group_id: resource_parent.id }
+    else
+      { personal_namespace_id: current_user.namespace_id }.compact
+    end
   end
 
   def track_snowplow_event(action:, project:, user:, label:, property:)

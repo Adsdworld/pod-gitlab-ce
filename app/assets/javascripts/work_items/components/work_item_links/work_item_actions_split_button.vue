@@ -80,6 +80,8 @@ export default {
     icon="plus"
     size="small"
     no-caret
+    text-sr-only
+    :toggle-text="$options.i18n.addItem"
     placement="bottom-end"
     :items="actions"
     category="tertiary"

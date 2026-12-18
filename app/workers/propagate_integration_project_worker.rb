@@ -3,7 +3,7 @@
 class PropagateIntegrationProjectWorker
   include ApplicationWorker
 
-  data_consistency :always
+  data_consistency :delayed, feature_flag: :propagate_integration_workers_delayed
   sidekiq_options retry: 3
   feature_category :integrations
   urgency :low

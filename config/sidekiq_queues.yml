@@ -63,6 +63,8 @@
   - 1
 - - ai_catalog_flows_execute_merge_request_merged_workflow_triggers
   - 1
+- - ai_catalog_flows_execute_merge_request_pushed_workflow_triggers
+  - 1
 - - ai_catalog_flows_execute_merge_request_ready_workflow_triggers
   - 1
 - - ai_catalog_flows_execute_merge_request_requested_changes_workflow_triggers
@@ -72,6 +74,8 @@
 - - ai_catalog_flows_execute_work_item_status_changed_workflow_triggers
   - 1
 - - ai_catalog_flows_sync_project_foundational_flows
+  - 1
+- - ai_catalog_item_consumers_audit_inherited_enablement
   - 1
 - - ai_catalog_item_consumers_bulk_create
   - 1
@@ -84,6 +88,10 @@
 - - ai_compliance_anthropic_sync_transcript
   - 1
 - - ai_daily_flow_on_push
+  - 1
+- - ai_dap_factory_merge_request_created
+  - 1
+- - ai_dap_factory_reconcile
   - 1
 - - ai_dap_factory_sync
   - 1
@@ -119,7 +127,15 @@
   - 1
 - - ai_flow_triggers_fix_loop_fix_run_ended
   - 1
+- - ai_flow_triggers_fix_loop_pipeline_failed
+  - 1
 - - ai_flow_triggers_fix_loop_reviewer_approved
+  - 1
+- - ai_flow_triggers_revoke_autonomous_account_access
+  - 1
+- - ai_flow_triggers_webhook_event
+  - 1
+- - ai_governance_revoke_user_access
   - 1
 - - ai_messaging_callback
   - 1
@@ -135,12 +151,6 @@
   - 1
 - - ai_risk_assessment_calculate_score
   - 1
-- - ai_risk_assessment_timeout
-  - 1
-- - ai_risk_classification_calculate_score
-  - 1
-- - ai_risk_classification_timeout
-  - 1
 - - ai_run_flow_schedule
   - 1
 - - analytics_ai_usage_events_backfill
@@ -152,6 +162,8 @@
 - - analytics_cycle_analytics_organization_incremental
   - 1
 - - analytics_cycle_analytics_organization_reaggregation
+  - 1
+- - analytics_devops_adoption_create_organization_snapshots
   - 1
 - - analytics_devops_adoption_create_snapshot
   - 1
@@ -187,6 +199,8 @@
   - 1
 - - approve_blocked_pending_approval_users
   - 1
+- - artifact_registry_billing_renewal
+  - 1
 - - audit_events_ai_audit_event_streaming
   - 1
 - - audit_events_audit_event_streaming
@@ -198,6 +212,8 @@
 - - auth_saml_group_sync
   - 1
 - - authn_cleanup_scim_group_memberships
+  - 1
+- - authn_iam_replication_bulk_drain
   - 1
 - - authn_iam_replication_drain
   - 1
@@ -231,9 +247,15 @@
   - 2
 - - authorized_projects
   - 2
+- - authz_oauth_application_granular_scopes_process_transfer_events
+  - 1
+- - authz_oauth_consent_grants_revoke_for_application
+  - 1
 - - authz_organizations_grant_owner_role
   - 1
 - - authz_organizations_revoke_owner_role
+  - 1
+- - authz_reverify_project_authorizations_cron
   - 1
 - - authz_user_group_member_roles_destroy_for_group
   - 1
@@ -409,6 +431,8 @@
   - 1
 - - cluster_agent
   - 1
+- - compliance_management_ai_audit_event_violation_detection
+  - 1
 - - compliance_management_chain_of_custody_report
   - 1
 - - compliance_management_compliance_framework_project_compliance_statuses_removal
@@ -490,6 +514,8 @@
 - - cronjob
   - 1
 - - database_collation_checker
+  - 1
+- - database_db_key_base_reencryption_planner
   - 1
 - - database_lock_tables
   - 1
@@ -654,6 +680,14 @@
 - - google_cloud_create_cloudsql_instance
   - 1
 - - google_cloud_fetch_google_ip_list
+  - 1
+- - govern_policy_engine_group_settings_drift_check
+  - 1
+- - govern_policy_engine_organization_settings_drift_check
+  - 1
+- - govern_policy_engine_project_batch_settings_drift_check
+  - 1
+- - govern_policy_engine_project_reconciliation
   - 1
 - - group_destroy
   - 1
@@ -883,6 +917,8 @@
   - 1
 - - ml_destroy_experiment
   - 1
+- - ml_destroy_model
+  - 1
 - - ml_experiment_tracking_associate_ml_candidate_to_package
   - 1
 - - namespaces
@@ -941,8 +977,6 @@
   - 1
 - - onboarding_create_iterable_trigger
   - 1
-- - onboarding_progress_tracking
-  - 1
 - - onboarding_self_managed_create_welcome_product_interaction
   - 1
 - - organizations_activate
@@ -956,6 +990,8 @@
 - - organizations_groups_transfer
   - 1
 - - organizations_hard_delete
+  - 1
+- - organizations_linked_groups_backfill_users
   - 1
 - - organizations_root_group_organization_backfill
   - 1
@@ -1127,6 +1163,8 @@
   - 1
 - - requirements_management_process_requirements_reports
   - 1
+- - resource_access_tokens_inactive_bot_deletion
+  - 1
 - - sbom_create_occurrences_vulnerabilities
   - 1
 - - sbom_graphs
@@ -1162,6 +1200,8 @@
 - - search_elastic_project_archived_event
   - 1
 - - search_elastic_trigger_indexing
+  - 1
+- - search_elastic_user_transferred_event
   - 1
 - - search_expire_finder_cache
   - 1
@@ -1237,6 +1277,8 @@
   - 1
 - - secrets_management_audit_log
   - 1
+- - secrets_management_ci_variables_migration_run
+  - 1
 - - secrets_management_deprovision_group_secrets_manager
   - 1
 - - secrets_management_deprovision_project_secrets_manager
@@ -1271,6 +1313,8 @@
   - 1
 - - security_analyzers_status_process_project_transfer_events
   - 1
+- - security_analyzers_status_scan_profile_triggers_changed
+  - 1
 - - security_analyzers_status_schedule_instance_setting_changed_update
   - 1
 - - security_analyzers_status_schedule_setting_changed_update
@@ -1304,6 +1348,8 @@
 - - security_delete_orchestration_configuration
   - 1
 - - security_delete_security_policy
+  - 1
+- - security_dependency_firewall_enforcement_periods_sync
   - 1
 - - security_dependency_firewall_refresh_group_prevented_stats
   - 1
@@ -1402,6 +1448,8 @@
 - - security_scan_result_policies_create_warn_mode_approval_audit_events
   - 1
 - - security_scan_result_policies_delete_scan_result_policy_reads
+  - 1
+- - security_scan_result_policies_evaluate_merge_request
   - 1
 - - security_scan_result_policies_fallback_behavior_tracking
   - 1
@@ -1577,6 +1625,10 @@
   - 1
 - - vulnerabilities_process_transfer_events
   - 1
+- - vulnerabilities_reindex_ascp_component_vulnerabilities
+  - 1
+- - vulnerabilities_reindex_linked_vulnerabilities_on_merge
+  - 1
 - - vulnerabilities_reindex_project_vulnerabilities
   - 1
 - - vulnerabilities_remove_all_vulnerabilities
@@ -1615,7 +1667,11 @@
   - 1
 - - wikis_git_garbage_collect
   - 1
+- - work_items_broadcast_ai_session_change
+  - 1
 - - work_items_copy_timelogs
+  - 1
+- - work_items_decisions_update_description
   - 1
 - - work_items_import_work_items_csv
   - 1
@@ -1648,6 +1704,8 @@
 - - work_items_weights_update_rolled_up_weights_event_handler
   - 1
 - - work_items_weights_update_weights
+  - 1
+- - workforce_sync_hierarchies
   - 1
 - - x509_certificate_revoke
   - 1

@@ -57,13 +57,17 @@ describe('Metric images store', () => {
       expect(store.metricImages).toEqual(fileList);
     });
 
-    it('sets empty array when response is falsy', async () => {
-      store.metricImages = [...fileList];
-      service.getMetricImages.mockResolvedValue(null);
+    describe('when response is falsy', () => {
+      beforeEach(async () => {
+        store.metricImages = [...fileList];
+        service.getMetricImages.mockResolvedValue(null);
 
-      await store.fetchImages();
+        await store.fetchImages();
+      });
 
-      expect(store.metricImages).toEqual([]);
+      it('sets empty array', () => {
+        expect(store.metricImages).toEqual([]);
+      });
     });
 
     it('leaves metricImages unchanged and unsets loading state on error', async () => {
@@ -148,15 +152,20 @@ describe('Metric images store', () => {
       expect(store.metricImages).toEqual([updatedImage]);
     });
 
-    it('leaves metricImages unchanged when image not found', async () => {
+    describe('when image not found', () => {
       const existingImages = [{ id: 99, url: null }];
-      store.metricImages = existingImages;
-      service.updateMetricImage.mockResolvedValue({ id: 5, url: 'test_url' });
 
-      await store.updateImage(payload);
+      beforeEach(async () => {
+        store.metricImages = existingImages;
+        service.updateMetricImage.mockResolvedValue({ id: 5, url: 'test_url' });
 
-      expect(store.metricImages).toEqual(existingImages);
-      expect(store.isUploadingImage).toBe(false);
+        await store.updateImage(payload);
+      });
+
+      it('leaves metricImages unchanged', () => {
+        expect(store.metricImages).toEqual(existingImages);
+        expect(store.isUploadingImage).toBe(false);
+      });
     });
 
     it('leaves metricImages unchanged and unsets uploading state on error', async () => {
@@ -189,13 +198,17 @@ describe('Metric images store', () => {
       expect(store.metricImages).toEqual([]);
     });
 
-    it('leaves metricImages unchanged when image not found', async () => {
-      store.metricImages = [...fileList];
-      service.deleteMetricImage.mockResolvedValue();
+    describe('when image not found', () => {
+      beforeEach(async () => {
+        store.metricImages = [...fileList];
+        service.deleteMetricImage.mockResolvedValue();
 
-      await store.deleteImage(9999);
+        await store.deleteImage(9999);
+      });
 
-      expect(store.metricImages).toEqual([...fileList]);
+      it('leaves metricImages unchanged', () => {
+        expect(store.metricImages).toEqual([...fileList]);
+      });
     });
 
     it('leaves metricImages unchanged and shows alert on error', async () => {

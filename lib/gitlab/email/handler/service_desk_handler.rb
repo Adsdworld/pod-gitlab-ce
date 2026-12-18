@@ -227,8 +227,8 @@ module Gitlab
           description
         end
 
-        # Only the project's template is interpreted. The email content is user
-        # generated and must never run quick actions.
+        # @note Only the project's template is interpreted. The email content is
+        #   user generated and must never run quick actions.
         def interpret_template
           template_content = service_desk_setting&.issue_template_content
           return [nil, {}, {}] if template_content.blank?
@@ -272,7 +272,7 @@ module Gitlab
             noteable: @work_item,
             note: note,
             external_author: from_address
-          ).execute(skip_quick_actions: true)
+          ).execute
         end
 
         def to_address
@@ -310,11 +310,15 @@ module Gitlab
           return if project.service_desk_setting.nil?
           return unless project.service_desk_setting.add_external_participants_from_cc?
 
-          ::IssueEmailParticipants::CreateService.new(
+          response = ::IssueEmailParticipants::CreateService.new(
             target: @work_item,
             current_user: support_bot,
             emails: cc_addresses.excluding(service_desk_addresses)
           ).execute
+
+          return if response.payload[:limited_emails].blank?
+
+          ::ServiceDesk::ExternalParticipantLimiter.new(project).post_limit_notice(@work_item)
         end
 
         def service_desk_addresses

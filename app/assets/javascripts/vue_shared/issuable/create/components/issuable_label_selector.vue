@@ -2,7 +2,6 @@
 import { GlFormGroup } from '@gitlab/ui';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import LabelsSelect from '~/sidebar/components/labels/labels_select_widget/labels_select_root.vue';
-import { __ } from '~/locale';
 
 export default {
   name: 'IssuableLabelSelector',
@@ -36,21 +35,13 @@ export default {
       this.selectedLabels = this.selectedLabels.filter((label) => label.id !== labelId);
     },
   },
-  i18n: {
-    fieldLabel: __('Labels'),
-    dropdownButtonText: __('Select label'),
-    listTitle: __('Select label'),
-    createTitle: __('Create project label'),
-    manageTitle: __('Manage project labels'),
-    emptySelection: __('None'),
-  },
 };
 </script>
 
 <template>
   <gl-form-group class="row" label-class="gl-hidden">
     <label class="gl-col-12 gl-align-center gl-flex">
-      {{ $options.i18n.fieldLabel }}
+      {{ __('Labels') }}
     </label>
     <div class="gl-col-12">
       <div>
@@ -69,10 +60,10 @@ export default {
           :full-path="fullPath"
           :attr-workspace-path="attrWorkspacePath"
           :labels-filter-base-path="labelsFilterBasePath"
-          :dropdown-button-text="$options.i18n.dropdownButtonText"
-          :labels-list-title="$options.i18n.listTitle"
-          :footer-create-label-title="$options.i18n.createTitle"
-          :footer-manage-label-title="$options.i18n.manageTitle"
+          :dropdown-button-text="__('Select label')"
+          :labels-list-title="__('Select label')"
+          :footer-create-label-title="__('Create project label')"
+          :footer-manage-label-title="__('Manage project labels')"
           :variant="variant"
           :workspace-type="workspaceType"
           :issuable-type="issuableType"
@@ -82,7 +73,7 @@ export default {
           @update-selected-labels="handleUpdateSelectedLabels"
           @label-removed="handleLabelRemove"
         >
-          {{ $options.i18n.emptySelection }}
+          {{ __('None') }}
         </labels-select>
       </div>
     </div>

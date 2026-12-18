@@ -8,7 +8,7 @@ class AddTmpIndexUsersOnStaleGroupTwoFactorRequirement < Gitlab::Database::Migra
   INDEX_NAME = 'tmp_idx_users_on_id_where_two_factor_required_from_group'
 
   def up
-    add_concurrent_index( # rubocop:disable Migration/PreventIndexCreation -- temporary index, exception: https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/671
+    add_concurrent_index(
       :users,
       :id,
       where: 'require_two_factor_authentication_from_group = TRUE AND user_type = 0',

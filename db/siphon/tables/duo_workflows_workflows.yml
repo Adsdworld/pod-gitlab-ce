@@ -7,6 +7,16 @@ ignored_columns:
 replication_targets:
   - name: clickhouse_main
     target: siphon_duo_workflows_workflows
+    consistency_checks:
+      - identifier: duo_workflows_workflows
+        columns:
+          - id
+          - namespace_id
+          - project_id
+          - status
+          - title
+          - updated_at
+          - user_id
     dedup_by:
       - id
     reconcile:

@@ -61,11 +61,42 @@ RSpec.describe Mcp::Tools::Base::AggregatedService, feature_category: :mcp_serve
 
       expect(service.instance_variable_get(:@current_user)).to eq(user)
     end
+
+    it 'stores the access token' do
+      service = test_service_class.new(tools: tools)
+      token = build_stubbed(:personal_access_token)
+
+      service.set_cred(current_user: user, access_token: token)
+
+      expect(service.instance_variable_get(:@access_token)).to eq(token)
+    end
   end
 
   describe '#execute' do
     let(:arguments) { { scope: 'issues', search: 'test' } }
     let(:params) { { arguments: arguments } }
+
+    context 'when governance recorded lookups' do
+      let(:request_env) { {} }
+      let(:request) { instance_double(Rack::Request, env: request_env) }
+
+      it 'exposes them to the tools it delegates to' do
+        service_class = Class.new(described_class) do
+          register_version '1.0.0', { description: 'Test aggregated tool', input_schema: { type: 'object' } }
+
+          def self.tool_name
+            'test_aggregated_tool'
+          end
+        end
+        service = service_class.new(tools: [])
+        service.governed_lookups.record(::Project, '1', nil)
+        allow(service).to receive(:perform_default).and_return(Mcp::Tools::Base::Response.success('ok'))
+
+        service.execute(request: request, params: params)
+
+        expect(request_env[Mcp::Tools::Concerns::GovernedLookups::ENV_KEY]).to equal(service.governed_lookups)
+      end
+    end
 
     context 'when version-specific method exists' do
       let(:service_with_version_method_class) do
@@ -188,7 +219,8 @@ RSpec.describe Mcp::Tools::Base::AggregatedService, feature_category: :mcp_serve
 
       it 'calls perform_default' do
         mock_response_1 = { content: [{ type: 'text', text: 'Success default' }], isError: false }
-        expect(mock_tool).to receive(:execute).with(request: nil, params: params).and_return(mock_response_1)
+        expect(mock_tool).to receive(:execute)
+          .with(request: nil, params: params, reject_unknown_arguments: false).and_return(mock_response_1)
 
         service = service_without_method_class.new(tools: tools, version: '3.0.0')
         result = service.execute(request: nil, params: params)
@@ -228,7 +260,8 @@ RSpec.describe Mcp::Tools::Base::AggregatedService, feature_category: :mcp_serve
       let(:mock_response) { { content: [{ type: 'text', text: 'Success' }], isError: false } }
 
       it 'delegates to selected tool with transformed arguments and records the dispatched sub-tool' do
-        expect(mock_tool).to receive(:execute).with(request: nil, params: transformed_params).and_return(mock_response)
+        expect(mock_tool).to receive(:execute)
+          .with(request: nil, params: transformed_params, reject_unknown_arguments: false).and_return(mock_response)
 
         service = service_class.new(tools: tools)
         result = service.execute(request: nil, params: params)
@@ -241,7 +274,7 @@ RSpec.describe Mcp::Tools::Base::AggregatedService, feature_category: :mcp_serve
         request = instance_double(ActionDispatch::Request)
 
         expect(mock_tool).to receive(:execute)
-          .with(request: request, params: transformed_params).and_return(mock_response)
+          .with(request: request, params: transformed_params, reject_unknown_arguments: false).and_return(mock_response)
 
         service_class.new(tools: tools).execute(request: request, params: params)
       end

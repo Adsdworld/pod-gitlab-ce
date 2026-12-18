@@ -12,11 +12,15 @@ module ResourceAccessTokens
     end
 
     def execute
-      return error("User does not have permission to create #{resource_type} access token") unless has_permission_to_create?
+      unless has_permission_to_create?
+        return error("User does not have permission to create #{resource_type} access token")
+      end
 
       access_level = params[:access_level] || Gitlab::Access::MAINTAINER
 
-      return error("Access level of the token contains permissions not held by the creating user") unless valid_access_level?(access_level)
+      unless valid_access_level?(access_level)
+        return error("Access level of the token contains permissions not held by the creating user")
+      end
 
       return error(s_('AccessTokens|Access token limit reached')) if reached_access_token_limit?
 
@@ -80,7 +84,7 @@ module ResourceAccessTokens
     strong_memoize_attr :username_and_email_generator
 
     def has_permission_to_create?
-      %w[project group].include?(resource_type) && can?(current_user, :create_resource_access_tokens, resource)
+      %w[project group].include?(resource_type) && Ability.allowed?(current_user, :create_resource_access_token, resource)
     end
 
     def create_user

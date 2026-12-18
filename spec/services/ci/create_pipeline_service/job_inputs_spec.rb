@@ -58,6 +58,29 @@ module Ci
       )
     end
 
+    context 'when inputs are declared out of length order' do
+      let(:config) do
+        <<~YAML
+          rspec:
+            script: echo
+            inputs:
+              environment_name:
+                default: staging
+              a:
+                default: one
+              region_identifier_long:
+                default: us-east-1
+        YAML
+      end
+
+      it 'stores the declared order in the build options' do
+        expect(pipeline).to be_created_successfully
+
+        rspec_job = pipeline.processables.find_by(name: 'rspec')
+        expect(rspec_job.options[:inputs_order]).to eq(%w[environment_name a region_identifier_long])
+      end
+    end
+
     context 'with invalid inputs' do
       let(:config) do
         <<~YAML

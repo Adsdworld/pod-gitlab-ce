@@ -8,6 +8,7 @@ import {
   OPERATOR_IS,
 } from '~/vue_shared/components/filtered_search_bar/constants';
 import {
+  DEFAULT_SORT_VALUE,
   SORT_ASC,
   SORT_DESC,
   SORT_OPTION_RELEASED,
@@ -17,6 +18,38 @@ import {
 import TopicToken from '../tokens/topic_token.vue';
 import GroupToken from '../tokens/group_token.vue';
 import VerificationLevelToken from '../tokens/verification_level_token.vue';
+
+const DEFAULT_TOKENS = [
+  {
+    type: 'verificationLevel',
+    title: s__('CiCatalog|Verification level'),
+    unique: true,
+    token: VerificationLevelToken,
+    operators: OPERATORS_IS,
+  },
+  {
+    type: 'topic',
+    title: s__('CiCatalog|Topic'),
+    unique: true,
+    multiSelect: true,
+    token: TopicToken,
+    operators: OPERATORS_OR,
+  },
+  {
+    type: 'group',
+    title: s__('CiCatalog|Group'),
+    unique: true,
+    multiSelect: true,
+    token: GroupToken,
+    operators: OPERATORS_OR,
+  },
+];
+
+const DEFAULT_SORT_OPTIONS = [
+  { value: SORT_OPTION_POPULARITY, text: __('Popularity') },
+  { value: SORT_OPTION_RELEASED, text: __('Released date') },
+  { value: SORT_OPTION_STAR_COUNT, text: __('Star count') },
+];
 
 export default {
   name: 'CatalogSearch',
@@ -41,6 +74,31 @@ export default {
       type: Array,
     },
     initialGroups: {
+      default: () => [],
+      required: false,
+      type: Array,
+    },
+    initialSorting: {
+      default: DEFAULT_SORT_VALUE,
+      required: false,
+      type: String,
+    },
+    availableTokens: {
+      default: () => DEFAULT_TOKENS,
+      required: false,
+      type: Array,
+    },
+    sortOptions: {
+      default: () => DEFAULT_SORT_OPTIONS,
+      required: false,
+      type: Array,
+    },
+    placeholder: {
+      default: __('Search or filter catalog…'),
+      required: false,
+      type: String,
+    },
+    excludedVerificationLevels: {
       default: () => [],
       required: false,
       type: Array,
@@ -76,12 +134,24 @@ export default {
     }
 
     return {
-      currentSortOption: SORT_OPTION_POPULARITY,
-      isAscending: false,
+      currentSortOption: this.initialSorting.replace(
+        new RegExp(`_(${SORT_ASC}|${SORT_DESC})$`),
+        '',
+      ),
+      isAscending: this.initialSorting.endsWith(`_${SORT_ASC}`),
       filteredSearchValue,
     };
   },
   computed: {
+    tokens() {
+      if (!this.excludedVerificationLevels.length) return this.availableTokens;
+
+      return this.availableTokens.map((token) =>
+        token.type === 'verificationLevel'
+          ? { ...token, excludedLevels: this.excludedVerificationLevels }
+          : token,
+      );
+    },
     currentSortDirection() {
       return this.isAscending ? SORT_ASC : SORT_DESC;
     },
@@ -89,9 +159,7 @@ export default {
       return `${this.currentSortOption}_${this.currentSortDirection}`;
     },
     currentSortText() {
-      const currentSort = this.$options.sortOptions.find(
-        (sort) => sort.value === this.currentSortOption,
-      );
+      const currentSort = this.sortOptions.find((sort) => sort.value === this.currentSortOption);
       return currentSort.text;
     },
   },
@@ -127,44 +195,14 @@ export default {
       return filter ? [filter.value?.data].flat().filter(Boolean) : [];
     },
   },
-  tokens: [
-    {
-      type: 'verificationLevel',
-      title: s__('CiCatalog|Verification level'),
-      unique: true,
-      token: VerificationLevelToken,
-      operators: OPERATORS_IS,
-    },
-    {
-      type: 'topic',
-      title: s__('CiCatalog|Topic'),
-      unique: true,
-      multiSelect: true,
-      token: TopicToken,
-      operators: OPERATORS_OR,
-    },
-    {
-      type: 'group',
-      title: s__('CiCatalog|Group'),
-      unique: true,
-      multiSelect: true,
-      token: GroupToken,
-      operators: OPERATORS_OR,
-    },
-  ],
-  sortOptions: [
-    { value: SORT_OPTION_POPULARITY, text: __('Popularity') },
-    { value: SORT_OPTION_RELEASED, text: __('Released date') },
-    { value: SORT_OPTION_STAR_COUNT, text: __('Star count') },
-  ],
 };
 </script>
 <template>
   <div class="gl-border-b gl-flex gl-gap-3 gl-bg-subtle gl-p-5">
     <div class="gl-min-w-0 gl-grow" data-testid="catalog-search-bar">
       <gl-filtered-search
-        :placeholder="__('Search or filter catalog…')"
-        :available-tokens="$options.tokens"
+        :placeholder="placeholder"
+        :available-tokens="tokens"
         :value="filteredSearchValue"
         :search-text-option-label="__('Search for this text')"
         terms-as-tokens
@@ -175,7 +213,7 @@ export default {
     <gl-sorting
       :is-ascending="isAscending"
       :text="currentSortText"
-      :sort-options="$options.sortOptions"
+      :sort-options="sortOptions"
       :sort-by="currentSortOption"
       data-testid="catalog-sorting-option-button"
       @sort-by-change="setSelectedSortOption"

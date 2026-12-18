@@ -20,7 +20,6 @@ RSpec.describe 'search/_results', :with_current_organization, feature_category: 
 
     allow(view).to receive(:current_user) { user }
 
-    assign(:search_count_path, 'test count link')
     assign(:search_path, 'link test')
     assign(:search_results, search_results)
     assign(:search_objects, search_objects)
@@ -251,7 +250,8 @@ RSpec.describe 'search/_results', :with_current_organization, feature_category: 
             # Guards the fixture itself: at one commit the assertions below cannot tell
             # "every row" from "the first row".
             expect(search_objects.size).to be > 1
-            expect(properties.size).to eq(search_objects.size)
+            # Each commit row tracks two links: the title and the short SHA.
+            expect(properties.size).to eq(search_objects.size * 2)
             expect(properties).to all(eq(search_request_id))
           end
         end

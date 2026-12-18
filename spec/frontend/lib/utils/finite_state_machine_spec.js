@@ -74,7 +74,7 @@ describe('Finite State Machine', () => {
       expect(test).toEqual(equals);
     });
 
-    it.each`
+    describe.each`
       initialState          | transitionEvent                 | expectedState
       ${definition.initial} | ${TRANSITION_START_LOAD}        | ${STATE_LOADING}
       ${STATE_LOADING}      | ${TRANSITION_LOAD_ERROR}        | ${STATE_ERRORED}
@@ -82,14 +82,18 @@ describe('Finite State Machine', () => {
       ${STATE_IDLE}         | ${TRANSITION_START_LOAD}        | ${STATE_LOADING}
       ${STATE_LOADING}      | ${TRANSITION_LOAD_SUCCESS}      | ${STATE_IDLE}
     `(
-      'properly steps from $initialState to $expectedState when the event "$transitionEvent" is sent',
+      'when the event "$transitionEvent" is sent in the $initialState state',
       ({ initialState, transitionEvent, expectedState }) => {
-        liveMachine.value = initialState;
+        beforeEach(() => {
+          liveMachine.value = initialState;
 
-        liveMachine.send(transitionEvent);
+          liveMachine.send(transitionEvent);
+        });
 
-        expect(liveMachine.is(expectedState)).toBe(true);
-        expect(liveMachine.value).toBe(expectedState);
+        it(`properly steps from ${initialState} to ${expectedState}`, () => {
+          expect(liveMachine.is(expectedState)).toBe(true);
+          expect(liveMachine.value).toBe(expectedState);
+        });
       },
     );
 
@@ -126,7 +130,7 @@ describe('Finite State Machine', () => {
         ${STATE_ERRORED} | ${TRANSITION_ACKNOWLEDGE_ERROR} | ${STATE_IDLE}
         ${STATE_ERRORED} | ${TRANSITION_START_LOAD}        | ${STATE_LOADING}
       `(
-        'successfully transitions to $result from $startState when the transition $transitionEvent is received',
+        'successfully transitions to $result from $startState on the transition $transitionEvent',
         ({ startState, transitionEvent, result }) => {
           liveMachine.value = startState;
 
@@ -164,7 +168,7 @@ describe('Finite State Machine', () => {
           ${STATE_ERRORED} | ${TRANSITION_ACKNOWLEDGE_ERROR} | ${STATE_IDLE}
           ${STATE_ERRORED} | ${TRANSITION_START_LOAD}        | ${STATE_LOADING}
         `(
-          'successfully transitions to $result from $startState when the transition $transitionEvent is received outside the context of the machine',
+          'successfully transitions to $result from $startState on the transition $transitionEvent outside the context of the machine',
           ({ startState, transitionEvent, result }) => {
             const liveSend = machine({
               ...definition,
@@ -202,7 +206,7 @@ describe('Finite State Machine', () => {
     });
 
     describe('is', () => {
-      it.each`
+      describe.each`
         bool     | test             | actual
         ${true}  | ${STATE_IDLE}    | ${STATE_IDLE}
         ${false} | ${STATE_LOADING} | ${STATE_IDLE}
@@ -213,20 +217,21 @@ describe('Finite State Machine', () => {
         ${true}  | ${STATE_ERRORED} | ${STATE_ERRORED}
         ${false} | ${STATE_IDLE}    | ${STATE_ERRORED}
         ${false} | ${STATE_LOADING} | ${STATE_ERRORED}
-      `(
-        'returns "$bool" for "$test" when the current state is "$actual"',
-        ({ bool, test, actual }) => {
+      `('when the current state is "$actual" and "$test" is checked', ({ bool, test, actual }) => {
+        beforeEach(() => {
           liveMachine = machine({
             ...definition,
             initial: actual,
           });
+        });
 
+        it(`returns "${bool}" for "${test}"`, () => {
           expect(liveMachine.is(test)).toEqual(bool);
-        },
-      );
+        });
+      });
 
       describe('detached', () => {
-        it.each`
+        describe.each`
           bool     | test             | actual
           ${true}  | ${STATE_IDLE}    | ${STATE_IDLE}
           ${false} | ${STATE_LOADING} | ${STATE_IDLE}
@@ -238,14 +243,20 @@ describe('Finite State Machine', () => {
           ${false} | ${STATE_IDLE}    | ${STATE_ERRORED}
           ${false} | ${STATE_LOADING} | ${STATE_ERRORED}
         `(
-          'returns "$bool" for "$test" when the current state is "$actual"',
+          'when the current state is "$actual" and "$test" is checked',
           ({ bool, test, actual }) => {
-            const liveIs = machine({
-              ...definition,
-              initial: actual,
-            }).is;
+            let liveIs;
 
-            expect(liveIs(test)).toEqual(bool);
+            beforeEach(() => {
+              liveIs = machine({
+                ...definition,
+                initial: actual,
+              }).is;
+            });
+
+            it(`returns "${bool}" for "${test}"`, () => {
+              expect(liveIs(test)).toEqual(bool);
+            });
           },
         );
       });
@@ -261,7 +272,7 @@ describe('Finite State Machine', () => {
       ${STATE_ERRORED} | ${TRANSITION_ACKNOWLEDGE_ERROR} | ${STATE_IDLE}
       ${STATE_ERRORED} | ${TRANSITION_START_LOAD}        | ${STATE_LOADING}
     `(
-      'successfully transitions to $result from $startState when the transition $transitionEvent is received',
+      'successfully transitions to $result from $startState on the transition $transitionEvent',
       ({ startState, transitionEvent, result }) => {
         expect(transition(definition, startState, transitionEvent)).toEqual(result);
       },

@@ -59,9 +59,13 @@ describe('RotatedPersonalAccessToken', () => {
     expect(findAlert().props('dismissible')).toBe(true);
   });
 
-  it('emits input event with null when alert is dismissed', async () => {
-    await findAlert().vm.$emit('dismiss');
+  describe('when alert is dismissed', () => {
+    beforeEach(async () => {
+      await findAlert().vm.$emit('dismiss');
+    });
 
-    expect(wrapper.emitted('input')).toEqual([[null]]);
+    it('emits input event with null', () => {
+      expect(wrapper.emitted('input')).toEqual([[null]]);
+    });
   });
 });

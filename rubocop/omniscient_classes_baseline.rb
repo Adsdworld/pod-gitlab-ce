@@ -4,6 +4,7 @@ require 'rubocop'
 require 'yaml'
 require 'fileutils'
 require_relative 'cop/gitlab/omniscient_class_methods'
+require_relative '../tooling/lib/tooling/domains'
 
 module RuboCop
   # Adds classes protected by Gitlab/OmniscientClassMethods to its baseline.
@@ -13,6 +14,7 @@ module RuboCop
     Error = Class.new(StandardError)
 
     COP = Cop::Gitlab::OmniscientClassMethods
+    MODEL_PATH_PREFIX = %r{\A#{Tooling::Domains::PATH_PREFIX}(ee/)?app/models/}
     INTRINSIC_HEADER = <<~YAML.freeze
       # Methods that are fundamental to the identity of %{class_name}. They stay in the class.
       # A method enters this list only when it moves from legacy_methods.yml after
@@ -58,7 +60,7 @@ module RuboCop
     # defines Organizations::Organization and ee/app/models/ee/project.rb defines EE::Project.
     # A domains/<name>/ prefix does not change the constant: domains/ci/app/models/ci/build.rb defines Ci::Build.
     def class_name_for(path)
-      path.sub(%r{\A(domains/[^/]+/)?(ee/)?app/models/}, '').delete_suffix('.rb').split('/').map do |segment|
+      path.sub(MODEL_PATH_PREFIX, '').delete_suffix('.rb').split('/').map do |segment|
         segment == 'ee' ? 'EE' : segment.split('_').map(&:capitalize).join
       end.join('::')
     end

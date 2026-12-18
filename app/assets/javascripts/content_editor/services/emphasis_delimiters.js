@@ -1,4 +1,5 @@
 import { MarkdownSerializerState } from '~/lib/prosemirror_markdown_serializer';
+import { capture } from './serialization_helpers';
 
 // A delimiter run can only open or close emphasis when the characters around it allow it
 // (CommonMark "flanking"). prosemirror-markdown writes delimiters without checking, so a
@@ -555,6 +556,11 @@ export class DelimiterAwareSerializerState extends MarkdownSerializerState {
   }
 
   renderInline(parent, fromBlockStart) {
+    if (this.inlineDepth) this.renderRepairedInline(parent, fromBlockStart);
+    else capture(this, () => this.renderRepairedInline(parent, fromBlockStart));
+  }
+
+  renderRepairedInline(parent, fromBlockStart) {
     const firstDelimiter = this.delimiters.length;
     const firstTextSpan = this.textSpans.length;
     this.inlineDepth += 1;
@@ -569,11 +575,15 @@ export class DelimiterAwareSerializerState extends MarkdownSerializerState {
 
     // Positions only hold if nothing rewrote the output after the delimiter was written.
     const holds = ({ start, text }) => this.out.startsWith(text, start);
-    this.out = repairDelimiters({
+    const out = repairDelimiters({
       out: this.out,
       delimiters: delimiters.filter(holds).sort((a, b) => a.start - b.start),
       textSpans: textSpans.sort((a, b) => a.start - b.start),
     });
+    if (out !== this.out) {
+      this.out = out;
+      this.last = out.slice(-2);
+    }
   }
 }
 

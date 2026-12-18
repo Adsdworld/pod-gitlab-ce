@@ -109,6 +109,16 @@ RSpec.describe Banzai::Filter::CommitTrailersFilter, feature_category: :source_c
         end
 
         it_behaves_like 'mailto links'
+
+        it 'uses the absolute URL of the default avatar' do
+          _, message_html = build_commit_message(trailer: trailer, name: FFaker::Name.name, email: email)
+
+          doc = filter(message_html)
+
+          expect(doc.css('img')[0].attr('src')).to eq(
+            URI.join(Gitlab.config.gitlab.url, ActionController::Base.helpers.image_path('no_avatar.png')).to_s
+          )
+        end
       end
 
       context 'when Gravatar is enabled' do
@@ -281,6 +291,16 @@ RSpec.describe Banzai::Filter::CommitTrailersFilter, feature_category: :source_c
         expected = "#{Gitlab.config.gitlab.url}#{user_with_avatar.avatar_url}"
 
         expect(doc.css('img')[0].attr('src')).to start_with expected
+      end
+
+      it 'uses the absolute URL of the default avatar for a user without an avatar when Gravatar is disabled' do
+        stub_application_setting(gravatar_enabled: false)
+
+        doc = filter(commit_message_html)
+
+        expect(doc.css('img')[0].attr('src')).to eq(
+          URI.join(Gitlab.config.gitlab.url, ActionController::Base.helpers.image_path('no_avatar.png')).to_s
+        )
       end
     end
   end

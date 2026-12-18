@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe 'seed production settings' do
   let(:settings_file) { Rails.root.join('db/fixtures/production/010_settings.rb') }
-  let(:settings) { Gitlab::CurrentSettings.current_application_settings }
+  let(:settings) { Gitlab::CurrentSettings.writable_application_settings }
 
   before do
     # It's important to set this variable so that we don't save a memoized

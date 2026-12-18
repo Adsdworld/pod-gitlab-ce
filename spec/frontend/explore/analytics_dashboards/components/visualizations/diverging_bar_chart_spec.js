@@ -1,7 +1,12 @@
+import { computed, nextTick, reactive } from 'vue';
 import { GlChart } from '@gitlab/ui/src/charts';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { createMockDirective } from 'helpers/vue_mock_directive';
 import DivergingBarChart from '~/explore/analytics_dashboards/components/visualizations/diverging_bar_chart.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 describe('DivergingBarChart', () => {
   /** @type {import('helpers/vue_test_utils_helper').ExtendedWrapper} */
@@ -219,6 +224,105 @@ describe('DivergingBarChart', () => {
       createWrapper();
 
       expect(findChart().props('accessibleTitle')).toBe('');
+    });
+  });
+
+  describe('chart style', () => {
+    let dashboard;
+
+    const createStyled = (style) => {
+      dashboard = reactive({ style });
+      wrapper = shallowMountExtended(DivergingBarChart, {
+        propsData: { data: rows, seriesNames },
+        provide: {
+          [CHART_STYLER_INJECTION_KEY]: computed(() => createStyler(dashboard.style)),
+        },
+        directives: { GlResizeObserver: createMockDirective('gl-resize-observer') },
+      });
+    };
+
+    it('redraws both halves when the dashboard switches style', async () => {
+      createStyled('classic');
+
+      expect(seriesAt(0)).toMatchObject({ barWidth: 7 });
+      expect(seriesAt(0).itemStyle.color.type).toBeUndefined();
+
+      dashboard.style = 'modern';
+      await nextTick();
+
+      expect(seriesAt(0)).toMatchObject({ barWidth: 16 });
+      expect(seriesAt(0).itemStyle.color.type).toBe('linear');
+      expect(seriesAt(1).itemStyle.color.type).toBe('linear');
+    });
+
+    it('adds a pattern to each half in the patterned style', () => {
+      createStyled('patterned');
+
+      expect(seriesAt(0).itemStyle.decal).toMatchObject({ symbol: 'rect' });
+      expect(seriesAt(1).itemStyle.decal).toMatchObject({ symbol: 'circle' });
+    });
+
+    it('clears the patterns when the dashboard switches away from the patterned style', async () => {
+      createStyled('patterned');
+
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(seriesAt(0).itemStyle.decal).toBeNull();
+      expect(seriesAt(1).itemStyle.decal).toBeNull();
+    });
+
+    it('rounds only the outer end of each half in the modern style', () => {
+      createStyled('modern');
+
+      expect(seriesAt(0).itemStyle.borderRadius).toEqual([8, 0, 0, 8]);
+      expect(seriesAt(1).itemStyle.borderRadius).toEqual([0, 8, 8, 0]);
+      expect(seriesAt(0).backgroundStyle.borderRadius).toEqual([8, 0, 0, 8]);
+    });
+
+    it('resets the hover emphasis and corners when the dashboard switches back to classic', async () => {
+      createStyled('modern');
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(seriesAt(0)).toMatchObject({
+        emphasis: { disabled: false },
+        itemStyle: { borderRadius: [0, 0, 0, 0] },
+        backgroundStyle: { borderRadius: [0, 0, 0, 0] },
+      });
+    });
+
+    it('resets the motion when the dashboard switches back to classic', async () => {
+      createStyled('modern');
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(chartOptions()).toMatchObject(createStyler('classic').animation());
+      expect(seriesAt(0).animationDelay).toBe(0);
+      expect(seriesAt(1).animationDelay).toBe(0);
+    });
+
+    it('puts the strong end of each gradient at the data end', () => {
+      createStyled('modern');
+
+      const [leftStart, leftEnd] = seriesAt(0).itemStyle.color.colorStops;
+      const [rightStart, rightEnd] = seriesAt(1).itemStyle.color.colorStops;
+
+      expect(leftStart.color).not.toContain('color-mix');
+      expect(leftEnd.color).toContain('color-mix');
+      expect(rightStart.color).toContain('color-mix');
+      expect(rightEnd.color).not.toContain('color-mix');
+    });
+
+    it.each`
+      style        | emphasis
+      ${'classic'} | ${{ disabled: false }}
+      ${'modern'}  | ${{ disabled: true }}
+    `('sets emphasis to $emphasis in the $style style', ({ style, emphasis }) => {
+      createStyled(style);
+
+      expect(seriesAt(0).emphasis).toEqual(emphasis);
+      expect(seriesAt(1).emphasis).toEqual(emphasis);
     });
   });
 });

@@ -63,6 +63,72 @@ RSpec.describe ::SystemNotes::MergeRequestsService, feature_category: :code_revi
         expect(subject.note).to eq expected_note
       end
     end
+
+    context 'with an action' do
+      subject { service.abort_auto_merge('the target branch was updated.', action: 'auto_merge_aborted_target_branch_updated') }
+
+      it_behaves_like 'a system note' do
+        let(:action) { 'auto_merge_aborted_target_branch_updated' }
+      end
+    end
+  end
+
+  describe '#change_merge_schedule' do
+    let(:merge_after) { Time.utc(2026, 11, 27, 14, 30) }
+    let(:merge_before) { Time.utc(2026, 11, 28, 9, 0) }
+
+    subject(:note) { service.change_merge_schedule(merge_schedule) }
+
+    context 'when the merge schedule was just created' do
+      let(:merge_schedule) { create(:merge_request_merge_schedule, merge_request: noteable, merge_after: merge_after) }
+
+      it_behaves_like 'a system note' do
+        let(:action) { 'merge_schedule' }
+      end
+
+      it 'posts the set note' do
+        expect(note.note).to eq('set the merge schedule to merge after November 27, 2026 14:30 UTC')
+      end
+
+      context 'when the merge schedule has an end time' do
+        let(:merge_schedule) do
+          create(:merge_request_merge_schedule, merge_request: noteable, merge_after: merge_after,
+            merge_before: merge_before)
+        end
+
+        it 'posts the set note with the time range' do
+          expect(note.note).to eq(
+            'set the merge schedule to merge between November 27, 2026 14:30 UTC and November 28, 2026 09:00 UTC'
+          )
+        end
+      end
+    end
+
+    context 'when an existing merge schedule was changed' do
+      let(:merge_schedule) do
+        create(:merge_request_merge_schedule, merge_request: noteable).tap do |schedule|
+          schedule.update!(merge_after: merge_after, merge_before: merge_before)
+        end
+      end
+
+      it 'posts the changed note' do
+        expect(note.note).to eq(
+          'changed the merge schedule to merge between November 27, 2026 14:30 UTC and November 28, 2026 09:00 UTC'
+        )
+      end
+    end
+
+    context 'when the merge schedule was removed' do
+      let(:merge_schedule) { create(:merge_request_merge_schedule, merge_request: noteable).tap(&:destroy!) }
+
+      it_behaves_like 'a system note' do
+        let(:action) { 'merge_schedule' }
+      end
+
+      it 'posts the removed note' do
+        expect(note.note).to eq('removed the merge schedule')
+      end
+    end
   end
 
   describe '.handle_merge_request_draft' do

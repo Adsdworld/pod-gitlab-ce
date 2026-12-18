@@ -12,8 +12,6 @@ export default {
   name: 'DesignToolbar',
   i18n: {
     downloadButtonLabel: s__('DesignManagement|Download design'),
-    hideCommentsButtonLabel: s__('DesignManagement|Hide comments'),
-    showCommentsButtonLabel: s__('DesignManagement|Show comments'),
     archiveButtonLabel: s__('DesignManagement|Archive design'),
   },
   components: {
@@ -77,8 +75,8 @@ export default {
     },
     toggleCommentsButtonLabel() {
       return this.isSidebarOpen
-        ? this.$options.i18n.hideCommentsButtonLabel
-        : this.$options.i18n.showCommentsButtonLabel;
+        ? s__('DesignManagement|Hide comments')
+        : s__('DesignManagement|Show comments');
     },
   },
 };

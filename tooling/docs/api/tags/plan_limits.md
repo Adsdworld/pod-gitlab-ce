@@ -2,9 +2,10 @@
 name: Plan limits
 external_docs: https://docs.gitlab.com/api/plan_limits/
 ---
-Use this API to retrieve and change the application limits of a subscription plan.
+Use this API to view and change the [application limits](../../../../doc/administration/instance_limits.md) for your instance.
 
-The available plans depend on the GitLab edition. In the Community Edition, only the `default` plan
-exists. The Enterprise Edition has additional plans.
+On GitLab Self-Managed and GitLab Dedicated, all limits are set on the `default` plan.
+These limits are instance settings and do not depend on your subscription tier.
+Other plans exist only for GitLab.com.
 
 These endpoints require administrator access to the instance.

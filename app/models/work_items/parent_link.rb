@@ -121,7 +121,11 @@ module WorkItems
       )
 
       if restriction.nil?
-        errors.add :work_item, _("it's not allowed to add this type of parent item")
+        errors.add :work_item, format(
+          _("%{parent_type} items cannot have %{child_type} items as children"),
+          parent_type: work_item_parent.work_item_type.name,
+          child_type: work_item.work_item_type.name
+        )
         return
       end
 

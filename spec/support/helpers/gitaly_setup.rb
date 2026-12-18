@@ -116,7 +116,12 @@ module GitalySetup
   end
 
   def build_gitaly
-    run_command(%w[make all WITH_BUNDLED_GIT=YesPlease], env: env.merge('GIT_VERSION' => nil))
+    # Gitaly embeds the bundled Git binaries in its own binary, where `strip`
+    # can't reach them, so build them without debug info instead.
+    run_command(
+      %w[make all WITH_BUNDLED_GIT=YesPlease GIT_APPEND_MESON_BUILD_OPTIONS=-Ddebug=false],
+      env: env.merge('GIT_VERSION' => nil)
+    )
   end
 
   def start_gitaly(service, toml = nil)
@@ -386,7 +391,6 @@ module GitalySetup
 
     message += "- The `gitaly` binary does not exist: #{gitaly_binary}\n" unless File.exist?(gitaly_binary)
     message += "- The `praefect` binary does not exist: #{praefect_binary}\n" unless File.exist?(praefect_binary)
-    message += "- No `git` binaries exist\n" if git_binaries.empty?
 
     message += read_log_file('log/gitaly-test.log')
     message += read_log_file('log/gitaly2-test.log')
@@ -407,10 +411,6 @@ module GitalySetup
       \n#{logs_path}:\n
       #{File.read(logs_path)}
     LOGS
-  end
-
-  def git_binaries
-    Dir.glob(File.join(tmp_tests_gitaly_dir, "_build", "bin", "gitaly-git-v*"))
   end
 
   def gitaly_binary

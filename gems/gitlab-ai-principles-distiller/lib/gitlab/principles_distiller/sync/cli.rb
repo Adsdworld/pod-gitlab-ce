@@ -73,9 +73,7 @@ module Gitlab
             workspace_option(opts)
             opts.on('-h', '--help', 'Show this help') do
               puts opts
-              # rubocop:disable Rails/Exit -- standalone CLI exits after printing requested help
               exit
-              # rubocop:enable Rails/Exit
             end
           end.order!(arguments)
         rescue OptionParser::ParseError => e
@@ -89,9 +87,7 @@ module Gitlab
             configure_command_options(command_name, opts, options)
             opts.on('-h', '--help', 'Show this help') do
               puts opts
-              # rubocop:disable Rails/Exit -- standalone CLI exits after printing requested help
               exit
-              # rubocop:enable Rails/Exit
             end
           end
           parser.parse!(arguments)

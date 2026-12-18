@@ -21,8 +21,8 @@ RSpec.describe Projects::MarkForDeletionService, feature_category: :groups_and_p
   end
 
   it 'marks project as marked for deletion', :aggregate_failures do
-    expect(Namespaces::ScheduleAggregationWorker).to receive(:perform_async)
-      .with(project.namespace_id).and_call_original
+    expect(Namespaces::ScheduleAggregationWorker).to receive(:schedule_for)
+      .with(project.namespace).and_call_original
 
     expect(result).to be_success
 

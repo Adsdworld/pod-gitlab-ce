@@ -4,6 +4,7 @@ module Mcp
   module Tools
     module Wikis
       class ListWikiPagesTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::CursorPagination
 
@@ -11,6 +12,11 @@ module Mcp
 
         register_version VERSIONS[:v0_1_0], {}
 
+        def governed_containers
+          [container]
+        end
+
+        override :execute
         def execute
           if group_request? && !group_wikis_supported?
             return wiki_unavailable_error(reason: ::Mcp::Tools::Base::Response::Reason::BAD_REQUEST)
@@ -47,7 +53,11 @@ module Mcp
         end
 
         def full_path
-          group_request? ? find_group!(params[:group_id]).full_path : find_project!(params[:project_id]).full_path
+          container.full_path
+        end
+
+        def container
+          group_request? ? find_group!(params[:group_id]) : find_project!(params[:project_id])
         end
 
         def group_request?

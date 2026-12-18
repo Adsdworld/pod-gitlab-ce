@@ -50,4 +50,11 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseLockboxKeys, feature_category: :syst
 
     expect(keys.db_key_base_lockbox_previous_versions(context)).to eq([{ key: derived('old') }])
   end
+
+  describe '#db_key_base_lockbox' do
+    it 'raises when the including class has no context' do
+      expect { keys.db_key_base_lockbox }
+        .to raise_error(Gitlab::AbstractMethodError, /must define db_key_base_lockbox_context/)
+    end
+  end
 end

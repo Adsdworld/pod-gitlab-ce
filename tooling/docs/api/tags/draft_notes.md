@@ -6,3 +6,5 @@ Use this API to manage draft notes. These notes are pending, unpublished comment
 Draft notes can start a discussion, or continue an existing discussion as a reply.
 
 Before publishing, draft notes are visible only to the author.
+
+When you publish a draft note, GitLab might change its body.

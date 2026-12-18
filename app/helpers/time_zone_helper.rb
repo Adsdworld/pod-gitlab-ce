@@ -52,10 +52,27 @@ module TimeZoneHelper
     ActiveSupport::TimeZone.new(timezone) || Time.zone
   end
 
-  def local_time(timezone)
+  # @param timezone [String, nil] the timezone identifier of the user whose time is shown
+  # @param viewer [User, nil] the user viewing the time, whose time format preference is applied
+  # @return [String, nil]
+  def local_time(timezone, viewer = nil)
     return if timezone.blank?
 
     time_zone_instance = local_timezone_instance(timezone)
-    time_zone_instance.now.strftime("%-l:%M %p")
+    time_zone_instance.now.strftime(local_time_format(viewer))
+  end
+
+  private
+
+  # @param viewer [User, nil]
+  # @return [String] a strftime format string
+  # @note The "System" preference depends on the browser locale, which the server can't see,
+  #   so it keeps the 12-hour format.
+  def local_time_format(viewer)
+    if viewer&.time_display_format == UserPreference::TIME_DISPLAY_FORMATS[:iso_format]
+      "%H:%M"
+    else
+      "%-l:%M %p"
+    end
   end
 end

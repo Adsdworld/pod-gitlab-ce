@@ -20,7 +20,7 @@ export default {
   },
   computed: {
     duration() {
-      return this.pipeline?.details?.duration ?? this.pipeline?.duration;
+      return this.pipeline?.duration;
     },
     durationFormatted() {
       if (typeof this.duration === 'number') {
@@ -29,7 +29,7 @@ export default {
       return '';
     },
     finishedTime() {
-      return this.pipeline?.details?.finished_at || this.pipeline?.finishedAt;
+      return this.pipeline?.finishedAt;
     },
   },
 };
@@ -42,8 +42,6 @@ export default {
       :title="__('Total time to run')"
       class="gl-mb-0 gl-whitespace-nowrap"
       data-testid="duration"
-      data-placement="top"
-      data-container="body"
     >
       <gl-icon name="timer" class="gl-mr-2" :size="12" variant="subtle" />
       {{ durationFormatted }}
@@ -57,13 +55,7 @@ export default {
         data-testid="calendar-icon"
         variant="subtle"
       />
-      <time
-        v-gl-tooltip
-        :title="tooltipTitle(finishedTime)"
-        :datetime="finishedTime"
-        data-placement="top"
-        data-container="body"
-      >
+      <time v-gl-tooltip :title="tooltipTitle(finishedTime)" :datetime="finishedTime">
         {{ timeFormatted(finishedTime) }}
       </time>
     </p>

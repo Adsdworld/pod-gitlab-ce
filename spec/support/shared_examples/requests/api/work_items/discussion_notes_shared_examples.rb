@@ -105,9 +105,7 @@ RSpec.shared_examples 'a work item discussion notes endpoint' do
   end
 
   it 'returns 404 when the work item does not exist' do
-    path = api_request_path.sub("/-/work_items/#{work_item.iid}/", "/-/work_items/#{non_existing_record_iid}/")
-
-    get api(path, user)
+    get api(work_item_path_with_iid(api_request_path, from: work_item.iid), user)
 
     expect(response).to have_gitlab_http_status(:not_found)
   end
@@ -384,7 +382,7 @@ RSpec.shared_examples 'a work item endpoint updating a discussion note' do
     expect(discussion_note.reload).not_to be_resolved
   end
 
-  it 'resolves only the targeted note in a multi-note discussion thread', :aggregate_failures do
+  it 'resolves the whole thread in a multi-note discussion thread', :aggregate_failures do
     reply = create(:discussion_note_on_work_item, noteable: work_item, author: user, in_reply_to: discussion_note,
       **note_params)
 
@@ -392,7 +390,24 @@ RSpec.shared_examples 'a work item endpoint updating a discussion note' do
 
     expect(response).to have_gitlab_http_status(:ok)
     expect(discussion_note.reload).to be_resolved
-    expect(reply.reload).not_to be_resolved
+    expect(reply.reload).to be_resolved
+  end
+
+  context 'when resolve_note_resolves_thread is disabled' do
+    before do
+      stub_feature_flags(resolve_note_resolves_thread: false)
+    end
+
+    it 'resolves only the targeted note in a multi-note discussion thread', :aggregate_failures do
+      reply = create(:discussion_note_on_work_item, noteable: work_item, author: user, in_reply_to: discussion_note,
+        **note_params)
+
+      put api(api_request_path, user), params: { resolved: true }
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(discussion_note.reload).to be_resolved
+      expect(reply.reload).not_to be_resolved
+    end
   end
 
   it 'resolves the note for a member who did not author it', :aggregate_failures do

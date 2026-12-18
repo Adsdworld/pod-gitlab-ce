@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Terraform::StatePolicy do
+RSpec.describe Terraform::StatePolicy, feature_category: :infrastructure_as_code do
   let(:user) { build_stubbed(:user) }
   let(:record) { build_stubbed(:terraform_state) }
 

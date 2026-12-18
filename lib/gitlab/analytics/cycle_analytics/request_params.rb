@@ -83,9 +83,9 @@ module Gitlab
         validate :validate_date_range
 
         def initialize(params = {})
-          super(params)
+          super
 
-          self.created_before = (self.created_before || Time.current).at_end_of_day
+          self.created_before = (created_before || Time.current).at_end_of_day
           self.created_after = (created_after || default_created_after).at_beginning_of_day
           self.end_event_filter ||= Gitlab::Analytics::CycleAnalytics::BaseQueryBuilder::DEFAULT_END_EVENT_FILTER
         end
@@ -207,9 +207,9 @@ module Gitlab
           return if created_after.nil? || created_before.nil?
 
           time_period = created_before.at_beginning_of_day - created_after.at_beginning_of_day
-          if time_period > MAX_RANGE_DAYS
-            errors.add(:created_after, s_('CycleAnalytics|The given date range is larger than 180 days'))
-          end
+          return unless time_period > MAX_RANGE_DAYS
+
+          errors.add(:created_after, s_('CycleAnalytics|The given date range is larger than 180 days'))
         end
 
         def default_created_after

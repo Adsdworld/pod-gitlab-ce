@@ -110,7 +110,7 @@ describe('HeaderArea', () => {
       mocks: {
         $route: mockRoute,
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 
@@ -232,11 +232,11 @@ describe('HeaderArea', () => {
     });
 
     it('applies responsive max-width classes', () => {
-      const refSelector = findRefSelector();
+      const wrapperClasses = findRefSelector().props('wrapperClass').split(' ');
 
-      expect(refSelector.classes()).toContain('gl-max-w-full');
-      expect(refSelector.classes()).toContain('@sm/panel:gl-max-w-4/10');
-      expect(refSelector.classes()).toContain('@md/panel:gl-max-w-xs');
+      expect(wrapperClasses).toContain('gl-max-w-full');
+      expect(wrapperClasses).toContain('@sm/panel:gl-max-w-4/10');
+      expect(wrapperClasses).toContain('@md/panel:gl-max-w-xs');
     });
   });
 

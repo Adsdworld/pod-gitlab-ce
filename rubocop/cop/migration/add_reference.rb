@@ -28,14 +28,10 @@ module RuboCop
 
             # Using "add_reference" is fine for newly created tables as there's no
             # data in these tables yet.
-            if existing_table?(new_tables, first_arg)
-              add_offense(send_node.loc.selector)
-            end
+            add_offense(send_node.loc.selector) if existing_table?(new_tables, first_arg)
 
             # We require an index on the foreign key column.
-            if index_missing?(node)
-              add_offense(send_node.loc.selector)
-            end
+            add_offense(send_node.loc.selector) if index_missing?(node)
           end
         end
 

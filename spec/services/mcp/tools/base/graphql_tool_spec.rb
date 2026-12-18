@@ -52,6 +52,26 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
 
   let(:tool) { test_tool_class.new(current_user: user, params: params, access_token: nil) }
 
+  # Registers only graphql_operation, so operation_name is inferred from the response root field.
+  let(:inferred_tool_class) do
+    Class.new(described_class) do
+      register_version '1.0.0', {
+        graphql_operation: <<~GRAPHQL
+          query($isProject: Boolean!) {
+            project(fullPath: "gitlab-org/gitlab") @include(if: $isProject) { id }
+            group(fullPath: "gitlab-org") @skip(if: $isProject) { id }
+          }
+        GRAPHQL
+      }
+
+      def build_variables
+        {}
+      end
+    end
+  end
+
+  let(:inferred_tool) { inferred_tool_class.new(current_user: user, params: params, access_token: nil) }
+
   describe '#resource_access_denied?' do
     subject(:access_denied) { tool.send(:resource_access_denied?, result) }
 
@@ -101,7 +121,7 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
     it 'appends the fragments the query imports' do
       operation = described_class.load_graphql('work_items/get_work_item.query.graphql')
 
-      expect(operation).to include('query getWorkItem(', 'fragment WorkItemEditionWidgets on WorkItemWidget')
+      expect(operation).to include('query getWorkItem(', 'fragment WorkItemEditionFeatures on WorkItemFeatures')
     end
 
     it 'raises Errno::ENOENT for a missing path' do
@@ -184,15 +204,85 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
         end.new(current_user: user, params: params, access_token: nil)
       end
 
-      it 'raises NotImplementedError' do
-        expect { tool_without_operation_name.operation_name }
-          .to raise_error(NotImplementedError, 'operation_name must be defined')
+      it 'returns nil' do
+        expect(tool_without_operation_name.operation_name).to be_nil
       end
     end
 
     context 'when defined in version metadata' do
       it 'returns the operation name from metadata' do
         expect(tool.operation_name).to eq('testMutation')
+      end
+    end
+  end
+
+  describe '#operation_data' do
+    context 'when operation_name is explicit' do
+      it 'returns the payload under that key even when another key is present' do
+        result = { 'data' => { 'testMutation' => { 'x' => 1 }, 'other' => { 'y' => 2 } } }
+
+        expect(tool.send(:operation_data, result)).to eq({ 'x' => 1 })
+      end
+    end
+
+    context 'when operation_name is not set and there is a single root field' do
+      it 'infers the root field' do
+        result = { 'data' => { 'project' => { 'x' => 1 } } }
+
+        expect(inferred_tool.send(:operation_data, result)).to eq({ 'x' => 1 })
+      end
+    end
+
+    context 'when the query uses @skip/@include branches' do
+      it 'infers the root field that was not skipped' do
+        # GraphQL omits the skipped field from data entirely, so only one key remains.
+        result = { 'data' => { 'group' => { 'x' => 1 } } }
+
+        expect(inferred_tool.send(:operation_data, result)).to eq({ 'x' => 1 })
+      end
+    end
+
+    context 'when every branch is skipped' do
+      it 'returns nil' do
+        result = { 'data' => {} }
+
+        expect(inferred_tool.send(:operation_data, result)).to be_nil
+      end
+    end
+
+    context 'when data is nil' do
+      it 'returns nil' do
+        result = { 'data' => nil }
+
+        expect(inferred_tool.send(:operation_data, result)).to be_nil
+      end
+    end
+
+    context 'when data is missing' do
+      it 'returns nil' do
+        result = {}
+
+        expect(inferred_tool.send(:operation_data, result)).to be_nil
+      end
+    end
+
+    context 'when the root field is present but null' do
+      it 'returns nil' do
+        result = { 'data' => { 'project' => nil } }
+
+        expect(inferred_tool.send(:operation_data, result)).to be_nil
+      end
+    end
+
+    context 'when there are multiple root fields and no explicit operation_name' do
+      it 'raises MultipleRootFieldsError naming the root fields' do
+        result = { 'data' => { 'project' => { 'x' => 1 }, 'group' => { 'y' => 2 } } }
+
+        expect { inferred_tool.send(:operation_data, result) }
+          .to raise_error(
+            Mcp::Tools::Base::GraphqlTool::MultipleRootFieldsError,
+            'Query returned multiple root fields (project, group); set operation_name'
+          )
       end
     end
   end
@@ -221,6 +311,15 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
     end
   end
 
+  describe '#governed_containers' do
+    context 'when not implemented in subclass' do
+      it 'raises NotImplementedError' do
+        expect { tool.governed_containers }
+          .to raise_error(NotImplementedError, /#governed_containers must be implemented\z/)
+      end
+    end
+  end
+
   describe '#icons' do
     it 'returns icons array with dark and light themes' do
       icons = tool.icons
@@ -245,6 +344,21 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
       result = tool.send(:resource_not_found_error_for_result, { 'data' => { 'testMutation' => {} } })
 
       expect(result).to be_nil
+    end
+
+    context 'when operation_name is inferred' do
+      it 'returns a not-found error when every root field is missing' do
+        error = inferred_tool.send(:resource_not_found_error_for_result, { 'data' => {} })
+
+        expect(error[:isError]).to be(true)
+        expect(error[:content].first[:text]).to eq('Operation returned no data')
+      end
+
+      it 'returns nil when the inferred root field has data' do
+        result = inferred_tool.send(:resource_not_found_error_for_result, { 'data' => { 'project' => {} } })
+
+        expect(result).to be_nil
+      end
     end
   end
 
@@ -290,9 +404,24 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
           access_token: nil,
           request: nil,
           is_sessionless_user: false,
-          mcp_tool: nil
+          current_organization: nil
         }
       )
+    end
+
+    context 'with a current Organization' do
+      let_it_be(:organization) { create(:organization) }
+
+      before do
+        stub_current_organization(organization)
+      end
+
+      it 'passes the current Organization in the GraphQL context' do
+        tool.execute
+
+        expect(GitlabSchema).to have_received(:execute)
+          .with(anything, variables: anything, context: hash_including(current_organization: organization))
+      end
     end
 
     context 'with an access token' do
@@ -617,6 +746,107 @@ RSpec.describe Mcp::Tools::Base::GraphqlTool, feature_category: :mcp_server do
           },
           context: anything
         )
+      end
+    end
+  end
+
+  describe '#execute with an inferred operation_name' do
+    before do
+      allow(::Mcp::Tools::Base::Response).to receive(:error).and_call_original
+      allow(::Mcp::Tools::Base::Response).to receive(:success).and_call_original
+    end
+
+    context 'when the response has a single root field' do
+      let(:graphql_result) { { 'data' => { 'project' => { 'id' => 'gid://gitlab/Project/1' } } } }
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'returns a success response with the root field payload' do
+        result = inferred_tool.execute
+
+        expect(result).to include(isError: false)
+        expect(result[:structuredContent]).to eq({ 'id' => 'gid://gitlab/Project/1' })
+      end
+    end
+
+    context 'when data is empty' do
+      let(:graphql_result) { { 'data' => {} } }
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'returns a not-found error' do
+        expect(inferred_tool.execute).to include(
+          isError: true,
+          reason: :not_found,
+          content: [{ type: 'text', text: 'Operation returned no data' }]
+        )
+      end
+    end
+
+    context 'when the inferred payload has errors' do
+      let(:graphql_result) { { 'data' => { 'project' => { 'errors' => ['Not allowed'] } } } }
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'returns a bad request error' do
+        expect(inferred_tool.execute).to include(
+          isError: true,
+          reason: :bad_request,
+          content: [{ type: 'text', text: 'Not allowed' }]
+        )
+      end
+    end
+
+    context 'when the granular token is denied during execution' do
+      let(:access_token) { build_stubbed(:personal_access_token, user: user) }
+      let(:inferred_tool) { inferred_tool_class.new(current_user: user, params: params, access_token: access_token) }
+
+      [
+        { 'data' => { 'project' => nil } },
+        { 'data' => {} }
+      ].each do |denied_result|
+        context "when the result is #{denied_result}" do
+          before do
+            allow(GitlabSchema).to receive(:execute) do
+              ::Current.add_granular_denied_permissions([:read_project])
+              denied_result
+            end
+          end
+
+          it 'returns an access denied error' do
+            expect(inferred_tool.execute).to include(isError: true, reason: :unauthorized)
+          end
+        end
+      end
+    end
+
+    context 'when the response has multiple root fields and no explicit operation_name' do
+      let(:graphql_result) { { 'data' => { 'project' => { 'id' => 1 }, 'group' => { 'id' => 2 } } } }
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'raises MultipleRootFieldsError' do
+        expect { inferred_tool.execute }.to raise_error(Mcp::Tools::Base::GraphqlTool::MultipleRootFieldsError)
+      end
+
+      context 'when permissions were denied earlier in the request' do
+        before do
+          ::Current.add_granular_denied_permissions(%i[read_project read_code])
+        end
+
+        it 'keeps the earlier denials recorded even though execute raises' do
+          expect { inferred_tool.execute }.to raise_error(Mcp::Tools::Base::GraphqlTool::MultipleRootFieldsError)
+
+          expect(::Current.granular_denied_permissions).to contain_exactly(:read_project, :read_code)
+        end
       end
     end
   end

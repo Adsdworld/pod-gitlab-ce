@@ -3,8 +3,6 @@
 module WorkItems
   module Widgets
     class Hierarchy < Base
-      include Gitlab::Utils::StrongMemoize
-
       def self.quick_action_commands
         [:set_parent, :add_child, :remove_parent, :remove_child]
       end
@@ -44,9 +42,8 @@ module WorkItems
         parent.present?
       end
 
-      def rolled_up_counts_by_type(counts = nil)
+      def rolled_up_counts_by_type(counts)
         work_item.work_item_type.descendant_types(resource_parent: work_item.resource_parent).map do |descendant_type|
-          counts ||= counts_by_type_and_state
           { work_item_type: descendant_type, counts_by_state: counts_by_state(counts, descendant_type) }
         end
       end
@@ -55,12 +52,6 @@ module WorkItems
         work_item.work_item_type.descendant_types(resource_parent: work_item.resource_parent).map do |child_type|
           { work_item_type: child_type, depth_limit_reached: work_item.max_depth_reached?(child_type) }
         end
-      end
-
-      def batch_rolled_up_counts?
-        root_namespace = ::Group.actor_from_id(work_item.namespace_traversal_ids&.first)
-
-        Feature.enabled?(:batch_work_item_rolled_up_counts, root_namespace)
       end
 
       private
@@ -79,13 +70,6 @@ module WorkItems
           closed: closed_count
         }
       end
-
-      def counts_by_type_and_state
-        return work_item.descendants.group(:work_item_type_id, :state_id).count unless batch_rolled_up_counts?
-
-        ::WorkItems::ParentLink.descendant_counts_by_type_and_state([work_item.id]).fetch(work_item.id, {})
-      end
-      strong_memoize_attr :counts_by_type_and_state
     end
   end
 end

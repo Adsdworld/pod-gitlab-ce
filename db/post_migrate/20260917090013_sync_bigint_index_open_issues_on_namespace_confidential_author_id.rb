@@ -14,9 +14,7 @@ class SyncBigintIndexOpenIssuesOnNamespaceConfidentialAuthorId < Gitlab::Databas
   def up
     return if skip_migration?
 
-    # rubocop:disable Migration/PreventIndexCreation -- Bigint migration
     add_concurrent_index TABLE_NAME, COLUMNS, name: bigint_index_name(INDEX_NAME), where: 'state_id = 1'
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

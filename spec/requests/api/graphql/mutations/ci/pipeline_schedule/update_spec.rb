@@ -144,6 +144,75 @@ RSpec.describe 'PipelineScheduleUpdate', feature_category: :continuous_integrati
       end
     end
 
+    context 'when a variable plan limit is exceeded' do
+      # The schedule form resubmits every existing variable on every save.
+      let(:resubmitted) do
+        [
+          { id: variable_one.to_global_id.to_s, key: 'foo', value: 'foovalue', variableType: 'ENV_VAR' },
+          { id: variable_two.to_global_id.to_s, key: 'bar', value: 'barvalue', variableType: 'ENV_VAR' }
+        ]
+      end
+
+      context 'with the count limit already reached' do
+        let(:pipeline_schedule_parameters) { { variables: resubmitted } }
+
+        before do
+          project.actual_limits.update!(ci_pipeline_schedule_variables_count: 1)
+        end
+
+        it 'still saves an edit that adds no variable' do
+          post_graphql_mutation(mutation, current_user: current_user)
+
+          expect(mutation_response['errors']).to be_empty
+        end
+
+        it 'rejects an edit that adds one' do
+          post_graphql_mutation(
+            graphql_mutation(
+              :pipeline_schedule_update,
+              { id: pipeline_schedule.to_global_id.to_s,
+                variables: resubmitted + [{ key: 'EXTRA', value: 'v', variableType: 'ENV_VAR' }] },
+              'errors'
+            ), current_user: current_user
+          )
+
+          expect(graphql_mutation_response(:pipeline_schedule_update)['errors']).to contain_exactly(
+            a_string_including('The number of pipeline schedule variables exceeds the limit of 1')
+          )
+        end
+      end
+
+      context 'with a stored value over the size limit' do
+        let(:pipeline_schedule_parameters) { { variables: resubmitted } }
+
+        before do
+          project.actual_limits.update!(ci_variable_value_size: 3)
+        end
+
+        it 'still saves when the values are resubmitted unchanged' do
+          post_graphql_mutation(mutation, current_user: current_user)
+
+          expect(mutation_response['errors']).to be_empty
+        end
+
+        it 'rejects a value that is actually edited' do
+          edited = [resubmitted.first.merge(value: 'a much longer value'), resubmitted.second]
+
+          post_graphql_mutation(
+            graphql_mutation(
+              :pipeline_schedule_update,
+              { id: pipeline_schedule.to_global_id.to_s, variables: edited },
+              'errors'
+            ), current_user: current_user
+          )
+
+          expect(graphql_mutation_response(:pipeline_schedule_update)['errors']).to contain_exactly(
+            a_string_starting_with('Value for variable foo exceeds the 3 B limit')
+          )
+        end
+      end
+    end
+
     context 'when masking sensitive variables in logs' do
       let(:pipeline_schedule_parameters) do
         { inputs: [{ name: 'SECRET_INPUT', value: 'top-secret-value' }] }

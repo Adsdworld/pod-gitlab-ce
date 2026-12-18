@@ -11,6 +11,7 @@
 class SshKeyValidator < ActiveModel::EachValidator # rubocop:disable Gitlab/NamespacedClass -- Allow setting ssh_key by convention
   def validate_each(record, attribute, value)
     public_key = Gitlab::SSHPublicKey.new(value)
+    return record.errors.add(attribute, "is not a valid SSH key") if value.present? && !public_key.valid?
 
     restriction = Gitlab::CurrentSettings.key_restriction_for(public_key.type)
 

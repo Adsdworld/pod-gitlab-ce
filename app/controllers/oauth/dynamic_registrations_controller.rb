@@ -58,14 +58,14 @@ module Oauth
       redirect_uris = client_metadata[:redirect_uris]
       redirect_uris = [redirect_uris] if redirect_uris.is_a?(String)
 
-      application = ::Authn::OauthApplication.create(
+      application = ::Applications::CreateService.new(nil, request, {
         name: "[Unverified Dynamic Application] #{client_metadata[:client_name]}",
         redirect_uri: Array(redirect_uris).join("\n"),
         scopes: scopes,
         confidential: false,
         dynamic: true,
         organization: Current.organization
-      )
+      }).execute
 
       if application.persisted?
         @registered_application = application

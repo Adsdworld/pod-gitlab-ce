@@ -654,7 +654,7 @@ RSpec.describe API::Wikis, feature_category: :wiki do
           delete(api(url, user))
         end
 
-        include_examples 'wiki API 403 Forbidden'
+        include_examples 'wiki API 204 No Content'
       end
 
       context 'when user is maintainer' do
@@ -686,7 +686,7 @@ RSpec.describe API::Wikis, feature_category: :wiki do
           delete(api(url, user))
         end
 
-        include_examples 'wiki API 403 Forbidden'
+        include_examples 'wiki API 204 No Content'
       end
 
       context 'when user is maintainer' do

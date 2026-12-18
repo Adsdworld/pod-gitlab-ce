@@ -58,7 +58,7 @@ GitLab now ships with a log streaming view for pods and containers, so you can q
 
 ### GitLab Duo disabling input and output logging by default.
 
-<!-- categories: Duo Chat -->
+<!-- categories: Chat Engine -->
 
 {{< details >}}
 
@@ -171,7 +171,7 @@ The analyzer also now supports:
 
 ### GitLab Duo Chat and Code Suggestions available in workspaces
 
-<!-- categories: Workspaces, Duo Chat, Code Suggestions -->
+<!-- categories: Workspaces, Chat Engine, Code Suggestions -->
 
 {{< details >}}
 
@@ -655,7 +655,7 @@ API Fuzzing already has support for “overrides” which can modify the request
 
 During the 17.2 release milestone, we published the following updates:
 
-- Secret Push Protection beta is now available for self-managed customers. After an administrator [enables the feature instance-wide](../../user/application_security/secret_detection/secret_push_protection/_index.md#allow-the-use-of-secret-push-protection-in-your-gitlab-instance), follow our documentation to [enable push protection](../../user/application_security/secret_detection/secret_push_protection/_index.md#enable-secret-push-protection-in-a-project) on your projects.
+- Secret Push Protection beta is now available for self-managed customers. After an administrator [enables the feature instance-wide](../../user/application_security/secret_detection/secret_push_protection/_index.md#configure-secret-push-protection-for-your-gitlab-instance), follow our documentation to [enable push protection](../../user/application_security/secret_detection/secret_push_protection/_index.md#enable-secret-push-protection-in-a-project) on your projects.
 - [Warnings for potential leaks in text content](../../user/application_security/secret_detection/client/_index.md) have been enriched with more detail, making it easier to understand which type of secret is about to be leaked in a description or comment in either an issue, epic, or MR.
 
 ### Sort options for pipeline schedules

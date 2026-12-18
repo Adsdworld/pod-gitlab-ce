@@ -39,12 +39,12 @@ class ContainerExpirationPolicy < ApplicationRecord
 
   def self.keep_n_options
     {
-      1 => _('%{tags} tag per image name') % { tags: 1 },
-      5 => _('%{tags} tags per image name') % { tags: 5 },
-      10 => _('%{tags} tags per image name') % { tags: 10 },
-      25 => _('%{tags} tags per image name') % { tags: 25 },
-      50 => _('%{tags} tags per image name') % { tags: 50 },
-      100 => _('%{tags} tags per image name') % { tags: 100 }
+      1 => format(_('%{tags} tag per image name'), tags: 1),
+      5 => format(_('%{tags} tags per image name'), tags: 5),
+      10 => format(_('%{tags} tags per image name'), tags: 10),
+      25 => format(_('%{tags} tags per image name'), tags: 25),
+      50 => format(_('%{tags} tags per image name'), tags: 50),
+      100 => format(_('%{tags} tags per image name'), tags: 100)
     }
   end
 
@@ -60,17 +60,17 @@ class ContainerExpirationPolicy < ApplicationRecord
 
   def self.older_than_options
     {
-      '1d': _('%{days} day until tags are automatically removed') % { days: 1 },
-      '3d': _('%{days} days until tags are automatically removed') % { days: 3 },
-      '7d': _('%{days} days until tags are automatically removed') % { days: 7 },
-      '14d': _('%{days} days until tags are automatically removed') % { days: 14 },
-      '30d': _('%{days} days until tags are automatically removed') % { days: 30 },
-      '60d': _('%{days} days until tags are automatically removed') % { days: 60 },
-      '90d': _('%{days} days until tags are automatically removed') % { days: 90 },
-      '180d': _('%{days} days until tags are automatically removed') % { days: 180 },
-      '365d': _('%{years} year until tags are automatically removed') % { years: 1 },
-      '730d': _('%{years} years until tags are automatically removed') % { years: 2 },
-      '1095d': _('%{years} years until tags are automatically removed') % { years: 3 }
+      '1d': format(_('%{days} day until tags are automatically removed'), days: 1),
+      '3d': format(_('%{days} days until tags are automatically removed'), days: 3),
+      '7d': format(_('%{days} days until tags are automatically removed'), days: 7),
+      '14d': format(_('%{days} days until tags are automatically removed'), days: 14),
+      '30d': format(_('%{days} days until tags are automatically removed'), days: 30),
+      '60d': format(_('%{days} days until tags are automatically removed'), days: 60),
+      '90d': format(_('%{days} days until tags are automatically removed'), days: 90),
+      '180d': format(_('%{days} days until tags are automatically removed'), days: 180),
+      '365d': format(_('%{years} year until tags are automatically removed'), years: 1),
+      '730d': format(_('%{years} years until tags are automatically removed'), years: 2),
+      '1095d': format(_('%{years} years until tags are automatically removed'), years: 3)
     }
   end
 

@@ -125,15 +125,31 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
         end
       end
 
-      context 'when skip_quick_actions is true' do
+      context 'with a quick action in the note' do
         let(:opts) { base_opts.merge(note: "Awesome comment\n/close") }
 
-        subject(:note) { described_class.new(project, user, opts).execute(skip_quick_actions: true) }
+        context 'when the author is a regular user' do
+          it 'executes the quick action', :aggregate_failures do
+            expect(note).to be_persisted
+            expect(note.note).to eq('Awesome comment')
+            expect(issue.reload).to be_closed
+          end
+        end
 
-        it 'creates the note with the command text and does not execute it', :aggregate_failures do
-          expect(note).to be_persisted
-          expect(note.note).to eq("Awesome comment\n/close")
-          expect(issue.reload).to be_opened
+        context 'when the author is the Support Bot' do
+          let_it_be(:support_bot) { Users::Internal.in_organization(project.organization_id).support_bot }
+
+          subject(:note) { described_class.new(project, support_bot, opts).execute }
+
+          before do
+            allow(::ServiceDesk).to receive(:enabled?).with(project).and_return(true)
+          end
+
+          it 'creates the note with the command text and does not execute it', :aggregate_failures do
+            expect(note).to be_persisted
+            expect(note.note).to eq("Awesome comment\n/close")
+            expect(issue.reload).to be_opened
+          end
         end
       end
 
@@ -276,6 +292,7 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
         it_behaves_like 'internal event tracking' do
           let(:event) { Gitlab::UsageDataCounters::IssueActivityUniqueCounter::ISSUE_COMMENT_ADDED }
           let(:namespace) { project.namespace }
+
           subject(:service_action) { execute_create_service }
         end
       end
@@ -297,6 +314,31 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
         end
 
         let(:new_opts) { opts.merge(noteable_type: 'MergeRequest', noteable_id: merge_request.id) }
+
+        context 'when the note fails to save' do
+          let(:new_opts) do
+            base_opts.merge(
+              note: "Diff comment\n/internal_note\n/title Changed title",
+              type: 'DiffNote',
+              noteable_type: 'MergeRequest',
+              noteable_id: merge_request.id,
+              position: position.to_h
+            )
+          end
+
+          before_all do
+            project_with_repo.add_maintainer(user)
+          end
+
+          it 'does not run the other quick actions', :aggregate_failures do
+            note = described_class.new(project_with_repo, user, new_opts).execute
+
+            expect(note).not_to be_persisted
+            expect(note.errors[:confidential]).to be_present
+            expect(note.quick_actions_status).to be_nil
+            expect(merge_request.reload.title).not_to eq('Changed title')
+          end
+        end
 
         context 'noteable highlight cache clearing' do
           let(:new_opts) do
@@ -520,7 +562,8 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
         context 'for issues' do
           let(:issuable) { issue }
           let(:note_params) { opts }
-          let(:issue_quick_actions) do
+
+          def issue_quick_actions
             [
               QuickAction.new(
                 action_text: '/confidential',
@@ -571,7 +614,8 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
 
           let(:issuable) { merge_request }
           let(:note_params) { opts.merge(noteable_type: 'MergeRequest', noteable_id: merge_request.id, confidential: false) }
-          let(:merge_request_quick_actions) do
+
+          def merge_request_quick_actions
             [
               QuickAction.new(
                 action_text: "/target_branch fix",
@@ -631,7 +675,7 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
 
         context 'when a label command exceeds the work item labels limit' do
           before do
-            stub_const('Issue::MAX_NUMBER_OF_LABELS', 1)
+            stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
           end
 
           it 'adds the limit message to note errors instead of raising' do
@@ -642,6 +686,26 @@ RSpec.describe Notes::CreateService, feature_category: :team_planning do
 
             expect(note.errors[:validation]).to include(a_string_matching(/Cannot add more than 1 labels/))
             expect(issue.reload.labels).to be_empty
+          end
+        end
+
+        context 'when a label command exceeds the merge request labels limit' do
+          let(:merge_request) { create(:merge_request, :unique_branches, source_project: project) }
+
+          before do
+            stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
+          end
+
+          it 'adds the limit message to note errors instead of raising' do
+            create(:label, project: project, title: 'one')
+            create(:label, project: project, title: 'two')
+
+            note = described_class.new(
+              project, user, note: '/label ~one ~two', noteable_type: 'MergeRequest', noteable_id: merge_request.id
+            ).execute
+
+            expect(note.errors[:validation]).to include('Cannot add more than 1 labels to a merge request.')
+            expect(merge_request.reload.labels).to be_empty
           end
         end
 

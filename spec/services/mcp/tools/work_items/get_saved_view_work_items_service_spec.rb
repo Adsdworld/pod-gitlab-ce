@@ -79,223 +79,6 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsService, feature_cate
     end
   end
 
-  describe '#graphql_tool_class' do
-    it 'raises NotImplementedError since it orchestrates two tools' do
-      expect { service.send(:graphql_tool_class) }.to raise_error(NotImplementedError)
-    end
-  end
-
-  describe '#perform_v0_1_0' do
-    let(:saved_view_id) { 'gid://gitlab/WorkItems::SavedViews::SavedView/1' }
-    let(:arguments) do
-      {
-        group_id: group.id.to_s,
-        saved_view_id: saved_view_id
-      }
-    end
-
-    let(:saved_view_data) do
-      {
-        'id' => saved_view_id,
-        'name' => 'Open Bugs',
-        'description' => 'All open bugs',
-        'filters' => { 'labelName' => ['bug'], 'state' => 'opened' },
-        'sort' => 'CREATED_DESC'
-      }
-    end
-
-    let(:work_items_data) do
-      {
-        'pageInfo' => {
-          'hasNextPage' => false,
-          'hasPreviousPage' => false,
-          'startCursor' => 'cursor1',
-          'endCursor' => 'cursor2'
-        },
-        'nodes' => [
-          { 'id' => 'gid://gitlab/WorkItem/1', 'iid' => '42', 'title' => 'Fix bug' }
-        ]
-      }
-    end
-
-    let(:saved_view_success) do
-      {
-        content: [{ type: 'text', text: Gitlab::Json.dump(saved_view_data) }],
-        structuredContent: saved_view_data,
-        isError: false
-      }
-    end
-
-    let(:work_items_success) do
-      {
-        content: [{ type: 'text', text: Gitlab::Json.dump(work_items_data) }],
-        structuredContent: work_items_data,
-        isError: false
-      }
-    end
-
-    before do
-      saved_view_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewTool)
-      allow(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new).and_return(saved_view_tool)
-      allow(saved_view_tool).to receive(:execute).and_return(saved_view_success)
-
-      work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
-      allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
-      allow(work_items_tool).to receive_messages(execute: work_items_success, unsupported_filters: [])
-    end
-
-    context 'with an access token' do
-      let(:access_token) { build_stubbed(:personal_access_token, user: user) }
-
-      before do
-        service.set_cred(current_user: user, access_token: access_token)
-      end
-
-      it 'passes the access token to both tools' do
-        expect(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new)
-          .with(hash_including(access_token: access_token))
-        expect(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new)
-          .with(hash_including(access_token: access_token))
-
-        service.send(:perform_v0_1_0, arguments)
-      end
-    end
-
-    it 'executes saved view tool with correct arguments' do
-      expect(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new).with(
-        current_user: user,
-        params: arguments,
-        version: '0.1.0',
-        access_token: nil,
-        request: nil
-      )
-
-      service.send(:perform_v0_1_0, arguments)
-    end
-
-    it 'executes work items tool with filters from saved view' do
-      expect(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).with(
-        current_user: user,
-        params: arguments.merge(
-          filters: saved_view_data['filters'],
-          sort: saved_view_data['sort']
-        ),
-        version: '0.1.0',
-        access_token: nil,
-        request: nil
-      )
-
-      service.send(:perform_v0_1_0, arguments)
-    end
-
-    context 'when saved view has unsupported filters' do
-      let(:saved_view_data) do
-        {
-          'id' => saved_view_id,
-          'name' => 'Complex View',
-          'description' => 'View with unsupported filters',
-          'filters' => {
-            'labelName' => ['bug'],
-            'healthStatusFilter' => 'onTrack',
-            'iterationId' => ['gid://gitlab/Iteration/1']
-          },
-          'sort' => 'CREATED_DESC'
-        }
-      end
-
-      it 'includes warnings about unsupported filters in the response' do
-        work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
-        allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
-        allow(work_items_tool).to receive_messages(execute: work_items_success,
-          unsupported_filters: %w[healthStatusFilter iterationId]
-        )
-
-        result = service.send(:perform_v0_1_0, arguments)
-
-        expect(result[:isError]).to be(false)
-        expect(result[:structuredContent]).to have_key('warnings')
-
-        warning = result[:structuredContent]['warnings'].first
-        expect(warning['type']).to eq('unsupported_filters')
-        expect(warning['filters']).to contain_exactly('healthStatusFilter', 'iterationId')
-        expect(warning['message']).to include('healthStatusFilter')
-        expect(warning['message']).to include('iterationId')
-        expect(warning['message']).to include('results may be broader than expected')
-      end
-    end
-
-    context 'when all filters are supported' do
-      it 'does not include warnings in the response' do
-        work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
-        allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
-        allow(work_items_tool).to receive_messages(execute: work_items_success, unsupported_filters: [])
-
-        result = service.send(:perform_v0_1_0, arguments)
-
-        expect(result[:isError]).to be(false)
-        expect(result[:structuredContent]).not_to have_key('warnings')
-      end
-    end
-
-    context 'when unsupported_filters is nil' do
-      it 'does not append warnings' do
-        combined = { 'savedView' => {}, 'workItems' => {} }
-
-        service.send(:append_unsupported_filter_warnings, combined, nil)
-
-        expect(combined).not_to have_key('warnings')
-      end
-    end
-
-    context 'when unsupported_filters is empty' do
-      it 'does not append warnings' do
-        combined = { 'savedView' => {}, 'workItems' => {} }
-
-        service.send(:append_unsupported_filter_warnings, combined, [])
-
-        expect(combined).not_to have_key('warnings')
-      end
-    end
-
-    context 'when work items tool returns error' do
-      let(:work_items_error) do
-        {
-          content: [{ type: 'text', text: 'The work items are inaccessible' }],
-          structuredContent: {},
-          isError: true
-        }
-      end
-
-      before do
-        work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
-        allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
-        allow(work_items_tool).to receive_messages(execute: work_items_error, unsupported_filters: [])
-      end
-
-      it 'returns the error from work items tool' do
-        result = service.send(:perform_v0_1_0, arguments)
-
-        expect(result[:isError]).to be(true)
-        expect(result[:content].first[:text]).to include('The work items are inaccessible')
-      end
-    end
-  end
-
-  describe '#perform_default' do
-    let(:arguments) do
-      {
-        group_id: group.id.to_s,
-        saved_view_id: 'gid://gitlab/WorkItems::SavedViews::SavedView/1'
-      }
-    end
-
-    it 'delegates to perform_v0_1_0' do
-      expect(service).to receive(:perform_v0_1_0).with(arguments)
-
-      service.send(:perform_default, arguments)
-    end
-  end
-
   describe '#execute' do
     let(:params) do
       {
@@ -304,6 +87,195 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsService, feature_cate
           saved_view_id: 'gid://gitlab/WorkItems::SavedViews::SavedView/1'
         }
       }
+    end
+
+    context 'with version 0.1.0' do
+      let(:saved_view_id) { 'gid://gitlab/WorkItems::SavedViews::SavedView/1' }
+      let(:arguments) do
+        {
+          group_id: group.id.to_s,
+          saved_view_id: saved_view_id
+        }
+      end
+
+      let(:saved_view_data) do
+        {
+          'id' => saved_view_id,
+          'name' => 'Open Bugs',
+          'description' => 'All open bugs',
+          'filters' => { 'labelName' => ['bug'], 'state' => 'opened' },
+          'sort' => 'CREATED_DESC'
+        }
+      end
+
+      let(:work_items_data) do
+        {
+          'pageInfo' => {
+            'hasNextPage' => false,
+            'hasPreviousPage' => false,
+            'startCursor' => 'cursor1',
+            'endCursor' => 'cursor2'
+          },
+          'nodes' => [
+            { 'id' => 'gid://gitlab/WorkItem/1', 'iid' => '42', 'title' => 'Fix bug' }
+          ]
+        }
+      end
+
+      let(:saved_view_success) do
+        {
+          content: [{ type: 'text', text: Gitlab::Json.dump(saved_view_data) }],
+          structuredContent: saved_view_data,
+          isError: false
+        }
+      end
+
+      let(:work_items_success) do
+        {
+          content: [{ type: 'text', text: Gitlab::Json.dump(work_items_data) }],
+          structuredContent: work_items_data,
+          isError: false
+        }
+      end
+
+      before do
+        saved_view_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewTool)
+        allow(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new).and_return(saved_view_tool)
+        allow(saved_view_tool).to receive(:execute).and_return(saved_view_success)
+
+        work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
+        allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
+        allow(work_items_tool).to receive_messages(execute: work_items_success, unsupported_filters: [])
+      end
+
+      context 'with an access token' do
+        let(:access_token) { build_stubbed(:personal_access_token, user: user) }
+
+        before do
+          service.set_cred(current_user: user, access_token: access_token)
+        end
+
+        it 'passes the access token to both tools' do
+          expect(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new)
+            .with(hash_including(access_token: access_token))
+          expect(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new)
+            .with(hash_including(access_token: access_token))
+
+          service.execute(params: { arguments: arguments })
+        end
+      end
+
+      it 'executes saved view tool with correct arguments' do
+        expect(Mcp::Tools::WorkItems::GetSavedViewTool).to receive(:new).with(
+          current_user: user,
+          params: arguments,
+          version: '0.1.0',
+          access_token: nil,
+          request: nil
+        )
+
+        service.execute(params: { arguments: arguments })
+      end
+
+      it 'executes work items tool with filters from saved view' do
+        expect(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).with(
+          current_user: user,
+          params: arguments.merge(
+            filters: saved_view_data['filters'],
+            sort: saved_view_data['sort']
+          ),
+          version: '0.1.0',
+          access_token: nil,
+          request: nil
+        )
+
+        service.execute(params: { arguments: arguments })
+      end
+
+      context 'when saved view has unsupported filters' do
+        let(:saved_view_data) do
+          {
+            'id' => saved_view_id,
+            'name' => 'Complex View',
+            'description' => 'View with unsupported filters',
+            'filters' => {
+              'labelName' => ['bug'],
+              'healthStatusFilter' => 'onTrack',
+              'iterationId' => ['gid://gitlab/Iteration/1']
+            },
+            'sort' => 'CREATED_DESC'
+          }
+        end
+
+        it 'includes warnings about unsupported filters in the response' do
+          work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
+          allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
+          allow(work_items_tool).to receive_messages(execute: work_items_success,
+            unsupported_filters: %w[healthStatusFilter iterationId]
+          )
+
+          result = service.execute(params: { arguments: arguments })
+
+          expect(result[:isError]).to be(false)
+          expect(result[:structuredContent]).to have_key('warnings')
+
+          warning = result[:structuredContent]['warnings'].first
+          expect(warning['type']).to eq('unsupported_filters')
+          expect(warning['filters']).to contain_exactly('healthStatusFilter', 'iterationId')
+          expect(warning['message']).to include('healthStatusFilter')
+          expect(warning['message']).to include('iterationId')
+          expect(warning['message']).to include('results may be broader than expected')
+        end
+      end
+
+      context 'when all filters are supported' do
+        it 'does not include warnings in the response' do
+          work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
+          allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
+          allow(work_items_tool).to receive_messages(execute: work_items_success, unsupported_filters: [])
+
+          result = service.execute(params: { arguments: arguments })
+
+          expect(result[:isError]).to be(false)
+          expect(result[:structuredContent]).not_to have_key('warnings')
+        end
+      end
+
+      context 'when unsupported_filters is nil' do
+        it 'does not include warnings in the response' do
+          work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
+          allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
+          allow(work_items_tool).to receive_messages(execute: work_items_success, unsupported_filters: nil)
+
+          result = service.execute(params: { arguments: arguments })
+
+          expect(result[:isError]).to be(false)
+          expect(result[:structuredContent]).not_to have_key('warnings')
+        end
+      end
+
+      context 'when work items tool returns error' do
+        let(:work_items_error) do
+          {
+            content: [{ type: 'text', text: 'The work items are inaccessible' }],
+            structuredContent: {},
+            isError: true
+          }
+        end
+
+        before do
+          work_items_tool = instance_double(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool)
+          allow(Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool).to receive(:new).and_return(work_items_tool)
+          allow(work_items_tool).to receive_messages(execute: work_items_error, unsupported_filters: [])
+        end
+
+        it 'returns the error from work items tool' do
+          result = service.execute(params: { arguments: arguments })
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to include('The work items are inaccessible')
+        end
+      end
     end
 
     context 'when current_user is not set' do
@@ -1213,54 +1185,40 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsService, feature_cate
     end
 
     context 'with crmContactId filter' do
-      let_it_be(:contact_id) { 42 }
+      let_it_be(:contact) { create(:contact, group: group) }
       let_it_be(:saved_view) do
         create(:saved_view,
           namespace: group,
           author: user,
           name: 'CRM contact filter',
-          filter_data: { crm_contact_id: contact_id.to_s }
+          filter_data: { crm_contact_id: contact.id.to_s }
         )
       end
 
       let(:params_arguments) { { group_id: group.id.to_s, saved_view_id: saved_view.to_global_id.to_s } }
 
-      before do
-        # The sanitizer requires an IssueContact to exist for the contact_id
-        # before forwarding crm_contact_id to the GraphQL filters.
-        allow(CustomerRelations::IssueContact).to receive(:exists?)
-          .with(contact_id: contact_id.to_s).and_return(true)
-      end
-
       it 'passes crmContactId to the work items query' do
-        result = execute_and_verify_variables(crmContactId: contact_id.to_s)
+        result = execute_and_verify_variables(crmContactId: contact.id.to_s)
 
         expect(result[:structuredContent]).not_to have_key('warnings')
       end
     end
 
     context 'with crmOrganizationId filter' do
-      let_it_be(:organization_id) { 99 }
+      let_it_be(:crm_organization) { create(:crm_organization, group: group) }
       let_it_be(:saved_view) do
         create(:saved_view,
           namespace: group,
           author: user,
           name: 'CRM organization filter',
-          filter_data: { crm_organization_id: organization_id.to_s }
+          filter_data: { crm_organization_id: crm_organization.id.to_s }
         )
       end
 
       let(:params_arguments) { { group_id: group.id.to_s, saved_view_id: saved_view.to_global_id.to_s } }
 
-      before do
-        # The sanitizer requires a Contact under the org to exist before
-        # forwarding crm_organization_id to the GraphQL filters.
-        allow(CustomerRelations::Contact).to receive(:exists?)
-          .with(organization_id: organization_id.to_s).and_return(true)
-      end
-
       it 'passes crmOrganizationId to the work items query' do
-        result = execute_and_verify_variables(crmOrganizationId: organization_id.to_s)
+        result = execute_and_verify_variables(crmOrganizationId: crm_organization.id.to_s)
 
         expect(result[:structuredContent]).not_to have_key('warnings')
       end
@@ -1268,38 +1226,27 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsService, feature_cate
   end
 
   describe '#governed_containers' do
-    let_it_be(:saved_view) { create(:saved_view, namespace: group) }
+    let_it_be(:other_group) { create(:group) }
+    let_it_be(:saved_view) { create(:saved_view, namespace: other_group) }
 
-    it 'governs by the namespace holding the saved view', :aggregate_failures do
-      resolved = service.governed_containers({ saved_view_id: saved_view.id.to_s }.with_indifferent_access)
-
-      expect(resolved.containers).to contain_exactly(group)
-      expect(resolved.named).to eq(1)
+    def governed(saved_view_id)
+      service.governed_containers({ group_id: group.id.to_s, saved_view_id: saved_view_id }.with_indifferent_access)
     end
 
-    it 'reads a Global ID as the record it names', :aggregate_failures do
-      arguments = { saved_view_id: saved_view.to_global_id.to_s }.with_indifferent_access
-      resolved = service.governed_containers(arguments)
-
-      expect(resolved.containers).to contain_exactly(group)
-      expect(resolved.named).to eq(1)
+    it 'governs by the namespace the tool reads and the namespace holding the saved view' do
+      expect(governed(saved_view.id.to_s).containers).to contain_exactly(group, other_group)
     end
 
-    it 'does not read the id out of a Global ID naming another model, so the call is refused',
-      :aggregate_failures do
-      arguments = { saved_view_id: "gid://gitlab/Project/#{saved_view.id}" }.with_indifferent_access
-      resolved = service.governed_containers(arguments)
-
-      expect(resolved.containers).to be_empty
-      expect(resolved.named).to eq(1)
+    it 'reads a Global ID as the record it names' do
+      expect(governed(saved_view.to_global_id.to_s).containers).to contain_exactly(group, other_group)
     end
 
-    it 'counts an unknown saved view as named so the call is refused', :aggregate_failures do
-      resolved = service.governed_containers({ saved_view_id: non_existing_record_id.to_s }
-        .with_indifferent_access)
+    it 'does not read the id out of a Global ID naming another model' do
+      expect(governed("gid://gitlab/Project/#{saved_view.id}").containers).to contain_exactly(group)
+    end
 
-      expect(resolved.containers).to be_empty
-      expect(resolved.named).to eq(1)
+    it 'governs only the namespace the tool reads for an unknown saved view' do
+      expect(governed(non_existing_record_id.to_s).containers).to contain_exactly(group)
     end
   end
 end

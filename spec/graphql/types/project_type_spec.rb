@@ -349,11 +349,9 @@ RSpec.describe GitlabSchema.types['Project'], feature_category: :groups_and_proj
         let(:project) { create(:project, :public, :repository) }
 
         context 'when repository is accessible by everyone' do
-          it "returns the project's sast configuration for global variables" do
-            secure_analyzers_prefix = subject.dig('data', 'project', 'sastCiConfiguration', 'global', 'nodes').first
-
-            expect(secure_analyzers_prefix['type']).to eq('string')
-            expect(secure_analyzers_prefix['field']).to eq('SECURE_ANALYZERS_PREFIX')
+          it 'returns no configuration' do
+            secure_analyzers_prefix = subject.dig('data', 'project', 'sastCiConfiguration')
+            expect(secure_analyzers_prefix).to be_nil
           end
         end
       end
@@ -377,10 +375,9 @@ RSpec.describe GitlabSchema.types['Project'], feature_category: :groups_and_proj
         let(:project) { create(:project, :public, :repository) }
 
         context 'when repository is accessible by everyone' do
-          it "returns the project's sast configuration for global variables" do
-            secure_analyzers_prefix = subject.dig('data', 'project', 'sastCiConfiguration', 'global', 'nodes').first
-            expect(secure_analyzers_prefix['type']).to eq('string')
-            expect(secure_analyzers_prefix['field']).to eq('SECURE_ANALYZERS_PREFIX')
+          it 'returns no configuration' do
+            secure_analyzers_prefix = subject.dig('data', 'project', 'sastCiConfiguration')
+            expect(secure_analyzers_prefix).to be_nil
           end
         end
 
@@ -1663,34 +1660,6 @@ RSpec.describe GitlabSchema.types['Project'], feature_category: :groups_and_proj
     end
   end
 
-  describe 'organization_edit_path' do
-    let_it_be(:user) { create(:user) }
-    let_it_be(:organization) { create(:organization) }
-    let(:query) do
-      %(
-        query {
-          project(fullPath: "#{project.full_path}") {
-            organizationEditPath
-          }
-        }
-      )
-    end
-
-    let(:response) { GitlabSchema.execute(query, context: { current_user: user }).as_json }
-
-    subject(:organization_edit_path) { response.dig('data', 'project', 'organizationEditPath') }
-
-    context 'when project has an organization associated with it' do
-      let_it_be(:project) { create(:project, :public, organization: organization) }
-
-      it 'returns edit path scoped to organization' do
-        expect(organization_edit_path).to eq(
-          "/o/#{organization.path}/-/projects/#{project.path_with_namespace}/edit"
-        )
-      end
-    end
-  end
-
   describe 'explore_catalog_path' do
     let_it_be(:user) { create(:user) }
     let(:query) do
@@ -2016,7 +1985,9 @@ RSpec.describe GitlabSchema.types['Project'], feature_category: :groups_and_proj
 
   describe 'fields with :ai_workflows scope' do
     %w[id fullPath workItems languages statisticsDetailsPaths
-      namespace group rootGroup pipelines pipeline labels].each do |field_name|
+      namespace group rootGroup pipelines pipeline labels
+      incidentManagementTimelineEvents incidentManagementTimelineEvent
+      incidentManagementTimelineEventTags].each do |field_name|
       it "includes :ai_workflows scope for the #{field_name} field" do
         field = described_class.fields[field_name]
         expect(field.instance_variable_get(:@scopes)).to include(:ai_workflows)

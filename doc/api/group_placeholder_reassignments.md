@@ -21,10 +21,6 @@ description: "Reassign placeholder users in bulk with the REST API."
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-
 Use this API to [reassign placeholder users in bulk](../user/import/mapping/reassignment.md#request-reassignment-by-using-a-csv-file).
 
 Prerequisites:
@@ -78,6 +74,7 @@ Supported attributes:
 | Attribute | Type              | Required | Description |
 | --------- | ----------------- | -------- | ----------- |
 | `id`      | integer or string | yes      | ID of the group or [URL-encoded path](rest/_index.md#namespaced-paths) of the group. |
+| `file`    | file              | yes      | CSV file that contains the reassignments. The file must have a `.csv` extension. |
 
 Example request:
 
@@ -85,7 +82,7 @@ Example request:
 curl --request POST \
   --header "PRIVATE-TOKEN: <your_access_token>" \
   --form "file=@placeholder_reassignments_for_group_2_1741253695.csv" \
-  --url "http://gdk.test:3000/api/v4/groups/2/placeholder_reassignments"
+  --url "http://gitlab.example.com/api/v4/groups/2/placeholder_reassignments"
 ```
 
 Example response:

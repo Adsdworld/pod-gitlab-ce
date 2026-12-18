@@ -70,6 +70,12 @@ module LdapHelpers
       .to receive(:ldap_search).and_raise(Gitlab::Auth::Ldap::LdapConnectionError)
   end
 
+  # Unlike raise_ldap_connection_error above (which fails the search on an already-open
+  # connection), this fails Net::LDAP.open itself, before any adapter exists.
+  def raise_ldap_open_error(error = Errno::ECONNREFUSED)
+    allow(Net::LDAP).to receive(:open).and_raise(error)
+  end
+
   def stub_ldap_access(user, provider, provider_label)
     ldap_server_config =
       {

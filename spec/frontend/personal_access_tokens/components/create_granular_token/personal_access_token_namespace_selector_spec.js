@@ -99,16 +99,19 @@ describe('PersonalAccessTokenNamespaceSelector', () => {
       });
     });
 
-    it('fetches data when search term changes', async () => {
-      await search('test search');
+    describe('when search term changes', () => {
+      beforeEach(async () => {
+        await search('test search');
+        await waitForQuery();
+      });
 
-      await waitForQuery();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        search: 'test search',
-        fullPath: 'test search',
-        hasSearch: true,
+      it('fetches data', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          search: 'test search',
+          fullPath: 'test search',
+          hasSearch: true,
+        });
       });
     });
 
@@ -125,29 +128,35 @@ describe('PersonalAccessTokenNamespaceSelector', () => {
       });
     });
 
-    it('does not look up a full path when the search term is only whitespace', async () => {
-      await search('   ');
+    describe('when the search term is only whitespace', () => {
+      beforeEach(async () => {
+        await search('   ');
+        await waitForQuery();
+      });
 
-      await waitForQuery();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        search: '   ',
-        fullPath: '',
-        hasSearch: false,
+      it('does not look up a full path', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          search: '   ',
+          fullPath: '',
+          hasSearch: false,
+        });
       });
     });
 
-    it('skips query when search term is too short', async () => {
-      await search('a');
+    describe('when search term is too short', () => {
+      beforeEach(async () => {
+        await search('a');
+        await waitForQuery();
+      });
 
-      await waitForQuery();
-
-      expect(mockQueryHandler).not.toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        search: 'a',
-        fullPath: 'a',
-        hasSearch: true,
+      it('skips query', () => {
+        expect(mockQueryHandler).not.toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          search: 'a',
+          fullPath: 'a',
+          hasSearch: true,
+        });
       });
     });
   });
@@ -229,18 +238,22 @@ describe('PersonalAccessTokenNamespaceSelector', () => {
   });
 
   describe('error handling', () => {
-    it('shows fetch error when GraphQL query fails', async () => {
-      const error = new Error('GraphQL error');
-      const errorHandler = jest.fn().mockRejectedValue(error);
+    describe('when GraphQL query fails', () => {
+      let error;
 
-      createComponent({ queryHandler: errorHandler });
+      beforeEach(async () => {
+        error = new Error('GraphQL error');
+        const errorHandler = jest.fn().mockRejectedValue(error);
+        createComponent({ queryHandler: errorHandler });
+        await waitForQuery();
+      });
 
-      await waitForQuery();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Error loading groups and projects. Please refresh page.',
-        captureError: true,
-        error,
+      it('shows fetch error', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Error loading groups and projects. Please refresh page.',
+          captureError: true,
+          error,
+        });
       });
     });
   });

@@ -1,5 +1,4 @@
 <script>
-import { s__ } from '~/locale';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import DetailsRow from '~/vue_shared/components/registry/details_row.vue';
 import Tracking from '~/tracking';
@@ -26,9 +25,6 @@ export default {
       required: true,
     },
   },
-  i18n: {
-    copyButtonTitle: s__('PackageRegistry|Copy SHA'),
-  },
   computed: {
     // eslint-disable-next-line vue/no-unused-properties -- tracking() is required by Tracking mixin.
     tracking() {
@@ -52,7 +48,7 @@ export default {
       {{ sha }}
       <clipboard-button
         :text="sha"
-        :title="$options.i18n.copyButtonTitle"
+        :title="s__('PackageRegistry|Copy SHA')"
         category="tertiary"
         size="small"
         @click="copySha"

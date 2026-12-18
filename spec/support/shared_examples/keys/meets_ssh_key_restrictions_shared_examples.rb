@@ -16,6 +16,7 @@ RSpec.shared_examples 'meets ssh key restrictions' do
       [:ed25519_key_256,    0, true],
       [:ecdsa_sk_key_256,   0, true],
       [:ed25519_sk_key_256, 0, true],
+      [:mldsa44_ed25519_key_512, 0, true],
 
       [:rsa_key_2048, 1024, true],
       [:rsa_key_2048, 2048, true],
@@ -37,12 +38,16 @@ RSpec.shared_examples 'meets ssh key restrictions' do
       [:ed25519_sk_key_256, 256, true],
       [:ed25519_sk_key_256, 384, false],
 
+      [:mldsa44_ed25519_key_512, 512, true],
+      [:mldsa44_ed25519_key_512, 1024, false],
+
       [:rsa_key_2048,       forbidden, false],
       [:dsa_key_2048,       forbidden, false],
       [:ecdsa_key_256,      forbidden, false],
       [:ed25519_key_256,    forbidden, false],
       [:ecdsa_sk_key_256,   forbidden, false],
-      [:ed25519_sk_key_256, forbidden, false]
+      [:ed25519_sk_key_256, forbidden, false],
+      [:mldsa44_ed25519_key_512, forbidden, false]
     ]
   end
 

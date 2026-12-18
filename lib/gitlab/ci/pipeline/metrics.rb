@@ -147,7 +147,7 @@ module Gitlab
         def self.component_bundle_resolutions_counter
           name = :gitlab_ci_component_bundle_resolutions_total
           comment = 'Count of GitLab-maintained component includes by how they resolved against the bundle'
-          labels = { result: nil }
+          labels = { result: nil, ref_kind: nil }
 
           Gitlab::Metrics.counter(name, comment, labels)
         end

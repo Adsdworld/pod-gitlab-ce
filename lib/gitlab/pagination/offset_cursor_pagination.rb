@@ -12,6 +12,8 @@ module Gitlab
       include Gitlab::Utils::StrongMemoize
 
       InvalidCursorError = Class.new(StandardError)
+      # The server issues the cursor that crosses MAX_OFFSET, so clients can tell the cap from the end.
+      OffsetLimitError = Class.new(InvalidCursorError)
 
       Converter = Keyset::Paginator::Base64CursorConverter
 
@@ -37,9 +39,8 @@ module Gitlab
         page_with_lookahead.first(per_page)
       end
 
-      # A next cursor beyond MAX_OFFSET would be rejected by decode_offset, so stop paging there.
       def has_next_page?
-        page_with_lookahead.size > per_page && offset + per_page <= MAX_OFFSET
+        page_with_lookahead.size > per_page
       end
 
       def has_previous_page?
@@ -83,9 +84,10 @@ module Gitlab
         raise InvalidCursorError, 'cursor must encode an object' unless attributes.is_a?(Hash)
 
         value = attributes[OFFSET_KEY]
-        return value if value.is_a?(Integer) && value.between?(0, MAX_OFFSET)
+        raise InvalidCursorError, 'cursor offset is out of range' unless value.is_a?(Integer) && value >= 0
+        raise OffsetLimitError, 'cursor is past the paging limit' if value > MAX_OFFSET
 
-        raise InvalidCursorError, 'cursor offset is out of range'
+        value
       rescue ArgumentError, JSON::ParserError
         raise InvalidCursorError, 'cursor cannot be decoded'
       end

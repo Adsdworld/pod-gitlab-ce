@@ -11,7 +11,7 @@ class Projects::AvatarsController < Projects::ApplicationController
   urgency :low, [:show]
 
   def show
-    @blob = @repository.blob_at_branch(@repository.root_ref, @project.avatar_in_git)
+    @blob = @repository.blob_at_branch(@repository.root_ref, @repository.avatar)
 
     send_blob(@repository, @blob, allow_caching: @project.public?)
   end

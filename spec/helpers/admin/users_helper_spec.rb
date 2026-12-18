@@ -82,7 +82,8 @@ RSpec.describe Admin::UsersHelper, feature_category: :user_management do
 
     before do
       allow(helper).to receive(:current_user).and_return(current_user)
-      allow(current_organization).to receive(:membership_for).with(user).and_return(organization_user)
+      allow(Organizations::OrganizationUser).to receive(:membership_for)
+        .with(current_organization, user).and_return(organization_user)
     end
 
     context 'when the user is a member of the current organization' do

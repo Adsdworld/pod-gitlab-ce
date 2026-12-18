@@ -137,7 +137,9 @@ export function formatInputLines(input) {
  * @returns {Array} - Array of line objects for display
  */
 export function formatInputsForDisplay(inputs) {
-  return inputs.filter((input) => input.isSelected || !input.isOrphaned).flatMap(formatInputLines);
+  return inputs
+    .filter((input) => input.isSelected || !input.isOrphaned)
+    .flatMap((input) => formatInputLines(input));
 }
 
 /**
@@ -156,8 +158,8 @@ const comparisonOperators = {
  * Logical operators for combining conditions
  */
 const logicalOperators = {
-  AND: (children, evaluateFn) => children.every(evaluateFn),
-  OR: (children, evaluateFn) => children.some(evaluateFn),
+  AND: (children, evaluateFn) => children.every((child) => evaluateFn(child)),
+  OR: (children, evaluateFn) => children.some((child) => evaluateFn(child)),
   NOT: (children, evaluateFn) => children.length === 1 && !evaluateFn(children[0]),
 };
 

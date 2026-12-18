@@ -36,7 +36,7 @@ class Ldap::OmniauthCallbacksController < OmniauthCallbacksController
   def fail_login(_user)
     flash[:alert] = _('Access denied for your LDAP account.')
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
   private

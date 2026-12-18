@@ -7,6 +7,8 @@ module Resolvers
 
       type ::Types::Security::ConfigurationType, null: true
       authorize :read_security_configuration
+      authorize_granular_token permissions: :read_security_setting, boundary_argument: :project_id,
+        boundary_type: :project
 
       argument :project_id, Types::GlobalIDType[::Project],
         required: true,

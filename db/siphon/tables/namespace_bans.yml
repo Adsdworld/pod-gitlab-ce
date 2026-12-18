@@ -4,6 +4,13 @@ database: main
 replication_targets:
 - name: clickhouse_main
   target: siphon_namespace_bans
+  consistency_checks:
+    - identifier: namespace_bans
+      columns:
+        - id
+        - namespace_id
+        - updated_at
+        - user_id
   dedup_by:
   - id
   dedup_by_columns_lookup_table: siphon_namespace_bans_pg_pkey_ordered

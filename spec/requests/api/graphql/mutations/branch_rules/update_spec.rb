@@ -82,6 +82,40 @@ RSpec.describe 'BranchRuleUpdate', feature_category: :source_code_management do
       expect(mutation_response['errors']).to be_empty
     end
 
+    context 'when a granular token updates the branch rule' do
+      let(:mutation) { graphql_mutation(:branch_rule_update, params, 'branchRule { name } errors') }
+      let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+
+      context 'when the token can also read branch rules' do
+        let(:pat) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+            permissions: %w[update_branch_rule read_branch_rule])
+        end
+
+        it 'returns the branch rule', :aggregate_failures do
+          request
+
+          expect(graphql_errors).to be_nil
+          expect(mutation_response['branchRule']).to eq('name' => name)
+        end
+      end
+
+      context 'when the token cannot read branch rules' do
+        let(:pat) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+            permissions: %w[update_branch_rule])
+        end
+
+        it 'updates the branch rule without returning it', :aggregate_failures do
+          request
+
+          expect(graphql_errors).to be_nil
+          expect(protected_branch.reload.name).to eq(name)
+          expect(mutation_response['branchRule']).to be_nil
+        end
+      end
+    end
+
     context 'when name already exists for the project' do
       before do
         create(:protected_branch, project: project, name: name)

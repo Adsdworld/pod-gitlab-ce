@@ -119,6 +119,120 @@ RSpec.describe Gitlab::Graphql::Present::FieldExtension do
     end
   end
 
+  describe 'reusing presenters across the fields of one object' do
+    let(:built) { [] }
+
+    before do
+      stub_feature_flags(graphql_reuse_presenters: true)
+    end
+
+    def counting_presenter(methods)
+      counter = built
+
+      Class.new(base_presenter) do
+        define_method(:initialize) do |subject, **options|
+          counter << self.class
+          super(subject, **options)
+        end
+
+        methods.each { |name, value| define_method(name) { value } }
+      end
+    end
+
+    def query_type_for(type)
+      thing = object
+
+      Class.new(::Types::BaseObject) do
+        graphql_name 'Query'
+        field :thing, type, null: true
+
+        define_method(:thing) { thing }
+      end
+    end
+
+    def two_field_type
+      type = fresh_object_type('Presented')
+      type.present_using(counting_presenter(value: 'foo', other_value: 'bar'))
+      type.field :value, ::GraphQL::Types::String, null: true
+      type.field :other_value, ::GraphQL::Types::String, null: true
+      type
+    end
+
+    it 'builds one presenter per object, not one per field' do
+      result = execute_query(query_type_for(two_field_type), graphql: '{ thing { value otherValue } }')
+
+      expect(result.to_h['data']).to eq('thing' => { 'value' => 'foo', 'otherValue' => 'bar' })
+      expect(built.size).to eq 1
+    end
+
+    it 'builds a presenter per presenter class when fields are owned by different types' do
+      parent_type = fresh_object_type('Parent')
+      parent_type.present_using(counting_presenter(value: 'foo', foo: 100))
+      parent_type.field :value, ::GraphQL::Types::String, null: true
+      parent_type.field :foo, ::GraphQL::Types::Int, null: true
+
+      child_type = Class.new(parent_type) { graphql_name 'Child' }
+      child_type.present_using(counting_presenter(bar: 101))
+      child_type.field :bar, ::GraphQL::Types::Int, null: true
+
+      result = execute_query(query_type_for(child_type), graphql: '{ thing { value foo bar } }')
+
+      expect(result.to_h['data']).to eq('thing' => { 'value' => 'foo', 'foo' => 100, 'bar' => 101 })
+      expect(built.size).to eq 2
+      expect(built.uniq.size).to eq 2
+    end
+
+    it 'builds a presenter for every field when the type opts out of reuse' do
+      type = fresh_object_type('Presented')
+      type.present_using(counting_presenter(value: 'foo', other_value: 'bar'), reuse: false)
+      type.field :value, ::GraphQL::Types::String, null: true
+      type.field :other_value, ::GraphQL::Types::String, null: true
+      child_type = Class.new(type) { graphql_name 'Child' }
+
+      result = execute_query(query_type_for(child_type), graphql: '{ thing { value otherValue } }')
+
+      expect(result.to_h['data']).to eq('thing' => { 'value' => 'foo', 'otherValue' => 'bar' })
+      expect(built.size).to eq 2
+    end
+
+    it 'builds a presenter per current user, which granular token authorization scopes per field' do
+      type = two_field_type
+      instance = type.authorized_new(object, query_context(user: user))
+
+      for_user = instance.present(type, { current_user: user })
+      anonymous = instance.present(type, { current_user: nil })
+      for_user_again = instance.present(type, { current_user: user })
+
+      expect(built.size).to eq 2
+      expect(anonymous).not_to be(for_user)
+      expect(for_user_again).to be(for_user)
+    end
+
+    context 'when the graphql_reuse_presenters feature flag is disabled' do
+      before do
+        stub_feature_flags(graphql_reuse_presenters: false)
+      end
+
+      it 'builds a presenter for every field' do
+        result = execute_query(query_type_for(two_field_type), graphql: '{ thing { value otherValue } }')
+
+        expect(result.to_h['data']).to eq('thing' => { 'value' => 'foo', 'otherValue' => 'bar' })
+        expect(built.size).to eq 2
+      end
+
+      it 'builds a presenter for every call, whatever the current user' do
+        type = two_field_type
+        instance = type.authorized_new(object, query_context(user: user))
+
+        first = instance.present(type, { current_user: user })
+        second = instance.present(type, { current_user: user })
+
+        expect(built.size).to eq 2
+        expect(second).not_to be(first)
+      end
+    end
+  end
+
   shared_examples 'calling the presenter method' do
     it 'calls the presenter method' do
       expect(resolve_value).to eq presenter.new(object, current_user: user).send(field_name)

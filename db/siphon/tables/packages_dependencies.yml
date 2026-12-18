@@ -4,6 +4,12 @@ database: main
 replication_targets:
 - name: clickhouse_main
   target: siphon_packages_dependencies
+  consistency_checks:
+    - identifier: packages_dependencies
+      columns:
+        - id
+        - name
+        - project_id
   dedup_by:
   - id
   dedup_by_columns_lookup_table: siphon_packages_dependencies_pg_pkey_ordered

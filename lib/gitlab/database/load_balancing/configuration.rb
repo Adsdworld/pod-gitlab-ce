@@ -35,7 +35,7 @@ module Gitlab
 
           # We iterate over the known/default keys so we don't end up with
           # random keys in our configuration hash.
-          config.service_discovery.each do |key, _|
+          config.service_discovery.each_key do |key|
             if (value = discover[key])
               config.service_discovery[key] = value
             end

@@ -4,8 +4,6 @@ module Analytics
   module CycleAnalytics
     module ValueStreams
       class ListService
-        include Gitlab::Allowable
-
         def initialize(parent:, current_user:, params: {})
           @parent = parent
           @current_user = current_user
@@ -13,7 +11,7 @@ module Analytics
         end
 
         def execute
-          return forbidden unless can?(current_user, :read_cycle_analytics, parent.project)
+          return forbidden unless Ability.allowed?(current_user, :read_cycle_analytics, parent.project)
 
           value_stream = ::Analytics::CycleAnalytics::ValueStream
             .build_default_value_stream(parent)

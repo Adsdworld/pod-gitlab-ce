@@ -5,6 +5,8 @@ module Mutations
     class Star < BaseMutation
       graphql_name 'StarProject'
 
+      include Mutations::RateLimitable
+
       authorize :read_project
       authorize_granular_token permissions: :star_project, boundary_argument: :project_id, boundary_type: :project
 
@@ -25,6 +27,8 @@ module Mutations
 
       def resolve(project_id:, starred:)
         project = authorized_find!(id: project_id)
+
+        raise_if_rate_limited!(:project_star, scope: { user: current_user })
 
         if current_user.starred?(project) != starred
           current_user.toggle_star(project)

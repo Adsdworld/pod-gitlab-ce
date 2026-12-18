@@ -4,8 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Organizations::OrganizationUsers::CreateService, feature_category: :organization do
   describe '#execute' do
-    # Refind so the memoized `owner_user_ids` used by the policy is not shared between examples.
-    let_it_be_with_refind(:organization) { create(:organization) }
+    let_it_be(:organization) { create(:organization) }
     let_it_be(:user) { create(:user) }
 
     let(:user_type) { :owner }
@@ -44,6 +43,26 @@ RSpec.describe Organizations::OrganizationUsers::CreateService, feature_category
 
           expect(response).to be_success
           expect(organization_user.user).to eq(user)
+        end
+      end
+
+      context 'when adding by user ID' do
+        let(:params) { { user_id: user.id, user_type: user_type } }
+
+        it 'adds the user with the requested access level' do
+          expect(response).to be_success
+          expect(organization_user.user).to eq(user)
+          expect(organization_user.access_level).to eq(user_type.to_s)
+        end
+      end
+
+      context 'when the user ID does not match a user' do
+        let(:params) { { user_id: non_existing_record_id, user_type: user_type } }
+
+        it 'returns a user not found error and adds nobody' do
+          expect { response }.not_to change { organization.organization_users.count }
+          expect(response).to be_error
+          expect(response.message).to match_array([_('The user could not be found')])
         end
       end
 

@@ -88,13 +88,13 @@ describe('Error Alert Utils', () => {
       new Error(),
       new Error(undefined, { cause: null }),
     ])('when system error is %s', (systemError) => {
-      it('defaults to the given general error message when provided', () => {
+      it('defaults to the given general error message if one is provided', () => {
         expect(
           mapSystemToFriendlyError(systemError, mockErrorDictionary, mockGeneralError),
         ).toEqual(mockGeneralError);
       });
 
-      it('defaults to the default error message when general error message is not provided', () => {
+      it('defaults to the default error message if no general error message is provided', () => {
         expect(mapSystemToFriendlyError(systemError, mockErrorDictionary)).toEqual({
           message: 'Something went wrong. Please try again.',
           links: {},
@@ -229,7 +229,7 @@ describe('Error Alert Utils', () => {
       ${[]}                   | ${false}
       ${undefined}            | ${false}
       ${null}                 | ${false}
-    `('returns $result when error is $error', ({ error, result }) => {
+    `('returns $result for error $error', ({ error, result }) => {
       expect(isKnownErrorCode(error, errorDictionary)).toBe(result);
     });
   });

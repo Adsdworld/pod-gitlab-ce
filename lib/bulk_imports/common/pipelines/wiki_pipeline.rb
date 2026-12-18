@@ -24,6 +24,9 @@ module BulkImports
 
           resolved_address = get_resolved_address(url)
 
+          # Group wiki caches are keyed by path, so a previous group at this path
+          # can leave a stale value that skips repository creation.
+          wiki.repository.expire_exists_cache
           wiki.create_wiki_repository
           wiki.repository.fetch_as_mirror(url, resolved_address: resolved_address)
         end

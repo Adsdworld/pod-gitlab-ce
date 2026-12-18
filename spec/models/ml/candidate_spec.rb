@@ -232,6 +232,41 @@ RSpec.describe Ml::Candidate, factory_default: :keep, feature_category: :mlops d
     end
   end
 
+  describe '.lock_ids_and_package_ids' do
+    let(:runs) { described_class.id_in([candidate, candidate_with_generic, candidate_with_no_package]) }
+
+    it 'locks the first runs in id order and returns their ids and package ids' do
+      recorder = ActiveRecord::QueryRecorder.new do
+        expect(described_class.transaction { runs.lock_ids_and_package_ids(2) })
+          .to eq([[candidate.id, candidate.package_id], [candidate_with_generic.id, candidate_with_generic.package_id]])
+      end
+
+      expect(recorder.log.grep(/\ASELECT "ml_candidates"/).last).to include('ORDER BY "ml_candidates"."id" ASC')
+        .and include('LIMIT 2 FOR UPDATE')
+    end
+  end
+
+  describe '.not_updated_since' do
+    it 'returns the runs whose creation and last update are both before the time' do
+      old_run = create(:ml_candidates, created_at: 3.days.ago, updated_at: 3.days.ago)
+      updated_run = create(:ml_candidates, created_at: 3.days.ago, updated_at: 1.hour.ago)
+
+      expect(described_class.id_in([old_run, updated_run]).not_updated_since(1.day.ago)).to eq([old_run])
+    end
+  end
+
+  describe '.last_id_without_model_version_created_before' do
+    it 'returns the id of the newest run without a model version created before the time, not the highest id' do
+      create(:ml_candidates, created_at: 3.days.ago)
+      newest_before = create(:ml_candidates, created_at: 2.days.ago)
+      create(:ml_candidates, created_at: 4.days.ago)
+      create(:ml_model_versions, model: create(:ml_models)).candidate.update_column(:created_at, 30.hours.ago)
+
+      expect(described_class.last_id_without_model_version_created_before(1.day.ago)).to eq(newest_before.id)
+      expect(described_class.last_id_without_model_version_created_before(1.year.ago)).to be_nil
+    end
+  end
+
   describe '#by_project_id_and_eid' do
     let(:project_id) { candidate.experiment.project_id }
     let(:eid) { candidate.eid }
@@ -330,10 +365,36 @@ RSpec.describe Ml::Candidate, factory_default: :keep, feature_category: :mlops d
     let_it_be(:metric2) { create(:ml_candidate_metrics, candidate: candidate3) }
     let_it_be(:metric3) { create(:ml_candidate_metrics, name: metric1.name, candidate: candidate3) }
 
-    subject { candidate3.latest_metrics }
+    let_it_be(:stored_metric) { create(:ml_candidate_latest_metrics, metric: metric3) }
 
-    it 'fetches only the last metric for the name' do
-      expect(subject).to match_array([metric2, metric3])
+    subject { candidate3.reload.latest_metrics }
+
+    include_context 'with the latest ML run metrics read from their table'
+
+    it 'reads the stored latest metrics' do
+      expect(subject).to eq([stored_metric])
+    end
+
+    it 'returns the stored latest metrics by name, also when preloaded', :aggregate_failures do
+      %w[zz aa].each do |name|
+        create(:ml_candidate_latest_metrics, metric: create(:ml_candidate_metrics, candidate: candidate3, name: name))
+      end
+
+      expected_names = ['aa', stored_metric.name, 'zz']
+      preloaded = described_class.including_relationships(stored_latest_metrics: true).find(candidate3.id)
+
+      expect(subject.map(&:name)).to eq(expected_names)
+      expect(preloaded.latest_metrics.map(&:name)).to eq(expected_names)
+    end
+
+    context 'when read_ml_candidate_latest_metrics is disabled' do
+      before do
+        stub_feature_flags(read_ml_candidate_latest_metrics: false)
+      end
+
+      it 'fetches only the last metric for the name' do
+        expect(subject).to match_array([metric2, metric3])
+      end
     end
   end
 
@@ -341,7 +402,7 @@ RSpec.describe Ml::Candidate, factory_default: :keep, feature_category: :mlops d
     subject { described_class.including_relationships.preload(:metadata).without_preloads.find_by(id: candidate.id) }
 
     it 'does not load associations', :aggregate_failures do
-      expect(subject.association_cached?(:latest_metrics)).to be(false)
+      expect(subject.association_cached?(:history_latest_metrics)).to be(false)
       expect(subject.association_cached?(:metadata)).to be(false)
     end
   end
@@ -350,12 +411,22 @@ RSpec.describe Ml::Candidate, factory_default: :keep, feature_category: :mlops d
     subject { described_class.including_relationships.find_by(id: candidate.id) }
 
     it 'loads latest metrics and params', :aggregate_failures do
-      expect(subject.association_cached?(:latest_metrics)).to be(true)
+      expect(subject.association_cached?(:history_latest_metrics)).to be(true)
+      expect(subject.association_cached?(:stored_latest_metrics)).to be(false)
       expect(subject.association_cached?(:params)).to be(true)
       expect(subject.association_cached?(:user)).to be(true)
       expect(subject.association_cached?(:project)).to be(true)
       expect(subject.association_cached?(:package)).to be(true)
       expect(subject.association_cached?(:ci_build)).to be(true)
+    end
+
+    context 'when stored_latest_metrics is true' do
+      subject { described_class.including_relationships(stored_latest_metrics: true).find_by(id: candidate.id) }
+
+      it 'loads the latest metrics from their table', :aggregate_failures do
+        expect(subject.association_cached?(:stored_latest_metrics)).to be(true)
+        expect(subject.association_cached?(:history_latest_metrics)).to be(false)
+      end
     end
   end
 
@@ -537,6 +608,40 @@ RSpec.describe Ml::Candidate, factory_default: :keep, feature_category: :mlops d
       let(:lateral) { false }
 
       it_behaves_like 'ordering by the latest value of the metric'
+    end
+  end
+
+  describe '.order_by_stored_metric' do
+    using RSpec::Parameterized::TableSyntax
+
+    let_it_be(:experiment) { create(:ml_experiments) }
+    let_it_be(:runs) { create_list(:ml_candidates, 6, experiment: experiment, project: experiment.project) }
+    let_it_be(:stored_metrics) do
+      values = [[0, 'auc', 0.4], [1, 'auc', 0.8], [2, 'auc', 0.8], [3, 'auc', 0.1], [4, 'loss', 0.5]]
+      values.each do |index, name, value|
+        create(:ml_candidate_latest_metrics,
+          metric: create(:ml_candidate_metrics, candidate: runs[index], name: name, value: value))
+      end
+    end
+
+    let(:runs_without_metric) { [runs[5], runs[4]] }
+    let(:expected_order) do
+      { 'desc' => runs.values_at(2, 1, 0, 3), 'asc' => runs.values_at(3, 0, 2, 1) }[direction] + runs_without_metric
+    end
+
+    subject(:ordered) { experiment.candidates.order_by_stored_metric('auc', direction) }
+
+    where(:direction) { %w[desc asc] }
+
+    with_them do
+      it 'orders by the stored value, ties by id, and sorts runs without the metric last', :aggregate_failures do
+        expect(ordered).to eq(expected_order)
+        expect(ordered.last(2).map(&:metric_value)).to eq([nil, nil])
+      end
+    end
+
+    it 'quotes the metric name' do
+      expect(experiment.candidates.order_by_stored_metric("it's", 'desc')).to eq(runs.reverse)
     end
   end
 

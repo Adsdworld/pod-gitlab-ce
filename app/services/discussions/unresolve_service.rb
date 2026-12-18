@@ -20,6 +20,7 @@ module Discussions
       @discussion.unresolve!
 
       send_graphql_triggers
+      execute_merge_request_hooks
 
       Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter
         .track_unresolve_thread_action(user: @user)
@@ -36,6 +37,14 @@ module Discussions
       return unless merge_request && @all_discussions_resolved_before
 
       GraphqlTriggers.merge_request_merge_status_updated(merge_request)
+    end
+
+    def execute_merge_request_hooks
+      return unless merge_request
+
+      MergeRequests::UnresolvedDiscussionNotificationService
+        .new(project: merge_request.project, current_user: @user)
+        .execute(merge_request, all_discussions_resolved_before: @all_discussions_resolved_before)
     end
   end
 end

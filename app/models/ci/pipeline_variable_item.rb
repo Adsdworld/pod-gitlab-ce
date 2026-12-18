@@ -42,6 +42,8 @@ module Ci
     # Required for auth check in Types::Ci::PipelineManualVariableType
     attr_reader :pipeline
 
+    delegate :project, to: :pipeline
+
     def initialize(pipeline:, **kwargs)
       @pipeline = pipeline
 

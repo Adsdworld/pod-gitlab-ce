@@ -11,17 +11,13 @@ module Ci
       def execute(target_project, direction)
         validate_group_remove!(project, current_user)
 
-        if project == target_project
-          return ServiceResponse.error(message: SOURCE_CANNOT_BE_REMOVED)
-        end
+        return ServiceResponse.error(message: SOURCE_CANNOT_BE_REMOVED) if project == target_project
 
         link = ::Ci::JobToken::ProjectScopeLink
           .with_access_direction(direction)
           .for_source_and_target(project, target_project)
 
-        unless link
-          return ServiceResponse.error(message: TARGET_NOT_IN_SCOPE)
-        end
+        return ServiceResponse.error(message: TARGET_NOT_IN_SCOPE) unless link
 
         if link.destroy
           ServiceResponse.success(payload: link)

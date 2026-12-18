@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class Lfs < Task
-      def self.id = 'lfs'
+      def self.id
+        'lfs'
+      end
 
       def human_name
         _('lfs objects')

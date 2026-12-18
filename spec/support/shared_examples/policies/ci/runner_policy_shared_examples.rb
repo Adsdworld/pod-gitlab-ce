@@ -254,40 +254,34 @@ RSpec.shared_examples 'runner policy for user with owner access' do
   |ability, scope: %i[instance_runner group_runner project_runner]|
   let(:user) { owner }
 
-  if scope.include?(:instance_runner)
-    context 'with instance runner' do
-      let(:runner) { instance_runner }
+  context 'with instance runner', if: scope.include?(:instance_runner) do
+    let(:runner) { instance_runner }
 
-      if ability.in?([:read_runner, :read_runner_manager])
-        it { expect_allowed ability }
-      else
-        it { expect_disallowed ability }
-      end
+    if ability.in?([:read_runner, :read_runner_manager])
+      it { expect_allowed ability }
+    else
+      it { expect_disallowed ability }
     end
   end
 
-  if scope.include?(:group_runner)
-    context 'with group runner' do
-      let(:runner) { group_runner }
+  context 'with group runner', if: scope.include?(:group_runner) do
+    let(:runner) { group_runner }
+
+    it { expect_allowed ability }
+
+    context 'with sharing of group runners disabled' do
+      before do
+        owner_project.update!(group_runners_enabled: false)
+      end
 
       it { expect_allowed ability }
-
-      context 'with sharing of group runners disabled' do
-        before do
-          owner_project.update!(group_runners_enabled: false)
-        end
-
-        it { expect_allowed ability }
-      end
     end
   end
 
-  if scope.include?(:project_runner)
-    context 'with project runner' do
-      let(:runner) { project_runner }
+  context 'with project runner', if: scope.include?(:project_runner) do
+    let(:runner) { project_runner }
 
-      it { expect_allowed ability }
-    end
+    it { expect_allowed ability }
   end
 end
 
@@ -295,43 +289,37 @@ RSpec.shared_examples 'runner policy for admin user' do
   |ability, scope: %i[instance_runner group_runner project_runner]|
   let_it_be(:user, freeze: false) { create(:admin) }
 
-  if scope.include?(:instance_runner)
-    context 'with instance runner' do
-      let(:runner) { instance_runner }
+  context 'with instance runner', if: scope.include?(:instance_runner) do
+    let(:runner) { instance_runner }
 
-      if ability.in?([:read_runner, :read_runner_manager])
-        it { expect_allowed ability }
-      else
-        it { expect_disallowed ability }
-      end
+    if ability.in?([:read_runner, :read_runner_manager])
+      it { expect_allowed ability }
+    else
+      it { expect_disallowed ability }
+    end
 
-      context 'when admin mode is enabled', :enable_admin_mode do
-        it { expect_allowed ability }
-      end
+    context 'when admin mode is enabled', :enable_admin_mode do
+      it { expect_allowed ability }
     end
   end
 
-  if scope.include?(:group_runner)
-    context 'with group runner' do
-      let(:runner) { group_runner }
+  context 'with group runner', if: scope.include?(:group_runner) do
+    let(:runner) { group_runner }
 
-      it { expect_disallowed ability }
+    it { expect_disallowed ability }
 
-      context 'when admin mode is enabled', :enable_admin_mode do
-        it { expect_allowed ability }
-      end
+    context 'when admin mode is enabled', :enable_admin_mode do
+      it { expect_allowed ability }
     end
   end
 
-  if scope.include?(:project_runner)
-    context 'with project runner' do
-      let(:runner) { project_runner }
+  context 'with project runner', if: scope.include?(:project_runner) do
+    let(:runner) { project_runner }
 
-      it { expect_disallowed ability }
+    it { expect_disallowed ability }
 
-      context 'when admin mode is enabled', :enable_admin_mode do
-        it { expect_allowed ability }
-      end
+    context 'when admin mode is enabled', :enable_admin_mode do
+      it { expect_allowed ability }
     end
   end
 end
@@ -364,12 +352,10 @@ RSpec.shared_examples 'runner policy' do |ability, scope: %i[instance_runner gro
   context 'with maintainer access' do
     let(:user) { maintainer }
 
-    if scope.include?(:instance_runner)
-      context 'with instance runner' do
-        let(:runner) { instance_runner }
+    context 'with instance runner', if: scope.include?(:instance_runner) do
+      let(:runner) { instance_runner }
 
-        it { expect_allowed ability }
-      end
+      it { expect_allowed ability }
     end
 
     if scope.include?(:group_runner)

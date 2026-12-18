@@ -18,6 +18,47 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
     service.set_cred(current_user: user)
   end
 
+  describe 'resolvable parameter' do
+    let(:arguments) do
+      { method: 'create_note', project_id: project.id.to_s,
+        merge_request_iid: merge_request.iid, body: 'Finding', resolvable: true }
+    end
+
+    it 'accepts the opt-in and returns a resolvable thread', :aggregate_failures do
+      result = service.execute(request: request, params: { arguments: arguments })
+
+      expect(result[:isError]).to be(false)
+      expect(result[:structuredContent]['resolvable']).to be(true)
+      expect(merge_request.notes.order(:id).last).to be_resolvable
+    end
+
+    context 'without permission to access a private merge request' do
+      let_it_be(:private_project) { create(:project, :private) }
+      let_it_be(:private_merge_request) do
+        create(:merge_request, :skip_diff_creation, source_project: private_project)
+      end
+
+      it 'returns an error without creating a note', :aggregate_failures do
+        arguments[:project_id] = private_project.id.to_s
+        arguments[:merge_request_iid] = private_merge_request.iid
+        result = nil
+
+        expect { result = service.execute(request: request, params: { arguments: arguments }) }
+          .not_to change { private_merge_request.notes.count }
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('Merge request not found or inaccessible')
+      end
+    end
+
+    it 'rejects the parameter on replies', :aggregate_failures do
+      arguments.merge!(method: 'reply_discussion', discussion_id: 'discussion')
+      result = service.execute(request: request, params: { arguments: arguments })
+
+      expect(result[:isError]).to be(true)
+      expect(result[:content].first[:text]).to include("Parameters not valid for method 'reply_discussion': resolvable")
+    end
+  end
+
   describe 'class configuration' do
     it 'registers version 0.1.0' do
       expect(described_class.available_versions).to include('0.1.0')
@@ -91,6 +132,11 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
               'create_note. You can omit this when url includes the comment anchor (#note_<id>). To ' \
               'edit a note found with get_merge_request include: ["notes"], pass its webUrl as url. The ' \
               'note must belong to the identified merge request; comments on its commits are not supported.'
+          },
+          resolvable: {
+            type: 'boolean',
+            description: 'For create_note, set true to start a resolvable thread. ' \
+              'Omit or set false to create a plain comment.'
           },
           internal: {
             type: 'boolean',
@@ -174,8 +220,8 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
           sha: {
             type: 'string',
             description: 'Head SHA guard (approve). When given and it no longer matches the merge ' \
-              'request head, the approval is refused. Pass the full 40-character diff_head_sha ' \
-              'returned by get_merge_request.'
+              'request head, or the diff changed since a version with that head, the approval is ' \
+              'refused. Pass the full 40-character diffHeadSha returned by get_merge_request.'
           }
         },
         required: %w[method]
@@ -185,6 +231,92 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
 
   describe '#execute' do
     let(:identification) { { project_id: project.id.to_s, merge_request_iid: merge_request.iid } }
+
+    context 'with a write-only granular token on a private project' do
+      let_it_be(:private_project) { create(:project, :private, :repository, developers: [user]) }
+      let_it_be(:private_merge_request) { create(:merge_request, source_project: private_project) }
+      let_it_be_with_reload(:existing_note) do
+        create(:diff_note_on_merge_request, noteable: private_merge_request, project: private_project, author: user)
+      end
+
+      where(:review_method, :permission, :creates_note) do
+        [
+          ['create_note', :create_work_item, true],
+          ['create_diff_note', :create_work_item, true],
+          ['reply_discussion', :create_work_item, true],
+          ['update_note', :update_work_item, false],
+          ['resolve_discussion', :update_work_item, false]
+        ]
+      end
+
+      with_them do
+        let(:token_permissions) { [permission] }
+        let(:token) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+            permissions: token_permissions)
+        end
+
+        let(:extra_arguments) do
+          case review_method
+          when 'create_diff_note'
+            { old_path: 'files/ruby/popen.rb', new_path: 'files/ruby/popen.rb', new_line: 14 }
+          when 'reply_discussion'
+            { discussion_id: existing_note.discussion_id }
+          when 'update_note'
+            { note_id: existing_note.id }
+          when 'resolve_discussion'
+            { discussion_id: existing_note.discussion_id, resolved: true }
+          else
+            {}
+          end
+        end
+
+        let(:arguments) do
+          { project_id: private_project.id.to_s, merge_request_iid: private_merge_request.iid, method: review_method }
+            .merge(review_method == 'resolve_discussion' ? {} : { body: 'Written via MCP' }).merge(extra_arguments)
+        end
+
+        before do
+          service.set_cred(current_user: user, access_token: token)
+        end
+
+        it 'reports the completed write without exposing the result', :aggregate_failures do
+          result = nil
+
+          if creates_note
+            expect { result = service.execute(request: request, params: { arguments: arguments }) }
+              .to change { private_merge_request.notes.count }.by(1)
+          elsif review_method == 'update_note'
+            expect { result = service.execute(request: request, params: { arguments: arguments }) }
+              .to change { existing_note.reload.note }.to('Written via MCP')
+          else
+            expect { result = service.execute(request: request, params: { arguments: arguments }) }
+              .to change { existing_note.reload.resolved? }.from(false).to(true)
+          end
+
+          text = result[:content].first[:text]
+          expect(result[:isError]).to be(false)
+          expect(result[:structuredContent]).to be_empty
+          expected_text = 'Operation completed successfully. ' \
+            'The token needs these permissions to read the result: [Work Item: Read].'
+          expected_text += ' Do not repeat this operation: it has already succeeded.' if creates_note
+          expect(text).to eq(expected_text)
+        end
+
+        context 'when the token can also read the result' do
+          let(:token_permissions) { [permission, :read_work_item] }
+
+          it 'returns the compact reference', :aggregate_failures do
+            result = service.execute(request: request, params: { arguments: arguments })
+
+            expect(result[:isError]).to be(false)
+            expect(result[:structuredContent]).to include('method' => review_method)
+            expect(result[:structuredContent]['web_url']).to include('#note_')
+            expect(result[:content].first[:text]).not_to include('Operation completed successfully.')
+          end
+        end
+      end
+    end
 
     context 'when the merge request cannot be found' do
       let_it_be(:hidden_merge_request) do
@@ -221,9 +353,12 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
         result = service.execute(request: request, params: params.deep_merge(arguments: { body: 'Another note' }))
 
         expect(result[:isError]).to be(false)
-        expect(result[:structuredContent]['method']).to eq('create_note')
-        expect(result[:structuredContent]['note_id']).to eq(merge_request.notes.last.id)
-        expect(result[:structuredContent]['web_url']).to include("note_#{merge_request.notes.last.id}")
+        expect(result[:structuredContent]).to match(
+          'method' => 'create_note',
+          'note_id' => merge_request.notes.last.id,
+          'discussion_id' => a_string_starting_with('gid://gitlab/Discussion/'),
+          'web_url' => a_string_including("note_#{merge_request.notes.last.id}")
+        )
       end
 
       it 'rejects parameters belonging to another method' do
@@ -262,6 +397,7 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
 
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]['method']).to eq('reply_discussion')
+        expect(result[:structuredContent]).not_to have_key('resolvable')
 
         reply = ::Note.find(result[:structuredContent]['note_id'])
         expect(reply.discussion_id).to eq(existing_note.discussion_id)
@@ -452,6 +588,7 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
         expect(result[:structuredContent]['comments_created']).to eq(2)
         expect(result[:structuredContent]['notes'].length).to eq(2)
         expect(result[:structuredContent]['summary']).to be_present
+        expect(result[:structuredContent]['summary']).not_to have_key('resolvable')
 
         summary_note = ::Note.find(result[:structuredContent].dig('summary', 'note_id'))
         expect(summary_note.note).to include('**Review verdict:** Needs changes')
@@ -459,6 +596,40 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
 
         suggestion_note = ::Note.find(result[:structuredContent]['notes'].last['note_id'])
         expect(suggestion_note.note).to include("```suggestion:-0+0\nimproved_code\n```")
+      end
+
+      context 'when a step succeeds but its details are hidden' do
+        let_it_be(:private_project) { create(:project, :private, :repository, developers: [user]) }
+        let_it_be(:private_merge_request) { create(:merge_request, source_project: private_project) }
+
+        let(:identification) do
+          { project_id: private_project.id.to_s, merge_request_iid: private_merge_request.iid }
+        end
+
+        let(:token) do
+          create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(private_project),
+            permissions: [:create_work_item])
+        end
+
+        before do
+          service.set_cred(current_user: user, access_token: token)
+        end
+
+        it 'preserves the failure and stops before later comments or the summary', :aggregate_failures do
+          result = nil
+
+          expect { result = service.execute(request: request, params: params) }
+            .to change { private_merge_request.notes.count }.by(1)
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to eq(
+            'submit_review failed at comments[0]: Operation completed successfully. ' \
+              'The token needs these permissions to read the result: [Work Item: Read]. ' \
+              'Do not repeat this operation: it has already succeeded.'
+          )
+          expect(result[:structuredContent]).to eq(error: { 'created_notes' => [] })
+          expect(private_merge_request.notes.last.note).to eq('First finding')
+        end
       end
 
       context 'when the summary contains a quick action' do
@@ -574,6 +745,29 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
         expect(result[:content].first[:text]).to include('submit_review failed at comments[1]: unforeseen failure')
         expect(result[:content].first[:text]).to include("Notes already created (not rolled back): #{first_note_id}")
         expect(result.dig(:structuredContent, :error, 'created_notes').first['note_id']).to eq(first_note_id)
+      end
+
+      it 'names the created notes when the summary note succeeds but its details are hidden', :aggregate_failures do
+        allow(service).to receive(:execute_graphql_tool).and_wrap_original do |original, args|
+          if args[:method] == 'create_note'
+            next ::Mcp::Tools::Base::Response.success([{ type: 'text', text: 'Summary hidden.' }])
+          end
+
+          original.call(args)
+        end
+
+        result = nil
+        expect { result = service.execute(request: request, params: params) }
+          .to change { merge_request.notes.count }.by(2)
+
+        created_ids = merge_request.notes.last(2).map(&:id)
+        expect(result[:isError]).to be(true)
+        expect(result[:reason]).to eq(:error)
+        expect(result[:content].first[:text]).to eq(
+          'submit_review failed at the summary note: Summary hidden. ' \
+            "Notes already created (not rolled back): #{created_ids.join(', ')}."
+        )
+        expect(result.dig(:structuredContent, :error, 'created_notes').pluck('note_id')).to eq(created_ids)
       end
 
       it 'forwards the failed step\'s reason rather than reporting a generic error', :aggregate_failures do
@@ -767,6 +961,22 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
         expect(other.reset.approved_by?(user)).to be(false)
       end
 
+      it 'reports the approval service message when the diff changed since the sha', :aggregate_failures do
+        allow_next_instance_of(::MergeRequests::ApprovalService) do |approval_service|
+          allow(approval_service).to receive(:execute)
+            .and_return(ServiceResponse.error(message: 'Merge request diff changed', reason: :diff_changed))
+        end
+
+        result = service.execute(
+          request: request,
+          params: { arguments: identification.merge(method: 'approve', sha: merge_request.diff_head_sha) }
+        )
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('Merge request diff changed')
+        expect(Mcp::Tools::Base::Response.error_reason(result)).to eq(:bad_request)
+      end
+
       it 'succeeds without creating a second approval when already approved', :aggregate_failures do
         create(:approval, merge_request: merge_request, user: user)
 
@@ -956,6 +1166,70 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewService, feature
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    let_it_be(:discussion_note) { create(:discussion_note_on_merge_request, noteable: merge_request, project: project) }
+
+    it 'governs resolve_discussion by the project holding the discussion' do
+      arguments = { method: 'resolve_discussion', discussion_id: discussion_note.discussion_id, resolved: true }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to contain_exactly(project)
+    end
+
+    it 'governs by no container for a Note Global ID with a null discussion ID' do
+      note = Note.find(discussion_note.id)
+      note.update_column(:discussion_id, nil)
+      arguments = {
+        method: 'resolve_discussion', discussion_id: "gid://gitlab/Note/#{note.id}", resolved: true
+      }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to be_empty
+    end
+
+    it 'reads a Discussion Global ID' do
+      arguments = {
+        method: 'resolve_discussion', discussion_id: "gid://gitlab/Discussion/#{discussion_note.discussion_id}",
+        resolved: false
+      }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to contain_exactly(project)
+    end
+
+    it 'governs resolution only by the discussion project when the URL names another project' do
+      other_merge_request = create(:merge_request, :skip_diff_creation, source_project: create(:project))
+      arguments = {
+        method: 'resolve_discussion', url: Gitlab::UrlBuilder.build(other_merge_request),
+        discussion_id: discussion_note.discussion_id, resolved: true
+      }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to contain_exactly(project)
+    end
+
+    context 'with reply_discussion targeting a discussion in another project' do
+      let_it_be(:other_project) { create(:project, :public) }
+      let_it_be(:other_note) { create(:discussion_note_on_merge_request, project: other_project) }
+
+      it 'governs by both projects' do
+        arguments = {
+          method: 'reply_discussion', project_id: project.id.to_s, merge_request_iid: merge_request.iid,
+          discussion_id: other_note.discussion_id, body: 'A reply'
+        }
+
+        expect(service.governed_containers(arguments.with_indifferent_access).containers)
+          .to contain_exactly(project, other_project)
+      end
+    end
+
+    it 'governs by no container for an unknown discussion' do
+      arguments = { method: 'resolve_discussion', discussion_id: SecureRandom.hex(20), resolved: true }
+
+      expect(service.governed_containers(arguments.with_indifferent_access).containers).to be_empty
+    end
+
+    it 'governs nothing for a url that is not a string, so schema validation answers' do
+      expect(service.governed_containers({ url: 123 }.with_indifferent_access).containers).to be_empty
     end
   end
 end

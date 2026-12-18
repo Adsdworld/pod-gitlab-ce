@@ -61,14 +61,14 @@ export default {
     <gl-sprintf :message="message">
       <template #links>
         <template v-for="organization in organizationsForLinks">
-          <gl-link :key="organization.webUrl" class="gl-font-bold" :href="organization.webUrl">{{
+          <gl-link :key="organization.webPath" class="gl-font-bold" :href="organization.webPath">{{
             organization.name
           }}</gl-link
           ><template v-if="organizationsForLinks.length > 1">, </template>
         </template>
       </template>
       <template #lastLink>
-        <gl-link class="gl-font-bold" :href="lastOrganizationForLink.webUrl">{{
+        <gl-link class="gl-font-bold" :href="lastOrganizationForLink.webPath">{{
           lastOrganizationForLink.name
         }}</gl-link>
       </template>

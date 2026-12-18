@@ -22,6 +22,43 @@ RSpec.describe Ci::Queue::PendingBuildsStrategy, feature_category: :continuous_i
     end
   end
 
+  describe 'builds_for_shared_runner' do
+    let_it_be(:instance_runner) { create(:ci_runner, :instance) }
+    let_it_be(:project_with_running_builds) { create(:project, group: group) }
+    let_it_be(:pipeline_with_running_builds) { create(:ci_pipeline, project: project_with_running_builds) }
+    let_it_be(:build_with_running_builds) { create(:ci_build, :created, pipeline: pipeline_with_running_builds) }
+    let_it_be(:pending_build_with_running_builds) do
+      create(:ci_pending_build, build: build_with_running_builds, project: project_with_running_builds)
+    end
+
+    let_it_be(:project_without_running_builds) { create(:project, group: group) }
+    let_it_be(:pipeline_without_running_builds) { create(:ci_pipeline, project: project_without_running_builds) }
+    let_it_be(:build_without_running_builds) { create(:ci_build, :created, pipeline: pipeline_without_running_builds) }
+    let_it_be(:pending_build_without_running_builds) do
+      create(:ci_pending_build, build: build_without_running_builds, project: project_without_running_builds)
+    end
+
+    let_it_be(:running_build) do
+      create(:ci_running_build, project: project_with_running_builds, build: build_with_running_builds,
+        runner: instance_runner)
+    end
+
+    it 'prefers the pending build of the project with fewer running builds' do
+      candidates = described_class.new(instance_runner).builds_for_shared_runner.to_a
+
+      expect(candidates.index(pending_build_without_running_builds))
+        .to be < candidates.index(pending_build_with_running_builds)
+    end
+
+    it 'keeps ci_pending_builds behind the eligible CTE fence' do
+      sql = described_class.new(instance_runner).builds_for_shared_runner.to_sql
+
+      expect(sql).to include('eligible" AS MATERIALIZED')
+      expect(sql.scan('FROM "ci_pending_builds"').count).to eq(1)
+      expect(sql).to include('FROM eligible AS ci_pending_builds')
+    end
+  end
+
   describe 'build_and_partition_ids' do
     it 'returns build id with partition id' do
       strategy = described_class.new(group_runner)
@@ -51,8 +88,8 @@ RSpec.describe Ci::Queue::PendingBuildsStrategy, feature_category: :continuous_i
   end
 
   describe 'builds_for_runner_manager' do
-    let_it_be(:runner_manager) { create(:ci_runner_machine, runner: group_runner) }
-    let_it_be(:other_runner_manager) { create(:ci_runner_machine, runner: group_runner) }
+    let_it_be(:runner_manager) { create(:ci_runner_manager, runner: group_runner) }
+    let_it_be(:other_runner_manager) { create(:ci_runner_manager, runner: group_runner) }
 
     let_it_be(:routed_build) { create(:ci_build, :created, pipeline: pipeline) }
     let_it_be(:routed_pending_build) do

@@ -3,15 +3,27 @@ import { shallowMount } from '@vue/test-utils';
 import waitForPromises from 'helpers/wait_for_promises';
 import MRWidgetService from 'ee_else_ce/vue_merge_request_widget/services/mr_widget_service';
 import ReportsTabCount from '~/merge_requests/reports/tab_count/reports_tab_count.vue';
-import SmartInterval from '~/smart_interval';
+import { defaultClient } from '~/graphql_shared/issuable_client';
 import { observable } from '~/lib/utils/observable';
 import { resetMergeRequestData } from '~/merge_requests/reports/merge_request_data';
+import { checkMrWidgetData } from 'jest/vue_merge_request_widget/mock_data';
 
 jest.mock('ee_else_ce/vue_merge_request_widget/services/mr_widget_service', () => ({
   fetchInitialData: jest.fn(),
 }));
 
-jest.mock('~/smart_interval');
+jest.mock('~/graphql_shared/issuable_client', () => ({
+  defaultClient: {
+    subscribe: jest.fn(({ context }) => ({
+      subscribe: () => {
+        Promise.resolve()
+          .then(() => context.onSubscriptionConfirmed())
+          .catch(() => {});
+        return { unsubscribe: jest.fn() };
+      },
+    })),
+  },
+}));
 
 const tabData = observable('mr_page_tab_data', { tabs: [] });
 
@@ -31,10 +43,11 @@ describe('ReportsTabCount', () => {
 
   beforeEach(() => {
     window.gl = {
-      mrWidgetData: {
+      mrWidgetData: checkMrWidgetData({
+        id: 1,
         merge_request_cached_widget_path: '/cached',
         merge_request_widget_path: '/widget',
-      },
+      }),
     };
     tabData.tabs = [['reports', 'Reports', '/reports', '-']];
   });
@@ -88,13 +101,13 @@ describe('ReportsTabCount', () => {
     expect(tabData.tabs[0][3]).toBe('1');
   });
 
-  it('runs a single poller no matter how many consumers mount', async () => {
+  it('subscribes once no matter how many consumers mount', async () => {
     mockData({ pipeline: { ...COMPLETE, active: true } });
 
     await createComponent();
     shallowMount(ReportsTabCount);
     await waitForPromises();
 
-    expect(SmartInterval).toHaveBeenCalledTimes(1);
+    expect(defaultClient.subscribe).toHaveBeenCalledTimes(1);
   });
 });

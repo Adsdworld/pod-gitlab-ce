@@ -214,7 +214,6 @@ describe('stage column component', () => {
         },
       ],
       title: 'test',
-      hasTriggeredBy: false,
       action: {
         icon: 'play',
         title: 'Play all',
@@ -249,20 +248,26 @@ describe('stage column component', () => {
     });
 
     describe('confirmation modal', () => {
-      it('not render modal when action is clicked and stage has no confirmation message', async () => {
-        const mock = new MockAdapter(axios);
-        createComponent({
-          method: mount,
-          props: {
-            ...defaults,
-          },
+      describe('when action is clicked and stage has no confirmation message', () => {
+        let mock;
+
+        beforeEach(async () => {
+          mock = new MockAdapter(axios);
+          createComponent({
+            method: mount,
+            props: {
+              ...defaults,
+            },
+          });
+
+          findActionComponent().trigger('click');
+          await waitForPromises();
         });
 
-        findActionComponent().trigger('click');
-        await waitForPromises();
-
-        expect(confirmAction).not.toHaveBeenCalled();
-        expect(mock.history.post[0].url).toBe('action.json');
+        it('does not render the modal', () => {
+          expect(confirmAction).not.toHaveBeenCalled();
+          expect(mock.history.post[0].url).toBe('action.json');
+        });
       });
 
       describe('stage has confirmation message', () => {
@@ -271,31 +276,39 @@ describe('stage column component', () => {
         stageWithConfirmationMessage.action.confirmationMessage = confirmationMessage;
         stageWithConfirmationMessage.name = 'Manual Stage';
 
-        it('render modal when action is clicked and stage has confirmation message', () => {
-          createComponent({
-            method: mount,
-            props: {
-              ...stageWithConfirmationMessage,
-            },
+        describe('when action is clicked', () => {
+          beforeEach(() => {
+            createComponent({
+              method: mount,
+              props: {
+                ...stageWithConfirmationMessage,
+              },
+            });
+            findActionComponent().trigger('click');
           });
-          findActionComponent().trigger('click');
 
-          expect(confirmAction).toHaveBeenCalledWith(
-            null,
-            expect.objectContaining({
-              primaryBtnText: `Yes, run all manual`,
-              title: `Are you sure you want to run ${stageWithConfirmationMessage.name}?`,
-              modalHtmlMessage: expect.stringContaining(confirmationMessage),
-            }),
-          );
+          it('renders the modal', () => {
+            expect(confirmAction).toHaveBeenCalledWith(
+              null,
+              expect.objectContaining({
+                primaryBtnText: `Yes, run all manual`,
+                title: `Are you sure you want to run ${stageWithConfirmationMessage.name}?`,
+                modalHtmlMessage: expect.stringContaining(confirmationMessage),
+              }),
+            );
+          });
         });
 
-        it('renders modal when the action requests confirmation', () => {
-          createComponent({ props: { ...stageWithConfirmationMessage } });
+        describe('when the action requests confirmation', () => {
+          beforeEach(() => {
+            createComponent({ props: { ...stageWithConfirmationMessage } });
 
-          findActionComponent().vm.$emit('show-action-confirmation-modal');
+            findActionComponent().vm.$emit('show-action-confirmation-modal');
+          });
 
-          expect(confirmAction).toHaveBeenCalled();
+          it('renders modal', () => {
+            expect(confirmAction).toHaveBeenCalled();
+          });
         });
 
         it('escapes HTML in the confirmation message instead of rendering it', () => {
@@ -355,7 +368,6 @@ describe('stage column component', () => {
             },
           ],
           title: 'test',
-          hasTriggeredBy: false,
         },
       });
     });
@@ -434,7 +446,6 @@ describe('stage column component', () => {
             },
           ],
           title: 'test',
-          hasTriggeredBy: false,
         },
       });
     });

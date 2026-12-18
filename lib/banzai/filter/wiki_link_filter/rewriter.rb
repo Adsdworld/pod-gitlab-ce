@@ -40,12 +40,12 @@ module Banzai
 
         # Any link _not_ of the form `http://example.com/`
         def apply_relative_link_rules!
-          if @uri.relative? && @uri.path.present?
-            link = @uri.path
-            link = ::File.join(@wiki_base_path, link) unless prefixed_with_base_path?(link)
-            link = "#{link}##{@uri.fragment}" if @uri.fragment
-            @uri = Addressable::URI.parse(link)
-          end
+          return unless @uri.relative? && @uri.path.present?
+
+          link = @uri.path
+          link = ::File.join(@wiki_base_path, link) unless prefixed_with_base_path?(link)
+          link = "#{link}##{@uri.fragment}" if @uri.fragment
+          @uri = Addressable::URI.parse(link)
         end
 
         def public_upload?

@@ -52,7 +52,7 @@ describe('~/deployments/components/deployment_aside.vue', () => {
   });
 
   describe('loading', () => {
-    it('hides everything', () => {
+    it('does not render the aside', () => {
       createComponent({ propsData: { loading: true } });
 
       expect(wrapper.find('aside').exists()).toBe(false);
@@ -73,7 +73,7 @@ describe('~/deployments/components/deployment_aside.vue', () => {
     it('shows a link to the triggerer', () => {
       const link = wrapper.findByTestId('deployment-triggerer');
 
-      expect(link.attributes('href')).toBe(deployment.triggerer.webUrl);
+      expect(link.attributes('href')).toBe(deployment.triggerer.webPath);
       expect(link.text()).toContain(deployment.triggerer.name);
     });
 
@@ -86,17 +86,23 @@ describe('~/deployments/components/deployment_aside.vue', () => {
       expect(findPipelineLink().text()).toBe(`#${getIdFromGraphQLId(deployment.job.pipeline.id)}`);
     });
 
-    it('should call trackEvent method when pipeline link is clicked', async () => {
-      const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+    describe('when pipeline link is clicked', () => {
+      let trackEventSpy;
 
-      await findPipelineLink().vm.$emit('click');
+      beforeEach(async () => {
+        ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-      expect(trackEventSpy).toHaveBeenCalledTimes(1);
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        CLICK_PIPELINE_LINK_ON_DEPLOYMENT_PAGE,
-        {},
-        undefined,
-      );
+        await findPipelineLink().vm.$emit('click');
+      });
+
+      it('tracks the event', () => {
+        expect(trackEventSpy).toHaveBeenCalledTimes(1);
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          CLICK_PIPELINE_LINK_ON_DEPLOYMENT_PAGE,
+          {},
+          undefined,
+        );
+      });
     });
 
     it('shows a link to the tags of a deployment', () => {
@@ -121,14 +127,18 @@ describe('~/deployments/components/deployment_aside.vue', () => {
   });
 
   describe('link to the job page', () => {
-    it('displays a link when webPath is available', () => {
-      createComponent();
+    describe('when webPath is available', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findJobLink().attributes('href')).toBe(deployment.job.webPath);
-      expect(findJobLink().text()).toBe(deployment.job.name);
+      it('displays a link', () => {
+        expect(findJobLink().attributes('href')).toBe(deployment.job.webPath);
+        expect(findJobLink().text()).toBe(deployment.job.name);
+      });
     });
 
-    it('displays job name without a link when webPath is not available', () => {
+    describe('when webPath is not available', () => {
       const deploymentWithNoJobPath = {
         ...deployment,
         job: {
@@ -137,10 +147,14 @@ describe('~/deployments/components/deployment_aside.vue', () => {
         },
       };
 
-      createComponent({ propsData: { deployment: deploymentWithNoJobPath } });
+      beforeEach(() => {
+        createComponent({ propsData: { deployment: deploymentWithNoJobPath } });
+      });
 
-      expect(findJobLink().attributes('href')).toBeUndefined();
-      expect(findJobLink().text()).toBe(deploymentWithNoJobPath.job.name);
+      it('displays job name without a link', () => {
+        expect(findJobLink().attributes('href')).toBeUndefined();
+        expect(findJobLink().text()).toBe(deploymentWithNoJobPath.job.name);
+      });
     });
   });
 
@@ -348,17 +362,21 @@ describe('~/deployments/components/deployment_aside.vue', () => {
         expect(sidebarItems.exists()).toBe(false);
       });
 
-      it('has correct CSS classes when the sidebar is expanded', async () => {
-        createComponent();
+      describe('when the sidebar is expanded', () => {
+        beforeEach(async () => {
+          createComponent();
 
-        const button = findSidebarToggleButton();
-        button.trigger('click');
-        await nextTick();
+          const button = findSidebarToggleButton();
+          button.trigger('click');
+          await nextTick();
+        });
 
-        const sidebarItems = findSidebarItems();
+        it('has correct CSS classes', () => {
+          const sidebarItems = findSidebarItems();
 
-        expect(sidebarItems.classes()).toContain('gl-border-t');
-        expect(sidebarItems.classes()).toContain('gl-mt-5');
+          expect(sidebarItems.classes()).toContain('gl-border-t');
+          expect(sidebarItems.classes()).toContain('gl-mt-5');
+        });
       });
     });
   });

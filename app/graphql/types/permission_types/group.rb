@@ -29,7 +29,7 @@ module Types
       def can_leave
         return false unless current_user
 
-        Ability.allowed?(current_user, :destroy_group_member, object.member(current_user))
+        Ability.allowed?(current_user, :delete_group_member, object.member(current_user))
       end
 
       def admin_all_resources

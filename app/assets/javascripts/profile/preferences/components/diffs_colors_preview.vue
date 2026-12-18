@@ -1,16 +1,11 @@
 <script>
-import { s__ } from '~/locale';
-
 export default {
   name: 'DiffsColorsPreview',
-  i18n: {
-    previewLabel: s__('Preferences|Preview'),
-  },
 };
 </script>
 <template>
   <div class="form-group">
-    <h3 class="gl-heading-3">{{ $options.i18n.previewLabel }}</h3>
+    <h3 class="gl-heading-3">{{ s__('Preferences|Preview') }}</h3>
     <!-- eslint-disable @gitlab/vue-require-i18n-strings -->
     <table class="code code-syntax-highlight-theme">
       <tbody>

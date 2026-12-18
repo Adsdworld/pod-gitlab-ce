@@ -41,7 +41,10 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
       subject
     end
 
+    # With the flag on, a merge-head diff equal to the regular diff needs no positions.
     it 'update diff discussion positions' do
+      stub_feature_flags(mergeability_check_skip_merge_head_diff_equal_to_regular: false)
+
       expect_next_instance_of(Discussions::CaptureDiffNotePositionsService) do |service|
         expect(service).to receive(:execute)
       end
@@ -100,6 +103,28 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
       end
     end
 
+    context 'when the merge request is merged or closed' do
+      where(state: %i[merged closed])
+
+      with_them do
+        before do
+          merge_request.update_column(:state_id, MergeRequest.available_states[state])
+        end
+
+        it 'does not enqueue MergeRequestMergeabilityCheckWorker' do
+          expect(MergeRequestMergeabilityCheckWorker).not_to receive(:perform_async)
+
+          described_class.new(merge_request).async_execute
+        end
+
+        it 'still checks when a caller runs the check directly' do
+          expect(MergeRequests::MergeToRefService).to receive(:new).and_call_original
+
+          described_class.new(merge_request).execute
+        end
+      end
+    end
+
     context 'when another check holds the lease' do
       before do
         merge_request.update_column(:merge_status, merge_status)
@@ -115,20 +140,6 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         with_them do
           it 'does not enqueue MergeRequestMergeabilityCheckWorker' do
             expect(MergeRequestMergeabilityCheckWorker).not_to receive(:perform_async)
-
-            described_class.new(merge_request).async_execute
-          end
-        end
-
-        context 'when mergeability_check_skip_enqueue_while_running is disabled' do
-          let(:merge_status) { 'checking' }
-
-          before do
-            stub_feature_flags(mergeability_check_skip_enqueue_while_running: false)
-          end
-
-          it 'enqueues MergeRequestMergeabilityCheckWorker' do
-            expect(MergeRequestMergeabilityCheckWorker).to receive(:perform_async).with(merge_request.id)
 
             described_class.new(merge_request).async_execute
           end
@@ -297,6 +308,73 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         subject
       end
 
+      context 'when the caller read the merge request from a replica' do
+        let(:read_merge_request) { MergeRequest.find(merge_request.id) }
+        let(:service) { described_class.new(read_merge_request) }
+        let(:session) { ::Gitlab::Database::LoadBalancing::SessionMap.current(MergeRequest.load_balancer) }
+
+        def check(replica_status:, primary_status:, **params)
+          merge_request.update_column(:merge_status, replica_status)
+          read_merge_request
+          merge_request.update_column(:merge_status, primary_status)
+          ::Gitlab::Database::LoadBalancing::SessionMap.clear_session
+
+          seen = {}
+          allow(service).to receive(:check_mergeability) do
+            seen[:merge_status] = read_merge_request.merge_status
+            seen[:on_primary] = session.use_primary?
+
+            ServiceResponse.error(message: 'stopped')
+          end
+
+          service.execute(retry_lease: false, mark_as_checking: true, **params)
+
+          seen
+        end
+
+        it 'marks it checking and keeps reading from the replica' do
+          seen = check(replica_status: 'unchecked', primary_status: 'unchecked', from_replica: true)
+
+          expect(seen).to include(merge_status: 'unchecked', on_primary: false)
+          expect(merge_request.reload).to be_checking
+        end
+
+        it 'takes a status that a check finished after the replica read' do
+          seen = check(replica_status: 'unchecked', primary_status: 'can_be_merged', from_replica: true)
+
+          expect(seen[:merge_status]).to eq('can_be_merged')
+          expect(merge_request.reload).to be_can_be_merged
+        end
+
+        it 'takes an uncheck written after the replica read' do
+          seen = check(replica_status: 'can_be_merged', primary_status: 'unchecked', from_replica: true)
+
+          expect(seen[:merge_status]).to eq('unchecked')
+          expect(merge_request.reload).to be_checking
+        end
+
+        it 'does not check a merge request deleted after the replica read' do
+          read_merge_request
+          MergeRequest.id_in(merge_request.id).delete_all
+          ::Gitlab::Database::LoadBalancing::SessionMap.clear_session
+
+          expect(service).not_to receive(:check_mergeability)
+
+          result = service.execute(retry_lease: false, mark_as_checking: true, from_replica: true)
+
+          expect(result).to be_error
+          expect(result.message).to eq('Merge request not found')
+        end
+
+        context 'when from_replica is not set' do
+          it 'keeps the status it read and reads from the primary after the mark' do
+            seen = check(replica_status: 'unchecked', primary_status: 'unchecked')
+
+            expect(seen).to include(merge_status: 'unchecked', on_primary: true)
+          end
+        end
+      end
+
       context 'when another check holds the lease' do
         before do
           Gitlab::ExclusiveLease.skipping_transaction_check do
@@ -357,12 +435,12 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
       context 'when retry_lease flag is false' do
         it 'the first call succeeds, subsequent concurrent calls get a lock error response' do
           threads = execute_within_threads(amount: 3, retry_lease: false)
-          results = threads.map { |t| [t.value.status, t.value.message] }
+          results = threads.map { |t| [t.value.status, t.value.message, t.value.reason] }
 
           expect(results).to contain_exactly(
-            [:error, 'Failed to obtain a lock'],
-            [:error, 'Failed to obtain a lock'],
-            [:success, nil]
+            [:error, 'Failed to obtain a lock', described_class::LEASE_TAKEN],
+            [:error, 'Failed to obtain a lock', described_class::LEASE_TAKEN],
+            [:success, nil, nil]
           )
         end
       end
@@ -381,7 +459,7 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         expect(result).to be_a(ServiceResponse)
         expect(result.error?).to be(true)
         expect(result.message).to eq('Merge request is not mergeable')
-        expect(result.reason).to be_nil
+        expect(result.reason).to eq(described_class::NOT_MERGEABLE)
       end
     end
 
@@ -402,7 +480,7 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         expect(result).to be_a(ServiceResponse)
         expect(result.error?).to be(true)
         expect(result.message).to eq('Merge request is not mergeable')
-        expect(result.reason).to eq(:merge_status_race)
+        expect(result.reason).to eq(described_class::MERGE_STATUS_RACE)
       end
     end
 
@@ -491,18 +569,6 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
             subject
           end
         end
-
-        context 'when mergeability_check_skip_enqueue_while_running is disabled' do
-          before do
-            stub_feature_flags(mergeability_check_skip_enqueue_while_running: false)
-          end
-
-          it 'does not queue another check' do
-            expect(MergeRequestMergeabilityCheckWorker).not_to receive(:perform_async)
-
-            subject
-          end
-        end
       end
 
       context 'when the merge request is broken' do
@@ -555,6 +621,69 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
       end
     end
 
+    context 'when the merge request is loaded fresh, as the worker does' do
+      include ProjectForksHelper
+
+      let(:source_project) { project }
+      let(:milestone) { nil }
+      let(:written_status) { 'can_be_merged' }
+      let(:merge_request) do
+        create(:merge_request, merge_status: :unchecked, source_project: source_project, target_project: project,
+          assignees: [create(:user)], milestone: milestone)
+      end
+
+      subject { described_class.new(MergeRequest.find(merge_request.id)).execute }
+
+      shared_examples 'a status write that reads nothing under the row lock' do
+        it 'writes the merge status' do
+          expect { subject }.to change { MergeRequest.find(merge_request.id).merge_status }.to(written_status)
+        end
+
+        # Fails when a validation that queries isn't covered by MergeRequest#preload_for_merge_status_save.
+        it 'runs no read between taking the row lock and the UPDATE' do
+          log = ActiveRecord::QueryRecorder.new { subject }.log
+          lock = log.index { |sql| sql.include?('FOR UPDATE') }
+          update = log.index { |sql| sql.start_with?('UPDATE "merge_requests" SET "merge_status"') }
+
+          expect([lock, update]).to all(be_an(Integer))
+          expect(log[(lock + 1)...update].grep(/\A\s*(SELECT|WITH)\b/i)).to be_empty
+        end
+      end
+
+      it_behaves_like 'a status write that reads nothing under the row lock'
+
+      context 'with a milestone' do
+        let(:milestone) { create(:milestone, project: project) }
+
+        it_behaves_like 'a status write that reads nothing under the row lock'
+      end
+
+      context 'when the merge request is broken' do
+        let(:written_status) { 'cannot_be_merged' }
+
+        before do
+          merge_request.update_column(:source_branch, 'missing-branch')
+        end
+
+        it_behaves_like 'a status write that reads nothing under the row lock'
+      end
+
+      context 'with auto-merge set' do
+        let(:merge_request) do
+          create(:merge_request, :merge_when_checks_pass, merge_status: :unchecked, source_project: project,
+            target_project: project, assignees: [create(:user)])
+        end
+
+        it_behaves_like 'a status write that reads nothing under the row lock'
+      end
+
+      context 'when the merge request is from a fork' do
+        let(:source_project) { fork_project(project, nil, repository: true) }
+
+        it_behaves_like 'a status write that reads nothing under the row lock'
+      end
+    end
+
     context 'when it cannot be merged on git' do
       let(:merge_request) do
         create(
@@ -566,14 +695,24 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         )
       end
 
-      it 'returns ServiceResponse.error and keeps merge status as cannot_be_merged and reason is nil' do
+      it 'returns ServiceResponse.error with reason :not_mergeable and keeps merge status as cannot_be_merged' do
         result = subject
 
         expect(merge_request.merge_status).to eq('cannot_be_merged')
         expect(result).to be_a(ServiceResponse)
         expect(result.error?).to be(true)
         expect(result.message).to eq('Merge request is not mergeable')
-        expect(result.reason).to be_nil
+        expect(result.reason).to eq(described_class::NOT_MERGEABLE)
+      end
+    end
+
+    context 'when the merge to ref succeeds' do
+      it 'does not check for conflicts again' do
+        expect(merge_request.project.repository).not_to receive(:can_be_merged?)
+
+        subject
+
+        expect(merge_request.merge_status).to eq('can_be_merged')
       end
     end
 
@@ -668,6 +807,89 @@ RSpec.describe MergeRequests::MergeabilityCheckService, :clean_gitlab_redis_shar
         expect { subject }.to raise_error(MergeRequests::MergeToRefService::MergeCommitNotFoundError)
 
         expect(MergeRequest.find(merge_request.id).merge_status).not_to eq('cannot_be_merged')
+      end
+    end
+
+    context 'when the merge ref shows the same changes as the regular diff' do
+      let(:suffix) { SecureRandom.hex(4) }
+      let(:service) { described_class.new(merge_request) }
+      let(:merge_request) do
+        repo.add_branch(project.creator, "equal-target-#{suffix}", 'master')
+        repo.add_branch(project.creator, "equal-source-#{suffix}", "equal-target-#{suffix}")
+        repo.commit_files(project.creator, branch_name: "equal-source-#{suffix}", message: 'MR change',
+          actions: [{ action: :create, file_path: 'equal/mr.txt', content: "mr\n" }])
+
+        create(:merge_request, merge_status: :unchecked, source_project: project, target_project: project,
+          source_branch: "equal-source-#{suffix}", target_branch: "equal-target-#{suffix}")
+      end
+
+      subject { service.execute }
+
+      it 'writes the status without capturing note positions or building a merge head diff' do
+        expect(Discussions::CaptureDiffNotePositionsService).not_to receive(:new)
+
+        expect(subject).to be_success
+        expect(merge_request.reload).to be_can_be_merged
+        expect(merge_request.merge_head_diff).to be_nil
+        expect(service.merge_head_diff_outcome).to eq(:matches_regular_diff)
+      end
+
+      it 'drops a merge head diff an earlier check built' do
+        create(:merge_request_diff, :merge_head, merge_request: merge_request)
+
+        described_class.new(MergeRequest.find(merge_request.id)).execute
+
+        expect(merge_request.reload.merge_head_diff).to be_nil
+      end
+
+      context 'when the target already has the file the merge request adds' do
+        before do
+          repo.commit_files(project.creator, branch_name: merge_request.target_branch, message: 'target change',
+            actions: [{ action: :create, file_path: 'equal/mr.txt', content: "mr\n" }])
+        end
+
+        it 'captures note positions and builds the merge head diff as before' do
+          expect_next_instance_of(Discussions::CaptureDiffNotePositionsService) do |capture|
+            expect(capture).to receive(:execute)
+          end
+
+          subject
+
+          expect(merge_request.reload.merge_head_diff).to be_present
+          expect(service.merge_head_diff_outcome).to eq(:changes_differ)
+        end
+      end
+
+      context 'when mergeability_check_skip_merge_head_diff_equal_to_regular is disabled' do
+        before do
+          stub_feature_flags(mergeability_check_skip_merge_head_diff_equal_to_regular: false)
+        end
+
+        it 'captures note positions and builds the merge head diff' do
+          expect_next_instance_of(Discussions::CaptureDiffNotePositionsService) do |capture|
+            expect(capture).to receive(:execute)
+          end
+          expect(MergeRequests::MergeHeadDiffMatchService).not_to receive(:new)
+
+          subject
+
+          expect(merge_request.reload.merge_head_diff).to be_present
+          expect(service.merge_head_diff_outcome).to be_nil
+        end
+      end
+
+      context 'when the source shares no history with the target' do
+        let(:merge_request) do
+          create(:merge_request, merge_status: :unchecked, source_project: project, target_project: project,
+            source_branch: 'orphaned-branch', target_branch: 'master')
+        end
+
+        it 'writes the status and builds the merge head diff as before' do
+          expect(subject).to be_success
+          expect(merge_request.reload).to be_can_be_merged
+          expect(merge_request.merge_head_diff).to be_present
+          expect(service.merge_head_diff_outcome).to eq(:no_merge_base)
+        end
       end
     end
 

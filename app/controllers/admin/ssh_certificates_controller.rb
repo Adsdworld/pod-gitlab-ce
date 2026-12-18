@@ -2,7 +2,7 @@
 
 module Admin
   class SshCertificatesController < Admin::ApplicationController
-    feature_category :source_code_management
+    feature_category :repository_services
     urgency :low
 
     # `not_found` rather than `forbidden` keeps the page's existence unadvertised on

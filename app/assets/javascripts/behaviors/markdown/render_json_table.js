@@ -1,11 +1,11 @@
-import { memoize } from 'lodash-es';
+import { defineAsyncComponent } from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
 import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { __ } from '~/locale';
 import { createAlert } from '~/alert';
 
 // Async import component since we might not need it...
-const JSONTable = memoize(
+const JSONTable = defineAsyncComponent(
   () => import(/* webpackChunkName: 'gfm_json_table' */ '../components/json_table.vue'),
 );
 

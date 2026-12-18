@@ -34,11 +34,11 @@
                   = render Pajamas::ButtonComponent.new(href: project_pages_domain_path(@project, domain),
                     icon: 'pencil',
                     category: :tertiary,
-                    button_options: { title: s_('GitLabPages|Edit'), data: { toggle: 'tooltip', container: 'body' } })
+                    button_options: { title: s_('GitLabPages|Edit'), data: { toggle: 'tooltip' } })
                   = render Pajamas::ButtonComponent.new(href: project_pages_domain_path(@project, domain),
                     icon: 'remove',
                     category: :tertiary,
-                    button_options: { title: s_("GitLabPages|Remove domain"), "aria-label": s_("GitLabPages|Remove domain"), data: { method: :delete, confirm: s_('GitLabPages|Are you sure?'), 'confirm-btn-variant': 'danger', toggle: 'tooltip', container: 'body' } })
+                    button_options: { title: s_("GitLabPages|Remove domain"), "aria-label": s_("GitLabPages|Remove domain"), data: { method: :delete, confirm: s_('GitLabPages|Are you sure?'), 'confirm-btn-variant': 'danger', toggle: 'tooltip' } })
               - if domain.needs_verification?
                 .gl-mt-3
                   = render Pajamas::AlertComponent.new(dismissible: false,

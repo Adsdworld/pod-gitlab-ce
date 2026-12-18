@@ -14,6 +14,9 @@ export default {
     AssigneeAvatarLink,
     UserNameWithStatus,
   },
+  inject: {
+    showUserAvailability: { default: true },
+  },
   props: {
     users: {
       type: Array,
@@ -82,7 +85,7 @@ export default {
           <div class="gl-ml-3 gl-grid gl-items-center gl-leading-normal" data-testid="username">
             <user-name-with-status
               :name="user.name"
-              :availability="userAvailability(user)"
+              :availability="showUserAvailability ? userAvailability(user) : ''"
               :composite-identity-enforced="user.compositeIdentityEnforced"
             />
           </div>

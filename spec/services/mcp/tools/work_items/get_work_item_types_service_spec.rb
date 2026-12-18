@@ -61,33 +61,17 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTypesService, feature_category:
     end
   end
 
-  describe '#graphql_tool_class' do
-    it 'returns GetWorkItemTypesTool class' do
-      expect(service.send(:graphql_tool_class)).to eq(Mcp::Tools::WorkItems::GetWorkItemTypesTool)
-    end
-  end
-
-  describe '#perform_v0_1_0' do
-    let(:arguments) { { project_id: project.id.to_s } }
-
-    it 'executes graphql tool with arguments' do
-      expect(service).to receive(:execute_graphql_tool).with(arguments)
-
-      service.send(:perform_v0_1_0, arguments)
-    end
-  end
-
-  describe '#perform_default' do
-    let(:arguments) { { project_id: project.id.to_s } }
-
-    it 'delegates to perform_v0_1_0' do
-      expect(service).to receive(:perform_v0_1_0).with(arguments)
-
-      service.send(:perform_default, arguments)
-    end
-  end
-
   describe '#execute' do
+    context 'with version 0.1.0' do
+      let(:arguments) { { project_id: project.id.to_s } }
+
+      it 'executes graphql tool with arguments' do
+        expect(service).to receive(:execute_graphql_tool).with(arguments)
+
+        service.execute(params: { arguments: arguments })
+      end
+    end
+
     context 'when identifying the namespace by project_id' do
       let(:params) { { arguments: { project_id: project.id.to_s } } }
 

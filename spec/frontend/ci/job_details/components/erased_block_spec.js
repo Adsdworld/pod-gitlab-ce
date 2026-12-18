@@ -23,14 +23,14 @@ describe('Erased block', () => {
       createComponent({
         user: {
           username: 'root',
-          web_url: 'gitlab.com/root',
+          path: '/root',
         },
         erasedAt,
       });
     });
 
     it('renders username and link', () => {
-      expect(findLink().attributes('href')).toEqual('gitlab.com/root');
+      expect(findLink().attributes('href')).toEqual('/root');
 
       expect(wrapper.text().trim()).toContain('Job has been erased by');
       expect(wrapper.text().trim()).toContain('root');

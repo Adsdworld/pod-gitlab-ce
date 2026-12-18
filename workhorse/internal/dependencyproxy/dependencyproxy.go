@@ -32,7 +32,7 @@ const uploadRequestGracePeriod = 60 * time.Second
 
 // forwardedDependencyHeaders are the only dependency response headers that Rails reads on upload.
 // An allow-list stops a dependency from replacing or deleting (via Connection) headers set by Rails.
-var forwardedDependencyHeaders = []string{"Etag", "Docker-Content-Digest"}
+var forwardedDependencyHeaders = []string{"Etag", "Docker-Content-Digest", "Last-Modified"}
 
 var defaultTransportOptions = []transport.Option{
 	transport.WithDialTimeout(dialTimeout),

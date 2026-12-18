@@ -70,7 +70,7 @@ module API
         failure [
           { code: 400, message: 'Validation error' },
           { code: 401, message: 'Unauthorized' },
-          { code: 429, message: 'Too many requests' }
+          { code: 429, message: 'Too many requests, or an AI usage events write buffer is nearly full' }
         ]
         tags %w[usage_data]
       end
@@ -85,6 +85,7 @@ module API
         if params[:events].count > MAXIMUM_TRACKED_EVENTS
           render_api_error!("Maximum #{MAXIMUM_TRACKED_EVENTS} events allowed in one request.", :bad_request)
         else
+          reject_when_ai_usage_buffers_full!(params[:events])
           check_track_internal_events_rate_limit!(cost: params[:events].count)
 
           # Collect unique project_paths and resolve them once
@@ -109,7 +110,12 @@ module API
       end
 
       desc 'Download metric definitions' do
-        detail 'Downloads all metric definitions as a single YAML file.'
+        detail 'Downloads all metric definitions as a single YAML file, similar to the ' \
+          '[Metrics Dictionary](https://metrics.gitlab.com/), for easier importing. This endpoint has a rate ' \
+          'limit of 30 requests per minute for each IP address. Until the `rate_limit_metric_definitions` ' \
+          'feature flag is enabled, requests over this limit are logged but not blocked. This feature flag is ' \
+          'disabled by default. Caches can store responses for up to one hour, so after an upgrade, the export ' \
+          'might not include new metric definitions right away.'
         success code: 200
         failure [
           { code: 401, message: 'Unauthorized' },
@@ -128,10 +134,18 @@ module API
         # user: nil keeps the endpoint public: resolving current_user rejects invalid tokens.
         check_rate_limit!(:metric_definitions_download, scope: { ip: ip_address }, user: nil)
 
+        yaml = Gitlab::Usage::MetricDefinition.dump_metrics_yaml(include_paths: !!params[:include_paths])
+
         content_type 'application/yaml'
         env['api.format'] = :binary
 
-        Gitlab::Usage::MetricDefinition.dump_metrics_yaml(include_paths: !!params[:include_paths])
+        # The body depends only on include_paths, but signed-in sessions get per-user headers such as
+        # X-Gitlab-Session-Expires-At. Set after building the YAML: error responses inherit headers.
+        unless Gitlab::Middleware::SessionExpiryHeader.authenticated_session?(env)
+          header 'Cache-Control', 'public, max-age=3600'
+        end
+
+        yaml
       end
     end
   end

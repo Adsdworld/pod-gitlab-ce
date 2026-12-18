@@ -13,24 +13,34 @@ describe('DiagramPerformanceWarning component', () => {
 
   it('renders warning alert with button', () => {
     expect(findAlert().props()).toMatchObject({
-      primaryButtonText: DiagramPerformanceWarning.i18n.buttonText,
+      primaryButtonText: 'Display',
       variant: 'warning',
     });
   });
 
   it('renders warning message', () => {
-    expect(findAlert().text()).toBe(DiagramPerformanceWarning.i18n.bodyText);
+    expect(findAlert().text()).toBe(
+      'Warning: Displaying this diagram might cause performance issues on this page.',
+    );
   });
 
-  it('emits event when closing alert', () => {
-    findAlert().vm.$emit('dismiss');
+  describe('when closing alert', () => {
+    beforeEach(() => {
+      findAlert().vm.$emit('dismiss');
+    });
 
-    expect(wrapper.emitted('close-alert')).toEqual([[]]);
+    it('emits close-alert', () => {
+      expect(wrapper.emitted('close-alert')).toEqual([[]]);
+    });
   });
 
-  it('emits event when accepting alert', () => {
-    findAlert().vm.$emit('primary-action');
+  describe('when accepting alert', () => {
+    beforeEach(() => {
+      findAlert().vm.$emit('primary-action');
+    });
 
-    expect(wrapper.emitted('show-image')).toEqual([[]]);
+    it('emits show-image', () => {
+      expect(wrapper.emitted('show-image')).toEqual([[]]);
+    });
   });
 });

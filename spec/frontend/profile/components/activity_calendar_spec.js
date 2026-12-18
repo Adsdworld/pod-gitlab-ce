@@ -738,6 +738,32 @@ describe('ActivityCalendar', () => {
       });
     });
 
+    describe('when the calendar has not loaded', () => {
+      beforeEach(() => {
+        mock.onGet(ACTIVITY_PATH).reply(200, [{ id: 1 }]);
+      });
+
+      it('renders the feed without the heading while the calendar is loading', async () => {
+        AjaxCache.retrieve.mockReturnValue(new Promise(() => {}));
+
+        createComponent();
+        await waitForPromises();
+
+        expect(findEvents().props('events')).toHaveLength(1);
+        expect(findActivities().find('h3').exists()).toBe(false);
+      });
+
+      it('renders the feed without the heading when the calendar fails', async () => {
+        AjaxCache.retrieve.mockRejectedValue(new Error('boom'));
+
+        createComponent();
+        await waitForPromises();
+
+        expect(findEvents().props('events')).toHaveLength(1);
+        expect(findActivities().find('h3').exists()).toBe(false);
+      });
+    });
+
     describe('when the general feed returns events', () => {
       beforeEach(async () => {
         mock.onGet(ACTIVITY_PATH).reply(200, [{ id: 1 }, { id: 2 }]);

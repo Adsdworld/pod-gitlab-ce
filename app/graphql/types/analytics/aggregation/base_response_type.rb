@@ -8,7 +8,7 @@ module Types
 
         class_methods do
           def declare_parameterized_field(part, field_name: part.identifier.to_sym)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
             params = part.respond_to?(:parameters) ? part.parameters : {}
             field field_name, adapter.graphql_type(part.type), null: true,
               description: part.description do |field_definition|
@@ -61,7 +61,7 @@ module Types
           private
 
           def declare_parameter_arguments(field_definition, params)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
 
             params.each do |param_name, param_config|
               gql_type = adapter.graphql_type(param_config[:type])

@@ -11,6 +11,24 @@ The AI Gateway is a combination of two services that give access to AI-native Gi
 - AI Gateway service
 - [GitLab Duo Agent Platform service](../user/duo_agent_platform/_index.md)
 
+## Prerequisites
+
+- An AI Gateway image tag that matches your GitLab major and minor version.
+  For more information, see [standard images](#standard-images).
+- A Docker host for the [Docker installation](#install-by-using-docker) or
+  a Kubernetes cluster for the [AI Gateway Helm chart installation](#install-by-using-helm-chart).
+- A signing key pair for each service.
+  For more information, see [authentication and JSON Web Tokens](#authentication-and-json-web-tokens-jwt).
+- Network access from the AI Gateway to the following:
+  - Your GitLab instance.
+  - Your model provider endpoints.
+  - `customers.gitlab.com` unless you use an offline license.
+    For more information, see [restrict network access](#restrict-network-access).
+- For an offline license, `AIGW_CUSTOMER_PORTAL_URL` and `DUO_WORKFLOW_AUTH__OIDC_CUSTOMER_PORTAL_URL`,
+  both set to your GitLab instance URL:
+  - For a Docker installation, see [start a container from the image](#start-a-container-from-the-image).
+  - For an AI Gateway Helm chart installation, see [install the AI Gateway](#install-the-ai-gateway).
+
 ## Authentication and JSON Web Tokens (JWT)
 
 To access GitLab Duo features, the AI Gateway uses JWT to confirm that requests come from authenticated users on your GitLab instance.
@@ -421,7 +439,7 @@ services:
     depends_on:
       - gitlab-ai-gateway
 
-grpc-proxy:
+  grpc-proxy:
     image: nginx:alpine
     ports:
       - "8443:8443"
@@ -643,6 +661,9 @@ To send billing events to your GitLab instance:
 1. [Create an instance service account](../user/profile/service_accounts.md#create-a-service-account).
 1. [Create a personal access token for the service account](../user/profile/service_accounts.md#create-a-personal-access-token-for-a-service-account)
    with the [`ai_features` scope](../security/tokens/access_token_scopes.md).
+   To use a [fine-grained token](../auth/tokens/fine_grained_access_tokens.md) instead,
+   [create the token with the API](../api/user_tokens.md#create-a-personal-access-token-for-a-user)
+   with one granular scope that has `instance` access and the `create_ai_billable_usage_event` permission.
 1. On the AI Gateway, set the following environment variables:
 
    - `AIGW_BILLING_EVENT__ENABLED`: `true`.
@@ -688,11 +709,14 @@ Because GitLab uses [Certifi](https://pypi.org/project/certifi/) for the base tr
    cat "$(mkcert -CAROOT)/rootCA.pem" >> path/to/your/cacert.pem
    ```
 
-1. Set `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` to the path of your `cacert.pem` file. For example, in GDK, add the following to your `$GDK_ROOT/env.runit`:
+1. Set `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` to the path of your `cacert.pem` file.
+   For example, in GDK, add the following to the `env` section of your `$GDK_ROOT/gdk.yml`,
+   then run `gdk restart`:
 
-   ```shell
-   export REQUESTS_CA_BUNDLE=/path/to/your/cacert.pem
-   export SSL_CERT_FILE=/path/to/your/cacert.pem
+   ```yaml
+   env:
+     REQUESTS_CA_BUNDLE: "/path/to/your/cacert.pem"
+     SSL_CERT_FILE: "/path/to/your/cacert.pem"
    ```
 
 ### Add the root CA certificate to the AI Gateway container's CA bundle
@@ -902,6 +926,24 @@ For more information, see [error: `Forbidden by auth provider` when a flow start
 
 1. Pull and [run the new image](#start-a-container-from-the-image).
 1. Ensure that the environment variables are all set correctly.
+
+## Back up the AI Gateway
+
+The GitLab Duo Agent Platform service saves workflow checkpoints on your GitLab instance,
+not in the AI Gateway container.
+
+To back up and rebuild the AI Gateway, keep a copy of the following:
+
+- The AI Gateway image tag and, for a FIPS image, its repository.
+- The environment variables, including signing and validation keys.
+- Any files the environment variables point to,
+  such as a custom CA bundle or mTLS certificate and key files.
+- For a Docker deployment with NGINX and SSL,
+  your NGINX configuration, certificates, environment file, and Compose file.
+- For an AI Gateway Helm chart deployment:
+  - The chart version and the values you pass to `helm upgrade --install`.
+  - The Kubernetes secrets for the TLS certificate, JWT keys,
+    CA bundle, mTLS client certificate, and billing token.
 
 ## Security updates and image verification
 

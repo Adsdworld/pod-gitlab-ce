@@ -13,6 +13,7 @@ const BASE_FIELDS = [
     label: __('Token name'),
     isRowHeader: true,
     sortable: true,
+    tdClass: 'gl-break-anywhere gl-min-w-20',
   },
   {
     formatter(description) {
@@ -21,6 +22,7 @@ const BASE_FIELDS = [
     key: 'description',
     label: __('Description'),
     sortable: true,
+    tdClass: 'gl-break-anywhere',
   },
   {
     formatter(scopes) {

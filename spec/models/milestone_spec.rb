@@ -375,6 +375,19 @@ RSpec.describe Milestone, feature_category: :team_planning, factory_default: :ke
         it_behaves_like 'filters by projects and groups'
       end
 
+      context 'an array of relations as projects' do
+        let(:projects) { [Project.where(id: project.id).select(:id), Project.where(id: -1).select(:id)] }
+        let(:groups) { [group] }
+
+        it_behaves_like 'filters by projects and groups'
+
+        it 'queries each relation in its own branch' do
+          sql = described_class.for_projects_and_groups(projects, groups).to_sql
+
+          expect(sql.scan('"milestones"."project_id" IN').size).to eq(2)
+        end
+      end
+
       context 'objects as params' do
         let(:projects) { [project] }
         let(:groups) { [group] }

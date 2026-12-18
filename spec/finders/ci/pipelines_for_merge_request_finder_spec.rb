@@ -50,7 +50,7 @@ RSpec.describe Ci::PipelinesForMergeRequestFinder, feature_category: :continuous
       end
     end
 
-    context 'when actor has permission to read pipelines in both parent and forked projects' do
+    context 'when actor is a reporter in the parent project and a developer in the forked project' do
       let(:actor) { reporter_in_parent_and_developer_in_fork }
 
       it 'returns all pipelines' do

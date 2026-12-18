@@ -56,6 +56,7 @@ module API
 
         optional :trailer,
           type: String,
+          limit: 255,
           desc: 'Git trailer to use for including commits. Case-sensitive: `Example` does not match `example` or `eXaMpLE`.',
           default: ::Repositories::ChangelogService::DEFAULT_TRAILER,
           documentation: { example: 'Changelog' }
@@ -87,9 +88,7 @@ module API
         include Gitlab::RepositoryArchiveRateLimiter
 
         def handle_project_member_errors(errors)
-          if errors[:project_access].any?
-            error!(errors[:project_access], 422)
-          end
+          error!(errors[:project_access], 422) if errors[:project_access].any?
 
           not_found!
         end
@@ -170,6 +169,16 @@ module API
           service_unavailable!('503 Service Unavailable - Comparison timed out, retry later')
         end
 
+        def check_compare_rate_limit!
+          return unless Feature.enabled?(:compare_api_rate_limit, current_user)
+
+          if current_user
+            check_rate_limit!(:project_repositories_compare, scope: { user: current_user })
+          else
+            check_rate_limit!(:project_repositories_compare_unauthenticated, scope: { ip: ip_address })
+          end
+        end
+
         # Mirrors Projects::CompareController#gitaly_commits_limit: anonymous callers get a bounded ListCommits RPC.
         def compare_commits_limit(current_user, user_project)
           return if current_user
@@ -184,7 +193,8 @@ module API
           'without authentication if the repository is publicly accessible. This command provides essentially the ' \
           'same features as the `git ls-tree` command. Use `with_last_commit` to include the last commit that ' \
           'changed each entry. `with_last_commit` cannot be combined with `recursive`.'
-        success [Entities::TreeObject]
+        success Entities::TreeObject
+        is_array true
         failure [{ code: 400, message: 'Bad Request' }, { code: 404, message: '404 Project Not Found' }]
         tags ['repositories']
       end
@@ -234,6 +244,7 @@ module API
       desc 'Retrieve raw blob content' do
         detail 'Retrieves the raw file contents for a blob, by blob SHA. This endpoint can be accessed without ' \
           'authentication if the repository is publicly accessible.'
+        success code: 200
         tags ['repositories']
       end
       params do
@@ -254,6 +265,7 @@ module API
           'For blobs larger than 10 MB, this endpoint has a rate limit of 5 requests per minute. For text files not ' \
           'stored as valid UTF-8 in Git, `content` is converted to UTF-8 before Base64 encoding, and `size` is the raw ' \
           'blob size, which might differ from the length of the decoded content.'
+        success code: 200
         tags ['repositories']
       end
       params do
@@ -284,6 +296,7 @@ module API
         detail 'Retrieves the file archive of a specified repository. This endpoint can be accessed without ' \
           'authentication if the repository is publicly accessible. For GitLab.com users, this endpoint has a rate ' \
           'limit threshold of 5 requests per minute.'
+        success code: 200
         tags ['repositories']
       end
       params do
@@ -360,19 +373,37 @@ module API
       rescue Gitlab::Workhorse::ArchiveNotFoundError
         reset_archive_cache_headers!
         not_found!('File')
+      rescue Gitlab::Git::Repository::NoRepository
+        reset_archive_cache_headers!
+        not_found!('Repository')
       end
 
       desc 'Compare branches, tags, or commits' do
         detail 'Compares branches, tags, or commits. Retrieves the differences between two branches, tags, or ' \
           'commits in a specified project. This endpoint can be accessed without authentication if the repository ' \
-          'is publicly accessible. When `compare_timeout` is `true`, the comparison exceeded size limits: the ' \
+          'is publicly accessible. For unauthenticated requests, the `commits` array contains at most the 100 ' \
+          'most recent commits in the range. Authenticate to retrieve all commits. This commit limit is behind ' \
+          'a feature flag named `compare_api_anonymous_commits_limit`, disabled by default. ' \
+          'When `compare_timeout` is `true`, the comparison exceeded size limits: the ' \
           '`commits` array is still complete, but the `diffs` array might be incomplete, and individual diff ' \
-          'objects might have empty `diff` strings.'
+          'objects might have empty `diff` strings. If computing the diff times out in Gitaly, the endpoint ' \
+          'returns `503 Service Unavailable` with a `Retry-After` header. Requests for the same comparison ' \
+          'return `503` without recomputing the diff until the `Retry-After` period has passed. This behavior ' \
+          'is behind a feature flag named `compare_api_diff_timeout_cache`, disabled by default. ' \
+          'This endpoint is rate-limited for each authenticated user, ' \
+          'and for each IP address for unauthenticated requests. On GitLab Self-Managed and GitLab Dedicated, ' \
+          'an administrator can change these limits in the application settings. On GitLab.com, each user can ' \
+          'make 5,000 requests every minute, and unauthenticated requests are limited to 100 requests every ' \
+          'minute for each IP address. On GitLab Self-Managed and GitLab Dedicated, the limits are off by ' \
+          'default. These rate limits are behind a feature flag named `compare_api_rate_limit`, disabled by ' \
+          'default. On GitLab.com, requests also count toward the general limit of 2,000 requests every ' \
+          'minute for each user, which applies whether or not the flag is enabled.'
         success Entities::Compare
         failure [
           { code: 400, message: 'Bad Request' },
           { code: 403, message: 'Forbidden' },
           { code: 404, message: 'Not Found' },
+          { code: 429, message: 'Too Many Requests' },
           { code: 503, message: 'Service Unavailable' }
         ]
         tags ['repositories']
@@ -390,6 +421,8 @@ module API
       end
       route_setting :authorization, permissions: :read_repository_comparison, boundary_type: :project
       get ':id/repository/compare', urgency: :low do
+        check_compare_rate_limit!
+
         target_project = fetch_target_project(current_user, user_project, params)
 
         if target_project.blank?
@@ -403,7 +436,9 @@ module API
         commits_limit = compare_commits_limit(current_user, user_project)
         cacheable = compare_cacheable?(declared_params)
         range = compare_range(user_project, target_project, declared_params) if cacheable
-        cache_key = compare_cache_key(user_project, target_project, range, declared_params, commits_limit: commits_limit) if cacheable
+        if cacheable
+          cache_key = compare_cache_key(user_project, target_project, range, declared_params, commits_limit: commits_limit)
+        end
 
         with_compare_timeout_cache(user_project, target_project, range) do
           cache_action_if(cacheable, cache_key, expires_in: 1.minute) do
@@ -442,9 +477,7 @@ module API
 
         health = user_project.repository.health(generate)
 
-        if health.nil?
-          not_found!
-        end
+        not_found! if health.nil?
 
         present health, with: Entities::RepositoryHealth
       end
@@ -453,6 +486,7 @@ module API
         detail 'Retrieves a list of contributors to a specified repository. This endpoint can be accessed without ' \
           'authentication if the repository is publicly accessible. The commit count does not include merge commits.'
         success Entities::Contributor
+        is_array true
         tags ['repositories']
       end
       params do
@@ -488,9 +522,7 @@ module API
       get ':id/repository/merge_base' do
         refs = params[:refs]
 
-        if refs.size < 2
-          render_api_error!('Provide at least 2 refs', 400)
-        end
+        render_api_error!('Provide at least 2 refs', 400) if refs.size < 2
 
         merge_base = Gitlab::Git::MergeBase.new(user_project.repository, refs)
 
@@ -753,9 +785,7 @@ module API
         branch = params[:branch] || user_project.default_branch_or_main
         access = Gitlab::UserAccess.new(current_user, container: user_project)
 
-        unless access.can_push_to_branch?(branch)
-          forbidden!("You are not allowed to commit a changelog on this branch")
-        end
+        forbidden!("You are not allowed to commit a changelog on this branch") unless access.can_push_to_branch?(branch)
 
         service = ::Repositories::ChangelogService.new(
           user_project,

@@ -42,10 +42,8 @@ import {
 import {
   findHierarchyWidget,
   findHierarchyWidgetChildren,
-  findNotesWidget,
   getNewWorkItemAutoSaveKey,
   getNewWorkItemWidgetsAutoSaveKey,
-  isNotesWidget,
   newWorkItemFullPath,
   newWorkItemId,
   getWorkItemFeatures,
@@ -55,22 +53,7 @@ import workItemCrmContactsQuery from './work_item_crm_contacts.query.graphql';
 import workItemByIdQuery from './work_item_by_id.query.graphql';
 import getWorkItemTreeQuery from './work_item_tree.query.graphql';
 
-const getNotesWidgetFromSourceData = (draftData) =>
-  draftData?.namespace?.workItem?.features
-    ? draftData?.namespace?.workItem?.features.notes
-    : findNotesWidget(draftData?.namespace?.workItem);
-
-const updateNotesWidgetDataInDraftData = (draftData, notesWidget) => {
-  if (draftData?.namespace?.workItem?.features) {
-    draftData.namespace.workItem.features.notes = notesWidget;
-  } else {
-    const noteWidgetIndex = draftData.namespace.workItem.widgets.findIndex((widget) =>
-      isNotesWidget(widget),
-    );
-
-    draftData.namespace.workItem.widgets[noteWidgetIndex] = notesWidget;
-  }
-};
+const getNotesWidgetFromSourceData = (draftData) => draftData?.namespace?.workItem?.features?.notes;
 
 /**
  * Work Item note create subscription update query callback
@@ -103,8 +86,6 @@ export const updateCacheAfterCreatingNote = (currentNotes, newNote, { prepend = 
     } else {
       notesWidget.discussions.nodes.push(newNote.discussion);
     }
-
-    updateNotesWidgetDataInDraftData(draftData, notesWidget);
   });
 };
 
@@ -149,8 +130,6 @@ export const updateCacheAfterDeletingNote = (currentNotes, subscriptionData) => 
       deletedThreadDiscussion.notes.nodes.splice(deletedThreadIndex, 1);
       notesWidget.discussions.nodes[discussionIndex] = deletedThreadDiscussion;
     }
-
-    updateNotesWidgetDataInDraftData(draftData, notesWidget);
   });
 };
 
@@ -175,8 +154,6 @@ function updateNoteAwardEmojiCache(currentNotes, note, callback) {
         }
       });
     });
-
-    updateNotesWidgetDataInDraftData(draftData, notesWidget);
   });
 }
 
@@ -216,7 +193,6 @@ export const addHierarchyChild = ({ cache, id, workItem, atIndex = null }) => {
     query: getWorkItemTreeQuery,
     variables: {
       id,
-      useWorkItemFeatures: true,
     },
   };
   const sourceData = cache.readQuery(queryArgs);
@@ -282,12 +258,6 @@ export const addHierarchyChildren = ({ cache, id, newChildren }) => {
         if (!existing?.hierarchy) return existing;
         return { ...existing, hierarchy: mergeChildrenIntoHierarchy(existing.hierarchy) };
       },
-      widgets(existing = []) {
-        return existing.map((widget) => {
-          if (widget.type !== WIDGET_TYPE_HIERARCHY) return widget;
-          return mergeChildrenIntoHierarchy(widget);
-        });
-      },
     },
   });
 };
@@ -297,7 +267,6 @@ export const removeHierarchyChild = ({ cache, id, workItem }) => {
     query: getWorkItemTreeQuery,
     variables: {
       id,
-      useWorkItemFeatures: true,
     },
   };
   const sourceData = cache.readQuery(queryArgs);
@@ -325,7 +294,6 @@ export const updateParent = ({ cache, fullPath, iid, workItem }) => {
     variables: {
       fullPath,
       iid,
-      useWorkItemFeatures: true,
     },
   };
   const sourceData = cache.readQuery(queryArgs);
@@ -661,13 +629,14 @@ export const getNewWorkItemSharedCache = ({
           (typeField) => typeField.customField.id === availableField.customField.id,
         );
 
+        const value = cachedField?.value === 0 ? 0 : cachedField?.value || typeSpecificField?.value;
         let fieldValue = {};
         if (cachedField?.selectedOptions || typeSpecificField?.selectedOptions) {
           fieldValue = {
             selectedOptions: cachedField?.selectedOptions || typeSpecificField?.selectedOptions,
           };
-        } else if (cachedField?.value || typeSpecificField?.value) {
-          fieldValue = { value: cachedField?.value || typeSpecificField?.value };
+        } else if (value || value === 0) {
+          fieldValue = { value };
         }
 
         if (Object.keys(fieldValue).length) {
@@ -782,7 +751,6 @@ export const setNewWorkItemCache = ({
     variables: {
       fullPath: newWorkItemPath,
       iid: NEW_WORK_ITEM_IID,
-      useWorkItemFeatures: true,
     },
     data: {
       namespace: {
@@ -851,7 +819,6 @@ export const setNewWorkItemCache = ({
     variables: {
       fullPath: newWorkItemPath,
       iid: NEW_WORK_ITEM_IID,
-      useWorkItemFeatures: true,
     },
     data: {
       namespace: {
@@ -875,7 +842,6 @@ export const updateCountsForParent = ({ cache, parentId, workItemType, isClosing
 
   const variables = {
     id: parentId,
-    useWorkItemFeatures: true,
   };
 
   const parent = cache.readQuery({

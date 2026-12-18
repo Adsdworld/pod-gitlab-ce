@@ -65,4 +65,6 @@ RSpec.describe Mutations::Environments::Delete, feature_category: :environment_m
       end
     end
   end
+
+  specify { expect(described_class).to require_graphql_authorizations(:delete_environment) }
 end

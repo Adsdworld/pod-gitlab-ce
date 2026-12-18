@@ -83,12 +83,18 @@ describe('~/snippet/collapsible_input', () => {
   });
 
   describe('when expanded and has value', () => {
-    it('does not collapse, when focusing out', () => {
+    it('is expanded', () => {
       expectIsCollapsed(titleEl, false);
+    });
 
-      focusIn(fooEl);
+    describe('when focusing out', () => {
+      beforeEach(() => {
+        focusIn(fooEl);
+      });
 
-      expectIsCollapsed(titleEl, false);
+      it('does not collapse', () => {
+        expectIsCollapsed(titleEl, false);
+      });
     });
 
     describe('and loses value', () => {
@@ -96,12 +102,18 @@ describe('~/snippet/collapsible_input', () => {
         findExpandedInput(titleEl).value = '';
       });
 
-      it('collapses, when focusing out', () => {
+      it('stays expanded', () => {
         expectIsCollapsed(titleEl, false);
+      });
 
-        focusIn(fooEl);
+      describe('when focusing out', () => {
+        beforeEach(() => {
+          focusIn(fooEl);
+        });
 
-        expectIsCollapsed(titleEl, true);
+        it('collapses', () => {
+          expectIsCollapsed(titleEl, true);
+        });
       });
     });
   });

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :package_file, class: 'Packages::PackageFile' do
-    package { association(:generic_package) }
+    package { association(:generic_package, **@overrides.slice(:project).compact) }
     project { package.project }
 
     file_name { 'somefile.txt' }
@@ -26,7 +26,7 @@ FactoryBot.define do
     end
 
     factory :conan_package_file do
-      package { association(:conan_package, without_package_files: true) }
+      package { association(:conan_package, without_package_files: true, **@overrides.slice(:project).compact) }
 
       transient do
         without_loaded_metadatum { false }
@@ -123,7 +123,7 @@ FactoryBot.define do
     end
 
     factory :debian_package_file do
-      package { association(:debian_package, without_package_files: true) }
+      package { association(:debian_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_name { 'libsample0_1.2.3~alpha2_amd64.deb' }
       file_fixture { "spec/fixtures/packages/debian/#{file_name}" }
       file_sha1 { 'be93151dc23ac34a82752444556fe79b32c7a1ad' }
@@ -145,7 +145,7 @@ FactoryBot.define do
       end
 
       trait(:unknown) do
-        package { association(:debian_incoming, without_package_files: true) }
+        package { association(:debian_incoming, without_package_files: true, **@overrides.slice(:project).compact) }
 
         transient do
           file_metadatum_trait { :unknown }
@@ -258,7 +258,7 @@ FactoryBot.define do
     end
 
     factory :helm_package_file do
-      package { association(:helm_package, without_package_files: true) }
+      package { association(:helm_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_name { "#{package.name}-#{package.version}.tgz" }
       file_fixture { "spec/fixtures/packages/helm/rook-ceph-v1.5.8.tgz" }
       file_sha256 { 'fd2b2fa0329e80a2a602c2bb3b40608bcd6ee5cf96cf46fd0d2800a4c129c9db' }
@@ -317,8 +317,6 @@ FactoryBot.define do
       file_fixture { 'spec/fixtures/packages/npm/foo-1.0.1.tgz' }
       file_name { 'foo-1.0.1.tgz' }
       file_sha1 { 'be93151dc23ac34a82752444556fe79b32c7a1ad' }
-      verified_at { Date.current }
-      verification_checksum { '4437b5775e61455588a7e5187a2e5c58c680694260bbe5501c235ec690d17f83' }
       size { 400.kilobytes }
     end
 
@@ -327,7 +325,9 @@ FactoryBot.define do
         zip { false }
       end
 
-      package { association(:terraform_module_package, without_package_files: true) }
+      package do
+        association(:terraform_module_package, without_package_files: true, **@overrides.slice(:project).compact)
+      end
       file_fixture { "spec/fixtures/packages/terraform_module/module-system-v1.0.0.#{zip ? 'zip' : 'tgz'}" }
       file_name { "module-system-v1.0.0.#{zip ? 'zip' : 'tgz'}" }
       file_sha1 { 'abf850accb1947c0c0e3ef4b441b771bb5c9ae3c' }
@@ -335,7 +335,7 @@ FactoryBot.define do
     end
 
     trait(:nuget) do
-      package { association(:nuget_package, without_package_files: true) }
+      package { association(:nuget_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/nuget/package.nupkg' }
       file_name { 'package.nupkg' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -343,7 +343,7 @@ FactoryBot.define do
     end
 
     trait(:snupkg) do
-      package { association(:nuget_package) }
+      package { association(:nuget_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/nuget/package.snupkg' }
       file_name { 'package.snupkg' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -351,7 +351,7 @@ FactoryBot.define do
     end
 
     trait(:gem) do
-      package { association(:rubygems_package, without_package_files: true) }
+      package { association(:rubygems_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/rubygems/package-0.0.1.gem' }
       file_name { 'package-0.0.1.gem' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -359,7 +359,7 @@ FactoryBot.define do
     end
 
     trait(:unprocessed_gem) do
-      package { association(:rubygems_package, without_package_files: true) }
+      package { association(:rubygems_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/rubygems/package.gem' }
       file_name { 'package.gem' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -367,7 +367,7 @@ FactoryBot.define do
     end
 
     trait(:gemspec) do
-      package { association(:rubygems_package, without_package_files: true) }
+      package { association(:rubygems_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/rubygems/package.gemspec' }
       file_name { 'package.gemspec' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -375,7 +375,7 @@ FactoryBot.define do
     end
 
     trait(:gemspec_rz) do
-      package { association(:rubygems_package, without_package_files: true) }
+      package { association(:rubygems_package, without_package_files: true, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/rubygems/package-0.0.1.gemspec.rz' }
       file_name { 'package-0.0.1.gemspec.rz' }
       file_sha1 { 'e91c11aa61108ecc891641c4440d94e196470691' }
@@ -383,7 +383,7 @@ FactoryBot.define do
     end
 
     trait(:pypi) do
-      package { association(:pypi_package, package_files: []) }
+      package { association(:pypi_package, package_files: [], **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/pypi/sample-project.tar.gz' }
       file_name { 'sample-project-1.0.0.tar.gz' }
       file_sha1 { '2c0cfbed075d3fae226f051f0cc771b533e01aff' }
@@ -393,7 +393,7 @@ FactoryBot.define do
     end
 
     trait(:generic) do
-      package { association(:generic_package) }
+      package { association(:generic_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/generic/myfile.tar.gz' }
       file_name { "#{package.name}.tar.gz" }
       file_sha256 { '440e5e148a25331bbd7991575f7d54933c0ebf6cc735a18ee5066ac1381bb590' }
@@ -401,7 +401,7 @@ FactoryBot.define do
     end
 
     trait(:generic_zip) do
-      package { association(:generic_package) }
+      package { association(:generic_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/generic/myfile.zip' }
       file_name { "#{package.name}.zip" }
       file_sha256 { '3559e770bd493b326e8ec5e6242f7206d3fbf94fa47c16f82d34a037daa113e5' }
@@ -409,7 +409,7 @@ FactoryBot.define do
     end
 
     trait(:rpm) do
-      package { association(:rpm_package) }
+      package { association(:rpm_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/rpm/hello-0.0.1-1.fc29.x86_64.rpm' }
       file_name { 'hello-0.0.1-1.fc29.x86_64.rpm' }
       file_sha1 { '5fe852b2a6abd96c22c11fa1ff2fb19d9ce58b57' }
@@ -421,14 +421,14 @@ FactoryBot.define do
     end
 
     trait(:ml_model) do
-      package { association(:ml_model_package) }
+      package { association(:ml_model_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/ml_model/MLmodel' }
       file_name { 'MLmodel' }
       size { 527.bytes }
     end
 
     trait(:cargo) do
-      package { association(:cargo_package) }
+      package { association(:cargo_package, **@overrides.slice(:project).compact) }
       file_fixture { 'spec/fixtures/packages/cargo/test-crate-1.0.0.crate' }
       file_name { 'test-crate-1.0.0.crate' }
       size { 1205.bytes }

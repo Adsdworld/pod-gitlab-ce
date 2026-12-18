@@ -12,9 +12,7 @@ namespace :gitlab do
           error_message = "Project '#{full_path}' does not exist!"
           potential_projects = Project.search(full_path)
 
-          if potential_projects.present?
-            error_message += " Did you mean '#{potential_projects.first.full_path}'?"
-          end
+          error_message += " Did you mean '#{potential_projects.first.full_path}'?" if potential_projects.present?
 
           puts Rainbow(error_message).red
           exit 1
@@ -53,9 +51,7 @@ namespace :gitlab do
             error_message = "Group '#{args.group_full_path}' does not exist!"
             potential_groups = Group.search(args.group_full_path)
 
-            if potential_groups.present?
-              error_message += " Did you mean '#{potential_groups.first.full_path}'?"
-            end
+            error_message += " Did you mean '#{potential_groups.first.full_path}'?" if potential_groups.present?
 
             puts Rainbow(error_message).red
             exit 1
@@ -242,6 +238,62 @@ namespace :gitlab do
         # Seeding and the coverage check are what this job exists for, so a measurement that cannot
         # run leaves empty reports rather than failing the job or publishing a zero.
         puts "\nFixture coverage metrics skipped: #{e.class}: #{e.message}"
+      end
+    end
+
+    desc "GitLab | Seed | Compare the value class report against the committed baseline"
+    task :value_class_baseline_check, [:baseline] => :environment do |_t, args|
+      next puts "\nThis check only runs in development and test" unless Gitlab.dev_or_test_env?
+
+      # The baseline was taken from run-dev-fixtures-ee, so against a FOSS run every EE column in
+      # it would read as a column that lost every class it covered.
+      next puts "\nThe value class baseline only applies to an EE run" unless Gitlab.ee?
+
+      begin
+        require_relative "../../../tooling/quality/value_class_baseline"
+
+        report_path = ENV.fetch("FIXTURE_COVERAGE_FILE", "fixture_coverage.txt")
+        baseline_path = args.baseline.presence || Rails.root.join("tooling/quality/value_class_baseline.txt")
+        comparison = Quality::ValueClassBaseline.new(
+          baseline: File.exist?(baseline_path) ? File.read(baseline_path) : "",
+          current: File.exist?(report_path) ? File.read(report_path) : ""
+        )
+
+        next puts "\nNo value class baseline at #{baseline_path}, nothing to compare" unless comparison.recorded?
+
+        # value_class_metrics leaves an empty report when it cannot run, and comparing against that
+        # would list every baseline column as absent while claiming no column lost a class.
+        next puts "\n#{report_path} holds no report, so the baseline was not checked" unless comparison.measured?
+
+        limit = 20
+        show = ->(items, label) do
+          next if items.empty?
+
+          puts "  #{items.size} #{label}:"
+          items.first(limit).each { |item| puts "    #{item}" }
+          puts "    ... and #{items.size - limit} more" if items.size > limit
+        end
+
+        regressions = comparison.regressions
+
+        puts "\nValue class baseline: #{comparison.baseline_size} column(s) recorded, " \
+          "#{comparison.current_size} read from this run"
+        puts "  No column has lost a class it covered." if regressions.empty?
+
+        show.call(regressions.map(&:summary), "column(s) lost a class they covered")
+        show.call(comparison.unlisted, "seeded column(s) the baseline does not list")
+        show.call(comparison.covered_since.map(&:summary), "column(s) whose recorded gap is now covered")
+        show.call(comparison.absent, "baseline column(s) no longer in the report")
+
+        if comparison.stale?
+          puts "  Refresh it with scripts/regenerate-value-class-baseline and a run-dev-fixtures-ee report."
+        end
+
+        puts "  Reporting only: this check does not fail the job."
+      rescue StandardError, ScriptError => e # LoadError/SyntaxError from a broken install are not StandardErrors
+        # The check only reports, so a comparison that cannot run says so rather than failing a job
+        # whose real work is the seeding above it.
+        puts "\nValue class baseline check skipped: #{e.class}: #{e.message}"
       end
     end
   end

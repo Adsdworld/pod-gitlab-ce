@@ -117,7 +117,6 @@ User:
 - following_users_allowed?
 - forget_me!
 - fork_of
-- forkable_namespaces
 - free_or_trial_owned_group_ids
 - from_ci_job_token?
 - full_path
@@ -324,7 +323,6 @@ User:
 - user_readme
 - username_changed_hook
 - username_not_assigned_to_pages_unique_domain
-- username_not_reserved_ai_prefix
 - username_not_shadowed_by_top_level_route
 - valid_password?
 - verified_detumbled_emails

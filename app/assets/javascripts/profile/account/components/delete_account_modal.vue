@@ -67,8 +67,12 @@ export default {
     },
     deleteMessage() {
       return this.delayUserAccountSelfDeletion
-        ? this.$options.i18n.textdelay
-        : this.$options.i18n.text;
+        ? s__(`Profiles|
+You are about to permanently delete %{strongStart}your account%{strongEnd}, and all of the issues, merge requests, and groups linked to your account.
+Once you confirm %{strongStart}Delete account%{strongEnd}, your account cannot be recovered. It might take up to seven days before you can create a new account with the same username or email.`)
+        : s__(`Profiles|
+You are about to permanently delete %{strongStart}your account%{strongEnd}, and all of the issues, merge requests, and groups linked to your account.
+Once you confirm %{strongStart}Delete account%{strongEnd}, your account cannot be recovered.`);
     },
   },
   methods: {
@@ -78,14 +82,6 @@ export default {
       }
       this.$refs.form.submit();
     },
-  },
-  i18n: {
-    textdelay: s__(`Profiles|
-You are about to permanently delete %{strongStart}your account%{strongEnd}, and all of the issues, merge requests, and groups linked to your account.
-Once you confirm %{strongStart}Delete account%{strongEnd}, your account cannot be recovered. It might take up to seven days before you can create a new account with the same username or email.`),
-    text: s__(`Profiles|
-You are about to permanently delete %{strongStart}your account%{strongEnd}, and all of the issues, merge requests, and groups linked to your account.
-Once you confirm %{strongStart}Delete account%{strongEnd}, your account cannot be recovered.`),
   },
 };
 </script>

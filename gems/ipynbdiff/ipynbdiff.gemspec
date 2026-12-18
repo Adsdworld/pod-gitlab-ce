@@ -24,7 +24,7 @@ Gem::Specification.new do |s|
 
   s.add_development_dependency 'benchmark-memory', '~>0.2.0'
   s.add_development_dependency 'bundler', '~> 4.0'
-  s.add_development_dependency 'gitlab-styles', '~> 14.0'
+  s.add_development_dependency 'gitlab-styles', '~> 15.0'
   s.add_development_dependency 'pry', '~> 0.14'
   s.add_development_dependency 'rake', '~> 13.0'
   s.add_development_dependency 'rspec', '~> 3.10'

@@ -6,14 +6,14 @@ def deprecated_design_token_patterns
     /\$(black|white)\b/,
 
     # Match SCSS variables like $blue-500, $gray-100, etc.
-    /\$(blue|gray|green|orange|purple|red|brand|data-viz|theme|t-white-a|t-gray-a)[a-zA-Z0-9_\-]*\b/,
+    /\$(blue|gray|green|orange|purple|red|brand|data-viz|theme|t-white-a|t-gray-a)[a-zA-Z0-9_-]*\b/,
 
     # Match Tailwind/utility classes like gl-bg-black, gl-text-white
     /gl-(bg|border|fill|text)-(black|white)\b/,
 
     # rubocop:disable Layout/LineLength -- cannot split regex
     # Match Tailwind/utility classes like gl-bg-blue-500, gl-text-red-100, etc.
-    /gl-(bg|border|fill|text)-(blue|gray|green|orange|purple|red|brand|data-viz|theme|t-white-a|t-gray-a)[a-zA-Z0-9_\-]*\b/
+    /gl-(bg|border|fill|text)-(blue|gray|green|orange|purple|red|brand|data-viz|theme|t-white-a|t-gray-a)[a-zA-Z0-9_-]*\b/
     # rubocop:enable Layout/LineLength
   ]
 end
@@ -22,7 +22,7 @@ def get_files_with_deprecated_tokens(files)
   files.each_with_object({}) do |file, result|
     next unless file.end_with?('.scss', '.css', '.vue', '.js', '.haml')
 
-    content = File.read(file)
+    content = helper.file_content(file)
 
     matches = deprecated_design_token_patterns.each_with_object(Set.new) do |pattern, matches|
       file_matches = content.scan(pattern)

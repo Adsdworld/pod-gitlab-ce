@@ -37,22 +37,34 @@ describe('ArtifactsBulkDelete component', () => {
       expect(findText()).toContain(String(selectedArtifacts.length));
     });
 
-    it('emits show-bulk-delete-modal event when the delete button is clicked', () => {
-      findDeleteButton().vm.$emit('click');
+    describe('when the delete button is clicked', () => {
+      beforeEach(() => {
+        findDeleteButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('show-bulk-delete-modal')).toBeDefined();
+      it('emits show-bulk-delete-modal event', () => {
+        expect(wrapper.emitted('show-bulk-delete-modal')).toBeDefined();
+      });
     });
 
-    it('emits clear-selected-artifacts event when the clear button is clicked', () => {
-      findClearButton().vm.$emit('click');
+    describe('when the clear button is clicked', () => {
+      beforeEach(() => {
+        findClearButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('clear-selected-artifacts')).toBeDefined();
+      it('emits clear-selected-artifacts event', () => {
+        expect(wrapper.emitted('clear-selected-artifacts')).toBeDefined();
+      });
     });
   });
 
-  it('shows an alert when the selected artifacts limit is reached', () => {
-    createComponent({ isSelectedArtifactsLimitReached: true });
+  describe('when the selected artifacts limit is reached', () => {
+    beforeEach(() => {
+      createComponent({ isSelectedArtifactsLimitReached: true });
+    });
 
-    expect(findAlertText()).toBe(I18N_BULK_DELETE_MAX_SELECTED);
+    it('shows an alert', () => {
+      expect(findAlertText()).toBe(I18N_BULK_DELETE_MAX_SELECTED);
+    });
   });
 });

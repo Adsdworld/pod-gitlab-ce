@@ -2,7 +2,7 @@
 data_category: operational
 key_path: counts_monthly.snippets
 description: Monthly count of All Snippets
-product_group: source_code
+product_group: agentic_preview
 product_categories:
 - source_code_management
 value_type: number

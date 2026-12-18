@@ -116,7 +116,7 @@ RSpec.describe Mcp::Tools::Base::CustomService, :aggregate_failures, feature_cat
       end
 
       context 'when a request is passed' do
-        let(:request) { instance_double(ActionDispatch::Request) }
+        let(:request) { instance_double(ActionDispatch::Request, env: {}) }
 
         let(:request_aware_service_class) do
           service_class = test_service_class

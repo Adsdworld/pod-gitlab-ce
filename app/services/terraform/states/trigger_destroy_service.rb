@@ -55,7 +55,7 @@ module Terraform
       attr_reader :state, :current_user
 
       def can_destroy_state?
-        Ability.allowed?(current_user, :admin_terraform_state, state.project)
+        Ability.allowed?(current_user, :delete_terraform_state, state.project)
       end
 
       def unauthorized_response

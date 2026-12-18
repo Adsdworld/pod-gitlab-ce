@@ -39,13 +39,19 @@ export const linksReducer = (acc, menuItem) => {
     ...trackingAttrs(menuItem),
   });
   if (menuItem.items?.length) {
-    const items = menuItem.items.map((item) => ({
-      keywords: item.title,
-      text: [menuItem.title, item.title].join(' > '),
+    const toLink = (item, ...path) => ({
+      // Nested sidebar items are not camelized.
+      keywords: [item.title, ...(item.search_keywords ?? [])].join(' '),
+      text: [...path, item.title].join(' > '),
       href: item.link,
       icon: menuItem.icon,
       ...trackingAttrs(item),
-    }));
+    });
+    // Sections nested a level deeper (e.g. user settings' Access) list their pages too.
+    const items = menuItem.items.flatMap((item) => [
+      toLink(item, menuItem.title),
+      ...(item.items || []).map((child) => toLink(child, menuItem.title, item.title)),
+    ]);
 
     /* eslint-disable-next-line no-param-reassign */
     acc = [...acc, ...items];

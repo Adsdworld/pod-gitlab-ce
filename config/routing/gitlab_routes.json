@@ -267,6 +267,11 @@
     "dottedExample": "/john.doe/bar/john.doe/-/analytics/value_stream_analytics/value_streams/new"
   },
   {
+    "template": "/*namespace_id/:project_id/-/apps/:id",
+    "example": "/foo/bar/foo/-/apps/foo",
+    "dottedExample": "/john.doe/bar/john.doe/-/apps/john.doe"
+  },
+  {
     "template": "/*namespace_id/:project_id/-/archive/*id.:format",
     "example": "/foo/bar/foo/-/archive/foo/bar",
     "acceptsFormat": true,
@@ -956,12 +961,6 @@
     "dottedExample": "/john.doe/bar/john.doe/-/environments/john.doe/k8s/john.doe/bar"
   },
   {
-    "template": "/*namespace_id/:project_id/-/environments/:id/prometheus/api/v1/*proxy_path",
-    "example": "/foo/bar/foo/-/environments/foo/prometheus/api/v1/foo/bar",
-    "acceptsFormat": true,
-    "dottedExample": "/john.doe/bar/john.doe/-/environments/john.doe/prometheus/api/v1/john.doe/bar"
-  },
-  {
     "template": "/*namespace_id/:project_id/-/environments/:id/stop",
     "example": "/foo/bar/foo/-/environments/foo/stop",
     "acceptsFormat": true,
@@ -1119,6 +1118,12 @@
     "example": "/foo/bar/foo/-/forks/new",
     "acceptsFormat": true,
     "dottedExample": "/john.doe/bar/john.doe/-/forks/new"
+  },
+  {
+    "template": "/*namespace_id/:project_id/-/github_updates/reconnect",
+    "example": "/foo/bar/foo/-/github_updates/reconnect",
+    "acceptsFormat": true,
+    "dottedExample": "/john.doe/bar/john.doe/-/github_updates/reconnect"
   },
   {
     "template": "/*namespace_id/:project_id/-/github_updates/status",
@@ -2387,18 +2392,6 @@
     "dottedExample": "/john.doe/bar/john.doe/-/pipeline_schedules/john.doe/edit"
   },
   {
-    "template": "/*namespace_id/:project_id/-/pipeline_schedules/:id/play",
-    "example": "/foo/bar/foo/-/pipeline_schedules/foo/play",
-    "acceptsFormat": true,
-    "dottedExample": "/john.doe/bar/john.doe/-/pipeline_schedules/john.doe/play"
-  },
-  {
-    "template": "/*namespace_id/:project_id/-/pipeline_schedules/:id/take_ownership",
-    "example": "/foo/bar/foo/-/pipeline_schedules/foo/take_ownership",
-    "acceptsFormat": true,
-    "dottedExample": "/john.doe/bar/john.doe/-/pipeline_schedules/john.doe/take_ownership"
-  },
-  {
     "template": "/*namespace_id/:project_id/-/pipeline_schedules/new",
     "example": "/foo/bar/foo/-/pipeline_schedules/new",
     "acceptsFormat": true,
@@ -2487,12 +2480,6 @@
     "example": "/foo/bar/foo/-/pipelines/foo/stage",
     "acceptsFormat": true,
     "dottedExample": "/john.doe/bar/john.doe/-/pipelines/john.doe/stage"
-  },
-  {
-    "template": "/*namespace_id/:project_id/-/pipelines/:id/status",
-    "example": "/foo/bar/foo/-/pipelines/foo/status",
-    "acceptsFormat": true,
-    "dottedExample": "/john.doe/bar/john.doe/-/pipelines/john.doe/status"
   },
   {
     "template": "/*namespace_id/:project_id/-/pipelines/:id/test_report",
@@ -3089,6 +3076,12 @@
     "dottedExample": "/john.doe/bar/john.doe/-/settings/integrations/john.doe"
   },
   {
+    "template": "/*namespace_id/:project_id/-/settings/integrations/:id/delivery_logging",
+    "example": "/foo/bar/foo/-/settings/integrations/foo/delivery_logging",
+    "acceptsFormat": true,
+    "dottedExample": "/john.doe/bar/john.doe/-/settings/integrations/john.doe/delivery_logging"
+  },
+  {
     "template": "/*namespace_id/:project_id/-/settings/integrations/:id/edit",
     "example": "/foo/bar/foo/-/settings/integrations/foo/edit",
     "acceptsFormat": true,
@@ -3165,6 +3158,18 @@
     "example": "/foo/bar/foo/-/settings/repository/deploy_token/create",
     "acceptsFormat": true,
     "dottedExample": "/john.doe/bar/john.doe/-/settings/repository/deploy_token/create"
+  },
+  {
+    "template": "/*namespace_id/:project_id/-/settings/secure",
+    "example": "/foo/bar/foo/-/settings/secure",
+    "acceptsFormat": true,
+    "dottedExample": "/john.doe/bar/john.doe/-/settings/secure"
+  },
+  {
+    "template": "/*namespace_id/:project_id/-/settings/secure/ai_governance",
+    "example": "/foo/bar/foo/-/settings/secure/ai_governance",
+    "acceptsFormat": true,
+    "dottedExample": "/john.doe/bar/john.doe/-/settings/secure/ai_governance"
   },
   {
     "template": "/*namespace_id/:project_id/-/settings/service_accounts(/*vueroute)",
@@ -3806,12 +3811,6 @@
     "dottedExample": "/john.doe/bar/john.doe/notes/john.doe/outdated_line_change"
   },
   {
-    "template": "/*namespace_id/:project_id/notes/:id/resolve",
-    "example": "/foo/bar/foo/notes/foo/resolve",
-    "acceptsFormat": true,
-    "dottedExample": "/john.doe/bar/john.doe/notes/john.doe/resolve"
-  },
-  {
     "template": "/*namespace_id/:project_id/notes/:id/toggle_award_emoji",
     "example": "/foo/bar/foo/notes/foo/toggle_award_emoji",
     "acceptsFormat": true,
@@ -4352,6 +4351,11 @@
     "acceptsFormat": true
   },
   {
+    "template": "/-/federated/sign_in",
+    "example": "/-/federated/sign_in",
+    "acceptsFormat": true
+  },
+  {
     "template": "/-/from_secondary/:geo_node_id/*repository_path",
     "example": "/-/from_secondary/foo/foo/bar",
     "dottedExample": "/-/from_secondary/john.doe/john.doe/bar"
@@ -4485,6 +4489,11 @@
   {
     "template": "/-/iam/consent/reject",
     "example": "/-/iam/consent/reject",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/-/iam/jwks",
+    "example": "/-/iam/jwks",
     "acceptsFormat": true
   },
   {
@@ -4669,6 +4678,11 @@
   {
     "template": "/-/jira_connect/installations",
     "example": "/-/jira_connect/installations",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/-/jira_connect/installations/register",
+    "example": "/-/jira_connect/installations/register",
     "acceptsFormat": true
   },
   {
@@ -5311,6 +5325,11 @@
     "acceptsFormat": true
   },
   {
+    "template": "/-/user_settings/memory",
+    "example": "/-/user_settings/memory",
+    "acceptsFormat": true
+  },
+  {
     "template": "/-/user_settings/password",
     "example": "/-/user_settings/password",
     "acceptsFormat": true
@@ -5395,11 +5414,6 @@
   {
     "template": "/-/users/project_callouts",
     "example": "/-/users/project_callouts",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/-/users/targeted_message_dismissals",
-    "example": "/-/users/targeted_message_dismissals",
     "acceptsFormat": true
   },
   {
@@ -6737,28 +6751,6 @@
     "acceptsFormat": true
   },
   {
-    "template": "/admin/targeted_messages",
-    "example": "/admin/targeted_messages",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/admin/targeted_messages/:id",
-    "example": "/admin/targeted_messages/foo",
-    "acceptsFormat": true,
-    "dottedExample": "/admin/targeted_messages/john.doe"
-  },
-  {
-    "template": "/admin/targeted_messages/:id/edit",
-    "example": "/admin/targeted_messages/foo/edit",
-    "acceptsFormat": true,
-    "dottedExample": "/admin/targeted_messages/john.doe/edit"
-  },
-  {
-    "template": "/admin/targeted_messages/new",
-    "example": "/admin/targeted_messages/new",
-    "acceptsFormat": true
-  },
-  {
     "template": "/admin/topics",
     "example": "/admin/topics",
     "acceptsFormat": true
@@ -7369,6 +7361,24 @@
     "dottedExample": "/api/v4/ai/duo_workflows/workflows/john.doe/events/john.doe"
   },
   {
+    "template": "/api/:version/ai/duo_workflows/workflows/:workflow_id/capsules",
+    "example": "/api/v4/ai/duo_workflows/workflows/foo/capsules",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/ai/duo_workflows/workflows/john.doe/capsules"
+  },
+  {
+    "template": "/api/:version/ai/duo_workflows/workflows/:workflow_id/capsules/:capsule_id/download",
+    "example": "/api/v4/ai/duo_workflows/workflows/foo/capsules/foo/download",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/ai/duo_workflows/workflows/john.doe/capsules/john.doe/download"
+  },
+  {
+    "template": "/api/:version/ai/duo_workflows/workflows/:workflow_id/capsules/authorize",
+    "example": "/api/v4/ai/duo_workflows/workflows/foo/capsules/authorize",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/ai/duo_workflows/workflows/john.doe/capsules/authorize"
+  },
+  {
     "template": "/api/:version/ai/duo_workflows/workflows/:workflow_id/execute",
     "example": "/api/v4/ai/duo_workflows/workflows/foo/execute",
     "acceptsFormat": true,
@@ -7566,6 +7576,21 @@
     "acceptsFormat": true
   },
   {
+    "template": "/api/:version/ci/catalog/bundled_components",
+    "example": "/api/v4/ci/catalog/bundled_components",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/api/:version/ci/catalog/bundled_components/component",
+    "example": "/api/v4/ci/catalog/bundled_components/component",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/api/:version/ci/catalog/bundled_components/version",
+    "example": "/api/v4/ci/catalog/bundled_components/version",
+    "acceptsFormat": true
+  },
+  {
     "template": "/api/:version/code_suggestions/completions",
     "example": "/api/v4/code_suggestions/completions",
     "acceptsFormat": true
@@ -7720,26 +7745,6 @@
   {
     "template": "/api/:version/geo/proxy",
     "example": "/api/v4/geo/proxy",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/api/:version/geo/proxy_git_ssh/info_refs_receive_pack",
-    "example": "/api/v4/geo/proxy_git_ssh/info_refs_receive_pack",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/api/:version/geo/proxy_git_ssh/info_refs_upload_pack",
-    "example": "/api/v4/geo/proxy_git_ssh/info_refs_upload_pack",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/api/:version/geo/proxy_git_ssh/receive_pack",
-    "example": "/api/v4/geo/proxy_git_ssh/receive_pack",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/api/:version/geo/proxy_git_ssh/upload_pack",
-    "example": "/api/v4/geo/proxy_git_ssh/upload_pack",
     "acceptsFormat": true
   },
   {
@@ -9036,6 +9041,12 @@
     "dottedExample": "/api/v4/groups/john.doe/integrations/webex-teams"
   },
   {
+    "template": "/api/:version/groups/:id/integrations/workday",
+    "example": "/api/v4/groups/foo/integrations/workday",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/groups/john.doe/integrations/workday"
+  },
+  {
     "template": "/api/:version/groups/:id/integrations/youtrack",
     "example": "/api/v4/groups/foo/integrations/youtrack",
     "acceptsFormat": true,
@@ -9898,6 +9909,18 @@
     "dottedExample": "/api/v4/internal/gitlab_subscriptions/namespaces/john.doe/user_permissions/john.doe"
   },
   {
+    "template": "/api/:version/internal/gitlab_subscriptions/organizations/:id/owners",
+    "example": "/api/v4/internal/gitlab_subscriptions/organizations/foo/owners",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/internal/gitlab_subscriptions/organizations/john.doe/owners"
+  },
+  {
+    "template": "/api/:version/internal/gitlab_subscriptions/organizations/:organization_id/user_permissions/:user_id",
+    "example": "/api/v4/internal/gitlab_subscriptions/organizations/foo/user_permissions/foo",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/internal/gitlab_subscriptions/organizations/john.doe/user_permissions/john.doe"
+  },
+  {
     "template": "/api/:version/internal/gitlab_subscriptions/users/:id",
     "example": "/api/v4/internal/gitlab_subscriptions/users/foo",
     "acceptsFormat": true,
@@ -9908,6 +9931,11 @@
     "example": "/api/v4/internal/gitlab_subscriptions/users/foo/credit_card_validation",
     "acceptsFormat": true,
     "dottedExample": "/api/v4/internal/gitlab_subscriptions/users/john.doe/credit_card_validation"
+  },
+  {
+    "template": "/api/:version/internal/gitway/uuid_backfill",
+    "example": "/api/v4/internal/gitway/uuid_backfill",
+    "acceptsFormat": true
   },
   {
     "template": "/api/:version/internal/kubernetes/agent_configuration",
@@ -10174,6 +10202,18 @@
     "template": "/api/:version/internal/secrets_manager/audit_logs",
     "example": "/api/v4/internal/secrets_manager/audit_logs",
     "acceptsFormat": true
+  },
+  {
+    "template": "/api/:version/internal/secrets_manager/groups/:group_id/audit_logs",
+    "example": "/api/v4/internal/secrets_manager/groups/foo/audit_logs",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/internal/secrets_manager/groups/john.doe/audit_logs"
+  },
+  {
+    "template": "/api/:version/internal/secrets_manager/projects/:project_id/audit_logs",
+    "example": "/api/v4/internal/secrets_manager/projects/foo/audit_logs",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/internal/secrets_manager/projects/john.doe/audit_logs"
   },
   {
     "template": "/api/:version/internal/service_ping/instance",
@@ -10581,6 +10621,12 @@
     "example": "/api/v4/offline_exports/foo",
     "acceptsFormat": true,
     "dottedExample": "/api/v4/offline_exports/john.doe"
+  },
+  {
+    "template": "/api/:version/offline_exports/:id/cancel",
+    "example": "/api/v4/offline_exports/foo/cancel",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/offline_exports/john.doe/cancel"
   },
   {
     "template": "/api/:version/offline_imports",
@@ -11125,6 +11171,12 @@
     "dottedExample": "/api/v4/projects/john.doe/ai_agent/sessions/john.doe"
   },
   {
+    "template": "/api/:version/projects/:id/ai_agent/tool_call_evaluations",
+    "example": "/api/v4/projects/foo/ai_agent/tool_call_evaluations",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/ai_agent/tool_call_evaluations"
+  },
+  {
     "template": "/api/:version/projects/:id/alert_management_alerts/:alert_iid/metric_images",
     "example": "/api/v4/projects/foo/alert_management_alerts/foo/metric_images",
     "acceptsFormat": true,
@@ -11399,6 +11451,12 @@
     "example": "/api/v4/projects/foo/dependency_firewall/evaluate",
     "acceptsFormat": true,
     "dottedExample": "/api/v4/projects/john.doe/dependency_firewall/evaluate"
+  },
+  {
+    "template": "/api/:version/projects/:id/dependency_firewall/evaluate_cache",
+    "example": "/api/v4/projects/foo/dependency_firewall/evaluate_cache",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/dependency_firewall/evaluate_cache"
   },
   {
     "template": "/api/:version/projects/:id/dependency_list_exports",
@@ -11719,6 +11777,12 @@
     "dottedExample": "/api/v4/projects/john.doe/import/git"
   },
   {
+    "template": "/api/:version/projects/:id/import/github/sync/restore",
+    "example": "/api/v4/projects/foo/import/github/sync/restore",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/import/github/sync/restore"
+  },
+  {
     "template": "/api/:version/projects/:id/import_project_members/:project_id",
     "example": "/api/v4/projects/foo/import_project_members/foo",
     "acceptsFormat": true,
@@ -12035,6 +12099,12 @@
     "example": "/api/v4/projects/foo/integrations/webex-teams",
     "acceptsFormat": true,
     "dottedExample": "/api/v4/projects/john.doe/integrations/webex-teams"
+  },
+  {
+    "template": "/api/:version/projects/:id/integrations/workday",
+    "example": "/api/v4/projects/foo/integrations/workday",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/integrations/workday"
   },
   {
     "template": "/api/:version/projects/:id/integrations/youtrack",
@@ -13837,6 +13907,12 @@
     "dottedExample": "/api/v4/projects/john.doe/packages/rubygems/quick/Marshal.4.8/john.doe"
   },
   {
+    "template": "/api/:version/projects/:id/packages/swift/:package_scope/:package_name",
+    "example": "/api/v4/projects/foo/packages/swift/foo/foo",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/packages/swift/john.doe/john.doe"
+  },
+  {
     "template": "/api/:version/projects/:id/packages/terraform/modules/:module_name/:module_system",
     "example": "/api/v4/projects/foo/packages/terraform/modules/foo/foo",
     "acceptsFormat": true,
@@ -14515,6 +14591,12 @@
     "dottedExample": "/api/v4/projects/john.doe/secure_files/john.doe/download"
   },
   {
+    "template": "/api/:version/projects/:id/security/policy_store/ai_tool_call_snapshot",
+    "example": "/api/v4/projects/foo/security/policy_store/ai_tool_call_snapshot",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/security/policy_store/ai_tool_call_snapshot"
+  },
+  {
     "template": "/api/:version/projects/:id/security_scans/sast/:sast_endpoint",
     "example": "/api/v4/projects/foo/security_scans/sast/foo",
     "acceptsFormat": true,
@@ -14867,6 +14949,12 @@
     "example": "/api/v4/projects/foo/services/webex-teams",
     "acceptsFormat": true,
     "dottedExample": "/api/v4/projects/john.doe/services/webex-teams"
+  },
+  {
+    "template": "/api/:version/projects/:id/services/workday",
+    "example": "/api/v4/projects/foo/services/workday",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/projects/john.doe/services/workday"
   },
   {
     "template": "/api/:version/projects/:id/services/youtrack",
@@ -15385,6 +15473,11 @@
   {
     "template": "/api/:version/search",
     "example": "/api/v4/search",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/api/:version/secret_detection/validity_checks_raw_token",
+    "example": "/api/v4/secret_detection/validity_checks_raw_token",
     "acceptsFormat": true
   },
   {
@@ -15917,6 +16010,12 @@
     "dottedExample": "/api/v4/users/john.doe/keys/john.doe"
   },
   {
+    "template": "/api/:version/users/:id/phone_number",
+    "example": "/api/v4/users/foo/phone_number",
+    "acceptsFormat": true,
+    "dottedExample": "/api/v4/users/john.doe/phone_number"
+  },
+  {
     "template": "/api/:version/users/:id/reject",
     "example": "/api/v4/users/foo/reject",
     "acceptsFormat": true,
@@ -16393,6 +16492,11 @@
     "acceptsFormat": true
   },
   {
+    "template": "/dashboard/duo_home",
+    "example": "/dashboard/duo_home",
+    "acceptsFormat": true
+  },
+  {
     "template": "/dashboard/groups",
     "example": "/dashboard/groups",
     "acceptsFormat": true
@@ -16569,9 +16673,9 @@
     "dottedExample": "/explore/catalog/john.doe/bar"
   },
   {
-    "template": "/explore/catalog/cells",
-    "example": "/explore/catalog/cells",
-    "acceptsFormat": true
+    "template": "/explore/gitlab-intelligence(/*vueroute)",
+    "example": "/explore/gitlab-intelligence/foo/bar",
+    "dottedExample": "/explore/gitlab-intelligence/john.doe/bar"
   },
   {
     "template": "/explore/groups",
@@ -16912,6 +17016,16 @@
     "template": "/groups/*group_id/-/automate/governance",
     "example": "/groups/foo/bar/-/automate/governance",
     "dottedExample": "/groups/john.doe/bar/-/automate/governance"
+  },
+  {
+    "template": "/groups/*group_id/-/automate/integrations",
+    "example": "/groups/foo/bar/-/automate/integrations",
+    "dottedExample": "/groups/john.doe/bar/-/automate/integrations"
+  },
+  {
+    "template": "/groups/*group_id/-/automate/integrations/anthropic-compliance",
+    "example": "/groups/foo/bar/-/automate/integrations/anthropic-compliance",
+    "dottedExample": "/groups/john.doe/bar/-/automate/integrations/anthropic-compliance"
   },
   {
     "template": "/groups/*group_id/-/automate/mcp-servers",
@@ -17887,12 +18001,6 @@
     "example": "/groups/foo/bar/-/security/compliance_standards_adherence_reports",
     "acceptsFormat": true,
     "dottedExample": "/groups/john.doe/bar/-/security/compliance_standards_adherence_reports"
-  },
-  {
-    "template": "/groups/*group_id/-/security/compliance_violation_reports",
-    "example": "/groups/foo/bar/-/security/compliance_violation_reports",
-    "acceptsFormat": true,
-    "dottedExample": "/groups/john.doe/bar/-/security/compliance_violation_reports"
   },
   {
     "template": "/groups/*group_id/-/security/configuration",
@@ -19113,96 +19221,6 @@
     "dottedExample": "/o/john.doe/john.doe/bar"
   },
   {
-    "template": "/o/:organization_path/*repository_path",
-    "example": "/o/foo/foo/bar",
-    "dottedExample": "/o/john.doe/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/git-receive-pack",
-    "example": "/o/foo/foo/bar/git-receive-pack",
-    "dottedExample": "/o/john.doe/john.doe/bar/git-receive-pack"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/git-upload-pack",
-    "example": "/o/foo/foo/bar/git-upload-pack",
-    "dottedExample": "/o/john.doe/john.doe/bar/git-upload-pack"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/gitlab-lfs/objects/*oid",
-    "example": "/o/foo/foo/bar/gitlab-lfs/objects/foo/bar",
-    "dottedExample": "/o/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/gitlab-lfs/objects/*oid/*size",
-    "example": "/o/foo/foo/bar/gitlab-lfs/objects/foo/bar/foo/bar",
-    "dottedExample": "/o/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/gitlab-lfs/objects/*oid/*size/authorize",
-    "example": "/o/foo/foo/bar/gitlab-lfs/objects/foo/bar/foo/bar/authorize",
-    "dottedExample": "/o/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar/john.doe/bar/authorize"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks",
-    "example": "/o/foo/foo/bar/info/lfs/locks",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks/:id",
-    "example": "/o/foo/foo/bar/info/lfs/locks/foo",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks/john.doe"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks/:id/edit",
-    "example": "/o/foo/foo/bar/info/lfs/locks/foo/edit",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks/john.doe/edit"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks/:id/unlock",
-    "example": "/o/foo/foo/bar/info/lfs/locks/foo/unlock",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks/john.doe/unlock"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks/new",
-    "example": "/o/foo/foo/bar/info/lfs/locks/new",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks/new"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/locks/verify",
-    "example": "/o/foo/foo/bar/info/lfs/locks/verify",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/locks/verify"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/objects",
-    "example": "/o/foo/foo/bar/info/lfs/objects",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/objects"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/objects/*oid",
-    "example": "/o/foo/foo/bar/info/lfs/objects/foo/bar",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/objects/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/lfs/objects/batch",
-    "example": "/o/foo/foo/bar/info/lfs/objects/batch",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/lfs/objects/batch"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/info/refs",
-    "example": "/o/foo/foo/bar/info/refs",
-    "dottedExample": "/o/john.doe/john.doe/bar/info/refs"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/ssh-receive-pack",
-    "example": "/o/foo/foo/bar/ssh-receive-pack",
-    "dottedExample": "/o/john.doe/john.doe/bar/ssh-receive-pack"
-  },
-  {
-    "template": "/o/:organization_path/*repository_path/ssh-upload-pack",
-    "example": "/o/foo/foo/bar/ssh-upload-pack",
-    "dottedExample": "/o/john.doe/john.doe/bar/ssh-upload-pack"
-  },
-  {
     "template": "/o/:organization_path/-/:model/:model_id/uploads/:secret/:filename",
     "example": "/o/foo/-/foo/foo/uploads/foo/foo",
     "acceptsFormat": true,
@@ -19226,9 +19244,14 @@
     "dottedExample": "/o/john.doe/-/access"
   },
   {
-    "template": "/o/:organization_path/-/access/artifact-registry",
-    "example": "/o/foo/-/access/artifact-registry",
-    "dottedExample": "/o/john.doe/-/access/artifact-registry"
+    "template": "/o/:organization_path/-/access/artifact-central",
+    "example": "/o/foo/-/access/artifact-central",
+    "dottedExample": "/o/john.doe/-/access/artifact-central"
+  },
+  {
+    "template": "/o/:organization_path/-/access/artifact-registry(/*rest)",
+    "example": "/o/foo/-/access/artifact-registry/foo/bar",
+    "dottedExample": "/o/john.doe/-/access/artifact-registry/john.doe/bar"
   },
   {
     "template": "/o/:organization_path/-/acme-challenge",
@@ -19249,20 +19272,25 @@
     "dottedExample": "/o/john.doe/-/arkose/data_exchange_payload"
   },
   {
-    "template": "/o/:organization_path/-/artifact_registry",
-    "example": "/o/foo/-/artifact_registry",
+    "template": "/o/:organization_path/-/artifact_central",
+    "example": "/o/foo/-/artifact_central",
     "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/artifact_registry"
+    "dottedExample": "/o/john.doe/-/artifact_central"
   },
   {
-    "template": "/o/:organization_path/-/artifact_registry/:slug/repositories(/*vueroute)",
-    "example": "/o/foo/-/artifact_registry/foo/repositories/foo/bar",
-    "dottedExample": "/o/john.doe/-/artifact_registry/john.doe/repositories/john.doe/bar"
+    "template": "/o/:organization_path/-/artifact_central/:slug/repositories(/*vueroute)",
+    "example": "/o/foo/-/artifact_central/foo/repositories/foo/bar",
+    "dottedExample": "/o/john.doe/-/artifact_central/john.doe/repositories/john.doe/bar"
   },
   {
-    "template": "/o/:organization_path/-/artifact_registry/:slug/trash",
-    "example": "/o/foo/-/artifact_registry/foo/trash",
-    "dottedExample": "/o/john.doe/-/artifact_registry/john.doe/trash"
+    "template": "/o/:organization_path/-/artifact_central/:slug/trash",
+    "example": "/o/foo/-/artifact_central/foo/trash",
+    "dottedExample": "/o/john.doe/-/artifact_central/john.doe/trash"
+  },
+  {
+    "template": "/o/:organization_path/-/artifact_registry(/*rest)",
+    "example": "/o/foo/-/artifact_registry/foo/bar",
+    "dottedExample": "/o/john.doe/-/artifact_registry/john.doe/bar"
   },
   {
     "template": "/o/:organization_path/-/autocomplete/award_emojis",
@@ -19335,6 +19363,11 @@
     "example": "/o/foo/-/awarded_achievements/foo/accept",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/-/awarded_achievements/john.doe/accept"
+  },
+  {
+    "template": "/o/:organization_path/-/billing",
+    "example": "/o/foo/-/billing",
+    "dottedExample": "/o/john.doe/-/billing"
   },
   {
     "template": "/o/:organization_path/-/chaos/cpu_spin",
@@ -19436,99 +19469,20 @@
     "dottedExample": "/o/john.doe/-/external_redirect"
   },
   {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/git-receive-pack",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/git-receive-pack",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/git-receive-pack"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/git-upload-pack",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/git-upload-pack",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/git-upload-pack"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/gitlab-lfs/objects/*oid",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/gitlab-lfs/objects/foo/bar",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/gitlab-lfs/objects/*oid/*size",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/gitlab-lfs/objects/foo/bar/foo/bar",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/gitlab-lfs/objects/*oid/*size/authorize",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/gitlab-lfs/objects/foo/bar/foo/bar/authorize",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/gitlab-lfs/objects/john.doe/bar/john.doe/bar/authorize"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks/:id",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks/foo",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks/john.doe"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks/:id/edit",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks/foo/edit",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks/john.doe/edit"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks/:id/unlock",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks/foo/unlock",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks/john.doe/unlock"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks/new",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks/new",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks/new"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/locks/verify",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/locks/verify",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/locks/verify"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/objects",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/objects",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/objects"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/objects/*oid",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/objects/foo/bar",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/objects/john.doe/bar"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/lfs/objects/batch",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/lfs/objects/batch",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/lfs/objects/batch"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/info/refs",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/info/refs",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/info/refs"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/ssh-receive-pack",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/ssh-receive-pack",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/ssh-receive-pack"
-  },
-  {
-    "template": "/o/:organization_path/-/from_secondary/:geo_node_id/*repository_path/ssh-upload-pack",
-    "example": "/o/foo/-/from_secondary/foo/foo/bar/ssh-upload-pack",
-    "dottedExample": "/o/john.doe/-/from_secondary/john.doe/john.doe/bar/ssh-upload-pack"
+    "template": "/o/:organization_path/-/federated/sign_in",
+    "example": "/o/foo/-/federated/sign_in",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/-/federated/sign_in"
   },
   {
     "template": "/o/:organization_path/-/gitlab_credits_dashboard",
     "example": "/o/foo/-/gitlab_credits_dashboard",
     "dottedExample": "/o/john.doe/-/gitlab_credits_dashboard"
+  },
+  {
+    "template": "/o/:organization_path/-/gitlab_credits_dashboard/credit_caps",
+    "example": "/o/foo/-/gitlab_credits_dashboard/credit_caps",
+    "dottedExample": "/o/john.doe/-/gitlab_credits_dashboard/credit_caps"
   },
   {
     "template": "/o/:organization_path/-/gitlab_subscriptions/hand_raise_leads",
@@ -19547,24 +19501,6 @@
     "example": "/o/foo/-/google_api/auth/callback",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/-/google_api/auth/callback"
-  },
-  {
-    "template": "/o/:organization_path/-/groups",
-    "example": "/o/foo/-/groups",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/groups"
-  },
-  {
-    "template": "/o/:organization_path/-/groups/*id/edit",
-    "example": "/o/foo/-/groups/foo/bar/edit",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/groups/john.doe/bar/edit"
-  },
-  {
-    "template": "/o/:organization_path/-/groups/new",
-    "example": "/o/foo/-/groups/new",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/groups/new"
   },
   {
     "template": "/o/:organization_path/-/groups_and_projects",
@@ -19597,6 +19533,12 @@
     "dottedExample": "/o/john.doe/-/iam/consent/reject"
   },
   {
+    "template": "/o/:organization_path/-/iam/jwks",
+    "example": "/o/foo/-/iam/jwks",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/-/iam/jwks"
+  },
+  {
     "template": "/o/:organization_path/-/identity_verification",
     "example": "/o/foo/-/identity_verification",
     "acceptsFormat": true,
@@ -19619,12 +19561,6 @@
     "example": "/o/foo/-/identity_verification/toggle_phone_exemption",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/-/identity_verification/toggle_phone_exemption"
-  },
-  {
-    "template": "/o/:organization_path/-/identity_verification/verification_state",
-    "example": "/o/foo/-/identity_verification/verification_state",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/identity_verification/verification_state"
   },
   {
     "template": "/o/:organization_path/-/identity_verification/verify_credit_card",
@@ -19703,6 +19639,12 @@
     "example": "/o/foo/-/jira_connect/installations",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/-/jira_connect/installations"
+  },
+  {
+    "template": "/o/:organization_path/-/jira_connect/installations/register",
+    "example": "/o/foo/-/jira_connect/installations/register",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/-/jira_connect/installations/register"
   },
   {
     "template": "/o/:organization_path/-/jira_connect/oauth_application_id",
@@ -20076,12 +20018,6 @@
     "dottedExample": "/o/john.doe/-/profile/usage_quotas"
   },
   {
-    "template": "/o/:organization_path/-/projects/*namespace_id/:id/edit",
-    "example": "/o/foo/-/projects/foo/bar/foo/edit",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/projects/john.doe/bar/john.doe/edit"
-  },
-  {
     "template": "/o/:organization_path/-/readiness",
     "example": "/o/foo/-/readiness",
     "acceptsFormat": true,
@@ -20180,9 +20116,14 @@
     "dottedExample": "/o/john.doe/-/sent_notifications/john.doe/unsubscribe"
   },
   {
-    "template": "/o/:organization_path/-/settings/artifact_registry",
-    "example": "/o/foo/-/settings/artifact_registry",
-    "dottedExample": "/o/john.doe/-/settings/artifact_registry"
+    "template": "/o/:organization_path/-/settings/artifact_central",
+    "example": "/o/foo/-/settings/artifact_central",
+    "dottedExample": "/o/john.doe/-/settings/artifact_central"
+  },
+  {
+    "template": "/o/:organization_path/-/settings/artifact_registry(/*rest)",
+    "example": "/o/foo/-/settings/artifact_registry/foo/bar",
+    "dottedExample": "/o/john.doe/-/settings/artifact_registry/john.doe/bar"
   },
   {
     "template": "/o/:organization_path/-/smartcard/auth",
@@ -20448,6 +20389,12 @@
     "dottedExample": "/o/john.doe/-/user_settings/integration_accounts/new"
   },
   {
+    "template": "/o/:organization_path/-/user_settings/memory",
+    "example": "/o/foo/-/user_settings/memory",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/-/user_settings/memory"
+  },
+  {
     "template": "/o/:organization_path/-/user_settings/password",
     "example": "/o/foo/-/user_settings/password",
     "acceptsFormat": true,
@@ -20554,12 +20501,6 @@
     "example": "/o/foo/-/users/project_callouts",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/-/users/project_callouts"
-  },
-  {
-    "template": "/o/:organization_path/-/users/targeted_message_dismissals",
-    "example": "/o/foo/-/users/targeted_message_dismissals",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/-/users/targeted_message_dismissals"
   },
   {
     "template": "/o/:organization_path/-/users/terms",
@@ -20801,6 +20742,12 @@
     "dottedExample": "/o/john.doe/dashboard/activity"
   },
   {
+    "template": "/o/:organization_path/dashboard/duo_home",
+    "example": "/o/foo/dashboard/duo_home",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/dashboard/duo_home"
+  },
+  {
     "template": "/o/:organization_path/dashboard/groups",
     "example": "/o/foo/dashboard/groups",
     "acceptsFormat": true,
@@ -21004,10 +20951,9 @@
     "dottedExample": "/o/john.doe/explore/catalog/john.doe/bar"
   },
   {
-    "template": "/o/:organization_path/explore/catalog/cells",
-    "example": "/o/foo/explore/catalog/cells",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/explore/catalog/cells"
+    "template": "/o/:organization_path/explore/gitlab-intelligence(/*vueroute)",
+    "example": "/o/foo/explore/gitlab-intelligence/foo/bar",
+    "dottedExample": "/o/john.doe/explore/gitlab-intelligence/john.doe/bar"
   },
   {
     "template": "/o/:organization_path/explore/groups",
@@ -21153,12 +21099,6 @@
     "dottedExample": "/o/john.doe/import/bitbucket/callback"
   },
   {
-    "template": "/o/:organization_path/import/bitbucket/realtime_changes",
-    "example": "/o/foo/import/bitbucket/realtime_changes",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/import/bitbucket/realtime_changes"
-  },
-  {
     "template": "/o/:organization_path/import/bitbucket/status",
     "example": "/o/foo/import/bitbucket/status",
     "acceptsFormat": true,
@@ -21187,12 +21127,6 @@
     "example": "/o/foo/import/bitbucket_server/new",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/import/bitbucket_server/new"
-  },
-  {
-    "template": "/o/:organization_path/import/bitbucket_server/realtime_changes",
-    "example": "/o/foo/import/bitbucket_server/realtime_changes",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/import/bitbucket_server/realtime_changes"
   },
   {
     "template": "/o/:organization_path/import/bitbucket_server/status",
@@ -21297,12 +21231,6 @@
     "dottedExample": "/o/john.doe/import/gitea/personal_access_token"
   },
   {
-    "template": "/o/:organization_path/import/gitea/realtime_changes",
-    "example": "/o/foo/import/gitea/realtime_changes",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/import/gitea/realtime_changes"
-  },
-  {
     "template": "/o/:organization_path/import/gitea/status",
     "example": "/o/foo/import/gitea/status",
     "acceptsFormat": true,
@@ -21361,12 +21289,6 @@
     "example": "/o/foo/import/github/personal_access_token",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/import/github/personal_access_token"
-  },
-  {
-    "template": "/o/:organization_path/import/github/realtime_changes",
-    "example": "/o/foo/import/github/realtime_changes",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/import/github/realtime_changes"
   },
   {
     "template": "/o/:organization_path/import/github/status",
@@ -21723,12 +21645,6 @@
     "dottedExample": "/o/john.doe/search/autocomplete"
   },
   {
-    "template": "/o/:organization_path/search/count",
-    "example": "/o/foo/search/count",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/search/count"
-  },
-  {
     "template": "/o/:organization_path/search/opensearch",
     "example": "/o/foo/search/opensearch",
     "acceptsFormat": true,
@@ -21805,18 +21721,6 @@
     "dottedExample": "/o/john.doe/users/john.doe/bar"
   },
   {
-    "template": "/o/:organization_path/users/:username/available_group_templates",
-    "example": "/o/foo/users/foo/available_group_templates",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/users/john.doe/available_group_templates"
-  },
-  {
-    "template": "/o/:organization_path/users/:username/available_project_templates",
-    "example": "/o/foo/users/foo/available_project_templates",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/users/john.doe/available_project_templates"
-  },
-  {
     "template": "/o/:organization_path/users/almost_there",
     "example": "/o/foo/users/almost_there",
     "acceptsFormat": true,
@@ -21857,6 +21761,12 @@
     "example": "/o/foo/users/auth/-/import/github/callback",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/users/auth/-/import/github/callback"
+  },
+  {
+    "template": "/o/:organization_path/users/auth/-/import/github/callback/sync_reconnect",
+    "example": "/o/foo/users/auth/-/import/github/callback/sync_reconnect",
+    "acceptsFormat": true,
+    "dottedExample": "/o/john.doe/users/auth/-/import/github/callback/sync_reconnect"
   },
   {
     "template": "/o/:organization_path/users/auth/-/import/gitlab/callback",
@@ -21985,12 +21895,6 @@
     "dottedExample": "/o/john.doe/users/identity_verification/toggle_phone_exemption"
   },
   {
-    "template": "/o/:organization_path/users/identity_verification/verification_state",
-    "example": "/o/foo/users/identity_verification/verification_state",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/users/identity_verification/verification_state"
-  },
-  {
     "template": "/o/:organization_path/users/identity_verification/verify_arkose_labs_session",
     "example": "/o/foo/users/identity_verification/verify_arkose_labs_session",
     "acceptsFormat": true,
@@ -22085,18 +21989,6 @@
     "example": "/o/foo/users/sign_up/customers_portal_redirect",
     "acceptsFormat": true,
     "dottedExample": "/o/john.doe/users/sign_up/customers_portal_redirect"
-  },
-  {
-    "template": "/o/:organization_path/users/sign_up/groups",
-    "example": "/o/foo/users/sign_up/groups",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/users/sign_up/groups"
-  },
-  {
-    "template": "/o/:organization_path/users/sign_up/groups/new",
-    "example": "/o/foo/users/sign_up/groups/new",
-    "acceptsFormat": true,
-    "dottedExample": "/o/john.doe/users/sign_up/groups/new"
   },
   {
     "template": "/o/:organization_path/users/sign_up/welcome",
@@ -22325,11 +22217,6 @@
     "acceptsFormat": true
   },
   {
-    "template": "/search/count",
-    "example": "/search/count",
-    "acceptsFormat": true
-  },
-  {
     "template": "/search/opensearch",
     "example": "/search/opensearch",
     "acceptsFormat": true
@@ -22549,6 +22436,11 @@
   {
     "template": "/users/auth/-/import/github/callback",
     "example": "/users/auth/-/import/github/callback",
+    "acceptsFormat": true
+  },
+  {
+    "template": "/users/auth/-/import/github/callback/sync_reconnect",
+    "example": "/users/auth/-/import/github/callback/sync_reconnect",
     "acceptsFormat": true
   },
   {
@@ -22849,16 +22741,6 @@
   {
     "template": "/users/sign_up/customers_portal_redirect",
     "example": "/users/sign_up/customers_portal_redirect",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/users/sign_up/groups",
-    "example": "/users/sign_up/groups",
-    "acceptsFormat": true
-  },
-  {
-    "template": "/users/sign_up/groups/new",
-    "example": "/users/sign_up/groups/new",
     "acceptsFormat": true
   },
   {

@@ -44,7 +44,7 @@ export default {
 
     this.fetchForks();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.debouncedSearch) {
       this.debouncedSearch.cancel();
     }

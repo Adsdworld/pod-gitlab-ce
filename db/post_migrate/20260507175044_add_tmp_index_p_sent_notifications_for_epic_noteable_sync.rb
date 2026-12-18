@@ -9,12 +9,10 @@ class AddTmpIndexPSentNotificationsForEpicNoteableSync < Gitlab::Database::Migra
   PARTITIONED_INDEX_NAME = 'tmp_idx_p_sent_notifications_on_noteable_id_for_epics'
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- Index predates p_sent_notifications being classified over_limit
     add_concurrent_partitioned_index :p_sent_notifications,
       :noteable_id,
       where: "noteable_type = 'Epic'",
       name: PARTITIONED_INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

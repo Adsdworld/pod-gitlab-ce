@@ -57,22 +57,22 @@ Possible statuses include:
 
 To start, monitor, and debug CI/CD pipelines in GitLab:
 
-1. In VS Code, in the bottom status bar, select the pipeline status to open the **Command Palette**
+1. In VS Code, in the bottom status bar, select the pipeline status to open the {{< external-ui text="Command Palette" >}}
    and access the available actions.
 1. Select your desired action and follow the prompts:
 
-   - **Create New Pipeline from Current Branch**
-   - **Cancel Last Pipeline**
-   - **Download Artifacts from Latest Pipeline**
-   - **Retry Last Pipeline**
-   - **View Latest Pipeline on GitLab**
+   - {{< external-ui text="Create New Pipeline from Current Branch" >}}
+   - {{< external-ui text="Cancel Last Pipeline" >}}
+   - {{< external-ui text="Download Artifacts from Latest Pipeline" >}}
+   - {{< external-ui text="Retry Last Pipeline" >}}
+   - {{< external-ui text="View Latest Pipeline on GitLab" >}}
 
 ### View CI/CD job output
 
 To view the output for a CI/CD job for your current branch:
 
-1. In the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
-1. Expand **For current branch** to view the most recent pipeline.
+1. In the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
+1. Expand {{< external-ui text="For current branch" >}} to view the most recent pipeline.
 1. Select a job to open it in a new VS Code tab:
 
    ![A pipeline containing CI/CD jobs that passed and failed.](img/view_job_output_v17_6.png)
@@ -91,12 +91,12 @@ The extension can display an alert in VS Code when a pipeline for your current b
 
 To turn pipeline alerts on or off:
 
-1. In VS Code, open the **Settings** editor:
+1. In VS Code, open the {{< external-ui text="Settings" >}} editor:
    - For macOS, press <kbd>Command</kbd>+<kbd>,</kbd>.
    - For Windows or Linux, press <kbd>Control</kbd>+<kbd>,</kbd>.
-1. Depending on your configuration, select either **User** or **Workspace** settings.
-1. Select **Extensions** > **GitLab** > **Other**.
-1. Under **GitLab: Show Pipeline Update Notifications**, select or deselect the checkbox.
+1. Depending on your configuration, select either {{< external-ui text="User" >}} or {{< external-ui text="Workspace" >}} settings.
+1. Select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="Other" >}}.
+1. Under {{< external-ui text="Gitlab: Show Pipeline Update Notifications" >}}, select or clear the checkbox.
 
 ## Manage your CI/CD configuration
 
@@ -126,7 +126,7 @@ To autocomplete a variable:
 To test your project's GitLab CI/CD configuration locally:
 
 1. In VS Code, open your `.gitlab-ci.yml` file, and ensure the file's tab is in focus.
-1. Open the **Command Palette**:
+1. Open the {{< external-ui text="Command Palette" >}}:
    - For macOS, press <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
    - For Windows or Linux, press <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
 1. Type `GitLab: Validate GitLab CI Config` and press <kbd>Enter</kbd>.
@@ -138,7 +138,7 @@ The extension shows an alert if it detects a problem with your configuration.
 To see a preview of your merged CI/CD configuration file, with all `includes` and references resolved:
 
 1. In VS Code, open your `.gitlab-ci.yml` file, and ensure the file's tab is in focus.
-1. In the upper right, select **Show Merged GitLab CI/CD Configuration**:
+1. In the upper right, select {{< external-ui text="Show Merged GitLab CI/CD Configuration" >}}:
 
    ![The VS Code application, showing the icon for viewing merged results.](img/show_merged_configuration_v17_6.png)
 

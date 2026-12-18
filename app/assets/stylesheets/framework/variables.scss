@@ -8,7 +8,6 @@ $grid-size: 8px;
 $right-sidebar-collapsed-width: 62px;
 $right-sidebar-width: 290px;
 $right-sidebar-inner-width: 250px;
-$wiki-sidebar-inner-width: 220px;
 $sidebar-breakpoint: 1024px;
 $default-transition-duration: 0.15s;
 $toggle-sidebar-height: 48px;
@@ -31,52 +30,14 @@ $panel-header-inner-z-index: 99;
 $ai-panel-header-inner-z-index: 1000;
 $base-layout-sticky-header-z-index: $panel-header-inner-z-index - 1;
 $panel-header-inner-height: 2.5rem; //= 40px
+// For optical alignment with the 26px panel controls
+$panel-header-inner-padding-x: ($panel-header-inner-height - px-to-rem(26px)) * 0.5;
 $top-bar-z-index: 210;
 $settings-sticky-header-height: 3rem;
 $settings-sticky-header-z-index: 98;
 $settings-sticky-footer-height: 2.5rem;
 $settings-sticky-footer-z-index: #{$settings-sticky-header-z-index + 1};
 $paneled-layout-ultra-wide-breakpoint: 2560px;
-
-/**
-  🚨 Do not use this spacing scale — it is deprecated and being removed. 🚨
-  See https://gitlab.com/gitlab-org/gitlab/issues/36857 for more details.
-
-  Instead, if you need a spacing class, add it to app/assets/stylesheets/framework/common.scss,
-  using the following values.
-
-    $gl-spacing-scale-0: 0;
-    $gl-spacing-scale-1: 2px;
-    $gl-spacing-scale-2: 4px;
-    $gl-spacing-scale-3: 8px;
-    $gl-spacing-scale-4: 12px;
-    $gl-spacing-scale-5: 16px;
-    $gl-spacing-scale-6: 24px;
-    $gl-spacing-scale-7: 32px;
-    $gl-spacing-scale-8: 40px;
-    $gl-spacing-scale-9: 48px;
-    $gl-spacing-scale-10: 56px;
-    $gl-spacing-scale-11: 64px;
-    $gl-spacing-scale-12: 80px;
-    $gl-spacing-scale-13: 96px;
-
-  E.g., a padding top of 96px can be added using:
-  .gl-shim-pt-13 {
-    padding-top: 96px;
-  }
-
-  Please use -shim- so it can be differentiated from the old scale classes.
-
-  These will be replaced when the Gitlab UI utilities are included.
-**/
-$spacing-scale: (
-  0: 0,
-  1: #{0.5 * $grid-size},
-  2: $grid-size,
-  3: #{2 * $grid-size},
-  4: #{3 * $grid-size},
-  5: #{4 * $grid-size}
-);
 
 /* Will be moved to @gitlab/ui by https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/2792 */
 $gl-spacing-scale-48: 48 * $grid-size;
@@ -147,6 +108,7 @@ $limited-layout-width: 1006px;
 $fixed-layout-width: 1296px;
 $wiki-content-default-width: 940px;
 $wiki-content-max-width: 1600px;
+$md-readable-width: 940px;
 $immersive-editor-text-width: 768px;
 $container-margin: $gl-padding;
 $container-margin-xl: $gl-padding-24;
@@ -157,7 +119,6 @@ $gl-border-radius-lg-inner: calc(#{$gl-border-radius-lg} - 1px);
 $border-radius-small: 2px;
 $border-radius-large: 8px;
 $default-icon-size: 16px;
-$btn-side-margin: $grid-size;
 $general-hover-transition-duration: 100ms;
 $general-hover-transition-curve: linear;
 $performance-bar-height: 2.5rem;

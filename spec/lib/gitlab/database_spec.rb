@@ -17,6 +17,8 @@ RSpec.describe Gitlab::Database, feature_category: :database do
         @database_base_models_using_load_balancing
         @gitlab_base_models
         @schemas_to_base_models
+        @db_config_names_memo
+        @gitlab_schemas_for_connection_memo
       ]
 
       memos.each do |m|
@@ -47,6 +49,21 @@ RSpec.describe Gitlab::Database, feature_category: :database do
     it 'contains as many entries as YAML files' do
       expect(described_class.all_database_connections.values.map(&:file_path))
         .to match_array(described_class.all_database_connection_files)
+    end
+  end
+
+  describe '.sorted_database_names' do
+    it 'does not depend on the order in config/database.yml' do
+      allow(described_class).to receive(:all_database_names).and_return(%w[main ci sec mr_diff])
+      decomposed = described_class.sorted_database_names
+
+      allow(described_class).to receive(:all_database_names).and_return(%w[main ci mr_diff sec])
+
+      expect(described_class.sorted_database_names).to eq(decomposed)
+    end
+
+    it 'contains every database name' do
+      expect(described_class.sorted_database_names).to match_array(described_class.all_database_names)
     end
   end
 
@@ -354,12 +371,18 @@ RSpec.describe Gitlab::Database, feature_category: :database do
 
     with_them do
       before do
+        described_class.clear_memoization!
+
         hash_configs = configs_for.map do |x|
           instance_double(ActiveRecord::DatabaseConfigurations::HashConfig, name: x)
         end
         allow(::ActiveRecord::Base).to receive(:configurations).and_return(
           instance_double(ActiveRecord::DatabaseConfigurations, configs_for: hash_configs)
         )
+      end
+
+      after do
+        described_class.clear_memoization!
       end
 
       if ::Gitlab::Database.has_config?(:ci)
@@ -373,6 +396,26 @@ RSpec.describe Gitlab::Database, feature_category: :database do
             .to eq(expected_main)
         end
       end
+    end
+  end
+
+  describe '.db_config_names memoization' do
+    before do
+      described_class.clear_memoization!
+    end
+
+    it 'computes the names once per schema' do
+      expect(described_class).to receive(:schemas_to_base_models).once.and_call_original
+
+      2.times { described_class.db_config_names(with_schema: :gitlab_shared) }
+      2.times { described_class.db_config_names(with_schema: nil) }
+    end
+
+    it 'computes the names for every schema' do
+      expect(described_class).to receive(:schemas_to_base_models).twice.and_call_original
+
+      described_class.db_config_names(with_schema: :gitlab_shared)
+      described_class.db_config_names(with_schema: :gitlab_main)
     end
   end
 
@@ -442,6 +485,12 @@ RSpec.describe Gitlab::Database, feature_category: :database do
     context "when there's CI connection" do
       before do
         skip_if_multiple_databases_not_setup(:ci)
+
+        described_class.clear_memoization!
+      end
+
+      after do
+        described_class.clear_memoization!
       end
 
       context 'when CI uses database_tasks: false does indicate that ci: is subset of main:' do
@@ -474,6 +523,14 @@ RSpec.describe Gitlab::Database, feature_category: :database do
           expect(described_class.gitlab_schemas_for_connection(Ci::Build.connection)).not_to include(:gitlab_main)
         end
       end
+    end
+
+    it 'computes the schemas once per database config' do
+      described_class.clear_memoization!
+
+      expect(described_class).to receive(:schemas_to_base_models).once.and_call_original
+
+      2.times { described_class.gitlab_schemas_for_connection(Project.connection) }
     end
 
     it 'does return empty for non-adopted connections' do

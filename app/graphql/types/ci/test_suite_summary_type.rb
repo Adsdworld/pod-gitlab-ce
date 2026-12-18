@@ -7,6 +7,8 @@ module Types
       graphql_name 'TestSuiteSummary'
       description 'Test suite summary in a pipeline test report.'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_test_report_summary
+
       connection_type_class Types::CountableConnectionType
 
       field :name, GraphQL::Types::String, null: true,

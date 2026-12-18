@@ -119,6 +119,8 @@ It renders on the GitLab documentation site as:
 
 Use a warning to indicate deprecated features, or to provide a warning about
 procedures that have the potential for data loss.
+Put warnings before the content that causes the risk, so readers see the warning before they act.
+For example, put the warning before the step that can cause data loss, not after the step.
 
 ```plaintext
 > [!warning]
@@ -152,19 +154,6 @@ If all of the content on the page is not available, use the disclaimer about for
 If the content in a topic is not ready, use the disclaimer in the topic.
 
 For more information, see [Promising features in future versions](_index.md#promising-features-in-future-versions).
-
-## Blockquotes
-
-Avoid using [blockquotes](../../../user/markdown.md#blockquotes) in the product documentation.
-They can make text difficult to scan. Instead of a blockquote, consider using:
-
-- A [code block](text_and_formatting.md#code-blocks).
-- An [alert box](#alert-boxes).
-- No special styling at all.
-
-The [GitLab Flavored Markdown (GLFM)](../../../user/markdown.md) page is a rare case that
-uses blockquotes to differentiate between plain text and rendered examples. However, in most cases,
-you should avoid them.
 
 ## Tabs
 

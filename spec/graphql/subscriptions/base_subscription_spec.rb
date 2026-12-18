@@ -82,7 +82,9 @@ RSpec.describe Subscriptions::BaseSubscription, feature_category: :system_access
           .with(:ci_pipeline_statuses_subscription, scope: { project: object })
           .and_return(true)
 
-        expect(subscription_class.rate_limit_policy.throttled?({}, object)).to be(true)
+        policy = subscription_class.rate_limit_policy
+
+        expect(policy.throttled?(policy.scope_for({}, object))).to be(true)
       end
 
       it 'is inherited by a subclass' do
@@ -143,6 +145,111 @@ RSpec.describe Subscriptions::BaseSubscription, feature_category: :system_access
 
       it 'is not set on the base class' do
         expect(described_class.coalesce_policy).to be_nil
+      end
+    end
+  end
+
+  describe '.cap' do
+    let(:subscription_class) { Class.new(described_class) }
+
+    it 'has no policy without a declaration' do
+      expect(subscription_class.cap_policy).to be_nil
+    end
+
+    it 'stores the limits' do
+      subscription_class.cap(per_scope: 2, per_user: 5)
+
+      expect(subscription_class.cap_policy).to have_attributes(per_scope: 2, per_user: 5)
+    end
+
+    it 'is not set on the base class' do
+      subscription_class.cap(per_scope: 2, per_user: 5)
+
+      expect(described_class.cap_policy).to be_nil
+    end
+  end
+
+  describe '#authorized?' do
+    let(:context) do
+      query = GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {})
+
+      GraphQL::Query::Context.new(query: query, values: { current_user: nil, access_token: nil })
+    end
+
+    it 'raises Gitlab::AbstractMethodError' do
+      subscription = resolver_instance(described_class, ctx: context)
+
+      expect { subscription.authorized? }.to raise_error(Gitlab::AbstractMethodError)
+    end
+  end
+
+  describe '#enforce_cap!', :clean_gitlab_redis_shared_state do
+    let_it_be(:user) { create(:user) }
+
+    let(:claims) { [] }
+    let(:context) do
+      query = GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {})
+
+      GraphQL::Query::Context.new(query: query, values: { current_user: user, cap_claims: claims })
+    end
+
+    let(:field) { instance_double(GraphQL::Schema::Field) }
+    let(:subscription_class) { Class.new(described_class) { graphql_name 'SomeSubscription' } }
+
+    subject(:subscription) { subscription_class.new(object: nil, context: context, field: field) }
+
+    def enforce(scope_id = 1)
+      subscription.send(:enforce_cap!, scope_id)
+    end
+
+    context 'without a declared cap' do
+      it 'does nothing' do
+        expect(Gitlab::Graphql::Subscriptions::CapStore).not_to receive(:claim)
+
+        enforce
+      end
+    end
+
+    context 'with a declared cap' do
+      before do
+        subscription_class.cap(per_scope: 1, per_user: 2)
+      end
+
+      it 'records the claim of a granted subscription' do
+        expect { enforce }.to change { claims.size }.by(1)
+      end
+
+      context 'when the context has nowhere to record claims' do
+        let(:claims) { nil }
+
+        it 'does not claim a slot' do
+          expect(Gitlab::Graphql::Subscriptions::CapStore).not_to receive(:claim)
+
+          expect { 3.times { enforce } }.not_to raise_error
+        end
+      end
+
+      it 'rejects the subscription over the cap and counts it', :aggregate_failures do
+        enforce
+
+        expect(Gitlab::Graphql::Subscriptions::RejectedSubscriptions)
+          .to receive(:count).with('someSubscription', :session_cap_exceeded)
+        expect { enforce }.to raise_error(GraphQL::ExecutionError, described_class::CAP_ERROR_MESSAGE)
+        expect(claims.size).to eq(1)
+      end
+
+      it 'rejects when the user has too many subscriptions across scopes' do
+        enforce(1)
+        enforce(2)
+
+        expect { enforce(3) }.to raise_error(GraphQL::ExecutionError)
+      end
+
+      it 'frees the slot when the claims are released' do
+        enforce
+        Gitlab::Graphql::Subscriptions::CapStore.release(claims)
+
+        expect { enforce }.not_to raise_error
       end
     end
   end

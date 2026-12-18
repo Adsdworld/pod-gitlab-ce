@@ -19,9 +19,7 @@ class StateNote < SyntheticNote
 
   def note_text(html: false)
     if event.state == 'closed'
-      if event.close_after_error_tracking_resolve
-        return 'resolved the corresponding error and closed the issue'
-      end
+      return 'resolved the corresponding error and closed the issue' if event.close_after_error_tracking_resolve
 
       if event.close_auto_resolve_prometheus_alert
         return 'automatically closed this incident because the alert resolved'

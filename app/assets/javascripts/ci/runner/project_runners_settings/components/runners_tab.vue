@@ -133,15 +133,15 @@ export default {
     </template>
 
     <div v-if="glSlots().settings" class="gl-mx-5 gl-mb-5 gl-mt-3">
-      <slot name="settings"></slot>
+      <slot name="settings" />
     </div>
     <div v-if="glSlots().description" class="gl-mx-5 gl-mb-5">
       <gl-alert variant="tip" :dismissible="false">
-        <template v-if="glSlots().description" #default><slot name="description"></slot></template>
+        <template v-if="glSlots().description" #default><slot name="description" /></template>
       </gl-alert>
     </div>
     <p v-if="isEmpty" data-testid="empty-message" class="gl-mx-5 gl-mb-5 gl-text-subtle">
-      <slot name="empty"></slot>
+      <slot name="empty" />
     </p>
     <runner-list v-else :runners="runners.items" :loading="isLoading">
       <template #runner-name="{ runner }">
@@ -158,8 +158,8 @@ export default {
           @deleted="onDeleted"
         >
           <template v-if="glSlots()['other-runner-actions']" #default
-            ><slot name="other-runner-actions" :runner="runner"></slot
-          ></template>
+            ><slot name="other-runner-actions" :runner="runner"
+          /></template>
         </runner-actions-cell>
       </template>
     </runner-list>

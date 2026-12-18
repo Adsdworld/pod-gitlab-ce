@@ -473,7 +473,7 @@ You can link related issues to a feature flag. In the feature flag **Linked issu
 select the `+` button and input the issue reference number or the full URL of the issue.
 The issues then appear in the related feature flag and the other way round.
 
-This feature is similar to the [linked issues](../user/project/issues/related_issues.md) feature.
+This feature is similar to the [linked issues](../user/work_items/linked_items.md) feature.
 
 ## Performance factors
 

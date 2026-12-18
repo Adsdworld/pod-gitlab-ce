@@ -1,6 +1,5 @@
 <script>
 import { GlLink, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import {
   TRACKING_ACTION_COPY_CONAN_COMMAND,
   TRACKING_ACTION_COPY_CONAN_SETUP_COMMAND,
@@ -32,11 +31,6 @@ export default {
       return `conan remote add gitlab ${this.packageEntity.conanUrl}`;
     },
   },
-  i18n: {
-    helpText: s__(
-      'PackageRegistry|For more information on the Conan registry, %{linkStart}see the documentation%{linkEnd}.',
-    ),
-  },
   tracking: {
     TRACKING_ACTION_COPY_CONAN_COMMAND,
     TRACKING_ACTION_COPY_CONAN_SETUP_COMMAND,
@@ -65,7 +59,13 @@ export default {
       :tracking-action="$options.tracking.TRACKING_ACTION_COPY_CONAN_SETUP_COMMAND"
       :tracking-label="$options.tracking.TRACKING_LABEL_CODE_INSTRUCTION"
     />
-    <gl-sprintf :message="$options.i18n.helpText">
+    <gl-sprintf
+      :message="
+        s__(
+          'PackageRegistry|For more information on the Conan registry, %{linkStart}see the documentation%{linkEnd}.',
+        )
+      "
+    >
       <template #link="{ content }">
         <gl-link :href="$options.links.CONAN_HELP_PATH" target="_blank">{{ content }}</gl-link>
       </template>

@@ -217,6 +217,8 @@ seconds:
 - `queue_duration_s`: Total time the request was queued inside GitLab Workhorse
 - `view_duration_s`: Total time inside the Rails views
 - `db_duration_s`: Total time to retrieve data from PostgreSQL
+- `db_write_payload_bytes`: Approximate size of the write statements sent to PostgreSQL
+- `db_<database>_write_payload_bytes`: Approximate size of the write statements sent to a database, such as `main` or `ci`
 - `cpu_s`: Total time spent on CPU
 - `gitaly_duration_s`: Total time by Gitaly calls
 - `gitaly_calls`: Total number of calls made to Gitaly
@@ -234,6 +236,28 @@ seconds:
 - `redis_<instance>_write_bytes`: Total bytes written to a Redis instance
 - `pid`: The worker's Linux process ID (changes when workers restart)
 - `worker_id`: The worker's logical ID (does not change when workers restart)
+
+[In GitLab 19.7 and later](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269663),
+the `db_write_payload_bytes` and `db_<database>_write_payload_bytes` fields show approximately
+how much data a request or a Sidekiq job sent to PostgreSQL in write statements.
+A write statement is any statement that is not a plain `SELECT`, such as `INSERT`, `UPDATE`,
+`DELETE`, and `SELECT ... FOR UPDATE`.
+
+To calculate these fields, GitLab measures each write statement as follows:
+
+- The size of the SQL text and the bind values counts.
+- The comment that GitLab adds to each query does not count.
+- A binary value that is written into the SQL text, instead of sent as a bind value,
+  counts at about twice its raw size.
+
+These fields do not measure write load.
+For example, an `UPDATE` that changes many rows can be a short statement.
+
+A request or job that ran no write statements has none of these fields.
+
+> [!flag]
+> The availability of the `db_write_payload_bytes` and `db_<database>_write_payload_bytes` fields
+> is controlled by the `log_db_write_bytes` feature flag. This flag is disabled by default.
 
 User clone and fetch activity using HTTP transport appears in the log as `action: git_upload_pack`.
 
@@ -255,10 +279,6 @@ search request. The same value is sent as the `property` of the `perform_search`
 `click_search_result` events, so a result click can be attributed to the search that
 returned it. Requests that log no `meta.search.request_id` emitted no `perform_search`
 event.
-
-> [!flag]
-> The availability of `meta.search.request_id` is controlled by the `search_relevancy_join_key`
-> feature flag. This flag is disabled by default.
 
 Requests that read or write secrets with the [GitLab Secrets Manager](../../ci/secrets/secrets_manager/_index.md)
 additionally log `openbao_calls` and `openbao_duration_s`, which correspond to:
@@ -356,7 +376,6 @@ The ActionCable connection or channel class is used as the `controller`.
   "gitaly_duration_s":0.16,
   "redis_calls":115,
   "redis_duration_s":0.13,
-  "correlation_id":"O1SdybnnIq7",
   "cpu_s":17.50,
   "db_duration_s":0.08,
   "view_duration_s":2.39,
@@ -516,6 +535,27 @@ and project deletion. For example:
   "message":"Project \"project133\" was removed"
 }
 ```
+
+## `redacted_search_results.log`
+
+The `redacted_search_results.log` file records search results that GitLab
+removes because the searching user cannot read them.
+When GitLab filters out at least one result, it writes an `ERROR` entry.
+Use this log to investigate
+results excluded from a search.
+
+This log is located:
+
+- In the `/var/log/gitlab/gitlab-rails/redacted_search_results.log` file on Linux package installations.
+- In the `/home/git/gitlab/log/redacted_search_results.log` file on self-compiled installations.
+- On the Webservice pods under the `subcomponent="redacted_search_results"` key on Helm chart installations.
+
+Each JSON entry includes a `filtered` array that identifies excluded results
+by object class, ID, and the permission checked.
+It also includes the search `query` and search context, such as the search
+type, level, scope, group ID, and project ID.
+Because queries can contain sensitive information, restrict access to this
+log and review its contents before sharing it.
 
 ## `integrations_json.log`
 
@@ -936,8 +976,8 @@ This file contains the JSON version of the logs in `auth.log`, for example:
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/258338) in GitLab 19.5 and backported to GitLab 19.4.8.
-- `remote_ip`, `path`, and `method` fields [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265941) in GitLab 19.6 and backported to GitLab 19.5.6 and 19.4.8.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/258338) in GitLab 19.4.8 and 19.5.
+- `remote_ip`, `path`, and `method` fields [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265941) in GitLab 19.4.8, 19.5.6, and 19.6.
 
 {{< /history >}}
 
@@ -1010,6 +1050,8 @@ If you search for the `correlation_id` of a blocked request, you find a `Rate_Li
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268019) in GitLab 19.6 [with a feature flag](../feature_flags/_index.md) named `rate_limiter_endpoint_block_summary`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/638075) in GitLab 19.6.
+- `feature_category` field [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270781) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1037,20 +1079,22 @@ For example:
     "message":"rate_limit_block_summary",
     "endpoint_id":"GET /api/:version/projects",
     "rate_limit_rule":"unauthenticated_api",
+    "feature_category":"groups_and_projects",
     "block_count":42
 }
 ```
 
 The message has these fields:
 
-| Field             | Description |
-| ----------------- | ----------- |
-| `severity`        | Always `INFO`. |
-| `time`            | Time that GitLab logged the message, in UTC. |
-| `message`         | Always `rate_limit_block_summary`. |
-| `endpoint_id`     | Endpoint that the blocked requests were for. `unknown` when GitLab cannot find the endpoint without a database lookup, such as for project and group pages, and for an API path with no endpoint. `other` for the blocks of pairs over the limit of five. |
-| `rate_limit_rule` | Name of the LabKit rule that blocked the requests. The same value as the `rule` field of a `Rate_Limit_Block` message. `other` for the blocks of pairs over the limit of five. |
-| `block_count`     | Number of requests that the rule blocked for this endpoint on this worker since the worker's previous message. |
+| Field              | Description |
+| ------------------ | ----------- |
+| `severity`         | Always `INFO`. |
+| `time`             | Time that GitLab logged the message, in UTC. |
+| `message`          | Always `rate_limit_block_summary`. |
+| `endpoint_id`      | Endpoint that the blocked requests were for. `unknown` when GitLab cannot find the endpoint without a database lookup, such as for project and group pages, and for an API path with no endpoint. `other` for the blocks of pairs over the limit of five. |
+| `rate_limit_rule`  | Name of the LabKit rule that blocked the requests. The same value as the `rule` field of a `Rate_Limit_Block` message. `other` for the blocks of pairs over the limit of five. |
+| `feature_category` | Feature category of the endpoint. `unknown` when the endpoint has no feature category, and for every message with an `endpoint_id` of `unknown`. Not present in the message for `other`. |
+| `block_count`      | Number of requests that the rule blocked for this endpoint on this worker since the worker's previous message. |
 
 ## `graphql_json.log`
 
@@ -1090,7 +1134,7 @@ This file logs the progress of [database migrations](../raketasks/maintenance.md
 
 This log is located:
 
-- In the `/var/log/gitlab/mailroom/current` file on Linux package installations.
+- In the `/var/log/gitlab/mailroom/mail_room_json.log` file on Linux package installations.
 - In the `/home/git/gitlab/log/mail_room_json.log` file on self-compiled installations.
 
 This structured log file records internal activity in the `mail_room` gem.
@@ -1408,6 +1452,298 @@ The log file is located at:
 
 {{< details >}}
 
+- Tier: Free, Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+The `mcp.log` file logs information related to the
+[GitLab MCP server](../../user/model_context_protocol/mcp_server.md).
+
+This log is located in the following locations:
+
+- The `/var/log/gitlab/gitlab-rails/mcp.log` file on Linux package installations.
+- The `/home/git/gitlab/log/mcp.log` file on self-compiled installations.
+- On the Webservice pods under the `subcomponent="mcp"` key on Helm chart installations.
+
+### Tool call fields
+
+{{< history >}}
+
+- `read_only` field for tool calls [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278207) in GitLab 19.7.
+- `gitaly_calls` and `gitaly_duration_s` fields for tool calls [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271952) in GitLab 19.7.
+- `redis_calls`, `redis_duration_s`, and other Redis fields for tool calls [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277059) in GitLab 19.7.
+
+{{< /history >}}
+
+Each tool call logs one line with `event_name` set to `tools_call`, `message` set to
+`MCP tool call`, and `ai_component` set to `mcp_server`.
+
+The line has a `tool_status` field that records how the call ended:
+
+| `tool_status` | Field description |
+| --- | --- |
+| `ok` | The tool ran successfully. |
+| `bad_request` | The agent sent missing, malformed, or invalid arguments or tool requirements, or requested an unknown or invalid tool version. GitLab also uses it when the call names too many projects or groups to check tool governance rules. |
+| `unauthorized` | The user lacks access to the resource, or a [tool governance](../../user/ai-governance/tool-governance.md) rule denied the tool. GitLab also uses it when it refuses the GitLab Duo session that the token is bound to. The message returned to the agent might say the resource was not found. |
+| `not_found` | The tool or resource does not exist, the resource is inaccessible, or read-only mode refused the tool. |
+| `rate_limited` | A rate limit throttled the call, either a limit on the tool itself or on the API endpoint it runs. This applies to every tool. Before this status existed, these calls were logged as `error`. |
+| `error` | A backend or downstream failure, or a failure the tool could not categorize. |
+
+Calls to tools that run a REST API route also include a `status` field with the HTTP status code
+that the route returned, for example `404`. Unlike `tool_status`, which groups outcomes into
+categories, `status` is the exact HTTP status code. The route runs inside the MCP request, so it has
+no `api_json.log` line of its own. The MCP request is logged once in `api_json.log` as a `POST`
+to `/api/:version/mcp`.
+
+GitLab records `error_type` when it rejects the call before the tool runs, or when the tool
+raises an exception that it does not handle.
+The value is the full class name of the exception, for example `API::Mcp::Handlers::CallTool::ToolDeniedError`.
+The following errors set `error_type`:
+
+- An unknown tool or a tool refused by read-only mode.
+- An unknown or invalid tool version, or invalid tool requirements.
+- A call that names too many projects or groups for GitLab to check tool governance rules.
+- A denial by a tool governance rule.
+- A refused GitLab Duo session.
+- An exception that the tool does not handle.
+
+Tools handle most invalid arguments and unexpected exceptions themselves, and return an error response.
+These calls have `tool_status` set to `bad_request` or `error`, and no `error_type`.
+GitLab reports unexpected exceptions to the error tracking service, whether or not the tool handles them.
+
+Tool calls also record a `gl_root_namespace_id` field with the ID of the top-level namespace
+of the project or group that the tool call targets. The field is empty if the tool does not target
+a project or group. The field is also empty if GitLab cannot find the project or group that the
+tool call names, for example because it does not exist or the lookup failed.
+The field is also empty when the caller cannot read the project or group.
+GitLab Community Edition always leaves the field empty.
+
+The `initialize` and `tools_call` lines include `mcp_client_name` and `mcp_client_version` fields when the
+MCP client identifies itself. The values come from the `clientInfo` in the request `_meta`, or from
+the first product token of the `User-Agent` header, for example `Cursor/1.0.0`. The `initialize`
+line also has `declared_client_name` and `declared_client_version` fields from the `clientInfo` in
+the request. The values are reported by the client and are not verified. Each value is truncated
+to 64 characters.
+
+Calls to tools that run one of several underlying tools, such as `search` or `save_merge_request`,
+also include a `dispatched_tool_name` field. It records which underlying tool handled the call,
+for example `gitlab_search_in_project`.
+
+When a tool runs database queries, the `tools_call` line includes database fields that count only
+the queries the tool ran. Queries for authentication and tool lookup are not included.
+The fields have the same names as in `api_json.log`, for example `db_count`, `db_main_count`, and
+`db_main_duration_s`. `db_duration_s` is the total query time across all databases.
+Fields whose value did not change are left out. The `*_txn_max_duration_s` fields are always
+left out, because they hold the longest transaction in the whole request.
+Calls that GitLab rejects before the tool runs have no database fields.
+
+Tools that read from Gitaly, such as tools for files, diffs, commits, and merge conflicts,
+add the following fields:
+
+- `gitaly_calls`, which is the number of Gitaly calls the tool made.
+- `gitaly_duration_s`, which is the total time in seconds.
+
+The fields have the same names as in `api_json.log`.
+Both fields are absent when:
+
+- The tool made no Gitaly calls.
+- GitLab rejects the call before the tool runs.
+
+When a tool uses Redis, the `tools_call` line includes Redis fields that cover only the Redis
+calls the tool made. The fields don't include Redis calls made before the tool runs.
+The fields have the same names as in `api_json.log`, for example `redis_calls`,
+`redis_duration_s`, and per-instance fields such as `redis_cache_calls`.
+GitLab leaves out fields whose value did not change.
+Calls that GitLab rejects before the tool runs have no Redis fields.
+
+For tool calls from a GitLab Duo Agent Platform session, the `tools_call` line has a `meta.duo_workflow_id`
+field with the session ID. Workhorse reports this value, and GitLab does not verify it.
+
+The `tools_call` line also has these fields:
+
+| Field | Value |
+| --- | --- |
+| `tool_name` | The tool name the client called. GitLab first removes the prefix that the `X-Gitlab-Mcp-Server-Tool-Name-Prefix` header sets. |
+| `canonical_tool_name` | The tool that the alias resolves to. Present only when `tool_name` is an alias. |
+| `tool_version` | The version of the tool that GitLab selected for the call. Empty when GitLab cannot find the tool or the requested version. |
+| `requested_tool_version` | The version the client pinned in `_meta["com.gitlab/tool_requirements"]`. GitLab truncates the value to 255 characters. |
+| `read_only` | The string `true` when `X-Gitlab-Mcp-Server-Read-Only` enables read-only mode for the call, otherwise `false`. |
+| `request_id` | The JSON-RPC request `id`. |
+| `duration_s` | How long the tool ran, in seconds. For a call that GitLab rejects before the tool runs, how long GitLab took to reject it. |
+| `argument_keys` | The names of the arguments the client sent. This field does not contain the values. |
+| `normalized_arguments` | A list of the changes GitLab made to arguments that use an older format. Each change has the form `from->to`, for example `["id:gid->work_item_iid"]`. Present only when GitLab changes an argument. |
+| `gl_user_id` | The ID of the user who made the call. |
+
+### Expanded logging
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed
+
+{{< /details >}}
+
+Expanded logging adds the argument values and error messages of a tool call to its `tools_call` line.
+
+Prerequisites:
+
+- On GitLab Self-Managed, an administrator must turn on expanded logging for the instance.
+  The steps are in the next topic.
+- On GitLab.com, the top-level group of the project or group that the call targets must
+  [share usage data with GitLab](../../user/gitlab_duo/data_usage.md#share-group-usage-data-with-gitlab).
+
+On GitLab.com, GitLab can also turn on expanded logging for a user.
+
+The `tools_call` line has the following fields when expanded logging is on:
+
+- `arguments`: The argument names and values.
+- `error_message`: The error message.
+  GitLab logs it for the same errors that set `error_type`.
+
+In `arguments`, GitLab replaces a value with `[FILTERED]` when the argument name is on a built-in list
+of sensitive names.
+For example, the list matches:
+
+- Names that contain `password`, `secret`, `search`, or `content`.
+- Names that end in `token` or `key`.
+- The names `title`, `description`, `body`, `query`, `note`, `text`, `message`, and `output`.
+
+The list matches names only, including the names of nested keys.
+GitLab logs the values of arguments with other names, even when a value contains sensitive data.
+
+The `arguments` field shows the arguments after GitLab changes arguments that use an older format.
+For a tool that runs one of several underlying tools, the field shows the arguments that GitLab
+passed to the underlying tool.
+The names can differ from `argument_keys`.
+
+#### Turn on expanded logging on GitLab Self-Managed
+
+Turn on expanded logging to add argument values and error messages to `tools_call` lines.
+The {{< ui text="AiPowered|Enable AI logs" >}} setting applies to the whole instance.
+The setting also turns on expanded logging for other AI features, for example prompts and responses in `llm.log`.
+
+Prerequisites:
+
+- Administrator access.
+
+To turn on expanded logging:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
+1. Under {{< ui text="AiPowered|Enable AI logs" >}}, select the {{< ui text="AiPowered|Capture detailed information about AI-related activities and requests." >}} checkbox.
+1. Select {{< ui text="Save changes" >}}.
+
+### Request and session events
+
+In addition to `tools_call` lines, the MCP server logs these events.
+
+#### Access denied
+
+When the MCP server is not available to a user, GitLab logs a line with `event_name` set to
+`permission_denied`, `message` set to `MCP server not available`, and `ai_component` set to `mcp_server`.
+GitLab then rejects the request.
+The line has these fields:
+
+| Field | Value |
+| --- | --- |
+| `denial_reason` | Why GitLab rejected the request. `instance_setting_disabled` on GitLab Self-Managed and GitLab Dedicated, when the MCP server is turned off for the instance. `no_enabled_namespace` on GitLab.com, when none of the user's top-level groups has the MCP server turned on. |
+| `gl_user_id` | The ID of the user who made the request. |
+
+#### Initialize
+
+When GitLab accepts an `initialize` request, it logs a line with `event_name` set to `initialize`,
+`message` set to `MCP initialize`, and `ai_component` set to `mcp_server`.
+GitLab does not log a line when it rejects the request, for example for a missing or unsupported protocol version.
+In addition to the `mcp_client_name`, `mcp_client_version`, `declared_client_name`, and
+`declared_client_version` fields, the line has these fields:
+
+| Field | Value |
+| --- | --- |
+| `requested_protocol_version` | The MCP protocol version that the client requested. |
+| `protocol_version` | The MCP protocol version that GitLab answered with. |
+| `server_instructions_sent` | The boolean `true` when GitLab sent server instructions to the client, otherwise `false`. |
+| `gl_user_id` | The ID of the user who made the request. |
+
+#### Tool list
+
+When a client lists the available tools, GitLab logs a line with `event_name` set to `tools_list`,
+`message` set to `MCP tools list`, and `ai_component` set to `mcp_server`.
+The line has these fields:
+
+| Field | Value |
+| --- | --- |
+| `tool_count` | The number of tools returned to the client. |
+| `gl_user_id` | The ID of the user who made the request. |
+| `toolset_source` | How the client chose tool groups. `default` when the `X-Gitlab-Enabled-Mcp-Server-Toolsets` header is empty or missing, `all` when the header includes `all`, and `explicit` in all other cases. |
+| `requested_toolsets` | The names of the requested tool groups, sorted and separated by commas. Present only when `toolset_source` is `explicit`. |
+| `read_only` | The string `true` when the read-only header restricts listing and calls, otherwise `false`. |
+| `tools_header_present` | The string `true` when the `X-Gitlab-Enabled-Mcp-Server-Tools` header names at least one tool, otherwise `false`. |
+
+When `toolset_source` is `default` and `tools_header_present` is `true`, GitLab returns only the
+tools that the `X-Gitlab-Enabled-Mcp-Server-Tools` header names.
+
+Expanded logging does not add fields to this line.
+If the `X-Gitlab-Enabled-Mcp-Server-Tools` header names tools that GitLab does not recognize, GitLab also logs a warning with `message` set to
+`Unknown MCP tool names in allowed_tools`, and the unrecognized names in a `names` field.
+GitLab does not recognize Orbit tool names unless the request selects the `orbit` tool group.
+
+#### GitLab Duo session refused
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266252) in GitLab 19.6 [with a feature flag](../feature_flags/_index.md) named `duo_mcp_server_governance_rule_enforcement`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+GitLab logs this event for a token bound to a GitLab Duo session that GitLab cannot resolve or read.
+GitLab checks the session even when no tool governance rules are set:
+
+- For a tool call, when the call targets a project or group that the user can read.
+- For a tool list, when the `X-Gitlab-Namespace-Id` header names a group or project that the user can read,
+  or when the user has a
+  [default GitLab Duo namespace](../../user/profile/preferences.md#set-a-default-gitlab-duo-namespace).
+
+The line has `event_name` set to `session_refused`, `message` set to `MCP session refused`,
+and `ai_component` set to `mcp_server`.
+The line has these fields:
+
+| Field | Value |
+| --- | --- |
+| `duo_workflow_id` | The ID of the session the token is bound to. Empty when `refusal_reason` is `invalid_workflow_scope`. |
+| `refusal_reason` | Why GitLab refused the session. |
+| `gl_user_id` | The ID of the user who made the request. |
+
+`refusal_reason` has one of these values:
+
+| `refusal_reason` | Meaning |
+| --- | --- |
+| `invalid_workflow_scope` | GitLab cannot read one session ID from the token, because the token has more than one session scope or the scope is malformed. |
+| `workflow_not_found` | No session has the ID in the token. |
+| `workflow_not_readable` | The session exists, but the user cannot view it. |
+
+After GitLab refuses the session:
+
+- A tool call fails with `tool_status` set to `unauthorized`, and `error_type` set to
+  `EE::API::Mcp::Handlers::CallTool::SessionRefusedError`.
+- A tool list returns no tools.
+
+#### GitLab Duo session created
+
+{{< details >}}
+
 - Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
@@ -1419,70 +1755,14 @@ The log file is located at:
 
 {{< /history >}}
 
-The `mcp.log` file logs information related to the
-[GitLab MCP server](../../user/model_context_protocol/mcp_server.md). Logging includes
-MCP server availability denials, with a `denial_reason` field that explains why a request was
-refused.
-
-Tool calls are logged with a `tool_status` field that records how the call ended:
-
-| `tool_status` | Field description |
-| --- | --- |
-| `ok` | The tool ran successfully. |
-| `bad_request` | The agent sent missing, malformed, or invalid arguments. |
-| `unauthorized` | The user lacks access to the resource. The message returned to the agent might say the resource was not found. |
-| `not_found` | The resource does not exist, or could not be distinguished from one the user cannot see. |
-| `error` | A backend or downstream failure, or a failure the tool could not categorize. |
-
-Calls to tools that run a REST API route also include a `status` field with the HTTP status code
-that the route returned, for example `404`. Unlike `tool_status`, which groups outcomes into
-categories, `status` is the exact HTTP status code. The route runs inside the MCP request, so it has
-no `api_json.log` line of its own. The MCP request is logged once in `api_json.log` as a `POST`
-to `/api/:version/mcp`.
-
-When a tool raises an unexpected exception, it is reported to the error tracking service.
-`error_type` is recorded only for unknown tool names, with `not_found`.
-
-Tool calls also record a `gl_root_namespace_id` field with the ID of the top-level namespace
-of the project or group that the tool call targets. The field is empty if the tool does not target
-a project or group. The field is also empty if GitLab cannot find the project or group that the
-tool call names, for example because it does not exist or the lookup failed.
-
-The `initialize` and `tool_call` lines include `mcp_client_name` and `mcp_client_version` fields when the
-MCP client identifies itself. The values come from the `clientInfo` in the request `_meta`, or from
-the first product token of the `User-Agent` header, for example `Cursor/1.0.0`. The `initialize`
-line also has `declared_client_name` and `declared_client_version` fields from the `clientInfo` in
-the request. The values are reported by the client and are not verified. Each value is truncated
-to 64 characters.
-
-Calls to tools that run one of several underlying tools, such as `search` or `save_merge_request`,
-also include a `dispatched_tool_name` field. It records which underlying tool handled the call,
-for example `gitlab_search_in_project`.
-
-When a tool runs database queries, the `tool_call` line includes database fields that count only
-the queries the tool ran. Queries for authentication and tool lookup are not included.
-The fields have the same names as in `api_json.log`, for example `db_count`, `db_main_count`, and
-`db_main_duration_s`. `db_duration_s` is the total query time across all databases.
-Fields whose value did not change are left out. The `*_txn_max_duration_s` fields are always
-left out, because they hold the longest transaction in the whole request. Calls to unknown tools
-and calls denied by tool rules have no database fields.
-
-For tool calls from a GitLab Duo Agent Platform session, the `tool_call` line has a `meta.duo_workflow_id`
-field with the session ID. Workhorse reports this value, and GitLab does not verify it.
-
-When a GitLab Duo session is created through the MCP server, a line with `event_name` set to
-`duo_session_created` is logged. This line has `source_type` set to `mcp`.
+When a GitLab Duo session is created through the MCP server, GitLab logs a line with `event_name` set to
+`duo_session_created`, `message` set to `Duo session created over MCP`, and `ai_component` set to `mcp_server`.
+This line has `source_type` set to `mcp`.
 The `duo_workflow_id` field holds the session ID. The `mcp_client_name` and `mcp_client_version`
 fields hold the MCP client that created the session, when the client identifies itself.
 The line also shows which flow or agent the session runs, in the fields `item_type`, `flow_name`,
 `component_name`, `custom_item_id`, `item_version`, and `item_schema_version`.
 Fields that do not apply are left out.
-
-The log file is located at:
-
-- In the `/var/log/gitlab/gitlab-rails/mcp.log` file on Linux package installations.
-- In the `/home/git/gitlab/log/mcp.log` file on self-compiled installations.
-- On the Webservice pods under the `subcomponent="mcp"` key on Helm chart installations.
 
 ## `epic_work_item_sync.log`
 

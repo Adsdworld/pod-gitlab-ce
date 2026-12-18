@@ -12,11 +12,6 @@ class TodoService
 
   BATCH_SIZE = 100
 
-  # A reviewer's review within this long of the pending to-do their previous
-  # one raised is the same review: Web publishes a large review in batches of
-  # 20 drafts, each a request of its own that ends up in #new_review.
-  SAME_REVIEW_WINDOW = 10.minutes
-
   RESOLVE_ON_MR_FINALIZED_ACTIONS = [
     Todo::ASSIGNED, Todo::APPROVAL_REQUIRED, Todo::REVIEW_REQUESTED, Todo::ADDED_APPROVER, Todo::BUILD_FAILED
   ].freeze
@@ -135,9 +130,9 @@ class TodoService
   #
   #  * create a todo for each merge participant
   #
-  def merge_request_build_failed(merge_request)
+  def merge_request_build_failed(merge_request, pipeline:)
     merge_request.merge_participants.each do |user|
-      create_build_failed_todo(merge_request, user)
+      create_build_failed_todo(merge_request, user, pipeline: pipeline)
     end
   end
 
@@ -155,17 +150,20 @@ class TodoService
   #
   def merge_request_build_retried(merge_request)
     merge_request.merge_participants.each do |user|
-      resolve_todos_for_target(merge_request, user)
+      resolve_todos_for_user(merge_request, user)
     end
   end
 
-  # When a merge request could not be merged due to its unmergeable state we should:
+  # When a merge request has conflicts, or its automatic merge was aborted, we should:
   #
   #  * create a todo for each merge participant
   #
-  def merge_request_became_unmergeable(merge_request)
+  # @param merge_request [MergeRequest]
+  # @param note [Note, nil] the system note explaining why the automatic merge was aborted,
+  #   or nil when the merge request has conflicts
+  def merge_request_became_unmergeable(merge_request, note: nil)
     merge_request.merge_participants.each do |user|
-      create_unmergeable_todo(merge_request, user)
+      create_unmergeable_todo(merge_request, user, note)
     end
   end
 
@@ -175,7 +173,7 @@ class TodoService
   #  * create a todo for each mentioned user on note
   #
   def new_note(note, current_user)
-    handle_note(note, current_user)
+    handle_note(note, current_user, new_note: true)
   end
 
   # When update a note we should:
@@ -251,13 +249,17 @@ class TodoService
     current_user.todos.any_for_target?(issuable, :pending)
   end
 
-  # Resolves all todos related to target for the current_user
+  # @note Under a composite identity, resolves the acting service account's to-dos, not the human's.
   def resolve_todos_for_target(target, current_user)
-    attributes = attributes_for_target(target)
+    resolve_todos_for_user(target, user_to_resolve_todos_for(current_user))
+  end
 
-    resolve_todos(pending_todos([current_user], attributes), current_user)
+  def user_to_resolve_todos_for(current_user)
+    # A flow's write must not close the to-dos of the human it acts for.
+    user = Gitlab::Auth::Identity.resolve_composite_identity_actor(current_user)
+    return user if user == current_user || Feature.enabled?(:todo_resolve_composite_identity_actor, current_user)
 
-    GraphqlTriggers.issuable_todo_updated(target)
+    current_user
   end
 
   def resolve_todos(todos, current_user, resolution: :done, resolved_by_action: :system_done)
@@ -349,19 +351,21 @@ class TodoService
 
     attributes = attributes_for_todo(project, target, review_author, review_action(project, review_state))
 
-    # The reviewer's next review supersedes the to-do their previous one raised:
-    # always when that to-do names another decision, otherwise only once it is
-    # older than SAME_REVIEW_WINDOW. A younger one with the same decision stands
-    # for this review too and deduplicates the new one in #excluded_user_ids.
-    superseded = attributes.slice(:project_id, :author_id).merge(users: users)
-    resolve_todos_with_attributes_for_target(
-      target, superseded.merge(action: Todo::REVIEW_ACTIONS - [attributes[:action]])
-    )
-    resolve_todos_with_attributes_for_target(
-      target, superseded.merge(action: attributes[:action], created_before: SAME_REVIEW_WINDOW.ago)
-    )
-
+    # Only a submitted review supersedes the reviewer's earlier to-do, whichever
+    # decision it names. A lone comment must just deduplicate, or each one
+    # would re-raise the to-do and push.
     return create_todos(users, attributes, project.namespace, project) if review.nil?
+
+    # A review raises its to-dos once per decision. Handled again, as a retried job does, it would supersede them with
+    # a second set. A re-submit can add the decision a first, failed attempt never applied, so that one still counts,
+    # but that attempt's no-decision event, retried or deferred past the re-submit, must not replace it.
+    links = Todos::ReviewLink.for_review(review)
+    links = links.with_todo_action(attributes[:action]) unless attributes[:action] == Todo::REVIEW_SUBMITTED
+    return if links.exists?
+
+    resolve_todos_with_attributes_for_target(
+      target, attributes.slice(:project_id, :author_id).merge(users: users, action: Todo::REVIEW_ACTIONS)
+    )
 
     create_todos(users, attributes, project.namespace, project) do |todos|
       record_review_links(todos, review)
@@ -389,6 +393,14 @@ class TodoService
   end
 
   private
+
+  def resolve_todos_for_user(target, user)
+    attributes = attributes_for_target(target)
+
+    resolve_todos(pending_todos([user], attributes), user)
+
+    GraphqlTriggers.issuable_todo_updated(target)
+  end
 
   # Expiring instead of recounting spares users who never read the count, such as bots.
   # Sticking keeps the next read, possibly after a write from a job, off a lagging replica.
@@ -443,7 +455,7 @@ class TodoService
 
     users.each { |user| track_todo_creation(user, issue_type, namespace, project) }
 
-    Users::UpdateTodoCountCacheService.new(users.map(&:id)).execute
+    Users::UpdateTodoCountCacheService.new(users).execute
 
     enqueue_push_notifications(todos)
 
@@ -466,6 +478,11 @@ class TodoService
   def record_review_links(todos, review)
     rows = todos.map { |todo| { todo_id: todo.id, project_id: todo.project_id, review_id: review.id } }
     Todos::ReviewLink.insert_all(rows)
+  end
+
+  def record_pipeline_links(todos, pipeline)
+    rows = todos.map { |todo| { todo_id: todo.id, project_id: todo.project_id, pipeline_id: pipeline.id } }
+    Todos::PipelineLink.insert_all(rows)
   end
 
   # Todos are bulk-inserted, so the records carry no AR transaction callbacks;
@@ -506,8 +523,12 @@ class TodoService
 
     keys = %i[project_id target_id target_type commit_id discussion action]
     keys << :author_id if Todo::ACTIONS_UNIQUE_PER_AUTHOR.include?(action)
+    criteria = attributes.slice(*keys)
+    # Until a submitted review supersedes it, a reviewer's pending to-do
+    # deduplicates their next one, whichever decision either names.
+    criteria[:action] = Todo::REVIEW_ACTIONS if Todo::REVIEW_ACTIONS.include?(action)
 
-    pending_todos(users, attributes.slice(*keys)).for_note(attributes[:note]).distinct_user_ids
+    pending_todos(users, criteria).for_note(attributes[:note]).distinct_user_ids
   end
 
   def bulk_insert_todos(users, attributes, &attribute_merger)
@@ -543,7 +564,7 @@ class TodoService
       issuable.tasks? && issuable.updated_tasks.any?
   end
 
-  def handle_note(note, author, skip_users = [])
+  def handle_note(note, author, skip_users = [], new_note: false)
     return unless note.can_create_todo?
 
     project = note.project
@@ -555,7 +576,9 @@ class TodoService
     #
     target = discussion.individual_note? ? noteable : discussion
 
-    resolve_todos_for_target(target, author)
+    # A thread the new note has just started has no to-do items to resolve yet.
+    new_thread = new_note && !discussion.individual_note? && discussion.notes == [note]
+    resolve_todos_for_target(target, author) unless new_thread
     create_mention_todos(project, noteable, author, note, skip_users)
   end
 
@@ -595,15 +618,18 @@ class TodoService
     create_todos(mentioned_users, attributes, parent&.namespace, parent)
   end
 
-  def create_build_failed_todo(merge_request, todo_author)
+  def create_build_failed_todo(merge_request, todo_author, pipeline:)
     project = merge_request.project
     attributes = attributes_for_todo(project, merge_request, todo_author, Todo::BUILD_FAILED)
-    create_todos(todo_author, attributes, project.namespace, project)
+
+    create_todos(todo_author, attributes, project.namespace, project) do |todos|
+      record_pipeline_links(todos, pipeline)
+    end
   end
 
-  def create_unmergeable_todo(merge_request, todo_author)
+  def create_unmergeable_todo(merge_request, todo_author, note = nil)
     project = merge_request.project
-    attributes = attributes_for_todo(project, merge_request, todo_author, Todo::UNMERGEABLE)
+    attributes = attributes_for_todo(project, merge_request, todo_author, Todo::UNMERGEABLE, note)
     create_todos(todo_author, attributes, project.namespace, project)
   end
 

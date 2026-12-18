@@ -38,56 +38,76 @@ describe('Services item', () => {
     expect(findLink().attributes('href')).toEqual(HELP_PATHS.servicesHelpPath);
   });
 
-  it('should emit update job event when filling inputs', () => {
+  it('does not emit update job event initially', () => {
     createComponent();
 
     expect(wrapper.emitted('update-job')).toBeUndefined();
-
-    findServiceNameInputByIndex(0).vm.$emit('input', dummyServiceName);
-
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toEqual(['services[0].name', dummyServiceName]);
-
-    findServiceEntrypointInputByIndex(0).vm.$emit('input', dummyServiceEntrypoint.join('\n'));
-
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[1]).toEqual([
-      'services[0].entrypoint',
-      dummyServiceEntrypoint,
-    ]);
   });
 
-  it('should emit update job event when click add item button', () => {
-    createComponent();
+  describe('when filling inputs', () => {
+    beforeEach(() => {
+      createComponent();
 
-    findAddItemButton().vm.$emit('click');
-
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toEqual([
-      'services[1]',
-      { name: '', entrypoint: [''] },
-    ]);
-  });
-
-  it('should emit update job event when click delete item button', () => {
-    createComponent({
-      job: {
-        services: [
-          { name: 'a', entrypoint: ['a'] },
-          { name: 'b', entrypoint: ['b'] },
-        ],
-      },
+      findServiceNameInputByIndex(0).vm.$emit('input', dummyServiceName);
     });
 
-    findDeleteItemButtonByIndex(0).vm.$emit('click');
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toEqual(['services[0].name', dummyServiceName]);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(1);
-    expect(wrapper.emitted('update-job')[0]).toEqual(['services[0]']);
+      findServiceEntrypointInputByIndex(0).vm.$emit('input', dummyServiceEntrypoint.join('\n'));
+
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[1]).toEqual([
+        'services[0].entrypoint',
+        dummyServiceEntrypoint,
+      ]);
+    });
   });
 
-  it('should not show delete item button when there is only one service', () => {
-    createComponent();
+  describe('when click add item button', () => {
+    beforeEach(() => {
+      createComponent();
 
-    expect(findDeleteItemButtonByIndex(0).exists()).toBe(false);
+      findAddItemButton().vm.$emit('click');
+    });
+
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toEqual([
+        'services[1]',
+        { name: '', entrypoint: [''] },
+      ]);
+    });
+  });
+
+  describe('when click delete item button', () => {
+    beforeEach(() => {
+      createComponent({
+        job: {
+          services: [
+            { name: 'a', entrypoint: ['a'] },
+            { name: 'b', entrypoint: ['b'] },
+          ],
+        },
+      });
+
+      findDeleteItemButtonByIndex(0).vm.$emit('click');
+    });
+
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(1);
+      expect(wrapper.emitted('update-job')[0]).toEqual(['services[0]']);
+    });
+  });
+
+  describe('when there is only one service', () => {
+    beforeEach(() => {
+      createComponent();
+    });
+
+    it('should not show delete item button', () => {
+      expect(findDeleteItemButtonByIndex(0).exists()).toBe(false);
+    });
   });
 });

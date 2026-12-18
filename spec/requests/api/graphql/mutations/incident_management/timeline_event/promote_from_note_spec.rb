@@ -32,9 +32,42 @@ RSpec.describe 'Promote an incident timeline event from a comment', feature_cate
 
   let(:mutation_response) { graphql_mutation_response(:timeline_event_promote_from_note) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :create_timeline_event do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:create_timeline_event, :read_timeline_event, :read_issue] do
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with create_timeline_event, read_timeline_event and read_issue' do
+      let(:permissions) { [:create_timeline_event, :read_timeline_event, :read_issue] }
+
+      it 'returns the promoted timeline event', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('timelineEvent', 'action')).to eq('comment')
+      end
+    end
+
+    context 'with only create_timeline_event' do
+      let(:permissions) { [:create_timeline_event] }
+
+      it 'promotes the note without returning the timeline event', :aggregate_failures do
+        expect { request }.to change { incident.incident_management_timeline_events.count }.by(1)
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['timelineEvent']).to be_nil
+      end
+    end
   end
 
   it 'creates incident timeline event from the note', :aggregate_failures do

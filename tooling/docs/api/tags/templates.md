@@ -9,6 +9,9 @@ Use this API to retrieve the file templates available to an entire instance:
 - [CI/CD configuration templates](https://gitlab.com/gitlab-org/gitlab/-/tree/master/lib/gitlab/ci/templates)
 - [Open source license templates](https://choosealicense.com/)
 
+On GitLab Premium and Ultimate, instance administrators can override the Dockerfile templates in
+the **Admin** area.
+
 Custom CI/CD templates are not available from these endpoints. For templates specific to a project,
 use the [project templates API](../../../../doc/api/project_templates.md).
 

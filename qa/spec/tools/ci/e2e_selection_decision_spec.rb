@@ -13,6 +13,7 @@ RSpec.describe QA::Tools::Ci::E2eSelectionDecision, feature_category: :tooling d
       only_spec_removal?: false,
       only_changes_to_non_e2e_spec_files?: false,
       framework_changes?: false,
+      only_mappable_changes?: false,
       qa_tests: ["qa/specs/features/test_spec.rb"])
   end
 
@@ -162,6 +163,58 @@ RSpec.describe QA::Tools::Ci::E2eSelectionDecision, feature_category: :tooling d
     it "selects specs" do
       expect(decision).to have_attributes(reason: :selective, selective?: true, noop?: false,
         pipeline_tier: "pipeline::tier-3")
+    end
+
+    it "does not download the mappings for files they can't record" do
+      decision.reason
+
+      expect(qa_changes).not_to have_received(:qa_tests).with(from_code_path_mapping: true)
+    end
+  end
+
+  context "when every change is code the mappings record" do
+    before do
+      allow(qa_changes).to receive(:only_mappable_changes?).and_return(true)
+      allow(qa_changes).to receive(:qa_tests).with(from_code_path_mapping: true).and_return(mapped)
+    end
+
+    context "when no spec covers it" do
+      let(:mapped) { [] }
+
+      it "skips only the CNG functional run" do
+        expect(decision).to have_attributes(reason: :no_e2e_coverage, noop?: false, cng_noop?: true, selective?: false)
+        expect(decision.message).to be_a(String)
+      end
+    end
+
+    context "when specs cover it" do
+      let(:mapped) { ["qa/specs/features/api/test_spec.rb"] }
+
+      it "selects them" do
+        expect(decision).to have_attributes(reason: :selective, mapped_tests: mapped)
+      end
+    end
+
+    context "when the mappings can't be downloaded" do
+      let(:mapped) { [] }
+
+      before do
+        allow(qa_changes).to receive(:qa_tests).with(from_code_path_mapping: true)
+          .and_raise(QA::Tools::Ci::E2eTestSelector::MappingUnavailableError)
+      end
+
+      it "leaves the fallback to selection" do
+        expect(decision.reason).to eq(:selective)
+      end
+    end
+
+    context "without a tier label" do
+      let(:labels) { [] }
+      let(:mapped) { [] }
+
+      it "is not eligible" do
+        expect(decision.reason).to eq(:not_eligible)
+      end
     end
   end
 end

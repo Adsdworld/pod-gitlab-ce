@@ -2,7 +2,6 @@ import { nextTick } from 'vue';
 import { GlLabel } from '@gitlab/ui';
 import { resetHTMLFixture, setHTMLFixture } from 'helpers/fixtures';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
-import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import { visitUrl } from '~/lib/utils/url_utility';
 import WorkItemCard from '~/work_items/board/components/work_item_card.vue';
 import {
@@ -88,9 +87,6 @@ describe('WorkItemCard', () => {
   } = {}) => {
     wrapper = shallowMountExtended(WorkItemCard, {
       attachTo,
-      directives: {
-        TooltipOnTruncate: createMockDirective('tooltip-on-truncate'),
-      },
       propsData: {
         item,
         hiddenMetadataKeys,
@@ -366,7 +362,6 @@ describe('WorkItemCard', () => {
       });
 
       expect(findTitle().element.innerHTML).toBe('Fix <code>code</code> in #2');
-      expect(getBinding(findTitle().element, 'tooltip-on-truncate').value).toBe('Fix `code` in #2');
     });
   });
 
@@ -426,7 +421,11 @@ describe('WorkItemCard', () => {
 
   describe('labels', () => {
     it('renders one GlLabel per label in the LABELS widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildLabelsWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', labels: buildLabelsWidget() },
+        }),
+      });
 
       expect(findLabels()).toHaveLength(mockLabels.length);
       expect(findLabels().at(0).props()).toMatchObject({
@@ -446,7 +445,14 @@ describe('WorkItemCard', () => {
     it('renders no labels when the widget has no label nodes', () => {
       createComponent({
         item: buildItem({
-          widgets: [{ __typename: 'WorkItemWidgetLabels', type: 'LABELS', labels: null }],
+          features: {
+            __typename: 'WorkItemFeatures',
+            labels: {
+              __typename: 'WorkItemWidgetLabels',
+              type: 'LABELS',
+              labels: null,
+            },
+          },
         }),
       });
 
@@ -458,7 +464,10 @@ describe('WorkItemCard', () => {
         const scopedLabel = { ...mockLabels[0], title: 'team::frontend' };
         createComponent({
           item: buildItem({
-            widgets: [{ ...buildLabelsWidget([scopedLabel]), allowsScopedLabels: true }],
+            features: {
+              __typename: 'WorkItemFeatures',
+              labels: { ...buildLabelsWidget([scopedLabel]), allowsScopedLabels: true },
+            },
           }),
         });
 
@@ -469,7 +478,11 @@ describe('WorkItemCard', () => {
 
   describe('assignees', () => {
     it('renders IssuableAssignees with the assignees from the widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildAssigneesWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget() },
+        }),
+      });
 
       expect(findAssigneesComponent().props()).toMatchObject({
         assignees: mockAssignees,
@@ -485,7 +498,11 @@ describe('WorkItemCard', () => {
     });
 
     it('does not render IssuableAssignees when the widget has no assignees', () => {
-      createComponent({ item: buildItem({ widgets: [buildAssigneesWidget([])] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget([]) },
+        }),
+      });
 
       expect(findAssigneesComponent().exists()).toBe(false);
     });
@@ -493,7 +510,11 @@ describe('WorkItemCard', () => {
 
   describe('status badge', () => {
     it('renders the WorkItemStatusBadge with the status from the widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildStatusWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', status: buildStatusWidget() },
+        }),
+      });
 
       expect(findStatusBadge().exists()).toBe(true);
       expect(findStatusBadge().props('item')).toEqual(mockStatus);
@@ -508,7 +529,14 @@ describe('WorkItemCard', () => {
     it('does not render the status badge when the widget has no status', () => {
       createComponent({
         item: buildItem({
-          widgets: [{ __typename: 'WorkItemWidgetStatus', type: 'STATUS', status: null }],
+          features: {
+            __typename: 'WorkItemFeatures',
+            status: {
+              __typename: 'WorkItemWidgetStatus',
+              type: 'STATUS',
+              status: null,
+            },
+          },
         }),
       });
 
@@ -520,7 +548,11 @@ describe('WorkItemCard', () => {
     const session = { status: 'RUNNING', humanStatus: 'running' };
 
     it('renders the session from the widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildAiSessionWidget(session)] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', aiSession: buildAiSessionWidget(session) },
+        }),
+      });
 
       expect(findAiSessionStatus().props('session')).toEqual({
         id: 'gid://gitlab/Ai::DuoWorkflows::Workflow/1',
@@ -532,7 +564,10 @@ describe('WorkItemCard', () => {
     it('marks the session as not viewable when the user cannot read it', () => {
       createComponent({
         item: buildItem({
-          widgets: [buildAiSessionWidget({ ...session, readDuoWorkflow: false })],
+          features: {
+            __typename: 'WorkItemFeatures',
+            aiSession: buildAiSessionWidget({ ...session, readDuoWorkflow: false }),
+          },
         }),
       });
 
@@ -540,7 +575,9 @@ describe('WorkItemCard', () => {
     });
 
     it('opens the item when "View all sessions" is clicked', () => {
-      const item = buildItem({ widgets: [buildAiSessionWidget(session)] });
+      const item = buildItem({
+        features: { __typename: 'WorkItemFeatures', aiSession: buildAiSessionWidget(session) },
+      });
       createComponent({ item, activeItem: item });
 
       findAiSessionStatus().vm.$emit('view-all-sessions');
@@ -553,7 +590,7 @@ describe('WorkItemCard', () => {
         detailPanelEnabled: false,
         item: buildItem({
           webPath: '/group/project/-/work_items/1',
-          widgets: [buildAiSessionWidget(session)],
+          features: { __typename: 'WorkItemFeatures', aiSession: buildAiSessionWidget(session) },
         }),
       });
 
@@ -564,14 +601,20 @@ describe('WorkItemCard', () => {
     });
 
     it('does not render without a session', () => {
-      createComponent({ item: buildItem({ widgets: [buildAiSessionWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', aiSession: buildAiSessionWidget() },
+        }),
+      });
 
       expect(findAiSessionStatus().exists()).toBe(false);
     });
 
     it('does not render when "aiSession" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildAiSessionWidget(session)] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', aiSession: buildAiSessionWidget(session) },
+        }),
         hiddenMetadataKeys: ['aiSession'],
       });
 
@@ -589,7 +632,11 @@ describe('WorkItemCard', () => {
     });
 
     it('is rendered when only assignees are present', () => {
-      createComponent({ item: buildItem({ widgets: [buildAssigneesWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget() },
+        }),
+      });
 
       expect(findFooter().exists()).toBe(true);
       expect(findAssigneesComponent().exists()).toBe(true);
@@ -597,7 +644,11 @@ describe('WorkItemCard', () => {
     });
 
     it('is rendered when only status is present', () => {
-      createComponent({ item: buildItem({ widgets: [buildStatusWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', status: buildStatusWidget() },
+        }),
+      });
 
       expect(findFooter().exists()).toBe(true);
       expect(findAssigneesComponent().exists()).toBe(false);
@@ -605,7 +656,11 @@ describe('WorkItemCard', () => {
     });
 
     it('renders the health status in the footer using the list-view text style', () => {
-      createComponent({ item: buildItem({ widgets: [buildHealthStatusWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', healthStatus: buildHealthStatusWidget() },
+        }),
+      });
 
       expect(findFooter().exists()).toBe(true);
       expect(findHealthStatus().exists()).toBe(true);
@@ -625,7 +680,11 @@ describe('WorkItemCard', () => {
     });
 
     it('renders the milestone from the MILESTONE widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildMilestoneWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', milestone: buildMilestoneWidget() },
+        }),
+      });
 
       expect(findMilestone().props('milestone')).toEqual(mockMilestone);
       expect(findMilestone().classes()).toContain('!gl-max-w-28');
@@ -639,7 +698,12 @@ describe('WorkItemCard', () => {
         ${'both dates'} | ${'2026-02-01'} | ${'2026-03-01'}
       `('renders the dates attribute when $case is set', ({ startDate, dueDate }) => {
         createComponent({
-          item: buildItem({ widgets: [buildStartAndDueDateWidget({ startDate, dueDate })] }),
+          item: buildItem({
+            features: {
+              __typename: 'WorkItemFeatures',
+              startAndDueDate: buildStartAndDueDateWidget({ startDate, dueDate }),
+            },
+          }),
         });
 
         expect(findDates().props()).toMatchObject({ startDate, dueDate });
@@ -648,7 +712,10 @@ describe('WorkItemCard', () => {
       it('does not render the dates attribute when neither date is set', () => {
         createComponent({
           item: buildItem({
-            widgets: [buildStartAndDueDateWidget({ startDate: null, dueDate: null })],
+            features: {
+              __typename: 'WorkItemFeatures',
+              startAndDueDate: buildStartAndDueDateWidget({ startDate: null, dueDate: null }),
+            },
           }),
         });
 
@@ -661,7 +728,13 @@ describe('WorkItemCard', () => {
         ${'closed'} | ${'2026-01-02T00:00:00Z'}
       `('passes isClosed as $case', ({ closedAt }) => {
         createComponent({
-          item: buildItem({ closedAt, widgets: [buildStartAndDueDateWidget()] }),
+          item: buildItem({
+            closedAt,
+            features: {
+              __typename: 'WorkItemFeatures',
+              startAndDueDate: buildStartAndDueDateWidget(),
+            },
+          }),
         });
 
         expect(findDates().props('isClosed')).toBe(Boolean(closedAt));
@@ -669,25 +742,41 @@ describe('WorkItemCard', () => {
     });
 
     it('renders the weight from the WEIGHT widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildWeightWidget(3)] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', weight: buildWeightWidget(3) },
+        }),
+      });
 
       expect(findWeight().exists()).toBe(true);
     });
 
     it('renders the iteration from the ITERATION widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildIterationWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', iteration: buildIterationWidget() },
+        }),
+      });
 
       expect(findIteration().exists()).toBe(true);
     });
 
     it('renders the parent from the HIERARCHY widget', () => {
-      createComponent({ item: buildItem({ widgets: [buildHierarchyWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', hierarchy: buildHierarchyWidget() },
+        }),
+      });
 
       expect(findParent().props('parent')).toEqual(mockParent);
     });
 
     it('does not render the parent when the widget has no parent', () => {
-      createComponent({ item: buildItem({ widgets: [buildHierarchyWidget(null)] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', hierarchy: buildHierarchyWidget(null) },
+        }),
+      });
 
       expect(findParent().exists()).toBe(false);
     });
@@ -696,7 +785,12 @@ describe('WorkItemCard', () => {
   describe('relationship icons', () => {
     it('renders relationship icons when the item is blocking other items', () => {
       createComponent({
-        item: buildItem({ widgets: [buildLinkedItemsWidget({ blockingCount: 2 })] }),
+        item: buildItem({
+          features: {
+            __typename: 'WorkItemFeatures',
+            linkedItems: buildLinkedItemsWidget({ blockingCount: 2 }),
+          },
+        }),
       });
 
       expect(findRelationshipIcons().props()).toMatchObject({
@@ -707,22 +801,33 @@ describe('WorkItemCard', () => {
 
     it('renders relationship icons when the item is blocked by other items', () => {
       createComponent({
-        item: buildItem({ widgets: [buildLinkedItemsWidget({ blockedByCount: 1 })] }),
+        item: buildItem({
+          features: {
+            __typename: 'WorkItemFeatures',
+            linkedItems: buildLinkedItemsWidget({ blockedByCount: 1 }),
+          },
+        }),
       });
 
       expect(findRelationshipIcons().exists()).toBe(true);
     });
 
     it('does not render relationship icons when there are no blocking relationships', () => {
-      createComponent({ item: buildItem({ widgets: [buildLinkedItemsWidget()] }) });
+      createComponent({
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', linkedItems: buildLinkedItemsWidget() },
+        }),
+      });
 
       expect(findRelationshipIcons().exists()).toBe(false);
     });
   });
 
-  describe('when the item only has `features`', () => {
+  describe('with all board features', () => {
     beforeEach(() => {
-      createComponent({ item: buildItem({ widgets: [], features: buildBoardFeatures() }) });
+      createComponent({
+        item: buildItem({ features: buildBoardFeatures() }),
+      });
     });
 
     it('renders the labels', () => {
@@ -774,7 +879,9 @@ describe('WorkItemCard', () => {
 
     it('hides labels when "labels" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildLabelsWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', labels: buildLabelsWidget() },
+        }),
         hiddenMetadataKeys: ['labels'],
       });
 
@@ -783,7 +890,9 @@ describe('WorkItemCard', () => {
 
     it('hides assignees when "assignee" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildAssigneesWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', assignees: buildAssigneesWidget() },
+        }),
         hiddenMetadataKeys: ['assignee'],
       });
 
@@ -792,7 +901,9 @@ describe('WorkItemCard', () => {
 
     it('hides the status badge when "status" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildStatusWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', status: buildStatusWidget() },
+        }),
         hiddenMetadataKeys: ['status'],
       });
 
@@ -801,7 +912,9 @@ describe('WorkItemCard', () => {
 
     it('hides the milestone when "milestone" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildMilestoneWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', milestone: buildMilestoneWidget() },
+        }),
         hiddenMetadataKeys: ['milestone'],
       });
 
@@ -810,7 +923,12 @@ describe('WorkItemCard', () => {
 
     it('hides the dates attribute when "dates" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildStartAndDueDateWidget()] }),
+        item: buildItem({
+          features: {
+            __typename: 'WorkItemFeatures',
+            startAndDueDate: buildStartAndDueDateWidget(),
+          },
+        }),
         hiddenMetadataKeys: ['dates'],
       });
 
@@ -819,7 +937,9 @@ describe('WorkItemCard', () => {
 
     it('hides the weight when "weight" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildWeightWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', weight: buildWeightWidget() },
+        }),
         hiddenMetadataKeys: ['weight'],
       });
 
@@ -828,7 +948,9 @@ describe('WorkItemCard', () => {
 
     it('hides the iteration when "iteration" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildIterationWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', iteration: buildIterationWidget() },
+        }),
         hiddenMetadataKeys: ['iteration'],
       });
 
@@ -837,7 +959,9 @@ describe('WorkItemCard', () => {
 
     it('hides the health status when "health" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildHealthStatusWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', healthStatus: buildHealthStatusWidget() },
+        }),
         hiddenMetadataKeys: ['health'],
       });
 
@@ -846,7 +970,12 @@ describe('WorkItemCard', () => {
 
     it('hides the relationship icons when "blocked" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildLinkedItemsWidget({ blockingCount: 2 })] }),
+        item: buildItem({
+          features: {
+            __typename: 'WorkItemFeatures',
+            linkedItems: buildLinkedItemsWidget({ blockingCount: 2 }),
+          },
+        }),
         hiddenMetadataKeys: ['blocked'],
       });
 
@@ -855,7 +984,9 @@ describe('WorkItemCard', () => {
 
     it('hides the parent when "parent" is in hiddenMetadataKeys', () => {
       createComponent({
-        item: buildItem({ widgets: [buildHierarchyWidget()] }),
+        item: buildItem({
+          features: { __typename: 'WorkItemFeatures', hierarchy: buildHierarchyWidget() },
+        }),
         hiddenMetadataKeys: ['parent'],
       });
 
@@ -865,12 +996,13 @@ describe('WorkItemCard', () => {
     it('hides the footer when all footer metadata is hidden', () => {
       createComponent({
         item: buildItem({
-          widgets: [
-            buildAssigneesWidget(),
-            buildStatusWidget(),
-            buildHealthStatusWidget(),
-            buildLinkedItemsWidget({ blockingCount: 1 }),
-          ],
+          features: {
+            __typename: 'WorkItemFeatures',
+            assignees: buildAssigneesWidget(),
+            status: buildStatusWidget(),
+            healthStatus: buildHealthStatusWidget(),
+            linkedItems: buildLinkedItemsWidget({ blockingCount: 1 }),
+          },
         }),
         hiddenMetadataKeys: ['assignee', 'status', 'health', 'blocked'],
       });

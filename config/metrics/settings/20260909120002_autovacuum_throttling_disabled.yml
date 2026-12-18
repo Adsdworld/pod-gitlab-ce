@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.autovacuum_throttling_disabled
 description: Whether autovacuum_vacuum_cost_delay is set to 0, removing cost-based throttling of autovacuum workers.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

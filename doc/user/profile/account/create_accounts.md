@@ -42,12 +42,12 @@ Users can create their own accounts by either:
 
 Prerequisites:
 
-- You must be an administrator for the instance.
+- Administrator access.
 
 To create a user:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Select **New user**.
 1. In the **Account** section, enter the required account information.
 1. Optional. In the **Access** section, configure any project limits or user type settings.

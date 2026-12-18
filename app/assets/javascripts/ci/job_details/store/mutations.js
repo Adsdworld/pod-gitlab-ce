@@ -66,6 +66,9 @@ export default {
   [types.STOP_POLLING_JOB_LOG](state) {
     state.isJobLogComplete = true;
   },
+  [types.RECEIVE_ARCHIVED_JOB_LOG](state) {
+    state.isJobLogArchived = true;
+  },
 
   /**
    * Instead of filtering the array of lines to find the one that must be updated

@@ -159,8 +159,22 @@ describe('mergeRequestDiscussions store', () => {
 
       it('iterates batches and adds discussions to the store', async () => {
         await store.fetchNotes();
-        expect(mockNotesStore.addOrUpdateDiscussions).toHaveBeenCalledWith(batch1);
-        expect(mockNotesStore.addOrUpdateDiscussions).toHaveBeenCalledWith(batch2);
+        expect(mockNotesStore.addOrUpdateDiscussions).toHaveBeenCalledWith(batch1, {
+          prepend: false,
+        });
+        expect(mockNotesStore.addOrUpdateDiscussions).toHaveBeenCalledWith(batch2, {
+          prepend: false,
+        });
+      });
+
+      it('prepends batches when discussions load newest first', async () => {
+        mockNotesStore.discussionSortOrder = 'desc';
+
+        await store.fetchNotes();
+
+        expect(mockNotesStore.addOrUpdateDiscussions).toHaveBeenCalledWith(batch1, {
+          prepend: true,
+        });
       });
 
       it('collapses resolved discussions after each batch', async () => {

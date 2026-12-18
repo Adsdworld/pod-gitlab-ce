@@ -1,4 +1,8 @@
+import MockAdapter from 'axios-mock-adapter';
 import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
+import waitForPromises from 'helpers/wait_for_promises';
+import axios from '~/lib/utils/axios_utils';
+import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 import { TEST_HOST } from 'helpers/test_constants';
 import projectNew from '~/projects/project_new';
 import { checkRules } from '~/projects/project_name_rules';
@@ -555,24 +559,235 @@ describe('New Project', () => {
     });
   });
 
-  describe('import URL validation error message', () => {
-    let $projectImportUrlError;
+  describe('template selection', () => {
+    let $templateRadio;
+    let $templateLabel;
+    let $templateButtons;
+    let $fieldsForm;
+
+    const chooseTemplate = () => $templateRadio.dispatchEvent(new Event('click'));
 
     beforeEach(() => {
-      $projectImportUrlError = document.querySelector('.js-import-url-error');
+      document.querySelector('#new_project').insertAdjacentHTML(
+        'beforebegin',
+        `
+          <div class="project-templates-buttons">
+            <label class="template-button">
+              <input type="radio" name="template" value="sample" />
+            </label>
+            <button type="button" class="change-template"></button>
+          </div>
+          <div class="project-fields-form"></div>
+          <span class="selected-icon"></span>
+          <span class="selected-template"></span>
+          <div class="template-option"><svg class="icon-sample"></svg></div>
+        `,
+      );
+      projectNew.bindEvents();
+
+      $templateRadio = document.querySelector('.template-button > input');
+      $templateLabel = document.querySelector('.template-button');
+      $templateButtons = document.querySelector('.project-templates-buttons');
+      $fieldsForm = document.querySelector('.project-fields-form');
+    });
+
+    it('hides the template buttons and shows the project fields when a template is chosen', () => {
+      chooseTemplate();
+
+      expect($templateButtons.classList.contains('hidden')).toBe(true);
+      expect($fieldsForm.classList.contains('selected')).toBe(true);
+      expect($templateRadio.checked).toBe(true);
+      expect(document.querySelector('.selected-template').textContent).toBe(
+        'Sample GitLab Project',
+      );
+      expect(document.querySelector('.selected-icon .icon-sample')).not.toBeNull();
+      expect(document.activeElement).toBe($projectName);
+    });
+
+    it('chooses the template when Enter is pressed', () => {
+      $templateRadio.dispatchEvent(new KeyboardEvent('keypress', { code: 'Enter' }));
+
+      expect($fieldsForm.classList.contains('selected')).toBe(true);
+    });
+
+    it('does not choose the template when another key is pressed', () => {
+      $templateRadio.dispatchEvent(new KeyboardEvent('keypress', { code: 'KeyA' }));
+
+      expect($fieldsForm.classList.contains('selected')).toBe(false);
+    });
+
+    it('toggles the active class of the label on focus and focusout', () => {
+      $templateRadio.focus();
+      expect($templateLabel.classList.contains('active')).toBe(true);
+
+      $templateRadio.blur();
+      expect($templateLabel.classList.contains('active')).toBe(false);
+    });
+
+    it('shows the template buttons again and unchecks the template on "change template"', () => {
+      chooseTemplate();
+      document.querySelector('.change-template').dispatchEvent(new Event('click'));
+
+      expect($templateButtons.classList.contains('hidden')).toBe(false);
+      expect($fieldsForm.classList.contains('selected')).toBe(false);
+      expect($templateRadio.checked).toBe(false);
+    });
+  });
+
+  describe('import GitLab project button', () => {
+    let $importButton;
+
+    beforeEach(() => {
+      document.querySelector('#new_project').insertAdjacentHTML(
+        'beforebegin',
+        `
+          <input id="project_namespace_id" value="7" />
+          <a class="js-import-gitlab-project-btn" data-href="/import/gitlab_project/new"></a>
+        `,
+      );
+      projectNew.bindEvents();
+
+      $importButton = document.querySelector('.js-import-gitlab-project-btn');
+      $projectName.value = 'my-name';
+      $projectPath.value = 'my-path';
+    });
+
+    it.each(['click', 'contextmenu'])('adds the form values to the link on %s', (eventName) => {
+      $importButton.dispatchEvent(new Event(eventName));
+
+      expect($importButton.getAttribute('href')).toBe(
+        '/import/gitlab_project/new?namespace_id=7&name=my-name&path=my-path',
+      );
+    });
+  });
+
+  describe('import git toggle button', () => {
+    it('binds the name and path handlers to the inputs of the active tab', () => {
+      document.querySelector('.tab-pane').insertAdjacentHTML(
+        'afterend',
+        `
+          <div class="tab-pane">
+            <input id="project_name" />
+            <input id="project_path" />
+          </div>
+          <button class="js-import-git-toggle-button" type="button"></button>
+        `,
+      );
+      projectNew.bindEvents();
+
+      const [firstPane, secondPane] = document.querySelectorAll('.tab-pane');
+      const $secondName = secondPane.querySelector('#project_name');
+      const $secondPath = secondPane.querySelector('#project_path');
+
+      firstPane.classList.remove('active');
+      secondPane.classList.add('active');
+
+      $secondName.value = 'Before The Click';
+      mockChange($secondName);
+      expect($secondPath.value).toBe('');
+
+      document.querySelector('.js-import-git-toggle-button').click();
+
+      $secondName.value = 'My Awesome Project';
+      mockChange($secondName);
+      expect($secondPath.value).toBe('my-awesome-project');
+    });
+  });
+
+  describe('import form', () => {
+    let axiosMock;
+    let $importForm;
+    let $importUrlError;
+    let $submitButton;
+    let submitSpy;
+
+    const submitImportForm = async () => {
+      // A blur followed by the debounce starts the credentials check, as it does for a user typing in the form.
+      $projectImportUrl.dispatchEvent(new Event('blur'));
+      jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+      $importForm.dispatchEvent(new Event('submit', { cancelable: true }));
+      await waitForPromises();
+    };
+
+    beforeEach(() => {
+      axiosMock = new MockAdapter(axios);
+      submitSpy = jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+
+      document.querySelector('#new_project').insertAdjacentHTML(
+        'beforebegin',
+        `
+          <form class="js-project-import">
+            <input id="project_import_url_user" />
+            <input type="submit" />
+          </form>
+        `,
+      );
+      projectNew.bindEvents();
+
+      $importForm = document.querySelector('form.js-project-import');
+      // The URL field belongs to the import form.
+      $importForm.append($projectImportUrl);
+      $importUrlError = document.querySelector('.js-import-url-error');
+      $submitButton = $importForm.querySelector('input[type="submit"]');
+      $projectImportUrl.value = 'https://example.com/repo.git';
+      document.querySelector('#project_import_url_user').value = 'someone';
+      document.querySelector('#project_import_url_password').value = 'secret';
     });
 
     afterEach(() => {
-      resetHTMLFixture();
+      axiosMock.restore();
+      submitSpy.mockRestore();
     });
 
-    it('displays custom error message from validation response', () => {
-      projectNew.bindEvents();
+    describe('when the credentials are valid', () => {
+      beforeEach(async () => {
+        axiosMock.onPost().reply(200, { success: true });
+        await submitImportForm();
+      });
 
-      const customMessage = 'Requests to localhost are not allowed';
-      $projectImportUrlError.textContent = customMessage;
+      it('sends the URL and the credentials', () => {
+        expect(JSON.parse(axiosMock.history.post[0].data)).toEqual({
+          url: 'https://example.com/repo.git',
+          user: 'someone',
+          password: 'secret',
+        });
+      });
 
-      expect($projectImportUrlError.textContent).toBe(customMessage);
+      it('keeps the error hidden and submits the form', () => {
+        expect($importUrlError.classList.contains('hide')).toBe(true);
+        expect($projectImportUrl.classList.contains('gl-field-error-outline')).toBe(false);
+        expect(submitSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('enables the submit button again', () => {
+        expect($submitButton.disabled).toBe(false);
+        expect($submitButton.classList.contains('disabled')).toBe(false);
+      });
+    });
+
+    describe('when the credentials are not valid', () => {
+      beforeEach(async () => {
+        axiosMock
+          .onPost()
+          .reply(200, { success: false, message: 'Requests to localhost are not allowed' });
+        await submitImportForm();
+      });
+
+      it('shows the error message from the response', () => {
+        expect($importUrlError.classList.contains('hide')).toBe(false);
+        expect($importUrlError.textContent).toBe('Requests to localhost are not allowed');
+      });
+
+      it('marks the URL field, focuses it and does not submit the form', () => {
+        expect($projectImportUrl.classList.contains('gl-field-error-outline')).toBe(true);
+        expect(document.activeElement).toBe($projectImportUrl);
+        expect(submitSpy).not.toHaveBeenCalled();
+      });
+
+      it('enables the submit button again', () => {
+        expect($submitButton.disabled).toBe(false);
+        expect($submitButton.classList.contains('disabled')).toBe(false);
+      });
     });
   });
 });

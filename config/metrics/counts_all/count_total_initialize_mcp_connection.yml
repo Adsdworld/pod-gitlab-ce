@@ -3,7 +3,7 @@ key_path: counts.count_total_initialize_mcp_connection
 description: Count of MCP initialize handshakes
 product_group: agent_execution
 product_categories:
-- mcp_server
+- agent_tools
 performance_indicator_type: []
 value_type: number
 status: active

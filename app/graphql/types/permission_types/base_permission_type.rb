@@ -3,8 +3,6 @@
 module Types
   module PermissionTypes
     class BasePermissionType < BaseObject
-      extend Gitlab::Allowable
-
       RESOLVING_KEYWORDS = [:resolver, :method, :hash_key, :function].to_set.freeze
 
       def self.abilities(*abilities)

@@ -13,8 +13,9 @@ class Import::GithubController < Import::BaseController
   before_action :expire_etag_cache, only: [:status, :create]
 
   rescue_from Octokit::Unauthorized, with: :provider_unauthorized
-  rescue_from Octokit::TooManyRequests, with: :provider_rate_limit
   rescue_from Octokit::Forbidden, with: :provider_forbidden
+  # TooManyRequests subclasses Forbidden, so it must be declared after it to win.
+  rescue_from Octokit::TooManyRequests, with: :provider_rate_limit
   rescue_from Gitlab::GithubImport::RateLimitError, with: :rate_limit_threshold_exceeded
 
   delegate :client, to: :client_proxy, private: true
@@ -22,9 +23,9 @@ class Import::GithubController < Import::BaseController
   PAGE_LENGTH = 25
 
   def new
-    if !ci_cd_only? && github_import_configured? && logged_in_with_provider?
-      go_to_provider_for_permissions
-    elsif session[access_token_key]
+    if ::Feature.enabled?(:github_import_reuse_user_credential, current_user)
+      new_with_reusable_credential
+    elsif github_access_token.present?
       redirect_to status_import_url
     end
   end
@@ -36,18 +37,24 @@ class Import::GithubController < Import::BaseController
       provider_unauthorized
     else
       token = get_token(callback_params[:code])
+      session.delete(reuse_suppressed_key)
       session[access_token_key] = token.token
       session[refresh_credentials_key] = Gitlab::GithubImport::OauthClient.refresh_credentials(token).stringify_keys
       session[oauth_token_key] = true
-      store_user_credential(token)
+      stored = store_user_credential(token)
+      session[reused_user_login_key] = stored&.payload&.dig(:login)
+      session[user_credential_id_key] = stored&.payload&.dig(:user_credential_id)
       redirect_to status_import_url
     end
   end
 
   def personal_access_token
+    session.delete(reuse_suppressed_key)
     session[access_token_key] = personal_access_token_param&.strip
     session.delete(oauth_token_key)
     session.delete(refresh_credentials_key)
+    session.delete(reused_user_login_key)
+    session.delete(user_credential_id_key)
     redirect_to status_import_url
   end
 
@@ -213,9 +220,7 @@ class Import::GithubController < Import::BaseController
   end
 
   def client_proxy
-    @client_proxy ||= Gitlab::GithubImport::Clients::Proxy.new(
-      session[access_token_key]
-    )
+    @client_proxy ||= Gitlab::GithubImport::Clients::Proxy.new(github_access_token)
   end
 
   def client_repos_response
@@ -260,6 +265,8 @@ class Import::GithubController < Import::BaseController
 
   def provider_unauthorized
     session[access_token_key] = nil
+    session.delete(user_credential_id_key)
+    session[reuse_suppressed_key] = true
     flash[:alert] = s_('Import|Invalid credentials')
     respond_to do |format|
       format.json { render json: { error: { redirect: new_import_url } }, status: :not_found }
@@ -270,12 +277,16 @@ class Import::GithubController < Import::BaseController
   def provider_rate_limit(exception)
     reset_time = Time.zone.at(exception.response_headers['x-ratelimit-reset'].to_i)
     session[access_token_key] = nil
+    session.delete(user_credential_id_key)
+    session[reuse_suppressed_key] = true
     redirect_to new_import_url,
       alert: safe_format(_("GitHub API rate limit exceeded. Try again after %{reset_time}"), reset_time: reset_time)
   end
 
   def provider_forbidden
     session[access_token_key] = nil
+    session.delete(user_credential_id_key)
+    session[reuse_suppressed_key] = true
     docs_link = helpers.link_to(
       '',
       help_page_url('user/project/import/github.md', anchor: 'use-a-github-personal-access-token'),
@@ -316,28 +327,117 @@ class Import::GithubController < Import::BaseController
   helper_method :oauth_token?
 
   def store_user_credential(token)
-    return unless ::Feature.enabled?(:github_continuous_import, current_user)
-
-    provider_host = Gitlab::Utils.parse_url(provider_url)&.host
+    store_credential = ::Feature.enabled?(:github_continuous_import, current_user) ||
+      ::Feature.enabled?(:github_import_reuse_user_credential, current_user)
+    return unless store_credential
     return if provider_host.blank?
+    return if impersonation_in_progress?
 
     Import::Github::StoreUserCredentialService
       .new(current_user, token, provider_host: provider_host)
       .execute
   end
 
+  def provider_host
+    Gitlab::Utils.parse_url(provider_url)&.host
+  end
+
+  # Set when a token fails in a rescue handler, so the redirect to new does not reuse it again.
+  def reuse_user_credential
+    return false if reauthorize_param || session[reuse_suppressed_key]
+    # Never hand the impersonated user's stored GitHub token to an admin's session.
+    return false if impersonation_in_progress?
+    return false unless ::Feature.enabled?(:github_import_reuse_user_credential, current_user)
+    # Skip the GitHub check on every request; rescue handlers drop the ID if GitHub rejects the token.
+    return true if reused_user_credential
+
+    result = Import::Github::FindUsableUserCredentialService.new(current_user, provider_host: provider_host).execute
+    unless result.success?
+      session.delete(user_credential_id_key)
+      return false
+    end
+
+    credential = result.payload[:credential]
+    # Only the ID stays in the session; the token is read from the stored credential on each request.
+    session[user_credential_id_key] = credential.id
+    # Other paths clear only the token, so refresh details from an earlier sign-in can linger.
+    session.delete(refresh_credentials_key)
+    session[oauth_token_key] = true
+    session[reused_user_login_key] = result.payload[:login]
+    Gitlab::GithubImport::Logger.info(
+      message: 'Reused stored GitHub OAuth credential',
+      Labkit::Fields::GL_USER_ID => current_user.id
+    )
+    true
+  end
+
+  def reauthorize_param
+    %w[1 true].include?(params.permit(:reauthorize)[:reauthorize])
+  end
+
+  # The landing page (Authorize with GitHub or PAT) is shown unless a token is
+  # in session or a stored credential can be reused.
+  def new_with_reusable_credential
+    if reauthorize_param && !ci_cd_only? && github_import_configured?
+      clear_session_credentials
+      go_to_provider_for_permissions
+    elsif github_access_token.present? || (!ci_cd_only? && github_import_configured? && reuse_user_credential)
+      redirect_to status_import_url
+    end
+  end
+
+  def clear_session_credentials
+    session.delete(access_token_key)
+    session.delete(refresh_credentials_key)
+    session.delete(oauth_token_key)
+    session.delete(reused_user_login_key)
+    session.delete(reuse_suppressed_key)
+    session.delete(user_credential_id_key)
+  end
+
+  def reuse_suppressed_key
+    :"#{provider_name}_reuse_suppressed"
+  end
+
+  # Forces GitHub's account picker, so the link switches accounts instead of
+  # silently returning the account signed in on github.com.
+  def extra_authorize_params
+    reauthorize_param ? { prompt: 'select_account' } : {}
+  end
+
+  def reused_user_login_key
+    :"#{provider_name}_reused_user_login"
+  end
+
+  def reused_user_login
+    return unless ::Feature.enabled?(:github_import_reuse_user_credential, current_user)
+
+    session[reused_user_login_key] if github_access_token.present?
+  end
+  helper_method :reused_user_login
+
+  def github_account_data
+    return {} if ci_cd_only? || reused_user_login.blank?
+
+    { github_login: reused_user_login,
+      github_reauthorize_path: new_import_github_path(reauthorize: true, namespace_id: namespace_id_param) }
+  end
+  helper_method :github_account_data
+
   def access_params
-    token_params = { github_access_token: session[access_token_key] }
+    token_params = { github_access_token: github_access_token }
     return token_params unless oauth_token?
 
-    token_params.merge(session[refresh_credentials_key].to_h.symbolize_keys)
+    token_params
+      .merge(session[refresh_credentials_key].to_h.symbolize_keys)
+      .merge(user_credential_params)
   end
 
-  # rubocop: disable CodeReuse/ActiveRecord
-  def logged_in_with_provider?
-    current_user.identities.exists?(provider: provider_name)
+  # Only OAuth sessions carry this; the service still checks the token before linking.
+  def user_credential_params
+    credential_id = session[user_credential_id_key]
+    credential_id.present? ? { user_credential_id: credential_id } : {}
   end
-  # rubocop: enable CodeReuse/ActiveRecord
 
   def rate_limit_threshold_exceeded
     head :too_many_requests

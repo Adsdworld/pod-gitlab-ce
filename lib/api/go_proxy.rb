@@ -82,6 +82,13 @@ module API
           detail 'Get all tagged versions for a given Go module. Returns the versions as plain text, one per line. ' \
             'See `go help goproxy`, GET $GOPROXY/<module>/@v/list. ' \
             "#{GO_PROXY_USAGE_NOTE}This feature was introduced in GitLab 13.1."
+          success code: 200
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags GO_PROXY_TAGS
         end
         route_setting :authorization, permissions: :read_go_module, boundary_type: :project,
@@ -99,6 +106,12 @@ module API
             'See `go help goproxy`, GET $GOPROXY/<module>/@v/<version>.info. ' \
             "#{GO_PROXY_USAGE_NOTE}This feature was introduced in GitLab 13.1."
           success ::API::Entities::GoModuleVersion
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags GO_PROXY_TAGS
         end
         params do
@@ -116,6 +129,13 @@ module API
           detail 'Get the module file of a given module version. ' \
             'See `go help goproxy`, GET $GOPROXY/<module>/@v/<version>.mod. ' \
             "#{GO_PROXY_USAGE_NOTE}This feature was introduced in GitLab 13.1."
+          success code: 200
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags GO_PROXY_TAGS
         end
         params do
@@ -135,6 +155,13 @@ module API
           detail 'Get a zip of the source of the given module version. ' \
             'See `go help goproxy`, GET $GOPROXY/<module>/@v/<version>.zip. ' \
             "#{GO_PROXY_USAGE_NOTE}This feature was introduced in GitLab 13.1."
+          success code: 200
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags GO_PROXY_TAGS
         end
         params do

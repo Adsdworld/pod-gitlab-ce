@@ -56,12 +56,4 @@ RSpec.shared_examples 'a CI model that detaches archived partitions' do
 
     it { is_expected.to be_empty }
   end
-
-  context 'when ci_detach_archived_partitions is disabled' do
-    before do
-      stub_feature_flags(ci_detach_archived_partitions: false)
-    end
-
-    it { is_expected.to be_empty }
-  end
 end

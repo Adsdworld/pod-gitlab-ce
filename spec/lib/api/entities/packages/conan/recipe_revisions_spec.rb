@@ -27,7 +27,7 @@ RSpec.describe API::Entities::Packages::Conan::RecipeRevisions, feature_category
 
       it 'limits the number of revisions to MAX_REVISIONS_COUNT' do
         expect(json[:revisions].map(&:as_json)).to eq([
-          'revision' => revision2.revision, 'time' => revision2.created_at.iso8601(3)
+          { 'revision' => revision2.revision, 'time' => revision2.created_at.iso8601(3) }
         ])
       end
     end

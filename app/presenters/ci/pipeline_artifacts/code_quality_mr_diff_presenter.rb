@@ -24,7 +24,7 @@ module Ci
       end
 
       def parsed_report
-        self.each_blob do |blob|
+        each_blob do |blob|
           Gitlab::Json.parse(blob)
         end
       end

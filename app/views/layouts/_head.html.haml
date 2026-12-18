@@ -81,6 +81,9 @@
   - if ENV['BABEL_ENV'] == 'istanbul'
     = webpack_bundle_tag 'coverage_persistence'
 
+  -# Globals that feature specs reach through `execute_script`
+  = webpack_bundle_tag 'test_utils' if Rails.env.test?
+
   - if vite_enabled?
     = render 'layouts/vite_main'
   - else

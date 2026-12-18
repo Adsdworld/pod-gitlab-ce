@@ -94,9 +94,14 @@ export default {
   },
   computed: {
     modalIntro() {
-      return sprintf(this.$options.i18n.modalIntro, {
-        name: this.projectName,
-      });
+      return sprintf(
+        s__(
+          "ImportAProjectModal|You're importing members to the %{strongStart}%{name}%{strongEnd} project.",
+        ),
+        {
+          name: this.projectName,
+        },
+      );
     },
     importDisabled() {
       return Object.keys(this.projectToBeImported).length === 0;
@@ -112,7 +117,7 @@ export default {
     },
     actionPrimary() {
       return {
-        text: this.$options.i18n.modalPrimaryButton,
+        text: s__('ImportAProjectModal|Import project members'),
         attributes: {
           variant: 'confirm',
           disabled: this.importDisabled,
@@ -121,7 +126,7 @@ export default {
       };
     },
     actionCancel() {
-      return { text: this.$options.i18n.modalCancelButton };
+      return { text: __('Cancel') };
     },
     hasInvalidMembers() {
       return !isEmpty(this.invalidMembers);
@@ -225,11 +230,15 @@ export default {
       }
     },
     showToastMessage() {
-      this.$toast.show(this.$options.i18n.successMessage, this.$options.toastOptions);
+      this.$toast.show(
+        s__('ImportAProjectModal|Successfully imported'),
+        this.$options.toastOptions,
+      );
       this.closeModal();
     },
     showErrorAlert(message) {
-      this.invalidFeedbackMessage = message || this.$options.i18n.defaultError;
+      this.invalidFeedbackMessage =
+        message || s__('ImportAProjectModal|Unable to import project members');
     },
     onCancel() {
       this.track('click_cancel');
@@ -254,18 +263,6 @@ export default {
     };
   },
   i18n: {
-    projectLabel: __('Project'),
-    modalTitle: s__('ImportAProjectModal|Import members from another project'),
-    modalIntro: s__(
-      "ImportAProjectModal|You're importing members to the %{strongStart}%{name}%{strongEnd} project.",
-    ),
-    modalHelpText: s__(
-      'ImportAProjectModal|Only project members (not group members) are imported, and they get the same permissions as the project you import from.',
-    ),
-    modalPrimaryButton: s__('ImportAProjectModal|Import project members'),
-    modalCancelButton: __('Cancel'),
-    defaultError: s__('ImportAProjectModal|Unable to import project members'),
-    successMessage: s__('ImportAProjectModal|Successfully imported'),
     BLOCKED_SEAT_OVERAGES_BODY,
     BLOCKED_SEAT_OVERAGES_CTA,
   },
@@ -281,7 +278,7 @@ export default {
     ref="modal"
     :modal-id="$options.modalId"
     size="sm"
-    :title="$options.i18n.modalTitle"
+    :title="s__('ImportAProjectModal|Import members from another project')"
     :action-primary="actionPrimary"
     :action-cancel="actionCancel"
     data-testid="import-project-members-modal"
@@ -352,8 +349,8 @@ export default {
       :state="validationState"
       data-testid="form-group"
       label-class="!gl-pt-3"
-      :label="$options.i18n.projectLabel"
-      :label-for="$options.projectSelectLabelId"
+      :label="__('Project')"
+      :label-id="$options.projectSelectLabelId"
     >
       <project-select v-model="projectToBeImported" />
     </gl-form-group>
@@ -369,6 +366,12 @@ export default {
     >
       {{ $options.i18n.BLOCKED_SEAT_OVERAGES_BODY }}
     </gl-alert>
-    <p>{{ $options.i18n.modalHelpText }}</p>
+    <p>
+      {{
+        s__(
+          'ImportAProjectModal|Only project members (not group members) are imported, and they get the same permissions as the project you import from.',
+        )
+      }}
+    </p>
   </gl-modal>
 </template>

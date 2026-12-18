@@ -13,7 +13,6 @@ module Features
     def invite_with_opened_modal(names, role: 'Guest', expires_at: nil)
       page.within invite_modal_selector do
         select_members(names)
-        send_keys :escape # dismiss dropdown
         choose_options(role, expires_at)
         submit_invites
       end

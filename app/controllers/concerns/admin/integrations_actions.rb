@@ -6,10 +6,6 @@ module Admin
 
     included do
       feature_category :integrations
-
-      before_action only: [:edit] do
-        push_frontend_feature_flag(:finer_filters_for_integrations)
-      end
     end
 
     def overrides
@@ -28,7 +24,6 @@ module Admin
 
     private
 
-    # The organization whose instance-level integrations are managed. Includers must override this.
     def integrations_organization
       raise NotImplementedError
     end

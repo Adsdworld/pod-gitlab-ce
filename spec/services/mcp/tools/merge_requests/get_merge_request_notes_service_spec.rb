@@ -5,7 +5,10 @@ require 'spec_helper'
 RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesService, feature_category: :mcp_server do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :public) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+  let_it_be(:merge_request) do
+    create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+  end
+
   let_it_be(:note) { create(:note_on_merge_request, noteable: merge_request, project: project, author: user) }
 
   let(:service) { described_class.new(name: 'get_merge_request_notes') }
@@ -35,6 +38,12 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesService, feature_c
 
     it 'is unlisted while it awaits removal' do
       expect(service.unlisted?).to be(true)
+    end
+
+    it 'keeps the tools it replaces working through aliases' do
+      expect(described_class.tool_aliases).to contain_exactly(
+        'list_all_merge_request_notes', 'list_merge_request_discussions'
+      )
     end
   end
 
@@ -147,6 +156,70 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestNotesService, feature_c
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+
+    context 'with several types of merge request notes' do
+      let_it_be(:notes_project) { create(:project, :public, :repository) }
+      let_it_be(:notes_merge_request) do
+        create(:merge_request, source_project: notes_project, target_project: notes_project)
+      end
+
+      let(:arguments) { { project_id: notes_project.full_path, merge_request_iid: notes_merge_request.iid } }
+
+      before_all do
+        notes_project.add_developer(user)
+        create_note_set
+      end
+
+      def create_note_set
+        first_note = create(:discussion_note_on_merge_request, noteable: notes_merge_request,
+          project: notes_project, author: create(:user))
+        create(:discussion_note_on_merge_request, noteable: notes_merge_request,
+          project: notes_project, author: create(:user), in_reply_to: first_note)
+        create(:discussion_note_on_merge_request, :resolved, noteable: notes_merge_request,
+          project: notes_project, author: create(:user))
+        create(:note, :with_system_note_metadata, noteable: notes_merge_request,
+          project: notes_project, author: create(:user))
+        create(:diff_note_on_merge_request, noteable: notes_merge_request,
+          project: notes_project, author: create(:user))
+      end
+
+      def returned_note_ids(result)
+        result.dig(:structuredContent, 'notes', 'nodes').to_a.map { |node| node.fetch('id') }
+      end
+
+      def expected_note_ids
+        notes_merge_request.notes.reload.map { |note| note.to_global_id.to_s }
+      end
+
+      it_behaves_like 'an MCP tool that avoids N+1 queries' do
+        def create_additional_records
+          create_note_set
+        end
+      end
+
+      it 'returns the exact notes before and after adding more notes', :aggregate_failures do
+        control_result = service.execute(params: { arguments: arguments })
+        control_ids = returned_note_ids(control_result)
+
+        expect(control_result[:isError]).to be(false)
+        expect(control_ids).to match_array(expected_note_ids)
+
+        create_note_set
+
+        second_result = service.execute(params: { arguments: arguments })
+        second_ids = returned_note_ids(second_result)
+
+        expect(second_result[:isError]).to be(false)
+        expect(second_ids).to match_array(expected_note_ids)
+        expect(second_ids - control_ids).not_to be_empty
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs nothing for a url that is not a string, so schema validation answers' do
+      expect(service.governed_containers({ url: 123 }.with_indifferent_access).containers).to be_empty
     end
   end
 end

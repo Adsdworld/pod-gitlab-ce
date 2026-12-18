@@ -34,8 +34,8 @@ RSpec.describe MergeRequestCleanupRefsWorker, feature_category: :code_review_wor
           expect(cleanup_schedule.completed_at).to be_nil
         end
 
-        context "and cleanup schedule has failed #{described_class::FAILURE_THRESHOLD} times" do
-          let(:failed_count) { described_class::FAILURE_THRESHOLD }
+        context "and cleanup schedule has failed #{MergeRequest::CleanupSchedule::FAILURE_THRESHOLD} times" do
+          let(:failed_count) { MergeRequest::CleanupSchedule::FAILURE_THRESHOLD }
 
           it 'marks the cleanup schedule as unstarted and delays the retry by failed_count hours' do
             expect(cleanup_schedule.reload).to be_unstarted
@@ -45,8 +45,8 @@ RSpec.describe MergeRequestCleanupRefsWorker, feature_category: :code_review_wor
           end
         end
 
-        context "and cleanup schedule has already failed #{described_class::MAX_FAILURE_THRESHOLD} times" do
-          let(:failed_count) { described_class::MAX_FAILURE_THRESHOLD }
+        context "and cleanup schedule has failed #{MergeRequest::CleanupSchedule::MAX_FAILURE_THRESHOLD} times" do
+          let(:failed_count) { MergeRequest::CleanupSchedule::MAX_FAILURE_THRESHOLD }
 
           it 'marks the cleanup schedule as failed and track the failure' do
             expect(cleanup_schedule.reload).to be_failed
@@ -54,6 +54,28 @@ RSpec.describe MergeRequestCleanupRefsWorker, feature_category: :code_review_wor
             expect(cleanup_schedule.completed_at).to be_nil
           end
         end
+      end
+    end
+
+    context 'when a failed cleanup schedule is retried' do
+      let(:failed_count) { MergeRequest::CleanupSchedule::MAX_FAILURE_THRESHOLD + 1 }
+      let!(:cleanup_schedule) do
+        create(:merge_request_cleanup_schedule, :failed, failed_count: failed_count)
+      end
+
+      it 'marks it as failed and tracks the new failure', :aggregate_failures do
+        retried_at = 1.minute.ago
+        travel_to(retried_at) { cleanup_schedule.retry_failed! }
+
+        expect(cleanup_schedule).to be_unstarted
+        expect(cleanup_schedule.scheduled_at).to be_within(1.second).of(retried_at)
+        expect(cleanup_schedule.failed_count).to eq(failed_count)
+
+        stub_cleanup_service(status: :error)
+        worker.perform_work
+
+        expect(cleanup_schedule.reload).to be_failed
+        expect(cleanup_schedule.failed_count).to eq(failed_count + 1)
       end
     end
 

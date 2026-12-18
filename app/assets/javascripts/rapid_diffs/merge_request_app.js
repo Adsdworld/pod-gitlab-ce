@@ -7,6 +7,9 @@ import { adapters } from '~/rapid_diffs/app/adapter_configs/merge_request';
 import { useCodeReview } from '~/diffs/stores/code_review';
 import { useMergeRequestDiscussions } from '~/merge_request/stores/merge_request_discussions';
 import { useMergeRequestVersions } from '~/merge_request/stores/merge_request_versions';
+import { useDiscussions } from '~/notes/store/discussions';
+import { getNoteIdFromHash, discussionsContainNote } from '~/notes/utils/note_hash';
+import { findApplicablePosition } from '~/rapid_diffs/utils/discussion_position';
 import { useTestCoverage } from '~/rapid_diffs/stores/test_coverage';
 import { useDiffsList } from '~/rapid_diffs/stores/diffs_list';
 import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
@@ -34,9 +37,6 @@ const topOffset = (discussion) => {
   return Math.max(position.new_line, position.old_line);
 };
 
-const findDiffFile = (oldPath, newPath) =>
-  DiffFile.getAll().find((file) => file.data.oldPath === oldPath && file.data.newPath === newPath);
-
 export class MergeRequestRapidDiffsApp extends RapidDiffsFacade {
   adapterConfig = adapters;
 
@@ -45,8 +45,22 @@ export class MergeRequestRapidDiffsApp extends RapidDiffsFacade {
     goToFirst: (file) => this.#goToFirstUnresolvedThread(file),
   };
 
-  initSidebar() {
-    return super.initSidebar({ provide: { unresolvedThreads: this.#unresolvedThreads } });
+  #bareLinkedNoteId = null;
+
+  #discussionsLoaded;
+
+  #showDiffsTab;
+
+  constructor({ showDiffsTab = () => {}, ...options } = {}) {
+    super(options);
+    this.#showDiffsTab = showDiffsTab;
+  }
+
+  initSidebar(options) {
+    return super.initSidebar({
+      ...options,
+      provide: { unresolvedThreads: this.#unresolvedThreads },
+    });
   }
 
   async init() {
@@ -57,36 +71,42 @@ export class MergeRequestRapidDiffsApp extends RapidDiffsFacade {
     this.#initCoverage();
     this.#initChangesTabCount();
     initHotkeys();
-    initFileFinder();
-    await this.#initDiscussions();
+    initFileFinder({ goToFile: (fileHash) => this.goToFile(fileHash) });
+    this.#bareLinkedNoteId = useDiffsList(pinia).linkedFileData ? null : getNoteIdFromHash();
+    this.#discussionsLoaded = this.#initDiscussions();
+    await this.#discussionsLoaded;
+    if (!useDiffsView(pinia).singleFileMode) {
+      this.#scrollToBareLinkedNote();
+    }
     initNewDiscussionToggle(this.root, { allowExpandedLines: true });
     initLineRangeSelection(this.root);
     initLineRangeEditing(this.root);
   }
 
+  async goToFile(fileHash) {
+    await this.#showDiffsTab();
+    super.goToFile(fileHash);
+  }
+
   // eslint-disable-next-line class-methods-use-this
-  async scrollToDiffNote(discussion) {
+  async scrollToDiffNote(discussion, noteId) {
     const store = useDiffsList(pinia);
     const view = useDiffsView(pinia);
     const position = discussion.position || discussion.original_position;
     const endLine = position.line_range?.end || position;
 
-    if (view.singleFileMode && !findDiffFile(position.old_path, position.new_path)) {
-      view.resolveInitialFileIndex({
-        file: { old_path: position.old_path, new_path: position.new_path },
-      });
-      await view.loadCurrentFile();
-    }
+    const paths = { oldPath: position.old_path, newPath: position.new_path };
+
+    if (!DiffFile.findByPaths(paths)) await view.goToFile(paths);
 
     let stop;
 
     const handler = () => {
-      const diffFile = findDiffFile(position.old_path, position.new_path);
+      const diffFile = DiffFile.findByPaths(paths);
       if (diffFile) {
-        view.setCurrentFile(diffFile.id);
         const thread = diffFile.querySelector(`[data-discussion-id="${discussion.id}"]`);
         if (thread) {
-          setLocationHash(`note_${discussion.notes[0].id}`);
+          setLocationHash(`note_${noteId ?? discussion.notes[0].id}`);
           scrollToThread(diffFile, thread);
         } else {
           diffFile.selectLine(endLine.old_line, endLine.new_line);
@@ -107,6 +127,37 @@ export class MergeRequestRapidDiffsApp extends RapidDiffsFacade {
       old_path: position.old_path,
       new_path: position.new_path,
     });
+  }
+
+  async loadInitialFile() {
+    const { initialFile } = this.appData;
+    if (initialFile) {
+      super.loadInitialFile();
+    }
+    const scrolled = await this.#scrollToBareLinkedNote();
+    if (!initialFile && !scrolled) {
+      super.loadInitialFile();
+    }
+  }
+
+  async #scrollToBareLinkedNote() {
+    const noteId = this.#bareLinkedNoteId;
+    let scrolled = false;
+
+    if (noteId) {
+      await this.#discussionsLoaded;
+      const { diffRefs } = useMergeRequestVersions(pinia);
+      const discussion = useDiscussions(pinia).discussions.find(
+        (d) => d.diff_discussion && discussionsContainNote([d], noteId),
+      );
+      scrolled = Boolean(diffRefs && discussion && findApplicablePosition(discussion, diffRefs));
+
+      if (scrolled) {
+        this.scrollToDiffNote(discussion, noteId);
+      }
+    }
+
+    return scrolled;
   }
 
   #goToFirstUnresolvedThread(file) {

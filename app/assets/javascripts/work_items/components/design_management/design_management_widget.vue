@@ -120,7 +120,6 @@ export default {
         return {
           id: this.workItemId,
           atVersion: this.designsVersion,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -141,7 +140,9 @@ export default {
         return !this.workItemId;
       },
       error() {
-        this.error = this.$options.i18n.designLoadingError;
+        this.error = s__(
+          'DesignManagement|An error occurred while loading designs. Please try again.',
+        );
       },
     },
   },
@@ -231,7 +232,6 @@ export default {
         variables: {
           id: this.workItemId,
           atVersion: null,
-          useWorkItemFeatures: true,
         },
       };
     },
@@ -272,9 +272,6 @@ export default {
     },
   },
   unmounted() {
-    this.toggleOffPasteListener();
-  },
-  destroyed() {
     this.toggleOffPasteListener();
   },
   methods: {
@@ -501,12 +498,7 @@ export default {
     draggable: '.js-design-tile',
   },
   i18n: {
-    designLoadingError: s__(
-      'DesignManagement|An error occurred while loading designs. Please try again.',
-    ),
     archiveDesignText: s__('DesignManagement|Archive selected'),
-    allDesignsArchived: s__('DesignManagement|All designs have been archived.'),
-    uploadDesignOverlayText: s__('DesignManagement|Drop your images to start the upload.'),
   },
   VALID_DESIGN_FILE_MIMETYPE,
 };
@@ -612,13 +604,15 @@ export default {
           show-upload-design-overlay
           validate-design-upload-on-dragover
           :accept-design-formats="$options.VALID_DESIGN_FILE_MIMETYPE.mimetype"
-          :upload-design-overlay-text="$options.i18n.uploadDesignOverlayText"
+          :upload-design-overlay-text="
+            s__('DesignManagement|Drop your images to start the upload.')
+          "
           @change="$emit('upload', $event)"
           @error="$emit('error')"
           @dragenter="dismissError"
         >
           <p v-if="!hasDesigns" class="gl-mb-0 gl-px-5 gl-py-4 gl-text-subtle">
-            {{ $options.i18n.allDesignsArchived }}
+            {{ s__('DesignManagement|All designs have been archived.') }}
           </p>
           <vue-draggable
             :value="designs"

@@ -3,10 +3,45 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Ci::Variables::Builder::Pipeline, feature_category: :pipeline_composition do
+  include ProjectForksHelper
+
   let_it_be(:project, freeze: false) { create_default(:project, :repository, create_tag: 'test').freeze }
   let_it_be(:user, freeze: false) { create(:user) }
 
   let(:pipeline) { build(:ci_pipeline, :created, project: project) }
+
+  shared_examples 'pipeline base sha Gitaly calls' do |expected_count|
+    it "makes #{expected_count} Gitaly calls to resolve CI_MERGE_REQUEST_PIPELINE_BASE_SHA", :request_store do
+      variables = subject
+
+      count = Gitlab::GitalyClient.get_request_count
+      variables['CI_MERGE_REQUEST_PIPELINE_BASE_SHA']&.value
+
+      expect(Gitlab::GitalyClient.get_request_count - count).to eq(expected_count)
+    end
+  end
+
+  shared_examples 'pipeline base sha behind the target project flag' do
+    context 'when the ci_merge_request_pipeline_base_sha flag is enabled only for the target project' do
+      before do
+        stub_feature_flags(ci_merge_request_pipeline_base_sha: merge_request.target_project)
+      end
+
+      it 'exposes the pipeline base' do
+        expect(subject.to_hash.keys).to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA')
+      end
+    end
+
+    context 'when the ci_merge_request_pipeline_base_sha flag is disabled' do
+      before do
+        stub_feature_flags(ci_merge_request_pipeline_base_sha: false)
+      end
+
+      it 'does not expose the pipeline base' do
+        expect(subject.to_hash.keys).not_to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA')
+      end
+    end
+  end
 
   describe '#predefined_variables' do
     subject { described_class.new(pipeline).predefined_variables }
@@ -153,6 +188,48 @@ RSpec.describe Gitlab::Ci::Variables::Builder::Pipeline, feature_category: :pipe
           "\n",
           "lf-2"
       end
+
+      context 'when truncation lands inside a multibyte UTF-8 character' do
+        let(:commit_message) { "test\n\nあああああ" }
+
+        let!(:commit) do
+          project.repository.create_file(
+            project.creator,
+            'multibyte_message.txt',
+            'content',
+            message: commit_message,
+            branch_name: 'test-multibyte-message'
+          )
+          project.commit('test-multibyte-message')
+        end
+
+        let(:pipeline) do
+          build(
+            :ci_pipeline,
+            :created,
+            project: project,
+            ref: 'test-multibyte-message',
+            sha: commit.id
+          )
+        end
+
+        before do
+          stub_const("#{described_class}::MAX_COMMIT_MESSAGE_SIZE_IN_BYTES", 10)
+        end
+
+        it 'truncates at a valid UTF-8 character boundary without EncodingError', :aggregate_failures do
+          vars = subject.to_hash
+
+          expect(vars['CI_COMMIT_MESSAGE_IS_TRUNCATED']).to eq('true')
+          expect(vars['CI_COMMIT_MESSAGE']).to eq("test\n\nあ")
+          expect(vars['CI_COMMIT_DESCRIPTION']).to eq("\nあああ")
+          %w[CI_COMMIT_MESSAGE CI_COMMIT_TITLE CI_COMMIT_DESCRIPTION].each do |key|
+            expect(vars[key].valid_encoding?).to be(true)
+            expect(vars[key].bytesize).to be <= described_class::MAX_COMMIT_MESSAGE_SIZE_IN_BYTES
+          end
+          expect { Gitlab::Json.dump(vars) }.not_to raise_error
+        end
+      end
     end
 
     context 'when the pipeline is running for a tag' do
@@ -219,6 +296,7 @@ RSpec.describe Gitlab::Ci::Variables::Builder::Pipeline, feature_category: :pipe
       let_it_be(:assignees, freeze: false) { create_list(:user, 2) }
       let_it_be(:milestone, freeze: false) { create(:milestone, project: project) }
       let_it_be(:labels, freeze: false) { create_list(:label, 2) }
+      let_it_be(:forked_project, freeze: false) { fork_project(project, nil, repository: true) }
       let(:merge_request_description) { nil }
 
       let(:merge_request) do
@@ -310,6 +388,110 @@ RSpec.describe Gitlab::Ci::Variables::Builder::Pipeline, feature_category: :pipe
             .to include(
               'CI_MERGE_REQUEST_DIFF_ID' => merge_request.merge_request_diff.id.to_s,
               'CI_MERGE_REQUEST_DIFF_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+        end
+
+        it 'exposes the diff base as the pipeline base' do
+          expect(subject.to_hash).to include(
+            'CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+        end
+
+        it_behaves_like 'pipeline base sha Gitaly calls', 0
+        it_behaves_like 'pipeline base sha behind the target project flag'
+
+        context 'when the merge request has no commits' do
+          let(:merge_request) do
+            create(:merge_request,
+              source_project: project, source_branch: 'branch-merged',
+              target_project: project, target_branch: 'master')
+          end
+
+          it 'exposes the pipeline commit as the pipeline base, and no diff variables' do
+            expect(merge_request.merge_request_diff).to be_empty
+
+            expect(subject.to_hash).to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => pipeline.sha)
+            expect(subject.to_hash.keys).not_to include('CI_MERGE_REQUEST_DIFF_BASE_SHA')
+          end
+
+          it_behaves_like 'pipeline base sha Gitaly calls', 1
+
+          context 'when the target project repository does not exist' do
+            before do
+              allow(pipeline.merge_request.target_project.repository)
+                .to receive(:merge_base).and_raise(Gitlab::Git::Repository::NoRepository)
+            end
+
+            it 'does not expose the pipeline base' do
+              expect(subject.to_hash.keys).not_to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA')
+            end
+          end
+        end
+
+        context 'when no merge request diff has the pipeline commit as head' do
+          let(:pipeline_sha) { project.commit(merge_request.diff_head_sha).parent_id }
+
+          before do
+            pipeline.update!(sha: pipeline_sha)
+          end
+
+          it 'exposes the merge base of the pipeline commit and the target branch' do
+            expect(merge_request.merge_request_diff_for(pipeline_sha)).to be_nil
+
+            expect(subject.to_hash).to include(
+              'CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+          end
+        end
+
+        context 'when the merge request comes from a fork' do
+          let(:merge_request) do
+            create(:merge_request, :simple, source_project: forked_project, target_project: project)
+          end
+
+          it 'exposes the diff base as the pipeline base' do
+            expect(subject.to_hash).to include(
+              'CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+          end
+
+          it 'runs the pipeline in the fork' do
+            expect(pipeline.project).to eq(forked_project)
+          end
+
+          it_behaves_like 'pipeline base sha behind the target project flag'
+
+          context 'when the ci_merge_request_pipeline_base_sha flag is enabled only for the fork' do
+            before do
+              stub_feature_flags(ci_merge_request_pipeline_base_sha: forked_project)
+            end
+
+            it 'does not expose the pipeline base' do
+              expect(subject.to_hash.keys).not_to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA')
+            end
+          end
+
+          context 'when no merge request diff has the pipeline commit as head' do
+            let(:pipeline_sha) { forked_project.commit(merge_request.diff_head_sha).parent_id }
+
+            before do
+              pipeline.update!(sha: pipeline_sha)
+            end
+
+            it 'finds the merge base in the target project' do
+              expect(merge_request.merge_request_diff_for(pipeline_sha)).to be_nil
+
+              expect(subject.to_hash).to include(
+                'CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+            end
+          end
+        end
+
+        context 'when the target branch no longer exists' do
+          before do
+            allow(merge_request).to receive(:target_branch_sha).and_return(nil)
+            allow(pipeline).to receive(:merge_request_diff).and_return(nil)
+          end
+
+          it 'does not expose the pipeline base' do
+            expect(subject.to_hash.keys).not_to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA')
+          end
         end
 
         context 'without assignee' do
@@ -410,6 +592,32 @@ RSpec.describe Gitlab::Ci::Variables::Builder::Pipeline, feature_category: :pipe
             .to include(
               'CI_MERGE_REQUEST_DIFF_ID' => merge_request.merge_request_diff.id.to_s,
               'CI_MERGE_REQUEST_DIFF_BASE_SHA' => merge_request.merge_request_diff.base_commit_sha)
+        end
+
+        it 'exposes the first parent of the merge commit as the pipeline base, not the diff base' do
+          pipeline.update!(target_sha: project.commit('master~1').sha)
+
+          expect(subject.to_hash).to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => pipeline.target_sha)
+          expect(pipeline.target_sha).not_to eq(merge_request.merge_request_diff.base_commit_sha)
+        end
+
+        it_behaves_like 'pipeline base sha Gitaly calls', 0
+        it_behaves_like 'pipeline base sha behind the target project flag'
+
+        context 'when the merge request comes from a fork' do
+          let(:merge_request) do
+            create(:merge_request, :simple, source_project: forked_project, target_project: project)
+          end
+
+          let(:pipeline) do
+            create(:ci_pipeline, :merged_result_pipeline, merge_request: merge_request, project: project)
+          end
+
+          it 'exposes the first parent of the merge commit as the pipeline base' do
+            expect(subject.to_hash).to include('CI_MERGE_REQUEST_PIPELINE_BASE_SHA' => pipeline.target_sha)
+          end
+
+          it_behaves_like 'pipeline base sha behind the target project flag'
         end
       end
     end

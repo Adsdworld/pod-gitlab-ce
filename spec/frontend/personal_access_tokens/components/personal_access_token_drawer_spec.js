@@ -73,20 +73,30 @@ describe('PersonalAccessTokenDrawer', () => {
     });
   });
 
-  it('is closed when token is null', () => {
-    createComponent({ token: null });
+  describe('when token is null', () => {
+    beforeEach(() => {
+      createComponent({ token: null });
+    });
 
-    expect(findMountingPortal().exists()).toBe(false);
+    it('is closed', () => {
+      expect(findMountingPortal().exists()).toBe(false);
+    });
   });
 
-  it('is open when token is provided', () => {
-    expect(findMountingPortal().exists()).toBe(true);
+  describe('when token is provided', () => {
+    it('is open', () => {
+      expect(findMountingPortal().exists()).toBe(true);
+    });
   });
 
-  it('emits a close event when dynamic panel emits a close event', () => {
-    findDynamicPanel().vm.$emit('close');
+  describe('when dynamic panel emits a close event', () => {
+    beforeEach(() => {
+      findDynamicPanel().vm.$emit('close');
+    });
 
-    expect(wrapper.emitted('close')).toHaveLength(1);
+    it('emits a close event', () => {
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
   });
 
   describe('title and basic info', () => {
@@ -114,30 +124,40 @@ describe('PersonalAccessTokenDrawer', () => {
       ]);
     });
 
-    it('does not render the sudo badge when the token has no sudo capability', () => {
-      expect(findSudoBadge().exists()).toBe(false);
+    describe('when the token has no sudo capability', () => {
+      it('does not render the sudo badge', () => {
+        expect(findSudoBadge().exists()).toBe(false);
+      });
     });
 
-    it('renders a neutral sudo badge when the token has the sudo capability', () => {
-      createComponent({ mountFn: mountExtended, token: { ...mockToken, sudo: true } });
+    describe('when the token has the sudo capability', () => {
+      beforeEach(() => {
+        createComponent({ mountFn: mountExtended, token: { ...mockToken, sudo: true } });
+      });
 
-      expect(findSudoBadge().exists()).toBe(true);
-      expect(findSudoBadge().props('variant')).toBe('neutral');
-      expect(findSudoBadge().text()).toBe('Sudo');
+      it('renders a neutral sudo badge', () => {
+        expect(findSudoBadge().exists()).toBe(true);
+        expect(findSudoBadge().props('variant')).toBe('neutral');
+        expect(findSudoBadge().text()).toBe('Sudo');
+      });
     });
 
-    it('renders placeholder when description is missing', () => {
-      createComponent({ token: { ...mockToken, description: null } });
+    describe('when description is missing', () => {
+      beforeEach(() => {
+        createComponent({ token: { ...mockToken, description: null } });
+      });
 
-      expect(findAttributeList().props('items')).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            icon: 'text-description',
-            label: 'Description',
-            text: 'No description provided.',
-          }),
-        ]),
-      );
+      it('renders placeholder', () => {
+        expect(findAttributeList().props('items')).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              icon: 'text-description',
+              label: 'Description',
+              text: 'No description provided.',
+            }),
+          ]),
+        );
+      });
     });
 
     it('renders the legacy token type', () => {
@@ -215,12 +235,14 @@ describe('PersonalAccessTokenDrawer', () => {
       });
 
       describe('when the token is inactive', () => {
-        it('does not show rotate or revoke, but shows duplicate action', () => {
+        beforeEach(() => {
           createComponent({
             token: { ...mockToken, granular: true, active: false },
             mountFn: mountExtended,
           });
+        });
 
+        it('does not show rotate or revoke, but shows duplicate action', () => {
           expect(findRotateButton().exists()).toBe(false);
           expect(findRevokeButton().exists()).toBe(false);
           expect(findDuplicateButton().exists()).toBe(true);
@@ -230,12 +252,14 @@ describe('PersonalAccessTokenDrawer', () => {
 
     describe('when the token is not granular', () => {
       describe('when the token is active', () => {
-        it('shows rotate and revoke actions only', () => {
+        beforeEach(() => {
           createComponent({
             token: { ...mockToken, granular: false, active: true, scopes: mockLegacyScopes },
             mountFn: mountExtended,
           });
+        });
 
+        it('shows rotate and revoke actions only', () => {
           expect(findRotateButton().exists()).toBe(true);
 
           expect(findRevokeButton().exists()).toBe(true);
@@ -246,12 +270,14 @@ describe('PersonalAccessTokenDrawer', () => {
       });
 
       describe('when the token is inactive', () => {
-        it('does not show any actions', () => {
+        beforeEach(() => {
           createComponent({
             token: { ...mockToken, granular: false, active: false, scopes: mockLegacyScopes },
             mountFn: mountExtended,
           });
+        });
 
+        it('does not show any actions', () => {
           expect(findRotateButton().exists()).toBe(false);
           expect(findRevokeButton().exists()).toBe(false);
           expect(findDuplicateButton().exists()).toBe(false);
@@ -261,55 +287,69 @@ describe('PersonalAccessTokenDrawer', () => {
 
     describe('when granular tokens are enforced', () => {
       describe('when the token is granular and active', () => {
-        it('shows rotate button', () => {
+        beforeEach(() => {
           createComponent({
             token: { ...mockToken, granular: true, active: true },
             mountFn: mountExtended,
             provide: { granularTokensEnforced: true },
           });
+        });
 
+        it('shows rotate button', () => {
           expect(findRotateButton().exists()).toBe(true);
           expect(findRevokeButton().exists()).toBe(true);
         });
       });
 
       describe('when the token is not granular and active', () => {
-        it('does not show rotate button', () => {
+        beforeEach(() => {
           createComponent({
             token: { ...mockToken, granular: false, active: true, scopes: mockLegacyScopes },
             mountFn: mountExtended,
             provide: { granularTokensEnforced: true },
           });
+        });
 
+        it('does not show rotate button', () => {
           expect(findRotateButton().exists()).toBe(false);
           expect(findRevokeButton().exists()).toBe(true);
         });
       });
     });
 
-    it('emits `rotate` event when rotate is clicked', () => {
-      createComponent({ mountFn: mountExtended });
+    describe('when rotate is clicked', () => {
+      beforeEach(() => {
+        createComponent({ mountFn: mountExtended });
+        findRotateButton().vm.$emit('click');
+      });
 
-      findRotateButton().vm.$emit('click');
-
-      expect(wrapper.emitted('rotate')).toHaveLength(1);
-      expect(wrapper.emitted('rotate')[0]).toEqual([mockToken]);
+      it('emits `rotate` event', () => {
+        expect(wrapper.emitted('rotate')).toHaveLength(1);
+        expect(wrapper.emitted('rotate')[0]).toEqual([mockToken]);
+      });
     });
 
-    it('emits `revoke` event when revoke is clicked', () => {
-      findRevokeButton().vm.$emit('click');
+    describe('when revoke is clicked', () => {
+      beforeEach(() => {
+        findRevokeButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('revoke')).toHaveLength(1);
-      expect(wrapper.emitted('revoke')[0]).toEqual([mockToken]);
+      it('emits `revoke` event', () => {
+        expect(wrapper.emitted('revoke')).toHaveLength(1);
+        expect(wrapper.emitted('revoke')[0]).toEqual([mockToken]);
+      });
     });
 
-    it('emits `duplicate` event when duplicate is clicked', () => {
-      createComponent({ mountFn: mountExtended });
+    describe('when duplicate is clicked', () => {
+      beforeEach(() => {
+        createComponent({ mountFn: mountExtended });
+        findDuplicateButton().vm.$emit('click');
+      });
 
-      findDuplicateButton().vm.$emit('click');
-
-      expect(wrapper.emitted('duplicate')).toHaveLength(1);
-      expect(wrapper.emitted('duplicate')[0]).toEqual([mockToken]);
+      it('emits `duplicate` event', () => {
+        expect(wrapper.emitted('duplicate')).toHaveLength(1);
+        expect(wrapper.emitted('duplicate')[0]).toEqual([mockToken]);
+      });
     });
   });
 
@@ -328,22 +368,30 @@ describe('PersonalAccessTokenDrawer', () => {
       expect(findCrudComponent().text()).toContain('Scopes');
     });
 
-    it('renders granular scopes component when token is granular', () => {
-      createComponent({ token: { ...mockToken, granular: true } });
+    describe('when token is granular', () => {
+      beforeEach(() => {
+        createComponent({ token: { ...mockToken, granular: true } });
+      });
 
-      expect(findGranularScopes().exists()).toBe(true);
-      expect(findGranularScopes().props('scopes')).toEqual(mockToken.scopes);
+      it('renders granular scopes component', () => {
+        expect(findGranularScopes().exists()).toBe(true);
+        expect(findGranularScopes().props('scopes')).toEqual(mockToken.scopes);
 
-      expect(findLegacyScopes().exists()).toBe(false);
+        expect(findLegacyScopes().exists()).toBe(false);
+      });
     });
 
-    it('renders legacy scopes component when token is not granular', () => {
-      createComponent({ token: { ...mockToken, granular: false } });
+    describe('when token is not granular', () => {
+      beforeEach(() => {
+        createComponent({ token: { ...mockToken, granular: false } });
+      });
 
-      expect(findLegacyScopes().exists()).toBe(true);
-      expect(findLegacyScopes().props('scopes')).toEqual(mockToken.scopes);
+      it('renders legacy scopes component', () => {
+        expect(findLegacyScopes().exists()).toBe(true);
+        expect(findLegacyScopes().props('scopes')).toEqual(mockToken.scopes);
 
-      expect(findGranularScopes().exists()).toBe(false);
+        expect(findGranularScopes().exists()).toBe(false);
+      });
     });
   });
 });

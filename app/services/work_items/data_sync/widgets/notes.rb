@@ -15,8 +15,11 @@ module WorkItems
 
           return unless target_work_item.get_widget(:notes)
 
-          # copy notes
-          ::WorkItems::DataSync::Handlers::Notes::CopyService.new(current_user, work_item, target_work_item).execute
+          response = ::WorkItems::DataSync::Handlers::Notes::CopyService.new(
+            current_user, work_item, target_work_item
+          ).execute
+
+          copied_notes.merge!(response.payload)
         end
 
         def post_move_cleanup

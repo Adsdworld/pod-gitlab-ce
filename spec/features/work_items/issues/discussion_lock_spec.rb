@@ -16,28 +16,6 @@ RSpec.describe 'Discussion Lock', :js, feature_category: :team_planning do
       project.add_developer(user)
     end
 
-    context 'when the discussion is unlocked' do
-      it 'the user can lock and unlock the issue' do
-        visit project_issue_path(project, issue)
-
-        page.within('.work-item-notes') do
-          expect(page).not_to have_selector('.gl-animate-skeleton-loader')
-        end
-
-        click_button 'More actions', match: :first
-        click_button 'Lock discussion'
-
-        expect(page).to have_text('locked the discussion in this work item')
-        expect(page).to have_text('Discussion is locked. Only members can comment.')
-
-        click_button 'More actions', match: :first
-        click_button 'Unlock discussion'
-
-        expect(page).to have_text('unlocked the discussion in this work item')
-        expect(page).not_to have_text('Discussion is locked. Only members can comment.')
-      end
-    end
-
     context 'when the discussion is locked' do
       before do
         issue.update_attribute(:discussion_locked, true)

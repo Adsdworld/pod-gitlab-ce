@@ -8,6 +8,8 @@ module Types
         graphql_name 'ValueStreamAnalyticsMetric'
         description ''
 
+        authorize_granular_token parent_authorizes: :read_cycle_analytics
+
         field :value,
           GraphQL::Types::Float,
           null: true,

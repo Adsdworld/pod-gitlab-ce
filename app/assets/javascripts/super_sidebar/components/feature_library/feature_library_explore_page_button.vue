@@ -1,10 +1,21 @@
 <script>
 import { GlButton, GlIcon, GlSkeletonLoader } from '@gitlab/ui';
+import { TIERS } from './constants';
+
+const PLAN_CLASSES = {
+  [TIERS.PREMIUM]: 'feature-library-explore-card-premium',
+  [TIERS.ULTIMATE]: 'feature-library-explore-card-ultimate',
+};
 
 export default {
   name: 'FeatureLibraryExplorePageButton',
   components: { GlButton, GlIcon, GlSkeletonLoader },
   props: {
+    plan: {
+      type: String,
+      required: false,
+      default: '',
+    },
     title: {
       type: String,
       required: false,
@@ -22,6 +33,11 @@ export default {
     },
   },
   emits: ['select'],
+  computed: {
+    planClass() {
+      return PLAN_CLASSES[this.plan];
+    },
+  },
 };
 </script>
 
@@ -33,24 +49,23 @@ export default {
   >
     <div class="gl-w-30 gl-max-w-full">
       <gl-skeleton-loader :width="240" :height="38">
-        <rect y="12" width="16" height="16" rx="4" />
-        <rect x="28" y="2" width="160" height="16" rx="4" />
-        <rect x="28" y="24" width="200" height="12" rx="4" />
+        <rect y="2" width="160" height="16" rx="4" />
+        <rect y="24" width="200" height="12" rx="4" />
       </gl-skeleton-loader>
     </div>
   </div>
 
   <gl-button
     v-else
-    class="gl-mt-0 gl-overflow-hidden !gl-p-0"
-    button-text-classes="gl-w-full"
+    class="feature-library-explore-card gl-group gl-mt-0 gl-overflow-hidden !gl-p-0"
+    :class="planClass"
+    button-text-classes="gl-w-full !gl-whitespace-normal"
     data-testid="feature-library-explore-page-button"
     @click="$emit('select')"
   >
     <span
-      class="gl-flex gl-items-center gl-gap-4 gl-bg-section gl-p-4 gl-text-left hover:gl-bg-subtle"
+      class="gl-flex gl-items-center gl-gap-4 gl-p-4 gl-text-left group-hover:gl-text-strong group-focus-visible:gl-text-strong group-active:gl-text-strong"
     >
-      <gl-icon name="license" class="!gl-mr-0 gl-shrink-0 gl-text-subtle" />
       <span class="gl-flex gl-min-w-0 gl-grow gl-flex-col gl-gap-2">
         <span
           class="gl-font-semibold gl-text-strong"
@@ -58,14 +73,11 @@ export default {
         >
           {{ title }}
         </span>
-        <span
-          class="gl-text-sm gl-text-subtle"
-          data-testid="feature-library-explore-page-button-subtitle"
-        >
+        <span class="gl-text-sm" data-testid="feature-library-explore-page-button-subtitle">
           {{ subtitle }}
         </span>
       </span>
-      <gl-icon name="chevron-lg-right" class="gl-shrink-0 gl-text-subtle" />
+      <gl-icon name="chevron-lg-right" class="gl-shrink-0" />
     </span>
   </gl-button>
 </template>

@@ -166,7 +166,9 @@ module API
 
             package_file = package_file_finder(file_type).execute!
 
-            track_package_event('pull_package', :conan, category: 'API::ConanPackages', project: project, namespace: project.namespace) if params[:file_name] == ::Packages::Conan::FileMetadatum::PACKAGE_BINARY
+            if params[:file_name] == ::Packages::Conan::FileMetadatum::PACKAGE_BINARY
+              track_package_event('pull_package', :conan, category: 'API::ConanPackages', project: project, namespace: project.namespace)
+            end
 
             present_package_file!(package_file)
           end
@@ -189,9 +191,9 @@ module API
           end
 
           def track_push_package_event
-            if params[:file_name] == ::Packages::Conan::FileMetadatum::PACKAGE_BINARY
-              track_package_event('push_package', :conan, category: 'API::ConanPackages', project: project, namespace: project.namespace)
-            end
+            return unless params[:file_name] == ::Packages::Conan::FileMetadatum::PACKAGE_BINARY
+
+            track_package_event('push_package', :conan, category: 'API::ConanPackages', project: project, namespace: project.namespace)
           end
 
           def file_names
@@ -218,15 +220,15 @@ module API
           def verify_checksum_deploy_header!
             # conan CLI uses X-Checksum-Deploy header with empty data to check if file already exists, we do not support this feature
             # See conan source code: https://github.com/conan-io/conan/blob/048565de10232675955056fd41c9f3c4e5305eba/conan/internal/rest/file_uploader.py#L38
-            if headers['X-Checksum-Deploy'] == 'true'
-              not_found!('Non checksum storage')
-            end
+            not_found!('Non checksum storage') if headers['X-Checksum-Deploy'] == 'true'
           end
 
           def upload_package_file(file_type)
             authorize_upload!(project)
 
-            bad_request!('File is too large') if project.actual_limits.exceeded?(:conan_max_file_size, params['file.size'].to_i)
+            if project.actual_limits.exceeded?(:conan_max_file_size, params['file.size'].to_i)
+              bad_request!('File is too large')
+            end
 
             current_package = find_or_create_package
 
@@ -276,7 +278,7 @@ module API
             return unless route_authentication_setting[:job_token_allowed]
 
             job = find_job_from_token || return
-            @current_authenticated_job = job # rubocop:disable Gitlab/ModuleWithInstanceVariables
+            @current_authenticated_job = job # rubocop:disable Gitlab/ModuleWithInstanceVariables -- The authenticated job is read by other helpers during the same request
 
             job.user
           end

@@ -14,6 +14,7 @@ import SelectGroupsTab from '~/import/offline_transfer/export/select_groups_tab.
 import ObjectStorageFields from '~/import/offline_transfer/components/object_storage_fields.vue';
 import { OFFLINE_EXPORT_TAB_HEADINGS, OBJECT_STORAGE_VARIANT_EXPORT } from '../constants';
 import { isStorageConfigValid } from '../storage_config_validation';
+import { extractServerMessage } from '../utils';
 import ReviewExportTab from './review_export_tab.vue';
 
 export default {
@@ -139,13 +140,13 @@ export default {
         this.hasSubmitSucceeded = true;
       } catch (error) {
         const status = error.response?.status;
-        const serverMessage = this.extractErrorMessage(error);
-        const isKnownRejection =
+        const serverMessage = extractServerMessage(error);
+        const isUserActionableError =
           (status === HTTP_STATUS_UNPROCESSABLE_ENTITY ||
             status === HTTP_STATUS_TOO_MANY_REQUESTS) &&
           Boolean(serverMessage);
 
-        if (isKnownRejection) {
+        if (isUserActionableError) {
           this.submissionError = serverMessage;
           this.isRetryBlocked = true;
         } else {
@@ -157,13 +158,6 @@ export default {
       } finally {
         this.isSubmitting = false;
       }
-    },
-    extractErrorMessage(error) {
-      const message = error.response?.data?.message;
-
-      if (typeof message === 'string' && message) return message;
-      if (typeof message?.error === 'string' && message.error) return message.error;
-      return null;
     },
     onSearch(searchTerm) {
       this.search = searchTerm;

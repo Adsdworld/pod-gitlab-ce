@@ -89,9 +89,10 @@ var (
 )
 
 // Label values for the action metrics. The action type says who executes the
-// action: Workhorse (http, mcp, self_hosted_tracking) or the client.
+// action: Workhorse (http, catalog_items, mcp, self_hosted_tracking) or the client.
 const (
 	actionTypeHTTP               = "http"
+	actionTypeCatalogItems       = "catalog_items"
 	actionTypeMCP                = "mcp"
 	actionTypeSelfHostedTracking = "self_hosted_tracking"
 	actionTypeClient             = "client"
@@ -152,6 +153,11 @@ var (
 		Name: "gitlab_workhorse_duo_workflow_mcp_init_failures_total",
 		Help: "Total number of MCP servers that failed to initialize for a run, by server.",
 	}, []string{"server"})
+
+	mcpReconnectsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "gitlab_workhorse_duo_workflow_mcp_reconnects_total",
+		Help: "Total number of attempts to reconnect to an MCP server after its connection closed, by server and outcome.",
+	}, []string{"server", "outcome"})
 
 	// sessionDurationSeconds measures a run from the start of execution until
 	// the runner is closed.

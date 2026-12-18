@@ -15,7 +15,8 @@ require 'json'
 require 'readline'
 require 'shellwords'
 
-require_relative '../../../lib/gitlab/popen'
+$LOAD_PATH.unshift(File.expand_path('../../../gems/gitlab-platform-core/lib', __dir__))
+require 'gitlab/popen'
 
 module FeatureGenerator
   module Shared

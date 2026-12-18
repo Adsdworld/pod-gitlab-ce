@@ -30,6 +30,12 @@ module Repositories
       end
     end
 
+    def per_page
+      size = params[:per_page].to_i
+      size = Kaminari.config.default_per_page if size <= 0
+      [size, Kaminari.config.max_per_page].min
+    end
+
     private
 
     attr_reader :project, :params
@@ -58,7 +64,7 @@ module Repositories
       project.repository.commits(
         offset_ref,
         path: sanitized_path,
-        limit: limit,
+        limit: per_page,
         offset: offset,
         before: params[:until],
         after: params[:since],
@@ -107,19 +113,13 @@ module Repositories
     end
 
     def pagination_params
-      { limit: limit, page_token: params[:page_token] }
-    end
-
-    def limit
-      per_page = params[:per_page].to_i
-      per_page = Kaminari.config.default_per_page if per_page <= 0
-      [per_page, Kaminari.config.max_per_page].min
+      { limit: per_page, page_token: params[:page_token] }
     end
 
     def offset
       page = params[:page].to_i
       page = 1 if page <= 0
-      (page - 1) * limit
+      (page - 1) * per_page
     end
   end
 end

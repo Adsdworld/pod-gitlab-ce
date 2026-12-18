@@ -79,20 +79,27 @@ describe('Copy Code Button', () => {
         });
       });
 
-      it('is set up when a blob embed reuses .file-content.code (not a raw file view)', () => {
-        setHTMLFixture(
-          '<div id="content-body"><div class="blob-embed"><div class="file-content code"></div></div></div>',
-        );
+      describe('when a blob embed reuses .file-content.code (not a raw file view)', () => {
+        beforeEach(() => {
+          setHTMLFixture(
+            '<div id="content-body"><div class="blob-embed"><div class="file-content code"></div></div></div>',
+          );
 
-        initCopyCodeButton();
+          initCopyCodeButton();
+        });
 
-        expect(mockObserve).toHaveBeenCalled();
+        it('observes mutations', () => {
+          expect(mockObserve).toHaveBeenCalled();
+        });
       });
 
-      it('does not add duplicate buttons when mutations trigger rapidly', () => {
-        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = 1;
+      describe('when mutations trigger rapidly', () => {
+        let spy;
 
-        setHTMLFixture(`
+        beforeEach(() => {
+          global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = 1;
+
+          setHTMLFixture(`
           <div id="content-body">
             <pre class="code js-syntax-highlight" lang="javascript">
               <code>console.log('test');</code>
@@ -100,19 +107,24 @@ describe('Copy Code Button', () => {
           </div>
         `);
 
-        initCopyCodeButton();
+          initCopyCodeButton();
 
-        const spy = jest.spyOn(document, 'querySelectorAll');
+          spy = jest.spyOn(document, 'querySelectorAll');
 
-        observerCallback();
-        observerCallback();
-        observerCallback();
+          observerCallback();
+          observerCallback();
+          observerCallback();
 
-        jest.runAllTimers();
+          jest.runAllTimers();
+        });
 
-        expect(spy).toHaveBeenCalledTimes(1);
+        afterEach(() => {
+          global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+        });
 
-        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+        it('does not add duplicate buttons', () => {
+          expect(spy).toHaveBeenCalledTimes(1);
+        });
       });
     });
 

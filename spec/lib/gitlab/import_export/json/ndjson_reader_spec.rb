@@ -10,6 +10,30 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
   let(:ndjson_reader) { described_class.new(dir_path) }
   let(:importable_path) { 'project' }
 
+  # Builds a JSON document of exactly max_import_record_size (1 MiB) bytes
+  let(:document_at_limit) { %({"key":"#{'a' * (1.megabyte - %({"key":""}).bytesize)}"}) }
+  let(:document_over_limit) { %({"key":"#{'a' * 1.megabyte}"}) }
+
+  before do
+    stub_application_setting(max_import_record_size: 1)
+  end
+
+  describe '.max_json_document_size' do
+    it 'returns the application setting in bytes' do
+      expect(described_class.max_json_document_size).to eq(1.megabyte)
+    end
+
+    context 'when the setting is 0' do
+      before do
+        stub_application_setting(max_import_record_size: 0)
+      end
+
+      it 'returns nil' do
+        expect(described_class.max_json_document_size).to be_nil
+      end
+    end
+  end
+
   describe '#exist?' do
     subject { ndjson_reader.exist? }
 
@@ -58,13 +82,12 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
     context 'when the document exceeds the maximum size' do
       it 'raises an oversized JSON error' do
         Dir.mktmpdir do |tmpdir|
-          stub_const("#{described_class}::MAX_JSON_DOCUMENT_SIZE", 20)
-          File.write(File.join(tmpdir, 'project.json'), %({"description":"too large"}))
+          File.write(File.join(tmpdir, 'project.json'), document_over_limit)
 
           ndjson_reader = described_class.new(tmpdir)
 
           expect { ndjson_reader.consume_attributes(importable_path) }
-            .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds .* limit in project\.json/)
+            .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds 1 MiB limit on line 1 in project\.json/)
         end
       end
     end
@@ -72,13 +95,11 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
     context 'when the document is exactly the maximum size' do
       it 'parses the document without raising' do
         Dir.mktmpdir do |tmpdir|
-          document = %({"key":"aaaaa"})
-          stub_const("#{described_class}::MAX_JSON_DOCUMENT_SIZE", document.bytesize)
-          File.write(File.join(tmpdir, 'project.json'), document)
+          File.write(File.join(tmpdir, 'project.json'), document_at_limit)
 
           ndjson_reader = described_class.new(tmpdir)
 
-          expect(ndjson_reader.consume_attributes(importable_path)).to eq({ 'key' => 'aaaaa' })
+          expect(ndjson_reader.consume_attributes(importable_path)).to eq(Gitlab::Json.parse(document_at_limit))
         end
       end
     end
@@ -87,6 +108,33 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
       it 'raises a JSON error' do
         Dir.mktmpdir do |tmpdir|
           File.write(File.join(tmpdir, 'project.json'), '{"description": "unclosed}')
+
+          ndjson_reader = described_class.new(tmpdir)
+
+          expect { ndjson_reader.consume_attributes(importable_path) }
+            .to raise_error(Gitlab::ImportExport::Error, 'Incorrect JSON format')
+        end
+      end
+    end
+
+    context 'when the setting is 0' do
+      before do
+        stub_application_setting(max_import_record_size: 0)
+      end
+
+      it 'parses a document larger than the default limit' do
+        Dir.mktmpdir do |tmpdir|
+          File.write(File.join(tmpdir, 'project.json'), document_over_limit)
+
+          ndjson_reader = described_class.new(tmpdir)
+
+          expect(ndjson_reader.consume_attributes(importable_path)).to eq(Gitlab::Json.parse(document_over_limit))
+        end
+      end
+
+      it 'raises a JSON error for a malformed document' do
+        Dir.mktmpdir do |tmpdir|
+          File.write(File.join(tmpdir, 'project.json'), %({"description": "#{'a' * 1.megabyte}))
 
           ndjson_reader = described_class.new(tmpdir)
 
@@ -189,30 +237,157 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
 
         it 'raises an oversized JSON error' do
           Dir.mktmpdir do |tmpdir|
-            stub_const("#{described_class}::MAX_JSON_DOCUMENT_SIZE", 20)
             FileUtils.mkdir_p(File.join(tmpdir, importable_path))
-            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), %({"title":"too large to parse"}\n))
+            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), "#{document_over_limit}\n")
 
             ndjson_reader = described_class.new(tmpdir)
 
             expect { ndjson_reader.consume_relation(importable_path, key).to_a }
-              .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds .* limit in #{key}\.ndjson/)
+              .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds 1 MiB limit on line 1 in #{key}\.ndjson/)
           end
         end
 
         context 'when the line is truncated just after an escaped newline inside a string' do
           it 'raises an oversized JSON error when truncation lands inside a string' do
             Dir.mktmpdir do |tmpdir|
-              stub_const("#{described_class}::MAX_JSON_DOCUMENT_SIZE", 20)
               FileUtils.mkdir_p(File.join(tmpdir, importable_path))
 
-              line = %({"utf8_diff":"a diff\\nand more content that pushes past the limit"}\n)
+              line = %({"utf8_diff":"a diff\\n#{'a' * 1.megabyte}"}\n)
               File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), line)
 
               ndjson_reader = described_class.new(tmpdir)
 
               expect { ndjson_reader.consume_relation(importable_path, key).to_a }
-                .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds .* limit in #{key}\.ndjson/)
+                .to raise_error(Gitlab::ImportExport::Error, /JSON exceeds 1 MiB limit on line 1 in #{key}\.ndjson/)
+            end
+          end
+        end
+
+        context 'with skip_oversized_lines: true' do
+          let(:document_1) { %({"iid":1}) }
+          let(:document_2) { %({"iid":2}) }
+
+          def consume_with_skip(tmpdir, content)
+            FileUtils.mkdir_p(File.join(tmpdir, importable_path))
+            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), content)
+
+            described_class.new(tmpdir).consume_relation(importable_path, key, skip_oversized_lines: true).to_a
+          end
+
+          it 'yields the oversized error in place of the line and keeps consuming', :aggregate_failures do
+            Dir.mktmpdir do |tmpdir|
+              result = consume_with_skip(tmpdir, "#{document_1}\n#{document_over_limit}\n#{document_2}\n")
+
+              expect(result.size).to eq(3)
+              expect(result[0]).to eq([Gitlab::Json.parse(document_1), 0])
+              expect(result[1]).to match([nil, 1, an_instance_of(Gitlab::ImportExport::Error)])
+              expect(result[1].last.message).to match(/JSON exceeds 1 MiB limit on line 2 in #{key}\.ndjson/)
+              expect(result[2]).to eq([Gitlab::Json.parse(document_2), 2])
+            end
+          end
+
+          it 'keeps the line numbers accurate when the oversized first line spans more than two chunks' do
+            Dir.mktmpdir do |tmpdir|
+              three_chunk_document = %({"key":"#{'a' * (2.megabytes + 1)}"})
+
+              result = consume_with_skip(tmpdir, "#{three_chunk_document}\n#{document_2}\n")
+
+              expect(result).to match([
+                [nil, 0, an_instance_of(Gitlab::ImportExport::Error)],
+                [Gitlab::Json.parse(document_2), 1]
+              ])
+            end
+          end
+
+          it 'keeps the line numbers accurate across consecutive oversized lines', :aggregate_failures do
+            Dir.mktmpdir do |tmpdir|
+              result = consume_with_skip(tmpdir, "#{document_over_limit}\n#{document_over_limit}\n#{document_2}\n")
+
+              expect(result).to match([
+                [nil, 0, an_instance_of(Gitlab::ImportExport::Error)],
+                [nil, 1, an_instance_of(Gitlab::ImportExport::Error)],
+                [Gitlab::Json.parse(document_2), 2]
+              ])
+              expect(result[1].last.message).to match(/on line 2 in #{key}\.ndjson/)
+            end
+          end
+
+          it 'yields the oversized error for a last line without a trailing newline' do
+            Dir.mktmpdir do |tmpdir|
+              result = consume_with_skip(tmpdir, "#{document_1}\n#{document_over_limit}")
+
+              expect(result).to match([
+                [Gitlab::Json.parse(document_1), 0],
+                [nil, 1, an_instance_of(Gitlab::ImportExport::Error)]
+              ])
+            end
+          end
+
+          it 'raises a JSON error for a malformed line exactly at the size limit instead of skipping it' do
+            Dir.mktmpdir do |tmpdir|
+              # The newline makes the chunk limit + 1 bytes, which must not count towards the record size
+              malformed_line = %({"key":"#{'a' * (1.megabyte - %({"key":").bytesize)}\n)
+
+              expect { consume_with_skip(tmpdir, "#{malformed_line}#{document_2}\n") }
+                .to raise_error(Gitlab::ImportExport::Error, 'Incorrect JSON format')
+            end
+          end
+
+          it 'raises a JSON error for a malformed line within the size limit' do
+            Dir.mktmpdir do |tmpdir|
+              expect { consume_with_skip(tmpdir, %({"title": "unclosed}\n)) }
+                .to raise_error(Gitlab::ImportExport::Error, 'Incorrect JSON format')
+            end
+          end
+        end
+
+        context 'when the setting is raised above the line size' do
+          before do
+            stub_application_setting(max_import_record_size: 2)
+          end
+
+          it 'yields the parsed relation without raising' do
+            Dir.mktmpdir do |tmpdir|
+              FileUtils.mkdir_p(File.join(tmpdir, importable_path))
+              File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), "#{document_over_limit}\n")
+
+              ndjson_reader = described_class.new(tmpdir)
+
+              expect(ndjson_reader.consume_relation(importable_path, key).to_a)
+                .to eq([[Gitlab::Json.parse(document_over_limit), 0]])
+            end
+          end
+        end
+
+        context 'when the setting is 0' do
+          before do
+            stub_application_setting(max_import_record_size: 0)
+          end
+
+          it 'yields every line regardless of size' do
+            Dir.mktmpdir do |tmpdir|
+              FileUtils.mkdir_p(File.join(tmpdir, importable_path))
+              File.write(
+                File.join(tmpdir, importable_path, "#{key}.ndjson"),
+                "#{document_over_limit}\n#{document_at_limit}\n"
+              )
+
+              ndjson_reader = described_class.new(tmpdir)
+
+              expect(ndjson_reader.consume_relation(importable_path, key).to_a)
+                .to eq([[Gitlab::Json.parse(document_over_limit), 0], [Gitlab::Json.parse(document_at_limit), 1]])
+            end
+          end
+
+          it 'raises a JSON error for a malformed line' do
+            Dir.mktmpdir do |tmpdir|
+              FileUtils.mkdir_p(File.join(tmpdir, importable_path))
+              File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), %({"title": "#{'a' * 1.megabyte}\n))
+
+              ndjson_reader = described_class.new(tmpdir)
+
+              expect { ndjson_reader.consume_relation(importable_path, key).to_a }
+                .to raise_error(Gitlab::ImportExport::Error, 'Incorrect JSON format')
             end
           end
         end
@@ -223,14 +398,25 @@ RSpec.describe Gitlab::ImportExport::Json::NdjsonReader, feature_category: :impo
 
         it 'yields the parsed relation without raising' do
           Dir.mktmpdir do |tmpdir|
-            document = %({"title":"aaaaa"})
-            stub_const("#{described_class}::MAX_JSON_DOCUMENT_SIZE", document.bytesize)
             FileUtils.mkdir_p(File.join(tmpdir, importable_path))
-            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), "#{document}\n")
+            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), "#{document_at_limit}\n")
 
             ndjson_reader = described_class.new(tmpdir)
 
             expect { ndjson_reader.consume_relation(importable_path, key).to_a }.not_to raise_error
+          end
+        end
+
+        it 'raises a JSON error when the line is malformed' do
+          Dir.mktmpdir do |tmpdir|
+            FileUtils.mkdir_p(File.join(tmpdir, importable_path))
+            # Same size as document_at_limit, but without the closing quote and brace
+            File.write(File.join(tmpdir, importable_path, "#{key}.ndjson"), "#{document_at_limit[0...-2]}aa\n")
+
+            ndjson_reader = described_class.new(tmpdir)
+
+            expect { ndjson_reader.consume_relation(importable_path, key).to_a }
+              .to raise_error(Gitlab::ImportExport::Error, 'Incorrect JSON format')
           end
         end
       end

@@ -10,7 +10,7 @@ module AntiAbuse
     validates :metadata, json_schema: { filename: 'abuse_event_metadata' }, allow_blank: true
 
     belongs_to :user, inverse_of: :abuse_events
-    belongs_to :abuse_report, class_name: '::AbuseReport', inverse_of: :abuse_events
+    belongs_to :abuse_report, class_name: '::AbuseReport', inverse_of: :abuse_events, optional: false
     belongs_to :organization, class_name: 'Organizations::Organization'
 
     enum :category, Enums::Abuse::Category.categories

@@ -15,13 +15,10 @@ module Ci
       return throttled_response if throttled_response
 
       return forbidden unless allowed?
-      return unprocessable_entity unless build.cancelable? || (force && allowed_to_force?)
+      return unprocessable_entity if !build.cancelable? && !(force && allowed_to_force?)
 
-      if force
-        build.force_cancel
-      else
-        build.cancel
-      end
+      cancelled = cancel_build
+      record_cancellation if cancelled && Feature.enabled?(:track_job_interventions, build.project)
 
       ServiceResponse.success(payload: build)
     end
@@ -50,11 +47,25 @@ module Ci
     end
 
     def forbidden
-      ServiceResponse.error(message: 'Forbidden', http_status: :forbidden)
+      ServiceResponse.error(message: 'Forbidden', reason: :forbidden)
     end
 
     def unprocessable_entity
-      ServiceResponse.error(message: 'Unprocessable entity', http_status: :unprocessable_entity)
+      ServiceResponse.error(message: 'Unprocessable entity', reason: :unprocessable_entity)
+    end
+
+    def cancel_build
+      if force
+        build.force_cancel
+      else
+        build.cancel
+      end
+    end
+
+    def record_cancellation
+      Ci::JobIntervention.record_cancellation(build: build, user: user, force: force)
+    rescue StandardError => e
+      Gitlab::ErrorTracking.track_exception(e, project_id: project.id, job_id: build.id)
     end
   end
 end

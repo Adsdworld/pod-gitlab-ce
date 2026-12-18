@@ -151,6 +151,13 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
         store.publish(event)
       end
 
+      it 'records the publish metrics' do
+        expect(Gitlab::EventStore::Metrics).to receive(:observe_publish)
+          .with(event_class: event_klass, events_count: 1, duration_s: kind_of(Float))
+
+        store.publish(event)
+      end
+
       it 'does not raise any Sidekiq warning' do
         logger = double(:logger, info: nil)
         allow(Sidekiq).to receive(:logger).and_return(logger)
@@ -191,6 +198,26 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
           expect(unrelated_worker).not_to receive(:perform_async)
 
           store.publish(event)
+        end
+
+        context 'when recording a dispatch metric raises' do
+          let(:counter) { instance_double(Prometheus::Client::Counter) }
+
+          before do
+            allow(Gitlab::Metrics).to receive(:counter).and_call_original
+            allow(Gitlab::Metrics).to receive(:counter)
+              .with(:gitlab_event_store_dispatches_total, anything).and_return(counter)
+            allow(counter).to receive(:increment).and_raise(StandardError, 'metrics file unavailable')
+            # Outside development and test, tracked errors are not raised.
+            allow(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+          end
+
+          it 'still dispatches the event to every subscribed worker' do
+            expect(worker).to receive(:perform_async).with('TestEvent', serialized_data)
+            expect(another_worker).to receive(:perform_async).with('TestEvent', serialized_data)
+
+            store.publish(event)
+          end
         end
       end
 
@@ -276,6 +303,13 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
 
         store.publish(event)
       end
+
+      it 'still counts the event as published' do
+        expect(Gitlab::EventStore::Metrics).to receive(:observe_publish)
+          .with(event_class: event_klass, events_count: 1, duration_s: kind_of(Float))
+
+        store.publish(event)
+      end
     end
   end
 
@@ -299,6 +333,24 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
     context 'with valid events' do
       it 'calls consume_events of subscription' do
         expect(store.subscriptions[event_klass].first).to receive(:consume_events).with(events)
+
+        subject
+      end
+
+      it 'records the publish metrics for every event in the group' do
+        expect(Gitlab::EventStore::Metrics).to receive(:observe_publish)
+          .with(event_class: event_klass, events_count: 3, duration_s: kind_of(Float))
+
+        subject
+      end
+    end
+
+    context 'with no events' do
+      let(:events) { [] }
+
+      it 'neither dispatches nor records metrics' do
+        expect(store.subscriptions[event_klass].first).not_to receive(:consume_events)
+        expect(Gitlab::EventStore::Metrics).not_to receive(:observe_publish)
 
         subject
       end
@@ -347,6 +399,25 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
       subject
     end
 
+    it 'counts the handled event' do
+      expect(Gitlab::EventStore::Metrics).to receive(:count_handled)
+        .with(event_name: 'TestEvent', subscriber: worker, events_count: 1)
+
+      subject
+    end
+
+    context 'when handling the event raises' do
+      before do
+        allow(worker_instance).to receive(:handle_event).and_raise(StandardError, 'handler failed')
+      end
+
+      it 'does not count the event as handled' do
+        expect(Gitlab::EventStore::Metrics).not_to receive(:count_handled)
+
+        expect { subject }.to raise_error(StandardError, 'handler failed')
+      end
+    end
+
     context 'when the event name does not exist' do
       let(:event_name) { 'UnknownClass' }
 
@@ -377,6 +448,15 @@ RSpec.describe Gitlab::EventStore::Store, feature_category: :shared do
       it 'calls handle_event multiple times' do
         expect(worker_instance).to receive(:handle_event).once.with(first_event)
         expect(worker_instance).to receive(:handle_event).once.with(second_event)
+
+        subject
+      end
+
+      it 'counts every handled event once' do
+        allow(worker_instance).to receive(:handle_event)
+
+        expect(Gitlab::EventStore::Metrics).to receive(:count_handled)
+          .with(event_name: 'TestEvent', subscriber: worker, events_count: 2)
 
         subject
       end

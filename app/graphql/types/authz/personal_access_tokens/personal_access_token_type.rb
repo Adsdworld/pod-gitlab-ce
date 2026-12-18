@@ -8,6 +8,8 @@ module Types
         graphql_name 'PersonalAccessToken'
         description 'Personal access token.'
 
+        authorize_granular_token permissions: :read_personal_access_token, boundary: :user, boundary_type: :user
+
         connection_type_class Types::CountableConnectionType
 
         field :id,

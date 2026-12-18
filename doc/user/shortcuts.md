@@ -50,6 +50,7 @@ These shortcuts are available in most areas of GitLab:
 | <kbd>g</kbd>, then <kbd>x</kbd>    | Toggle between [GitLab](https://gitlab.com/) and [GitLab Next](https://next.gitlab.com/) (GitLab.com only). |
 | <kbd>.</kbd>                       | Open the [Web IDE](project/web_ide/_index.md). |
 | <kbd>d</kbd>                       | Open GitLab Duo Chat |
+| <kbd>Command</kbd>+<kbd>/</kbd> or <kbd>Control</kbd>+<kbd>/</kbd> | Show or hide the right sidebar on pages that have a sidebar toggle, like issues and jobs. |
 
 Additionally, the following shortcuts are available when editing text in text
 fields (for example, comments, replies, issue descriptions, and merge request
@@ -149,6 +150,7 @@ These shortcuts are available when browsing the files in a project (go to
 | <kbd>Enter</kbd>  | Open selection (only while searching for files, **Code** > **Repository**, then select **Find File**). |
 | <kbd>Escape</kbd> | Go back to the **Find File** screen (only while searching for files, **Code** > **Repository**, then select **Find File**). |
 | <kbd>y</kbd>      | Go to file permalink (only while viewing a file). |
+| <kbd>b</kbd>      | Show or hide [blame information](project/repository/files/git_blame.md) (only while viewing a file). |
 | <kbd>.</kbd>      | Open the Web IDE. |
 | <kbd>Shift</kbd>+<kbd>f</kbd> | Show or hide the [file tree browser](project/repository/files/file_tree_browser.md). |
 | <kbd>f</kbd>      | Open the search panel (only while the file tree browser is open). |
@@ -197,7 +199,7 @@ These shortcuts are available when editing a file with the
 | <kbd>Command</kbd>+<kbd>Option</kbd>+<kbd>v</kbd> | <kbd>Control</kbd>+<kbd>Alt</kbd>+<kbd>v</kbd> | In a table cell, paste a copied table as a nested table inside the cell |
 | <kbd>Command</kbd>+<kbd>z</kbd> | <kbd>Control</kbd>+<kbd>z</kbd> | Undo |
 | <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>v</kbd> | <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>v</kbd> | Redo |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add a line break |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Start a new paragraph, or [add a line break](profile/preferences.md#insert-line-breaks-instead-of-new-paragraphs) if turned on |
 
 #### Formatting
 

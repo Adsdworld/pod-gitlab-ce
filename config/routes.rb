@@ -123,7 +123,6 @@ InitializerConnections.warn_if_database_connection do
       get 'search' => 'search#show', as: :search
       get 'search/autocomplete' => 'search#autocomplete', as: :search_autocomplete
       get 'search/settings' => 'search#settings'
-      get 'search/count' => 'search#count', as: :search_count
       get 'search/opensearch' => 'search#opensearch', as: :search_opensearch
 
       Gitlab.ee do
@@ -238,8 +237,10 @@ InitializerConnections.warn_if_database_connection do
           draw :phone_verification
           draw :arkose
 
-          scope '/from_secondary/:geo_node_id' do
-            draw :git_http
+          unless @organization_scoped_routes
+            scope '/from_secondary/:geo_node_id' do
+              draw :git_http
+            end
           end
         end
 
@@ -266,7 +267,7 @@ InitializerConnections.warn_if_database_connection do
           end
         end
 
-        resources :sent_notifications, only: [], constraints: { id: /[0-9a-z\-]{1,44}/ } do
+        resources :sent_notifications, only: [], constraints: { id: /[0-9a-z-]{1,44}/ } do
           member do
             match :unsubscribe, via: [:get, :post]
           end
@@ -342,10 +343,10 @@ InitializerConnections.warn_if_database_connection do
 
           member do
             Gitlab.ee do
-              get :environments, format: :json
+              get :environments
             end
 
-            get :cluster_status, format: :json
+            get :cluster_status
             delete :clear_cache
             post :migrate
             put :update_migration
@@ -355,16 +356,14 @@ InitializerConnections.warn_if_database_connection do
 
       resources :groups, only: [:index, :new, :create]
 
-      # Routable resources (groups, projects, users) are drawn once: a record
-      # in a non-default organization carries its `o/<org>/` prefix in
-      # `routes.path`, so the `/o/:organization_path` scope below must not
-      # clone them. Git over HTTP still is, until it resolves the prefix too.
-      #
-      # Every page cloned after this point starts with a reserved top-level
-      # word, which the `*path` constraint rejects.
+      # Routable resources (groups, projects, users, git) carry any `o/<org>/` prefix in
+      # `routes.path`, so they are drawn once and the `/o/:organization_path` scope redirects them.
+      # Every page cloned after this point starts with a reserved word, which `*path` rejects.
       if @organization_scoped_routes
         redirect_organization_scoped 'groups/*path', 'groups/'
         redirect_organization_scoped '*path', '', path: Gitlab::PathRegex.organization_scoped_redirect_path_regex
+        # Clone URLs that were built in organization context, such as `/o/my-org/snippets/1.git`.
+        redirect_organization_scoped '*path', '', path: %r{#{Gitlab::PathRegex.repository_git_route_regex}/.+}
       end
 
       unless @organization_scoped_routes
@@ -378,11 +377,8 @@ InitializerConnections.warn_if_database_connection do
       unless @organization_scoped_routes
         get '/projects/:id' => 'projects/redirect#redirect_from_id'
         get '/-/p/:id' => 'projects/redirect#redirect_from_id'
-      end
 
-      draw :git_http
-
-      unless @organization_scoped_routes
+        draw :git_http
         draw_all :api
         draw :activity_pub
       end
@@ -426,7 +422,7 @@ InitializerConnections.warn_if_database_connection do
       end
 
       Gitlab.ee do
-        get '/sitemap' => 'sitemap#show', format: :xml
+        get '/sitemap' => 'sitemap#show'
         draw :virtual_registries_container
       end
 
@@ -445,7 +441,11 @@ InitializerConnections.warn_if_database_connection do
     # the `direct` DSL method of Rails to define url helpers. Move all the
     # custom url helpers to use the `direct` DSL method and remove the `Gitlab::Routing`.
     # For more information: https://gitlab.com/groups/gitlab-org/-/epics/9866
-    Gitlab::Application.routes.set.filter_map { |route| route.name if route.name&.include?('namespace_project') }.each do |name|
+    route_names = Gitlab::Application.routes.set.filter_map do |route|
+      route.name if route.name&.include?('namespace_project')
+    end
+
+    route_names.each do |name|
       new_name = name.sub('namespace_project', 'project')
 
       direct(new_name) do |project, *args|
@@ -457,14 +457,9 @@ InitializerConnections.warn_if_database_connection do
       end
     end
 
-    # Organization-scoped routes: pages that read the organization from the URL
-    # (dashboard, explore, search, new group/project, sign-in, ...). Routable
-    # resources are excluded above with `unless @organization_scoped_routes`.
-    #
-    # This scope must stay after the unscoped pass: `config/routes/organizations.rb`
-    # owns the `organization` route name, which the `as: :organization` scope would
-    # otherwise claim first. The `*id`/`*namespace_id` globs cannot swallow these
-    # URLs, because the segment after `o/<org>/` is a reserved top-level word.
+    # Pages that read the organization from the URL (dashboard, explore, search, sign-in, ...).
+    # Must stay after the unscoped pass: `config/routes/organizations.rb` owns the `organization`
+    # route name, which the `as: :organization` scope would otherwise claim first.
     scope(
       path: '/o/:organization_path',
       constraints: {
@@ -480,7 +475,7 @@ InitializerConnections.warn_if_database_connection do
 
     # Used only for sent_notifications
     scope(path: '-/namespace/:namespace_id', as: :namespace, constraints: { namespace_id: /\d+/ }) do
-      resources :sent_notifications, only: [], constraints: { id: /[0-9a-z\-]{1,44}/ },
+      resources :sent_notifications, only: [], constraints: { id: /[0-9a-z-]{1,44}/ },
         controller: 'sent_notifications' do
         member do
           match :unsubscribe, via: [:get, :post]

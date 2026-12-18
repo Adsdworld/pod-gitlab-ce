@@ -46,7 +46,7 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
         render 'shared/snippets/snippet', snippet: snippet
 
         expect(rendered).to have_link(snippet.title, href: gitlab_snippet_path(snippet))
-        expect(rendered).not_to have_css('a.title a')
+        expect(rendered).to have_no_css('a.title a')
       end
     end
   end
@@ -57,8 +57,8 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
 
       render 'shared/snippets/snippet', snippet: snippet
 
-      expect(rendered).to have_selector(".file_count", text: '3')
-      expect(rendered).to have_selector(".file_count[title=\"3 files\"]")
+      expect(rendered).to have_css(".file_count", text: '3')
+      expect(rendered).to have_css(".file_count[title=\"3 files\"]")
     end
 
     it 'renders correct file count and tooltip when file_count is 1' do
@@ -66,8 +66,8 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
 
       render 'shared/snippets/snippet', snippet: snippet
 
-      expect(rendered).to have_selector(".file_count", text: '1')
-      expect(rendered).to have_selector(".file_count[title=\"1 file\"]")
+      expect(rendered).to have_css(".file_count", text: '1')
+      expect(rendered).to have_css(".file_count[title=\"1 file\"]")
     end
 
     it 'does not render file count when file count is 0' do
@@ -75,7 +75,7 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
 
       render 'shared/snippets/snippet', snippet: snippet
 
-      expect(rendered).not_to have_selector('.file_count')
+      expect(rendered).to have_no_css('.file_count')
     end
   end
 
@@ -85,7 +85,7 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
 
       render 'shared/snippets/snippet', snippet: snippet
 
-      expect(rendered).not_to have_selector('.file_count')
+      expect(rendered).to have_no_css('.file_count')
     end
   end
 
@@ -96,11 +96,11 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
       end
 
       it 'does not render spam icon' do
-        expect(rendered).not_to have_css('[data-testid="spam-icon"]')
+        expect(rendered).to have_no_testid('spam-icon')
       end
 
       it 'does not render tooltip' do
-        expect(rendered).not_to have_selector(".has-tooltip[title='This snippet is hidden because its author has been banned']")
+        expect(rendered).to have_no_css(".has-tooltip[title='This snippet is hidden because its author has been banned']")
       end
     end
 
@@ -117,7 +117,7 @@ RSpec.describe 'shared/snippets/_snippet.html.haml' do
       end
 
       it 'renders tooltip' do
-        expect(rendered).to have_selector(".has-tooltip[title='This snippet is hidden because its author has been banned']")
+        expect(rendered).to have_css(".has-tooltip[title='This snippet is hidden because its author has been banned']")
       end
     end
   end

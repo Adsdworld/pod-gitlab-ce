@@ -159,6 +159,7 @@ module Gitlab
             def bundle_component_attrs
               {
                 project: nil,
+                full_path: component_payload.fetch(:full_path),
                 sha: component_bundle.sha,
                 name: component_bundle.name,
                 version: component_bundle.version,

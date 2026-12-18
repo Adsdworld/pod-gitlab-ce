@@ -152,6 +152,30 @@ RSpec.describe Admin::ApplicationsController do
       expect(assigns[:scopes]).to be_kind_of(Doorkeeper::OAuth::Scopes)
     end
 
+    it 'audits the changed attributes on the admin' do
+      expect(::Gitlab::Audit::Auditor).to receive(:audit).with(hash_including(
+        name: 'oauth_application_updated',
+        author: admin,
+        scope: admin,
+        target: application,
+        additional_details: hash_including(changes: { trusted: { from: false, to: true } })
+      ))
+
+      patch :update, params: { id: application.id, authn_oauth_application: { trusted: true } }
+    end
+
+    it 'does not audit when nothing changes' do
+      expect(::Gitlab::Audit::Auditor).not_to receive(:audit)
+
+      patch :update, params: { id: application.id, authn_oauth_application: { name: application.name } }
+    end
+
+    it 'does not audit on errors' do
+      expect(::Gitlab::Audit::Auditor).not_to receive(:audit)
+
+      patch :update, params: { id: application.id, authn_oauth_application: { redirect_uri: nil } }
+    end
+
     context 'when updating the application to be confidential' do
       it 'successfully sets the application to confidential' do
         doorkeeper_params = { confidential: true }

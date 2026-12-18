@@ -67,7 +67,12 @@ module Gitlab
           strong_memoize_attr :ref_exists?
 
           def sha
-            project.commit(origin_sha || resolved_ref).try(:id)
+            commit_id = origin_sha || resolved_ref
+            unless Feature.enabled?(:ci_pipeline_commit_lookup_raises_gitaly_errors, project)
+              return project.commit(commit_id).try(:id)
+            end
+
+            find_commit_id(commit_id)
           end
           strong_memoize_attr :sha
 
@@ -119,7 +124,7 @@ module Gitlab
           end
 
           def jobs_count_in_alive_pipelines
-            project.all_pipelines.jobs_count_in_alive_pipelines
+            ::Ci::ProjectPipelines.new(project).all_pipelines.jobs_count_in_alive_pipelines
           end
           strong_memoize_attr :jobs_count_in_alive_pipelines
 
@@ -127,10 +132,10 @@ module Gitlab
             step = step_class.name.underscore.parameterize(separator: '_')
             logger.observe("pipeline_step_#{step}_duration_s", duration, once: true)
 
-            if Feature.enabled?(:ci_pipeline_creation_step_duration_tracking, type: :ops)
-              metrics.pipeline_creation_step_duration_histogram
-                .observe({ step: step_class.name }, duration.seconds)
-            end
+            return if Feature.disabled?(:ci_pipeline_creation_step_duration_tracking, type: :ops)
+
+            metrics.pipeline_creation_step_duration_histogram
+              .observe({ step: step_class.name }, duration.seconds)
           end
 
           def observe_creation_duration(duration)
@@ -176,8 +181,20 @@ module Gitlab
           def skip_ref_existence_check?
             creates_child_pipeline? &&
               MergeRequest.merge_request_ref?(origin_ref) &&
-              merge_request.present? &&
-              Feature.enabled?(:skip_reference_existence_check_for_child_pipelines, project)
+              merge_request.present?
+          end
+
+          # @note Like `project.commit`, a nil commit ID means the default branch. Unlike it, this raises Gitaly
+          #   command errors, so an outage is not reported as a missing commit.
+          # @param commit_id [String, nil]
+          # @return [String, nil]
+          def find_commit_id(commit_id)
+            commit_id ||= project.repository.root_ref
+            return unless Gitlab::Git::Commit.valid?(commit_id)
+
+            Gitlab::Git::Commit.find_commit(project.repository.raw_repository, commit_id)&.id
+          rescue ArgumentError, Gitlab::Git::Repository::NoRepository
+            nil
           end
 
           def gitlab_org_project?

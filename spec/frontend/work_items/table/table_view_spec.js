@@ -1,12 +1,10 @@
-import { GlButton, GlKeysetPagination, GlLoadingIcon, GlSkeletonLoader } from '@gitlab/ui';
+import { GlButton, GlKeysetPagination, GlSkeletonLoader } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { stubComponent } from 'helpers/stub_component';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
-import getWorkItemsQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_full.query.graphql';
-import getWorkItemsSlimQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_slim.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
 import { CREATED_DESC } from '~/work_items/list/constants';
 import { STATUS_OPEN } from '~/issues/constants';
@@ -21,11 +19,7 @@ import { COLUMN_DIRECTION } from '~/work_items/table/constants';
 import TableView from '~/work_items/table/table_view.vue';
 import WorkItemTableColumnActions from '~/work_items/table/components/work_item_table_column_actions.vue';
 import WorkItemTableRow from '~/work_items/table/components/work_item_table_row.vue';
-import {
-  buildBoardWorkItemsResponse,
-  buildBoardRestWorkItemsResponse,
-  buildWorkItemNode,
-} from '../board/mock_data';
+import { buildBoardRestWorkItemsResponse, buildWorkItemNode } from '../board/mock_data';
 
 jest.mock('~/sentry/sentry_browser_wrapper');
 jest.mock('~/lib/utils/url_utility', () => ({
@@ -45,11 +39,8 @@ describe('TableView', () => {
   const workItems = [buildWorkItemNode(1), buildWorkItemNode(2)];
   const defaultQueryVariables = { fullPath: 'group', sort: CREATED_DESC, state: STATUS_OPEN };
 
-  let slimQueryHandler;
-  let fullQueryHandler;
   let restQueryHandler;
 
-  const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findTable = () => wrapper.findByTestId('work-item-table');
   const findColumnHeaders = () => wrapper.findAll('thead th');
   const findColumnHeaderLabels = () => findColumnHeaders().wrappers.map((header) => header.text());
@@ -72,7 +63,6 @@ describe('TableView', () => {
   const createComponent = ({
     props = {},
     provide = {},
-    glFeatures = {},
     slots = {},
     failQueries = false,
     pageInfo = {},
@@ -84,18 +74,11 @@ describe('TableView', () => {
         ? jest.fn().mockRejectedValue(new Error('oh no'))
         : jest.fn().mockResolvedValue(response);
 
-    slimQueryHandler = handler(buildBoardWorkItemsResponse(workItems, pageInfo));
-    fullQueryHandler = handler(buildBoardWorkItemsResponse(workItems, pageInfo));
     restQueryHandler = handler(buildBoardRestWorkItemsResponse(workItems, pageInfo));
 
     wrapper = shallowMountExtended(TableView, {
-      apolloProvider: createMockApollo([
-        [getWorkItemsQuery, fullQueryHandler],
-        [getWorkItemsSlimQuery, slimQueryHandler],
-        [getWorkItemsRestQuery, restQueryHandler],
-      ]),
+      apolloProvider: createMockApollo([[getWorkItemsRestQuery, restQueryHandler]]),
       provide: {
-        glFeatures,
         hasIssuableHealthStatusFeature: false,
         hasIssueWeightsFeature: false,
         hasIterationsFeature: false,
@@ -131,9 +114,21 @@ describe('TableView', () => {
       createComponent();
     });
 
-    it('renders a loading icon instead of the table', () => {
-      expect(findLoadingIcon().exists()).toBe(true);
+    it('renders the table with skeleton rows', () => {
+      expect(findTable().exists()).toBe(true);
+      expect(findColumnHeaders().length).toBeGreaterThan(0);
+      expect(findSkeletonRows()).toHaveLength(DEFAULT_SKELETON_COUNT);
+    });
+  });
+
+  describe('before the view mode is known', () => {
+    beforeEach(() => {
+      createComponent({ props: { isViewModeKnown: false } });
+    });
+
+    it('renders only a loading status, without the table', () => {
       expect(findTable().exists()).toBe(false);
+      expect(wrapper.find('[role="status"]').text()).toBe('Loading');
     });
   });
 
@@ -249,6 +244,14 @@ describe('TableView', () => {
     it('shows no column menus when the user cannot manage columns', async () => {
       await createWithSettings({}, { canManageColumns: false });
 
+      expect(findColumnActions().exists()).toBe(false);
+    });
+
+    it('shows no column menus until the saved preferences have loaded', async () => {
+      createComponent({ props: { canManageColumns: true, isSortKeyInitialized: false } });
+      await waitForPromises();
+
+      expect(findColumnHeaders().length).toBeGreaterThan(0);
       expect(findColumnActions().exists()).toBe(false);
     });
 
@@ -385,8 +388,7 @@ describe('TableView', () => {
     });
 
     it('fetches the work items with the given query variables', () => {
-      expect(slimQueryHandler).toHaveBeenCalledWith(expect.objectContaining(defaultQueryVariables));
-      expect(fullQueryHandler).toHaveBeenCalledWith(expect.objectContaining(defaultQueryVariables));
+      expect(restQueryHandler).toHaveBeenCalledWith(expect.objectContaining(defaultQueryVariables));
     });
 
     it('renders a row per work item', () => {
@@ -418,32 +420,14 @@ describe('TableView', () => {
     });
 
     it('does not fetch the work items', () => {
-      expect(slimQueryHandler).not.toHaveBeenCalled();
-      expect(fullQueryHandler).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('when the REST API feature flag is enabled', () => {
-    beforeEach(async () => {
-      createComponent({ glFeatures: { workItemRestApiFrontendUsers: true } });
-      await waitForPromises();
-    });
-
-    it('fetches the work items from the REST API', () => {
-      expect(restQueryHandler).toHaveBeenCalled();
-      expect(slimQueryHandler).not.toHaveBeenCalled();
-      expect(fullQueryHandler).not.toHaveBeenCalled();
-    });
-
-    it('renders a row per work item', () => {
-      expect(findRows()).toHaveLength(workItems.length);
+      expect(restQueryHandler).not.toHaveBeenCalled();
     });
   });
 
   describe('when the query fails', () => {
     beforeEach(async () => {
       createComponent();
-      slimQueryHandler.mockRejectedValue(new Error('oh no'));
+      restQueryHandler.mockRejectedValue(new Error('oh no'));
       refetchWith({ search: 'retry' });
       await waitForPromises();
     });
@@ -461,8 +445,8 @@ describe('TableView', () => {
       await waitForPromises();
     });
 
-    it('stops showing the loading icon', () => {
-      expect(findLoadingIcon().exists()).toBe(false);
+    it('stops showing the skeleton', () => {
+      expect(findSkeletonLoaders()).toHaveLength(0);
     });
   });
 
@@ -471,8 +455,7 @@ describe('TableView', () => {
       createComponent({ props: { workItemsCount } });
       await waitForPromises();
       // Never resolves, so the queries are still in flight once the setup is done.
-      slimQueryHandler.mockReturnValue(new Promise(() => {}));
-      fullQueryHandler.mockReturnValue(new Promise(() => {}));
+      restQueryHandler.mockReturnValue(new Promise(() => {}));
       refetchWith({ search: 'next' });
       await nextTick();
     };
@@ -510,8 +493,7 @@ describe('TableView', () => {
   describe('when there are no results', () => {
     beforeEach(async () => {
       createComponent({ slots: { 'list-empty-state': '<div data-testid="list-empty" />' } });
-      slimQueryHandler.mockResolvedValue(buildBoardWorkItemsResponse([]));
-      fullQueryHandler.mockResolvedValue(buildBoardWorkItemsResponse([]));
+      restQueryHandler.mockResolvedValue(buildBoardRestWorkItemsResponse([]));
       refetchWith({ search: 'nothing' });
       await waitForPromises();
     });
@@ -699,26 +681,8 @@ describe('TableView', () => {
         });
       });
     });
-
-    describe('when the REST API feature flag is enabled', () => {
-      beforeEach(async () => {
-        createComponent({
-          glFeatures: { workItemRestApiFrontendUsers: true },
-          pageInfo: pageInfoWithNext,
-        });
-        await waitForPromises();
-      });
-
-      it('emits pagination events with REST API', async () => {
-        findPagination().vm.$emit('next');
-        await nextTick();
-
-        expect(wrapper.emitted('set-page-params')).toEqual([
-          [{ afterCursor: 'end-cursor-1', firstPageSize: DEFAULT_PAGE_SIZE }],
-        ]);
-      });
-    });
   });
+
   describe('bulk editing', () => {
     const firstWorkItem = workItems[0];
 

@@ -48,7 +48,13 @@ Rails.application.configure do |config|
     activity = Gitlab::Auth::Activity.new(opts)
     tracker = Gitlab::Auth::BlockedUserTracker.new(user, auth)
 
-    ActiveSession.destroy_session(user, auth.request.session.id.private_id) if auth.request.session.id
+    if auth.request.session.id
+      ActiveSession.destroy_session(user, auth.request.session.id.private_id)
+      # Gitlab::Sessions::CacheStore does not write back a session that was destroyed,
+      # so what this request still stores, like the flash, needs a new session ID.
+      auth.request.session_options[:renew] = true
+    end
+
     activity.user_session_destroyed!
 
     ##

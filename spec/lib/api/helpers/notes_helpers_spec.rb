@@ -107,6 +107,60 @@ RSpec.describe API::Helpers::NotesHelpers, feature_category: :api do
     end
   end
 
+  describe '#resolve_note' do
+    let_it_be(:merge_request) { create(:merge_request) }
+    let_it_be(:user) { merge_request.author }
+    let_it_be(:note) do
+      create(:diff_note_on_merge_request, noteable: merge_request, project: merge_request.project)
+    end
+
+    let(:helper_instance) do
+      Class.new do
+        include API::Helpers::NotesHelpers
+
+        attr_reader :user_project, :current_user
+
+        def initialize(user_project, current_user)
+          @user_project = user_project
+          @current_user = current_user
+        end
+
+        def authorize!(*); end
+
+        def bad_request!(message)
+          raise ArgumentError, message
+        end
+
+        def present_single_note(note, _noteable, _noteable_class)
+          note
+        end
+      end.new(merge_request.project, user)
+    end
+
+    it 'resolves the note when resolved is true' do
+      expect_next_instance_of(::Notes::ResolveService, merge_request.project, user) do |service|
+        expect(service).to receive(:execute).with(note)
+      end
+
+      helper_instance.resolve_note(merge_request, note.id, true)
+    end
+
+    it 'unresolves the note when resolved is false' do
+      expect_next_instance_of(::Notes::UnresolveService, merge_request.project, user) do |service|
+        expect(service).to receive(:execute).with(note)
+      end
+
+      helper_instance.resolve_note(merge_request, note.id, false)
+    end
+
+    it 'rejects a note that cannot be resolved' do
+      plain_note = create(:note_on_merge_request, noteable: merge_request, project: merge_request.project)
+
+      expect { helper_instance.resolve_note(merge_request, plain_note.id, false) }
+        .to raise_error(ArgumentError, 'Note is not resolvable')
+    end
+  end
+
   describe '.permission_name_for' do
     using RSpec::Parameterized::TableSyntax
 

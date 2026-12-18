@@ -116,7 +116,11 @@ describe('LeaveModal', () => {
         });
 
         expect(
-          findModal().findByText(LeaveModal.i18n.preventedBodyGroupMemberModelType).exists(),
+          findModal()
+            .findByText(
+              'Groups require a human Owner. Assign another human user as Owner to leave.',
+            )
+            .exists(),
         ).toBe(true);
       });
     });
@@ -132,7 +136,7 @@ describe('LeaveModal', () => {
         });
 
         expect(
-          findModal().findByText(LeaveModal.i18n.preventedBodyProjectMemberModelType).exists(),
+          findModal().findByText('You cannot remove yourself from a personal project.').exists(),
         ).toBe(true);
       });
     });
@@ -151,39 +155,53 @@ describe('LeaveModal', () => {
   });
 
   describe('User deletion obstacles list', () => {
-    it("displays obstacles list when member's user is part of on-call management", async () => {
-      await createComponent();
+    describe("when member's user is part of on-call management", () => {
+      beforeEach(() => createComponent());
 
-      const obstaclesList = findUserDeletionObstaclesList();
-      expect(obstaclesList.exists()).toBe(true);
-      expect(obstaclesList.props()).toMatchObject({
-        isCurrentUser: true,
-        obstacles: parseUserDeletionObstacles(member.user),
+      it('displays obstacles list', () => {
+        const obstaclesList = findUserDeletionObstaclesList();
+        expect(obstaclesList.exists()).toBe(true);
+        expect(obstaclesList.props()).toMatchObject({
+          isCurrentUser: true,
+          obstacles: parseUserDeletionObstacles(member.user),
+        });
       });
     });
 
-    it("does NOT display obstacles list when member's user is NOT a part of on-call management", async () => {
-      wrapper.destroy();
+    describe("when member's user is NOT a part of on-call management", () => {
+      beforeEach(async () => {
+        wrapper.destroy();
 
-      const memberWithoutOncall = cloneDeep(member);
-      delete memberWithoutOncall.user.oncallSchedules;
-      delete memberWithoutOncall.user.escalationPolicies;
+        const memberWithoutOncall = cloneDeep(member);
+        delete memberWithoutOncall.user.oncallSchedules;
+        delete memberWithoutOncall.user.escalationPolicies;
 
-      await createComponent({ member: memberWithoutOncall });
+        await createComponent({ member: memberWithoutOncall });
+      });
 
-      expect(findUserDeletionObstaclesList().exists()).toBe(false);
+      it('does NOT display obstacles list', () => {
+        expect(findUserDeletionObstaclesList().exists()).toBe(false);
+      });
     });
   });
 
-  it('submits the form when "Leave" button is clicked', async () => {
-    await createComponent();
+  describe('when "Leave" button is clicked', () => {
+    let submitSpy;
 
-    const submitSpy = jest.spyOn(findForm().element, 'submit');
+    beforeEach(async () => {
+      await createComponent();
 
-    findModal().vm.$emit('primary');
+      submitSpy = jest.spyOn(findForm().element, 'submit');
 
-    expect(submitSpy).toHaveBeenCalled();
+      findModal().vm.$emit('primary');
+    });
 
-    submitSpy.mockRestore();
+    afterEach(() => {
+      submitSpy.mockRestore();
+    });
+
+    it('submits the form', () => {
+      expect(submitSpy).toHaveBeenCalled();
+    });
   });
 });

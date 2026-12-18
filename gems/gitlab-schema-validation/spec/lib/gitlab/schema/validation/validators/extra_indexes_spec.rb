@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Schema::Validation::Validators::ExtraIndexes, feature_category: :database do
-  extra_indexes = %w[
+  it_behaves_like 'index validators', described_class, %w[
     extra_index
     renamed_index_new
     duplicated_index_copy
@@ -14,6 +14,4 @@ RSpec.describe Gitlab::Schema::Validation::Validators::ExtraIndexes, feature_cat
     renamed_partition_index
     invalid_index_ccnew
   ]
-
-  include_examples 'index validators', described_class, extra_indexes
 end

@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :review do
     merge_request
-    association :project, :repository
+    project { merge_request.target_project }
     author factory: :user
   end
 end

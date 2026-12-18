@@ -11,12 +11,16 @@ module Types
     DEFAULT_COMPLEXITY = 1
 
     attr_reader :doc_reference, :scopes
-    attr_accessor :skip_type_authorization
+    attr_accessor :skip_type_authorization, :if_unauthorized
 
     def initialize(**kwargs, &block)
       @requires_argument = kwargs.delete(:requires_argument)
       @calls_gitaly = kwargs.delete(:calls_gitaly)
       @doc_reference = kwargs.delete(:see)
+      @feature_category = kwargs.delete(:feature_category)&.to_s
+      # Value GitlabSchema#unauthorized_field returns instead of nulling the field when
+      # authorization fails, so a non-nullable field does not null its parent object.
+      @if_unauthorized = kwargs.delete(:if_unauthorized)
 
       given_complexity = kwargs[:complexity] || kwargs[:resolver_class].try(:complexity)
       @constant_complexity = given_complexity.is_a?(Integer) && given_complexity > 0
@@ -28,7 +32,7 @@ module Types
       after_connection_extensions = kwargs.delete(:late_extensions) || []
       multi_directives = Array.wrap(kwargs.delete(:directives))
 
-      super(**kwargs, &block)
+      super
 
       multi_directives.each do |dir_hash|
         dir_hash.each do |(dir_class, options)|
@@ -41,7 +45,7 @@ module Types
       extension ::Gitlab::Graphql::Present::FieldExtension
       extension ::Gitlab::Graphql::Authorize::FieldExtension
 
-      after_connection_extensions.each { extension _1 } if after_connection_extensions.any?
+      after_connection_extensions.each { |ext| extension ext } if after_connection_extensions.any?
     end
 
     def may_call_gitaly?
@@ -79,7 +83,7 @@ module Types
         arguments = query.arguments_for(lookahead.ast_nodes.first, self)
 
         if arguments.respond_to?(:keyword_arguments)
-          defined_complexity.call(query.context, arguments.keyword_arguments, child_complexity)
+          defined_complexity.call(query.context, arguments.keyword_arguments, child_complexity, lookahead)
         else
           child_complexity
         end
@@ -102,6 +106,12 @@ module Types
 
     def constant_complexity?
       @constant_complexity
+    end
+
+    # @return [String, nil] the first category declared on the field, its resolver or mutation,
+    #   or the type or interface that owns it
+    def feature_category
+      @feature_category || @resolver_class.try(:feature_category) || owner.try(:feature_category)
     end
 
     private
@@ -224,13 +234,14 @@ module Types
       # arguments are available for computing complexity.  For resolvers we use
       # proc because we set complexity depending on arguments and number of
       # items which can be loaded.
-      proc do |ctx, args, child_complexity|
+      proc do |ctx, args, child_complexity, lookahead|
         # Resolvers may add extra complexity depending on used arguments
-        complexity = child_complexity + resolver&.try(
+        complexity = child_complexity + resolver.try(
           :resolver_complexity, args, child_complexity: child_complexity
         ).to_i
+        complexity += resolver.try(:selection_complexity, args, lookahead).to_i
         complexity += 1 if calls_gitaly?
-        ext_conn = resolver&.try(:calculate_ext_conn_complexity)
+        ext_conn = resolver.try(:calculate_ext_conn_complexity)
         complexity += complexity * connection_complexity_multiplier(ctx, args, calculate_ext_conn_complexity: ext_conn)
 
         complexity.to_i

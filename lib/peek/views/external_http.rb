@@ -54,27 +54,21 @@ module Peek
       end
 
       def proxy(call)
-        if call[:proxy_host].present?
-          "Proxied via #{call[:proxy_host]}:#{call[:proxy_port]}"
-        else
-          nil
-        end
+        return unless call[:proxy_host].present?
+
+        "Proxied via #{call[:proxy_host]}:#{call[:proxy_port]}"
       end
 
       def code(call)
-        if call[:code].present?
-          "Response status: #{call[:code]}"
-        else
-          nil
-        end
+        return unless call[:code].present?
+
+        "Response status: #{call[:code]}"
       end
 
       def error(call)
-        if call[:exception_object].present?
-          "Exception: #{call[:exception_object]}"
-        else
-          nil
-        end
+        return unless call[:exception_object].present?
+
+        "Exception: #{call[:exception_object]}"
       end
 
       def generate_path(call)

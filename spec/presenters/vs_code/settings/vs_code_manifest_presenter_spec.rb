@@ -13,16 +13,16 @@ RSpec.describe VsCode::Settings::VsCodeManifestPresenter, feature_category: :web
         default_machine = ::VsCode::Settings::DEFAULT_MACHINE
 
         expect(presenter.latest.length).to eq(1)
-        expect(presenter.latest['machines']).to eq(default_machine[:uuid])
+        expect(presenter.latest['machines']).to eq(%(W/"#{default_machine[:uuid]}"))
       end
     end
 
     context 'when there are persisted settings' do
       let(:settings) { [build_stubbed(:vscode_setting, setting_type: 'extensions')] }
 
-      it 'includes the persisted setting uuid' do
+      it 'includes the persisted setting uuid as a weak ETag' do
         expect(presenter.latest.length).to eq(2)
-        expect(presenter.latest['extensions']).to eq(settings.first.uuid)
+        expect(presenter.latest['extensions']).to eq(%(W/"#{settings.first.uuid}"))
       end
     end
   end

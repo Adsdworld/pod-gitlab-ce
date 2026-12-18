@@ -8,7 +8,6 @@ module Members
   # This class deals with setting `is_source_accessible_to_current_user` which is used to hide or show the source of
   # memberships as per the above cases.
   class InvitedPrivateGroupAccessibilityAssigner
-    include Gitlab::Allowable
     include Gitlab::Utils::StrongMemoize
 
     def initialize(members, source:, current_user:)
@@ -72,7 +71,7 @@ module Members
     def can_manage_group_link?
       permissions = %i[create_group_link update_group_link delete_group_link]
 
-      can_any?(current_user, permissions, source)
+      Ability.any_allowed?(current_user, permissions, source)
     end
   end
 end

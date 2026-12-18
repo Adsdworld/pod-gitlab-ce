@@ -1,47 +1,39 @@
-import { set } from 'lodash-es';
 import { shallowMount } from '@vue/test-utils';
 import ProjectCell from '~/ci/admin/jobs_table/components/cells/project_cell.vue';
-import { mockAllJobsNodes } from 'jest/ci/jobs_mock_data';
 import LinkCell from '~/ci/runner/components/cells/link_cell.vue';
 
-const mockJob = mockAllJobsNodes[0];
+const createJob = (project) => ({ pipeline: { project } });
 
 describe('Project cell', () => {
   let wrapper;
 
   const findProjectLink = () => wrapper.findComponent(LinkCell);
 
-  const createComponent = (props = {}) => {
-    wrapper = shallowMount(ProjectCell, {
-      propsData: {
-        ...props,
-      },
-    });
+  const createComponent = (job) => {
+    wrapper = shallowMount(ProjectCell, { propsData: { job } });
   };
 
-  describe('Project Link', () => {
-    const projectFullPath = mockJob.pipeline.project.fullPath;
+  it("links the project's full path to its `webPath`", () => {
+    createComponent(
+      createJob({
+        fullPath: 'gitlab-org/gitlab',
+        webPath: '/gitlab-org/gitlab',
+        webUrl: 'http://gdk.test:3000/gitlab-org/gitlab',
+      }),
+    );
 
+    expect(findProjectLink().text()).toBe('gitlab-org/gitlab');
+    expect(findProjectLink().props('href')).toBe('/gitlab-org/gitlab');
+  });
+
+  describe('when the project has no `webPath`', () => {
     beforeEach(() => {
-      createComponent({ job: mockJob });
+      createComponent(createJob({ fullPath: 'gitlab-org/gitlab', webPath: null }));
     });
 
-    it("renders a LinkCell with href set to the project's webUrl", () => {
-      expect(findProjectLink().text()).toBe(projectFullPath);
-      expect(findProjectLink().props('href')).toBe(mockJob.pipeline.project.webUrl);
-    });
-
-    describe('when URL of the project is not available', () => {
-      beforeEach(() => {
-        set(mockJob, ['pipeline', 'project', 'webUrl'], null);
-
-        createComponent({ job: mockJob });
-      });
-
-      it('renders a LinkCell with href set to null', () => {
-        expect(findProjectLink().text()).toBe(projectFullPath);
-        expect(findProjectLink().props('href')).toBe(null);
-      });
+    it('renders no href', () => {
+      expect(findProjectLink().text()).toBe('gitlab-org/gitlab');
+      expect(findProjectLink().props('href')).toBe(null);
     });
   });
 });

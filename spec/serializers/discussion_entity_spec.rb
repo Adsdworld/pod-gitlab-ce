@@ -46,7 +46,7 @@ RSpec.describe DiscussionEntity do
   end
 
   it 'resolved_by matches note_user_entity schema' do
-    Notes::ResolveService.new(note.project, user).execute(note)
+    note.resolve!(user)
 
     expect(subject[:resolved_by].with_indifferent_access)
       .to match_schema('entities/note_user_entity')

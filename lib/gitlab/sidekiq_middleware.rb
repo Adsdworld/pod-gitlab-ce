@@ -95,6 +95,8 @@ module Gitlab
           # Handle expected blocks before metrics record a failure, while allowing
           # the outer deduplication and concurrency middleware to complete cleanup.
           ::Gitlab::SidekiqMiddleware::SilentMode,
+          # After every middleware that can defer, drop, or block a job, so only jobs that run are recorded.
+          metrics ? ::Gitlab::SidekiqMiddleware::EventStoreMetrics : nil,
           ::Gitlab::SidekiqMiddleware::MarkdownCacheRefreshBatch
         ].compact
       end

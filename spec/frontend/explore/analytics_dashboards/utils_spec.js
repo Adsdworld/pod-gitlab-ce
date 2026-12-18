@@ -4,7 +4,9 @@ import {
   getDashboardIdFromGraphQLId,
   convertToDashboardGraphQLId,
   buildDocumentTitle,
+  dashboardThemeClass,
   isSystemDashboardSlug,
+  resetButtonCategory,
 } from '~/explore/analytics_dashboards/utils';
 
 const id = 3;
@@ -38,6 +40,26 @@ describe('isSystemDashboardSlug', () => {
     ${'3'}            | ${false}
   `('returns $expected for "$slug"', ({ slug, expected }) => {
     expect(isSystemDashboardSlug(slug)).toBe(expected);
+  });
+});
+
+describe('dashboardThemeClass', () => {
+  it.each`
+    theme        | expected
+    ${'classic'} | ${null}
+    ${'modern'}  | ${'dashboard-theme-modern'}
+  `('returns $expected for "$theme"', ({ theme, expected }) => {
+    expect(dashboardThemeClass(theme)).toBe(expected);
+  });
+});
+
+describe('resetButtonCategory', () => {
+  it.each`
+    theme        | expected
+    ${'classic'} | ${'secondary'}
+    ${'modern'}  | ${'tertiary'}
+  `('returns $expected for "$theme"', ({ theme, expected }) => {
+    expect(resetButtonCategory(theme)).toBe(expected);
   });
 });
 

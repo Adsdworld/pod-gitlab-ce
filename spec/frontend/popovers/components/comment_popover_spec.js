@@ -49,24 +49,23 @@ describe('CommentPopover', () => {
     expect(wrapper.findComponent(GlSkeletonLoader).exists()).toBe(true);
   });
 
-  it('renders author information when note is loaded', async () => {
-    const handler = jest.fn().mockResolvedValue({ data: { note: mockNote } });
-    wrapper = createComponent({ apolloQueryHandler: handler });
+  describe('when note is loaded', () => {
+    beforeEach(async () => {
+      const handler = jest.fn().mockResolvedValue({ data: { note: mockNote } });
+      wrapper = createComponent({ apolloQueryHandler: handler });
 
-    await waitForPromises();
+      await waitForPromises();
+    });
 
-    expect(wrapper.findComponent(GlAvatar).props('src')).toBe('/avatar.jpg');
-    expect(wrapper.text()).toContain('John Doe');
-  });
+    it('renders author information', () => {
+      expect(wrapper.findComponent(GlAvatar).props('src')).toBe('/avatar.jpg');
+      expect(wrapper.text()).toContain('John Doe');
+    });
 
-  it('renders note text', async () => {
-    const handler = jest.fn().mockResolvedValue({ data: { note: mockNote } });
-    wrapper = createComponent({ apolloQueryHandler: handler });
-
-    await waitForPromises();
-
-    expect(wrapper.find('.md').exists()).toBe(true);
-    expect(wrapper.find('.md').html()).toContain('<p>Test note</p>');
+    it('renders note text', () => {
+      expect(wrapper.find('.md').exists()).toBe(true);
+      expect(wrapper.find('.md').html()).toContain('<p>Test note</p>');
+    });
   });
 
   it('hides if popover query errors', async () => {

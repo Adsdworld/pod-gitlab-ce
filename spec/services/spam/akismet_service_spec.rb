@@ -48,7 +48,9 @@ RSpec.describe Spam::AkismetService, feature_category: :instance_resiliency do
       end
 
       it 'logs an error' do
-        expect(Gitlab::AppLogger).to receive(:error).with(/skipping/)
+        expect(Gitlab::AppLogger).to receive(:error).with(
+          hash_including(message: "Unable to connect to Akismet, skipping!")
+        )
 
         subject.send(method_call)
       end
@@ -117,7 +119,10 @@ RSpec.describe Spam::AkismetService, feature_category: :instance_resiliency do
           end
 
           it 'logs an error' do
-            expect(Gitlab::AppLogger).to receive(:error).with(/Error during Akismet.*flagging as not spam.*Lovely spam/)
+            expect(Gitlab::AppLogger).to receive(:error).with(
+              message: "Error during Akismet spam check, flagging as not spam",
+              error_message: "Lovely spam! Wonderful spam!"
+            )
 
             subject.spam?
           end

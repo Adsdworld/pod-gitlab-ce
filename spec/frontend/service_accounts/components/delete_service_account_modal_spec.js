@@ -20,7 +20,7 @@ describe('DeleteServiceAccountModal', () => {
 
   const createComponent = (props = { deleteType: 'soft' }) => {
     wrapper = mountExtended(DeleteServiceAccountModal, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         name,
         ...props,

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Ci::Reports::Security::Reports do
+RSpec.describe Gitlab::Ci::Reports::Security::Reports, feature_category: :vulnerability_management do
   let_it_be(:pipeline) { create(:ci_pipeline) }
   let_it_be(:artifact) { create(:ci_job_artifact, :sast) }
 

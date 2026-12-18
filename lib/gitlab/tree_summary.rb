@@ -2,7 +2,6 @@
 
 module Gitlab
   class TreeSummary
-    include ::Gitlab::Utils::StrongMemoize
     include ::MarkupHelper
 
     CACHE_EXPIRE_IN = 1.hour

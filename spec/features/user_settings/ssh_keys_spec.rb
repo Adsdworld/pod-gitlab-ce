@@ -56,7 +56,8 @@ RSpec.describe 'User Settings > SSH Keys', feature_category: :source_code_manage
           rsa_key_restriction: forbidden,
           ed25519_key_restriction: forbidden,
           ecdsa_sk_key_restriction: forbidden,
-          ed25519_sk_key_restriction: forbidden
+          ed25519_sk_key_restriction: forbidden,
+          mldsa44_ed25519_key_restriction: forbidden
         )
       end
 
@@ -108,54 +109,6 @@ RSpec.describe 'User Settings > SSH Keys', feature_category: :source_code_manage
     context 'with its details page' do
       it 'removes key' do
         destroy_key(user_settings_ssh_keys_path(key), 'Remove', 'Delete')
-      end
-    end
-  end
-
-  describe 'User revokes a key', :js do
-    context 'when a commit is signed using SSH key' do
-      let!(:project) { create(:project, :repository) }
-      let!(:key) { create(:key, user: user) }
-      let!(:commit) { project.commit('ssh-signed-commit') }
-
-      let!(:signature) do
-        create(
-          :ssh_signature,
-          project: project,
-          key: key,
-          key_fingerprint_sha256: key.fingerprint_sha256,
-          commit_sha: commit.sha
-        )
-      end
-
-      before do
-        project.add_developer(user)
-      end
-
-      it 'revoking the SSH key marks commits as unverified',
-        quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/455774' do
-        visit project_commit_path(project, commit)
-        wait_for_all_requests
-
-        find('a.signature-badge', text: 'Verified').click
-
-        within('.popover') do
-          expect(page).to have_content("Verified commit")
-          expect(page).to have_content("SSH key fingerprint: #{key.fingerprint_sha256}")
-        end
-
-        destroy_key(user_settings_ssh_keys_path, 'Revoke', 'Revoke')
-
-        visit project_commit_path(project, commit)
-        wait_for_all_requests
-
-        find('a.signature-badge', text: 'Unverified').click
-
-        within('.popover') do
-          expect(page).to have_content("Unverified signature")
-          expect(page).to have_content('This commit was signed with a key that was revoked.')
-          expect(page).to have_content("SSH key fingerprint: #{signature.key_fingerprint_sha256}")
-        end
       end
     end
   end

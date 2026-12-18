@@ -105,10 +105,12 @@ describe('BranchToken', () => {
           expect(findBaseToken().props('suggestions')).toEqual(mockBranches);
         });
 
-        it('sets `loading` to false when request completes', async () => {
-          await triggerFetchBranches();
+        describe('when request completes', () => {
+          beforeEach(() => triggerFetchBranches());
 
-          expect(findBaseToken().props('suggestionsLoading')).toBe(false);
+          it('sets `loading` to false', () => {
+            expect(findBaseToken().props('suggestionsLoading')).toBe(false);
+          });
         });
       });
 
@@ -121,7 +123,7 @@ describe('BranchToken', () => {
           });
         });
 
-        it('calls `createAlert` with alert error message when request fails', async () => {
+        it('calls `createAlert` with alert error message', async () => {
           await triggerFetchBranches();
 
           expect(createAlert).toHaveBeenCalledWith({
@@ -129,10 +131,12 @@ describe('BranchToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', async () => {
-          await triggerFetchBranches();
+        describe('when request completes', () => {
+          beforeEach(() => triggerFetchBranches());
 
-          expect(findBaseToken().props('suggestionsLoading')).toBe(false);
+          it('sets `loading` to false', () => {
+            expect(findBaseToken().props('suggestionsLoading')).toBe(false);
+          });
         });
       });
     });
@@ -160,7 +164,7 @@ describe('BranchToken', () => {
       expect(wrapper.findComponent(GlFilteredSearchToken).exists()).toBe(true);
     });
 
-    it('renders token item when value is selected', () => {
+    it('renders token item for the selected value', () => {
       const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
 
       expect(tokenSegments).toHaveLength(3);
@@ -182,16 +186,20 @@ describe('BranchToken', () => {
       });
     });
 
-    it('does not render divider when no defaultBranches', async () => {
-      wrapper = createComponent({
-        active: true,
-        config: { ...mockBranchToken, defaultBranches: [] },
-        stubs: { Portal: true },
+    describe('when no defaultBranches', () => {
+      beforeEach(async () => {
+        wrapper = createComponent({
+          active: true,
+          config: { ...mockBranchToken, defaultBranches: [] },
+          stubs: { Portal: true },
+        });
+        await showSuggestions();
       });
-      await showSuggestions();
 
-      expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('renders no suggestions as default', async () => {

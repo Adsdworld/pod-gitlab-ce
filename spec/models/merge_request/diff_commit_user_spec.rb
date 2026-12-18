@@ -174,4 +174,11 @@ RSpec.describe MergeRequest::DiffCommitUser, feature_category: :code_review_work
       expect(users.values.map(&:organization_id).uniq).to eq([organization_id])
     end
   end
+
+  context 'with loose foreign key on merge_request_diff_commit_users.organization_id' do
+    it_behaves_like 'cleanup by a loose foreign key', on_delete: :async_delete do
+      let_it_be(:parent) { create(:organization) }
+      let_it_be(:model) { create(:merge_request_diff_commit_user, organization_id: parent.id) }
+    end
+  end
 end

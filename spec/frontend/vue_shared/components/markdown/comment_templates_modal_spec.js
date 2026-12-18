@@ -84,14 +84,18 @@ async function selectSavedReply() {
 useMockLocationHelper();
 
 describe('Comment templates dropdown', () => {
-  it('fetches data when dropdown gets opened', async () => {
-    wrapper = createComponent();
+  describe('when dropdown gets opened', () => {
+    beforeEach(async () => {
+      wrapper = createComponent();
 
-    findToggleButton().vm.$emit('click');
+      findToggleButton().vm.$emit('click');
 
-    await waitForPromises();
+      await waitForPromises();
+    });
 
-    expect(savedRepliesResp).toHaveBeenCalled();
+    it('fetches data', () => {
+      expect(savedRepliesResp).toHaveBeenCalled();
+    });
   });
 
   it('renders multiple manage links', () => {
@@ -138,54 +142,70 @@ describe('Comment templates dropdown', () => {
       });
 
       describe('MR-specific usage event', () => {
-        it('is sent when in an MR', async () => {
-          window.location.toString.mockReturnValue('this/looks/like/a/-/merge_requests/1');
+        describe('when in an MR', () => {
+          beforeEach(async () => {
+            window.location.toString.mockReturnValue('this/looks/like/a/-/merge_requests/1');
 
-          await selectSavedReply();
+            await selectSavedReply();
+          });
 
-          expect(trackingSpy).toHaveBeenCalledWith(
-            undefined,
-            TRACKING_SAVED_REPLIES_USE_IN_MR,
-            expect.any(Object),
-          );
+          it('is sent', () => {
+            expect(trackingSpy).toHaveBeenCalledWith(
+              undefined,
+              TRACKING_SAVED_REPLIES_USE_IN_MR,
+              expect.any(Object),
+            );
+          });
         });
 
-        it('is not sent when not in an MR', async () => {
-          window.location.toString.mockReturnValue('this/looks/like/a/-/issues/1');
+        describe('when not in an MR', () => {
+          beforeEach(async () => {
+            window.location.toString.mockReturnValue('this/looks/like/a/-/issues/1');
 
-          await selectSavedReply();
+            await selectSavedReply();
+          });
 
-          expect(trackingSpy).not.toHaveBeenCalledWith(
-            expect.any(String),
-            TRACKING_SAVED_REPLIES_USE_IN_MR,
-            expect.any(Object),
-          );
+          it('is not sent', () => {
+            expect(trackingSpy).not.toHaveBeenCalledWith(
+              expect.any(String),
+              TRACKING_SAVED_REPLIES_USE_IN_MR,
+              expect.any(Object),
+            );
+          });
         });
       });
 
       describe('non-MR usage event', () => {
-        it('is sent when not in an MR', async () => {
-          window.location.toString.mockReturnValue('this/looks/like/a/-/issues/1');
+        describe('when not in an MR', () => {
+          beforeEach(async () => {
+            window.location.toString.mockReturnValue('this/looks/like/a/-/issues/1');
 
-          await selectSavedReply();
+            await selectSavedReply();
+          });
 
-          expect(trackingSpy).toHaveBeenCalledWith(
-            undefined,
-            TRACKING_SAVED_REPLIES_USE_IN_OTHER,
-            expect.any(Object),
-          );
+          it('is sent', () => {
+            expect(trackingSpy).toHaveBeenCalledWith(
+              undefined,
+              TRACKING_SAVED_REPLIES_USE_IN_OTHER,
+              expect.any(Object),
+            );
+          });
         });
 
-        it('is not sent when in an MR', async () => {
-          window.location.toString.mockReturnValue('this/looks/like/a/-/merge_requests/1');
+        describe('when in an MR', () => {
+          beforeEach(async () => {
+            window.location.toString.mockReturnValue('this/looks/like/a/-/merge_requests/1');
 
-          await selectSavedReply();
+            await selectSavedReply();
+          });
 
-          expect(trackingSpy).not.toHaveBeenCalledWith(
-            expect.any(String),
-            TRACKING_SAVED_REPLIES_USE_IN_OTHER,
-            expect.any(Object),
-          );
+          it('is not sent', () => {
+            expect(trackingSpy).not.toHaveBeenCalledWith(
+              expect.any(String),
+              TRACKING_SAVED_REPLIES_USE_IN_OTHER,
+              expect.any(Object),
+            );
+          });
         });
       });
     });

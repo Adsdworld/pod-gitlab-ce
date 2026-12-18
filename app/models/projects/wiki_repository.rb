@@ -2,6 +2,8 @@
 
 module Projects
   class WikiRepository < ApplicationRecord
+    include ::Repositories::HasUuid
+
     self.table_name = :project_wiki_repositories
 
     belongs_to :project, inverse_of: :wiki_repository

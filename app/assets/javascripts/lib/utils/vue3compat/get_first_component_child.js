@@ -1,7 +1,3 @@
-import Vue from 'vue';
-
-const isVue2 = Vue.version.startsWith('2');
-
 const findComponentProxy = (vnode) => {
   if (!vnode) return null;
   if (vnode.component) return vnode.component.proxy;
@@ -11,7 +7,7 @@ const findComponentProxy = (vnode) => {
 };
 
 /**
- * Cross-version replacement for `vm.$children[0]`, which is removed under
+ * Replacement for `vm.$children[0]`, which is removed under
  * @vue/compat (the INSTANCE_CHILDREN compat feature is disabled).
  *
  * Returns the first component instance rendered by `vm` — for example the
@@ -22,10 +18,6 @@ const findComponentProxy = (vnode) => {
  */
 export function getFirstComponentChild(vm) {
   if (!vm) return null;
-
-  if (isVue2) {
-    return vm.$children[0] ?? null;
-  }
 
   return findComponentProxy(vm.$.subTree);
 }

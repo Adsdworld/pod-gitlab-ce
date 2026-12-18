@@ -75,5 +75,30 @@ RSpec.describe Gitlab::Metrics::Samplers::ActionCableSampler do
 
       subject.sample
     end
+
+    context 'when the application has not finished initializing' do
+      before do
+        allow(Rails.application).to receive(:initialized?).and_return(false)
+      end
+
+      it 'does not load the GraphQL schema' do
+        sampler = described_class.new(action_cable: action_cable, subscriptions: -> { raise 'schema loaded' },
+          logger: double)
+
+        expect { sampler.sample }.not_to raise_error
+      end
+
+      it 'does not set the GraphQL subscription coalescer key count' do
+        expect(subject.metrics[:graphql_coalescer_keys]).not_to receive(:set)
+
+        subject.sample
+      end
+
+      it 'still includes the other metrics' do
+        expect(subject.metrics[:active_connections]).to receive(:set).with({}, 0)
+
+        subject.sample
+      end
+    end
   end
 end

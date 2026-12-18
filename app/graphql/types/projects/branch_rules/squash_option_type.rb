@@ -8,7 +8,7 @@ module Types
         description 'Squash option overrides for a protected branch'
         accepts ::Projects::SquashOption
         authorize :read_squash_option
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_squash_option
         present_using ::Projects::BranchRules::SquashOptionPresenter
 
         field :option,

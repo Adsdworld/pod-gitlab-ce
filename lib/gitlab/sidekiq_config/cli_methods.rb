@@ -36,7 +36,7 @@ module Gitlab
         worker_names(worker_metadatas(rails_path))
       end
 
-      def expand_queues(queues, all_queues = self.worker_queues)
+      def expand_queues(queues, all_queues = worker_queues)
         return [] if queues.empty?
 
         queues_set = all_queues.to_set
@@ -56,9 +56,7 @@ module Gitlab
       end
 
       def clear_memoization!
-        if instance_variable_defined?(:@worker_metadatas)
-          remove_instance_variable(:@worker_metadatas)
-        end
+        remove_instance_variable(:@worker_metadatas) if instance_variable_defined?(:@worker_metadatas)
       end
 
       private

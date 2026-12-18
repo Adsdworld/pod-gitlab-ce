@@ -1,0 +1,10 @@
+---
+name: changelog_commits_message_filter
+description: Filter changelog commits by message in Gitaly
+feature_issue_url: https://gitlab.com/gitlab-org/gitlab/-/work_items/640949
+introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272953
+rollout_issue_url: https://gitlab.com/gitlab-org/gitlab/-/work_items/641409
+milestone: '19.7'
+group: group::change record
+type: gitlab_com_derisk
+default_enabled: false

@@ -4,20 +4,24 @@ require 'tmpdir'
 require 'spec_helper'
 require './keeps/helpers/rubocop_grace_period_remover'
 
-RSpec.describe Keeps::Helpers::RubocopGracePeriodRemover, feature_category: :tooling do
+RSpec.describe Keeps::Helpers::RubocopGracePeriodRemover, :freeze_time, feature_category: :tooling do
   let(:todo_dir) { Dir.mktmpdir }
   let(:grace_period_file) { Pathname(todo_dir).join('grace_period.yml').to_s }
-  let(:no_grace_period_file) { Pathname(todo_dir).join('no_grace_period.yml').to_s }
-  let(:old_revision) { 'abc123' }
+  let(:head_revision) { 'abc123' }
+  let(:api_helper) { instance_double(Keeps::Helpers::GitlabApiHelper) }
 
   subject(:remover) { described_class.new }
 
   before do
     FileUtils.cp('spec/fixtures/keeps/rubocop_grace_period.yml', grace_period_file)
-    FileUtils.cp('spec/fixtures/keeps/rubocop_no_grace_period.yml', no_grace_period_file)
+
+    allow(Keeps::Helpers::GitlabApiHelper).to receive(:new).and_return(api_helper)
+    allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
+      .with('git', 'rev-parse', 'HEAD')
+      .and_return("#{head_revision}\n")
 
     stub_git_grep_files("#{grace_period_file}\n")
-    stub_git_rev_list(old_revision)
+    stub_committed_line(grace_period_file, 4)
   end
 
   after do
@@ -31,27 +35,33 @@ RSpec.describe Keeps::Helpers::RubocopGracePeriodRemover, feature_category: :too
       .and_return(output)
   end
 
-  def stub_git_rev_list(revision)
-    allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
-      .with('git', 'rev-list', '--max-count=1', a_string_starting_with('--before='), 'HEAD')
-      .and_return("#{revision}\n")
-  end
-
-  def stub_grace_period_present_at(revision, file, present:)
+  def stub_committed_line(file, line)
     stub = allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
-      .with('git', 'grep', '--quiet', '--fixed-strings', described_class::KEY_VALUE, revision, '--', file)
+      .with('git', 'grep', '--line-number', '--fixed-strings', described_class::KEY_VALUE, head_revision, '--', file)
 
-    if present
-      stub.and_return('')
+    if line
+      stub.and_return("#{head_revision}:#{file}:#{line}:  #{described_class::KEY_VALUE}\n")
     else
       stub.and_raise(::Gitlab::Housekeeper::Shell::Error, 'not found')
     end
   end
 
+  def stub_blame(results)
+    allow(api_helper).to receive(:get).and_return({ results: results })
+  end
+
+  def blame_committed_at(time)
+    [{ 'commit' => { 'committed_date' => time.iso8601 }, 'lines' => ["  #{described_class::KEY_VALUE}"] }]
+  end
+
+  def grace_period_kept?
+    File.read(grace_period_file).include?(described_class::KEY_VALUE)
+  end
+
   describe '#remove_overdue' do
-    context 'when the grace period was already present MIN_AGE_DAYS ago' do
+    context 'when the grace period line was added MIN_AGE_DAYS ago or earlier' do
       before do
-        stub_grace_period_present_at(old_revision, grace_period_file, present: true)
+        stub_blame(blame_committed_at(described_class::MIN_AGE_DAYS.days.ago))
       end
 
       it 'removes the grace period line while preserving other content', :aggregate_failures do
@@ -64,78 +74,100 @@ RSpec.describe Keeps::Helpers::RubocopGracePeriodRemover, feature_category: :too
         expect(content).to include("- 'app/models/fake1.rb'")
         expect(content).to include("- 'app/models/fake2.rb'")
       end
-    end
 
-    context 'when the grace period was not present MIN_AGE_DAYS ago' do
-      before do
-        stub_grace_period_present_at(old_revision, grace_period_file, present: false)
-      end
-
-      it 'logs and keeps the grace period line' do
-        expect(remover).to receive(:warn).with(/git grep at #{old_revision} for .*: not found/)
-
-        remover.remove_overdue
-
-        expect(File.read(grace_period_file)).to include('Details: grace period')
-      end
-    end
-
-    context 'when the grace period was re-added recently on a pre-existing file' do
-      before do
-        # The file existed MIN_AGE_DAYS ago, but the grace period line did not (a regeneration run just re-added it
-        # because the Exclude list grew), so it must not be stripped in the same pass.
-        stub_grace_period_present_at(old_revision, grace_period_file, present: false)
-      end
-
-      it 'keeps the freshly re-added grace period line' do
-        allow(remover).to receive(:warn)
+      it 'deletes the todo file when the grace period was its only setting' do
+        File.write(grace_period_file, <<~YAML)
+          ---
+          # Cop supports --autocorrect.
+          Layout/EmptyLines:
+            Details: grace period
+        YAML
 
         remover.remove_overdue
 
-        expect(File.read(grace_period_file)).to include('Details: grace period')
+        expect(File.exist?(grace_period_file)).to be(false)
+      end
+
+      it 'asks the blame API for the grace period line at HEAD' do
+        path = ERB::Util.url_encode(grace_period_file)
+
+        expect(api_helper).to receive(:get).with(
+          "https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/files/#{path}/blame" \
+            "?ref=#{head_revision}&range[start]=4&range[end]=4"
+        )
+
+        remover.remove_overdue
       end
     end
 
-    context 'when there is no revision from MIN_AGE_DAYS ago' do
+    context 'when the grace period line was added less than MIN_AGE_DAYS ago' do
       before do
-        stub_git_rev_list('')
+        stub_blame(blame_committed_at((described_class::MIN_AGE_DAYS - 1).days.ago))
       end
 
       it 'keeps the grace period line' do
         remover.remove_overdue
 
-        expect(File.read(grace_period_file)).to include('Details: grace period')
+        expect(grace_period_kept?).to be(true)
       end
     end
 
-    context 'when git rev-list fails' do
+    context 'when the grace period line is not at HEAD' do
+      before do
+        stub_committed_line(grace_period_file, nil)
+      end
+
+      it 'keeps the grace period line without calling the API' do
+        expect(api_helper).not_to receive(:get)
+
+        remover.remove_overdue
+
+        expect(grace_period_kept?).to be(true)
+      end
+    end
+
+    context 'when the git grep output has no line number' do
       before do
         allow(::Gitlab::Housekeeper::Shell).to receive(:execute)
-          .with('git', 'rev-list', '--max-count=1', a_string_starting_with('--before='), 'HEAD')
-          .and_raise(::Gitlab::Housekeeper::Shell::Error, 'boom')
+          .with('git', 'grep', '--line-number', '--fixed-strings', described_class::KEY_VALUE, head_revision,
+            '--', grace_period_file)
+          .and_return("unexpected output\n")
+      end
+
+      it 'keeps the grace period line without calling the API' do
+        expect(api_helper).not_to receive(:get)
+
+        remover.remove_overdue
+
+        expect(grace_period_kept?).to be(true)
+      end
+    end
+
+    context 'when the blame API returns an error' do
+      before do
+        stub_blame({ 'message' => '404 File Not Found' })
       end
 
       it 'logs the error and keeps the grace period line' do
-        expect(remover).to receive(:warn).with(/git rev-list failed: boom/)
+        expect(remover).to receive(:warn).with(/blame of .*:4 failed: .*404 File Not Found/)
 
         remover.remove_overdue
 
-        expect(File.read(grace_period_file)).to include('Details: grace period')
+        expect(grace_period_kept?).to be(true)
       end
     end
 
-    context 'when no files contain a grace period' do
+    context 'when the blame request raises' do
       before do
-        stub_git_grep_files('')
+        allow(api_helper).to receive(:get).and_raise(SocketError, 'boom')
       end
 
-      it 'does not check any revision or modify any file' do
-        expect(::Gitlab::Housekeeper::Shell).not_to receive(:execute)
-          .with('git', 'rev-list', anything, anything, anything)
+      it 'logs the error and keeps the grace period line' do
+        expect(remover).to receive(:warn).with(/blame of .*:4 failed: boom/)
 
         remover.remove_overdue
 
-        expect(File.read(grace_period_file)).to include('Details: grace period')
+        expect(grace_period_kept?).to be(true)
       end
     end
 
@@ -149,46 +181,11 @@ RSpec.describe Keeps::Helpers::RubocopGracePeriodRemover, feature_category: :too
 
       it 'logs the error, treats it as no files, and does nothing' do
         expect(remover).to receive(:warn).with(/git grep found no files with a grace period: no match/)
+        expect(api_helper).not_to receive(:get)
 
         remover.remove_overdue
 
-        expect(File.read(grace_period_file)).to include('Details: grace period')
-      end
-    end
-
-    context 'when computing the cutoff revision', :freeze_time do
-      before do
-        stub_grace_period_present_at(old_revision, grace_period_file, present: true)
-      end
-
-      it 'resolves the revision exactly MIN_AGE_DAYS ago' do
-        expected_before = "--before=#{described_class::MIN_AGE_DAYS.days.ago.utc.iso8601}"
-
-        expect(::Gitlab::Housekeeper::Shell).to receive(:execute)
-          .with('git', 'rev-list', '--max-count=1', expected_before, 'HEAD')
-          .and_return("#{old_revision}\n")
-
-        remover.remove_overdue
-      end
-    end
-
-    context 'when multiple files contain a grace period' do
-      let(:other_grace_period_file) { Pathname(todo_dir).join('other_grace_period.yml').to_s }
-
-      before do
-        FileUtils.cp('spec/fixtures/keeps/rubocop_grace_period.yml', other_grace_period_file)
-        stub_git_grep_files("#{grace_period_file}\n#{other_grace_period_file}\n")
-        stub_grace_period_present_at(old_revision, grace_period_file, present: true)
-        stub_grace_period_present_at(old_revision, other_grace_period_file, present: true)
-      end
-
-      it 'resolves the cutoff revision only once' do
-        expect(::Gitlab::Housekeeper::Shell).to receive(:execute)
-          .with('git', 'rev-list', '--max-count=1', a_string_starting_with('--before='), 'HEAD')
-          .once
-          .and_return("#{old_revision}\n")
-
-        remover.remove_overdue
+        expect(grace_period_kept?).to be(true)
       end
     end
   end

@@ -89,56 +89,7 @@ RSpec.describe 'issue move to another project', :js, feature_category: :team_pla
     end
   end
 
-  context 'service desk issue moved to a project with service desk disabled', :saas,
-    quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/work_items/41273' do
-    let(:project_title) { 'service desk disabled project' }
-    let(:warning_selector) { '.js-alert-moved-from-service-desk-warning' }
-    let(:namespace) { create(:namespace) }
-    let(:regular_project) { create(:project, title: project_title, service_desk_enabled: false) }
-    let(:service_desk_project) { build(:project, :private, namespace: namespace, service_desk_enabled: true) }
-    let(:support_bot) { Users::Internal.in_organization(service_desk_project.organization_id).support_bot }
-    let(:service_desk_issue) { create(:issue, project: service_desk_project, author: support_bot) }
-
-    before do
-      allow(Gitlab::Email::IncomingEmail).to receive_messages(enabled?: true, supports_wildcard?: true)
-
-      regular_project.add_reporter(user)
-      service_desk_project.add_reporter(user)
-
-      visit issue_path(service_desk_issue)
-
-      expand_sidebar
-
-      click_button _('Move issue')
-      wait_for_requests
-      find('.gl-new-dropdown-item', text: project_title).click
-      click_button _('Move')
-    end
-
-    it 'shows an alert after being moved' do
-      expect(page).to have_content('This project does not have Service Desk enabled')
-    end
-
-    it 'does not show an alert after being dismissed' do
-      find("#{warning_selector} .js-close").click
-
-      expect(page).to have_no_selector(warning_selector)
-
-      page.refresh
-
-      expect(page).to have_no_selector(warning_selector)
-    end
-  end
-
   private
-
-  def expand_sidebar
-    return unless page.has_css?('.right-sidebar.right-sidebar-collapsed', wait: 0) # rubocop: disable RSpec/AvoidConditionalStatements -- We need this to support both FOSS and EE runs of this spec
-
-    within '.right-sidebar' do
-      click_button "Expand sidebar"
-    end
-  end
 
   def issue_path(issue)
     project_issue_path(issue.project, issue)

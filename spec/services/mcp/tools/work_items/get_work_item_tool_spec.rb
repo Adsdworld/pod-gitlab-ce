@@ -53,6 +53,37 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       end
     end
 
+    context 'with notes pagination' do
+      where(:pagination_arguments, :expected_pagination) do
+        [
+          [{}, { notesFirst: 100 }],
+          [{ notes_first: 3, notes_after: 'after' }, { notesFirst: 3, notesAfter: 'after' }],
+          [{ notes_last: 2, notes_before: 'before' }, { notesLast: 2, notesBefore: 'before' }],
+          [{ notes_first: 3, notes_last: 2 }, { notesFirst: 3 }],
+          [{ notes_first: 3, notes_last: 2, notes_after: 'after', notes_before: 'before' },
+            { notesFirst: 3, notesAfter: 'after' }],
+          [{ notes_after: 'after' }, { notesFirst: 100, notesAfter: 'after' }],
+          [{ notes_before: 'before' }, { notesLast: 100, notesBefore: 'before' }],
+          [{ notes_first: nil, notes_last: nil, notes_before: 'before' }, { notesLast: 100, notesBefore: 'before' }],
+          [{ notes_after: 'after', notes_before: 'before' }, { notesFirst: 100, notesAfter: 'after' }],
+          [{ notes_last: 2, notes_after: 'after' }, { notesLast: 2 }],
+          [{ notes_first: 3, notes_before: 'before' }, { notesFirst: 3 }]
+        ]
+      end
+
+      with_them do
+        let(:arguments) do
+          { project_id: project.id.to_s, work_item_iid: work_item.iid, include: %w[notes] }
+            .merge(pagination_arguments)
+        end
+
+        it 'passes only the resolved notes pagination to GraphQL' do
+          expect(tool.build_variables.slice(:notesFirst, :notesAfter, :notesLast, :notesBefore))
+            .to eq(expected_pagination)
+        end
+      end
+    end
+
     context 'with the discussions facet' do
       let(:arguments) do
         { project_id: project.id.to_s, work_item_iid: work_item.iid, include: %w[discussions] }
@@ -99,9 +130,6 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       where(:pagination_arguments, :expected_first, :expected_after) do
         [
           [{ related_merge_requests_first: 5, related_merge_requests_after: 'abc' }, 5, 'abc'],
-          [{ mr_page_size: 7, mr_pagination_cursor: 'xyz' }, 7, 'xyz'],
-          [{ related_merge_requests_first: 5, mr_page_size: 7 }, 5, nil],
-          [{ related_merge_requests_after: 'abc', mr_pagination_cursor: 'xyz' }, 20, 'abc'],
           [{}, 20, nil]
         ]
       end
@@ -111,7 +139,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
           { project_id: project.id.to_s, work_item_iid: work_item.iid }.merge(pagination_arguments)
         end
 
-        it 'prefers the canonical parameters over the deprecated aliases', :aggregate_failures do
+        it 'passes pagination variables to the query', :aggregate_failures do
           variables = tool.build_variables
 
           expect(variables[:relatedMergeRequestsFirst]).to eq(expected_first)
@@ -143,8 +171,8 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
         expect(work_item_data['title']).to eq('An issue')
         expect(work_item_data['workItemType']['name']).to eq('Issue')
 
-        notes_widget = work_item_data['widgets'].find { |widget| widget['type'] == 'NOTES' }
-        expect(notes_widget).not_to have_key('notes')
+        notes_feature = work_item_data['features']['notes']
+        expect(notes_feature).not_to have_key('notes')
       end
     end
 
@@ -156,10 +184,10 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       end
 
       it 'returns the notes payload', :aggregate_failures do
-        notes_widget = result[:structuredContent]['widgets'].find { |widget| widget['type'] == 'NOTES' }
+        notes_feature = result[:structuredContent]['features']['notes']
 
-        expect(notes_widget['notes']['nodes'].pluck('body')).to include('A comment')
-        expect(notes_widget['notes']['pageInfo']).to include('endCursor', 'hasNextPage')
+        expect(notes_feature['notes']['nodes'].pluck('body')).to include('A comment')
+        expect(notes_feature['notes']['pageInfo']).to include('endCursor', 'hasNextPage')
       end
     end
 
@@ -185,8 +213,8 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       it 'returns the notes payload when redaction calls Gitaly mid-execution', :aggregate_failures do
         expect(result[:isError]).to be(false)
 
-        notes_widget = result[:structuredContent]['widgets'].find { |widget| widget['type'] == 'NOTES' }
-        expect(notes_widget['notes']['nodes'].pluck('body')).to include(system_note.note)
+        notes_feature = result[:structuredContent]['features']['notes']
+        expect(notes_feature['notes']['nodes'].pluck('body')).to include(system_note.note)
       end
     end
 
@@ -223,7 +251,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       end
 
       def discussions_connection
-        result[:structuredContent]['widgets'].find { |widget| widget['type'] == 'NOTES' }['discussions']
+        result[:structuredContent]['features']['notes']['discussions']
       end
 
       def discussions_by_first_note
@@ -250,9 +278,9 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       end
 
       it 'does not return the notes facet' do
-        notes_widget = result[:structuredContent]['widgets'].find { |widget| widget['type'] == 'NOTES' }
+        notes_feature = result[:structuredContent]['features']['notes']
 
-        expect(notes_widget).not_to have_key('notes')
+        expect(notes_feature).not_to have_key('notes')
       end
 
       context 'with discussions_filter only_comments' do
@@ -307,11 +335,10 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemTool, feature_category: :mcp_se
       end
 
       it 'returns the related merge requests connection', :aggregate_failures do
-        development_widget = result[:structuredContent]['widgets']
-          .find { |widget| widget['type'] == 'DEVELOPMENT' }
+        development_feature = result[:structuredContent]['features']['development']
 
-        expect(development_widget['relatedMergeRequests']['nodes']).to be_an(Array)
-        expect(development_widget['relatedMergeRequests']['pageInfo']).to include('endCursor', 'hasNextPage')
+        expect(development_feature['relatedMergeRequests']['nodes']).to be_an(Array)
+        expect(development_feature['relatedMergeRequests']['pageInfo']).to include('endCursor', 'hasNextPage')
       end
     end
 

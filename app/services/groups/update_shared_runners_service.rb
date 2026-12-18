@@ -3,7 +3,7 @@
 module Groups
   class UpdateSharedRunnersService < Groups::BaseService
     def execute
-      return error('Operation not allowed', 403) unless can?(current_user, :update_runners_setting, group)
+      return error('Operation not allowed', 403) unless Ability.allowed?(current_user, :update_runners_setting, group)
 
       validate_params
 

@@ -1,25 +1,30 @@
 <script>
-import { GlDropdownItem } from '@gitlab/ui';
+import { GlDisclosureDropdownItem } from '@gitlab/ui';
 import { MountingPortal } from 'portal-vue';
-import { s__ } from '~/locale';
 
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
+import { s__ } from '~/locale';
 
 export default {
   name: 'ReportAbuseDropdownItem',
   components: {
-    GlDropdownItem,
+    GlDisclosureDropdownItem,
     MountingPortal,
     AbuseCategorySelector,
   },
   inject: ['reportedUserId', 'reportedFromUrl'],
-  i18n: {
-    reportAbuse: s__('ReportAbuse|Report abuse'),
-  },
   data() {
     return {
       open: false,
     };
+  },
+  computed: {
+    item() {
+      return {
+        text: s__('ReportAbuse|Report abuse'),
+        extraAttrs: { class: 'dropdown-item' },
+      };
+    },
   },
   methods: {
     toggleDrawer(open) {
@@ -30,7 +35,7 @@ export default {
 </script>
 <template>
   <span>
-    <gl-dropdown-item @click="toggleDrawer(true)">{{ $options.i18n.reportAbuse }}</gl-dropdown-item>
+    <gl-disclosure-dropdown-item :item="item" @action="toggleDrawer(true)" />
 
     <mounting-portal mount-to="#js-report-abuse-drawer" name="abuse-category-selector" append>
       <abuse-category-selector

@@ -134,6 +134,56 @@ RSpec.describe Gitlab::ApplicationSettingFetcher, feature_category: :cell do
                 )
               end
             end
+
+            context 'when settings exist in the database' do
+              before do
+                ApplicationSetting.where(id: settings.id).update_all(
+                  home_page_url: 'https://example.com',
+                  signup_enabled: false
+                )
+              end
+
+              it 'uses the database values over defaults', :aggregate_failures do
+                expect(current_application_settings.home_page_url).to eq('https://example.com')
+                expect(current_application_settings.signup_enabled).to be(false)
+                expect(current_application_settings.signup_enabled?).to be(false)
+              end
+            end
+
+            context 'when an encrypted setting cannot be decrypted' do
+              let(:unknown_key_provider) do
+                ActiveRecord::Encryption::DerivedSecretKeyProvider.new(SecureRandom.base64(32))
+              end
+
+              before do
+                stored_settings = ApplicationSetting.find(settings.id)
+                ActiveRecord::Encryption.with_encryption_context(key_provider: unknown_key_provider) do
+                  stored_settings.update_column(:o11y_provisioner_api_key, SecureRandom.hex)
+                end
+                stored_settings.update_column(:home_page_url, 'https://example.com')
+
+                # Caching the record decrypts its attributes, so in production ApplicationSetting.current
+                # falls back to the uncached record. The test environment re-raises instead.
+                allow(ApplicationSetting).to receive(:current) { ApplicationSetting.current_without_cache }
+              end
+
+              it 'uses the other database values and leaves out the encrypted settings', :aggregate_failures do
+                expect(current_application_settings).to be_a(Gitlab::FakeApplicationSettings)
+                expect(current_application_settings.home_page_url).to eq('https://example.com')
+                expect(current_application_settings.o11y_provisioner_api_key).to be_nil
+              end
+            end
+
+            context 'when there are no settings in the database' do
+              before do
+                allow(ApplicationSetting).to receive(:current).and_return(nil)
+              end
+
+              it 'uses Gitlab::FakeApplicationSettings with the defaults' do
+                expect(current_application_settings).to be_a(Gitlab::FakeApplicationSettings)
+                expect(current_application_settings.signup_enabled).to eq(ApplicationSetting.defaults[:signup_enabled])
+              end
+            end
           end
         end
 

@@ -4,7 +4,6 @@ module ProtectedBranches
   class CacheService < ProtectedBranches::BaseService
     include Gitlab::Utils::StrongMemoize
 
-    TTL_UNSET = -1
     CACHE_EXPIRE_IN = 1.day
     CACHE_LIMIT = 1000
 
@@ -31,18 +30,16 @@ module ProtectedBranches
 
         check_and_log_discrepancy(decoded_result, calculated_value, ref_name) if dry_run
 
-        redis.hset(redis_key, record, Gitlab::Redis::Boolean.encode(calculated_value))
-
-        # We don't want to extend cache expiration time
-        if redis.ttl(redis_key) == TTL_UNSET
-          redis.expire(redis_key, CACHE_EXPIRE_IN)
+        _, _, hash_length = redis.pipelined do |pipeline|
+          pipeline.hset(redis_key, record, Gitlab::Redis::Boolean.encode(calculated_value))
+          # NX: we don't want to extend cache expiration time
+          Gitlab::Redis::Compat.nx(pipeline, redis_key, CACHE_EXPIRE_IN)
+          pipeline.hlen(redis_key)
         end
 
         # If the cache record has too many elements, then something went wrong and
         # it's better to drop the cache key.
-        if redis.hlen(redis_key) > CACHE_LIMIT
-          redis.unlink(redis_key)
-        end
+        redis.unlink(redis_key) if hash_length > CACHE_LIMIT
 
         calculated_value
       end
@@ -56,11 +53,8 @@ module ProtectedBranches
       group.all_projects.each_batch do |projects_relation|
         # First we remove the cache for each project in the group and then
         # touch the projects_relation to update the projects' cache key.
-        with_redis do |redis|
-          projects_relation.each do |project|
-            redis.unlink redis_key(project)
-          end
-        end
+        keys = projects_relation.select(:id).map { |project| ProtectedBranch::CacheKey.new(project).to_s }
+        unlink_keys(keys) if keys.any?
         projects_relation.touch_all
       end
     end
@@ -69,6 +63,18 @@ module ProtectedBranches
 
     def with_redis(&block)
       Gitlab::Redis::Cache.with(&block) # rubocop:disable CodeReuse/ActiveRecord
+    end
+
+    def unlink_keys(keys)
+      with_redis do |redis|
+        Gitlab::Instrumentation::RedisClusterValidator.allow_cross_slot_commands do
+          if Gitlab::Redis::ClusterUtil.cluster?(redis)
+            Gitlab::Redis::ClusterUtil.batch_unlink(keys, redis)
+          else
+            redis.unlink(*keys)
+          end
+        end
+      end
     end
 
     def check_and_log_discrepancy(cached_value, real_value, ref_name)
@@ -86,11 +92,10 @@ module ProtectedBranches
       )
     end
 
-    def redis_key(entity = project_or_group)
-      strong_memoize_with(:redis_key, entity) do
-        ProtectedBranch::CacheKey.new(entity).to_s
-      end
+    def redis_key
+      ProtectedBranch::CacheKey.new(project_or_group).to_s
     end
+    strong_memoize_attr :redis_key
 
     def metrics
       @metrics ||= Gitlab::Cache::Metrics.new(cache_metadata)
@@ -99,7 +104,7 @@ module ProtectedBranches
     def cache_metadata
       Gitlab::Cache::Metadata.new(
         cache_identifier: "#{self.class}#fetch",
-        feature_category: :source_code_management,
+        feature_category: :repository_services,
         backing_resource: :cpu
       )
     end

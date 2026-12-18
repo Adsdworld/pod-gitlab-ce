@@ -5,7 +5,7 @@ classes:
 - IssuableMetricImage
 - Upload
 feature_categories:
-- observability
+- incident_management
 description: Stores uploads for IssuableMetricImage model
 introduced_by_url:
 milestone: '17.11'

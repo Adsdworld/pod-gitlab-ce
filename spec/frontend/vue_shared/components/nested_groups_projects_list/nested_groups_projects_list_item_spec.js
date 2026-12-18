@@ -5,11 +5,7 @@ import NestedGroupsProjectsListItem from '~/vue_shared/components/nested_groups_
 import ProjectsListItem from '~/vue_shared/components/projects_list/projects_list_item.vue';
 import GroupsListItem from '~/vue_shared/components/groups_list/groups_list_item.vue';
 import { TIMESTAMP_TYPE_UPDATED_AT } from '~/vue_shared/components/resource_lists/constants';
-import {
-  projectA,
-  topLevelGroupA,
-  topLevelGroupB,
-} from '~/vue_shared/components/nested_groups_projects_list/mock_data';
+import { projectA, topLevelGroupA, topLevelGroupB } from './mock_data';
 
 describe('NestedGroupsProjectsListItem', () => {
   let wrapper;

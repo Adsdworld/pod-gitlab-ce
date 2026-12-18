@@ -9,15 +9,17 @@ export default {
   props: {
     title: {
       type: String,
-      required: true,
+      required: false,
+      default: '',
     },
     webPath: {
       type: String,
-      required: true,
+      required: false,
+      default: '',
     },
   },
 };
 </script>
 <template>
-  <gl-link :href="webPath" target="_blank" variant="meta">{{ title }}</gl-link>
+  <gl-link v-if="webPath" :href="webPath" target="_blank" variant="meta">{{ title }}</gl-link>
 </template>

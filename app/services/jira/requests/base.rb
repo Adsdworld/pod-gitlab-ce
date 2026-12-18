@@ -22,17 +22,22 @@ module Jira
       def initialize(jira_integration, params = {})
         @project = jira_integration&.project
         @jira_integration = jira_integration
+        @skip_active_check = params[:skip_active_check]
       end
 
       def execute
-        return ServiceResponse.error(message: _('Jira service not configured.')) unless jira_integration&.active?
+        return ServiceResponse.error(message: _('Jira service not configured.')) unless request_allowed?
 
         request
       end
 
       private
 
-      attr_reader :jira_integration, :project
+      attr_reader :jira_integration, :project, :skip_active_check
+
+      def request_allowed?
+        jira_integration && (skip_active_check || jira_integration.active?)
+      end
 
       # We have to add the context_path here because the Jira client is not taking it into account
       def base_api_url

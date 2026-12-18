@@ -3,10 +3,17 @@
 require 'spec_helper'
 
 RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :package_registry do
-  RSpec.shared_examples 'Update Debian Distribution' do |expected_message, expected_components, expected_architectures, component_file_delta = 0|
+  RSpec.shared_examples 'Update Debian Distribution' do |
+    expected_message, expected_components, expected_architectures, component_file_delta = 0
+  |
     it 'returns ServiceResponse', :aggregate_failures do
       expect(distribution).to receive(:update).with(simple_params).and_call_original if expected_message.nil?
-      expect(::Packages::Debian::GenerateDistributionWorker).to receive(:perform_async).with(distribution.class.container_type, distribution.id).and_call_original if expected_message.nil?
+
+      if expected_message.nil?
+        expect(::Packages::Debian::GenerateDistributionWorker)
+          .to receive(:perform_async).with(distribution.class.container_type, distribution.id).and_call_original
+      end
+
       expect(::Packages::Debian::GenerateDistributionWorker).not_to receive(:perform_async) unless expected_message.nil?
 
       if component_file_delta.zero?
@@ -54,17 +61,37 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
 
   RSpec.shared_examples 'Debian Update Distribution Service' do |container_type, can_freeze|
     context "with a Debian #{container_type} distribution" do
-      let_it_be(:container, freeze: can_freeze) { create(container_type) } # rubocop:disable Rails/SaveBang
+      let_it_be(:container, freeze: can_freeze) { create(container_type) } # rubocop:disable Rails/SaveBang -- FactoryBot create
       let_it_be_with_reload(:distribution) { create("debian_#{container_type}_distribution", container: container) }
-      let_it_be(:component1) { create("debian_#{container_type}_component", distribution: distribution, name: 'component1') }
-      let_it_be(:component2) { create("debian_#{container_type}_component", distribution: distribution, name: 'component2') }
-      let_it_be(:architecture0) { create("debian_#{container_type}_architecture", distribution: distribution, name: 'all') }
-      let_it_be(:architecture1) { create("debian_#{container_type}_architecture", distribution: distribution, name: 'architecture1') }
-      let_it_be(:architecture2) { create("debian_#{container_type}_architecture", distribution: distribution, name: 'architecture2') }
+      let_it_be(:component1) do
+        create("debian_#{container_type}_component", distribution: distribution, name: 'component1')
+      end
+
+      let_it_be(:component2) do
+        create("debian_#{container_type}_component", distribution: distribution, name: 'component2')
+      end
+
+      let_it_be(:architecture0) do
+        create("debian_#{container_type}_architecture", distribution: distribution, name: 'all')
+      end
+
+      let_it_be(:architecture1) do
+        create("debian_#{container_type}_architecture", distribution: distribution, name: 'architecture1')
+      end
+
+      let_it_be(:architecture2) do
+        create("debian_#{container_type}_architecture", distribution: distribution, name: 'architecture2')
+      end
+
       let_it_be(:component_file1) { create("debian_#{container_type}_component_file", :sources, component: component1) }
-      let_it_be(:component_file2) { create("debian_#{container_type}_component_file", component: component1, architecture: architecture1) }
+      let_it_be(:component_file2) do
+        create("debian_#{container_type}_component_file", component: component1, architecture: architecture1)
+      end
+
       let_it_be(:component_file3) { create("debian_#{container_type}_component_file", :sources, component: component2) }
-      let_it_be(:component_file4) { create("debian_#{container_type}_component_file", component: component2, architecture: architecture2) }
+      let_it_be(:component_file4) do
+        create("debian_#{container_type}_component_file", component: component2, architecture: architecture2)
+      end
 
       let(:original_params) do
         {
@@ -99,7 +126,8 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
           }
         end
 
-        it_behaves_like 'Update Debian Distribution', nil, %w[component1 component2], %w[all architecture1 architecture2]
+        it_behaves_like 'Update Debian Distribution',
+          nil, %w[component1 component2], %w[all architecture1 architecture2]
       end
 
       context 'with invalid simple params' do
@@ -114,7 +142,10 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
           }
         end
 
-        it_behaves_like 'Update Debian Distribution', 'Suite is invalid, Origin is invalid, Label is invalid, Version is invalid, and Valid time duration seconds must be greater than or equal to 86400', %w[component1 component2], %w[all architecture1 architecture2]
+        it_behaves_like 'Update Debian Distribution',
+          'Suite is invalid, Origin is invalid, Label is invalid, Version is invalid, ' \
+            'and Valid time duration seconds must be greater than or equal to 86400',
+          %w[component1 component2], %w[all architecture1 architecture2]
       end
 
       context 'with valid components and architectures' do
@@ -126,7 +157,8 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
           }
         end
 
-        it_behaves_like 'Update Debian Distribution', nil, %w[component2 component3], %w[all architecture2 architecture3], -2
+        it_behaves_like 'Update Debian Distribution',
+          nil, %w[component2 component3], %w[all architecture2 architecture3], -2
       end
 
       context 'with invalid components' do
@@ -138,7 +170,8 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
           }
         end
 
-        it_behaves_like 'Update Debian Distribution', 'Component Name is invalid', %w[component1 component2], %w[all architecture1 architecture2]
+        it_behaves_like 'Update Debian Distribution',
+          'Component Name is invalid', %w[component1 component2], %w[all architecture1 architecture2]
       end
 
       context 'with invalid architectures' do
@@ -150,7 +183,8 @@ RSpec.describe Packages::Debian::UpdateDistributionService, feature_category: :p
           }
         end
 
-        it_behaves_like 'Update Debian Distribution', 'Architecture Name is invalid', %w[component1 component2], %w[all architecture1 architecture2]
+        it_behaves_like 'Update Debian Distribution',
+          'Architecture Name is invalid', %w[component1 component2], %w[all architecture1 architecture2]
       end
     end
   end

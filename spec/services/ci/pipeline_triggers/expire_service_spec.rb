@@ -25,6 +25,17 @@ RSpec.describe Ci::PipelineTriggers::ExpireService, :aggregate_failures, feature
     end
 
     context 'when user has permission' do
+      context 'when only delete_trigger is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(current_user, :delete_trigger, pipeline_trigger).and_return(false)
+        end
+
+        it 'returns an error' do
+          expect(execute).to be_error
+        end
+      end
+
       before_all do
         project.add_maintainer(current_user)
       end

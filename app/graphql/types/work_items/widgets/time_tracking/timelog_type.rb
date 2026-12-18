@@ -8,6 +8,12 @@ module Types
         class TimelogType < BaseObject
           graphql_name 'WorkItemTimelog'
 
+          authorize_granular_token permissions: :read_timelog,
+            boundaries: [
+              { boundary: :project, boundary_type: :project },
+              { boundary: :namespace, boundary_type: :group }
+            ]
+
           connection_type_class ::Types::TimeTracking::TimelogConnectionType
           expose_permissions ::Types::PermissionTypes::Timelog
 

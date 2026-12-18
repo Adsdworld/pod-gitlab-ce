@@ -10,6 +10,7 @@ available_for:
   - granular_access_token
 permissions:
   - read_work_item
+  - read_work_item_decision
   - read_custom_field
   - read_design
   - read_epic

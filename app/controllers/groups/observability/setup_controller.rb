@@ -11,6 +11,10 @@ module Groups
         group
       end
 
+      def observability_export_variable
+        ::Observability::GroupO11ySetting.nearest_export_variable_for(group)
+      end
+
       def observability_context_label
         'group'
       end

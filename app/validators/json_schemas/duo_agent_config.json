@@ -121,7 +121,7 @@
       "additionalProperties": false
     },
     "variables": {
-      "description": "Names of project or group CI/CD variables approved for GitLab Duo Agent Platform workloads",
+      "description": "Deprecated. Ignored.",
       "type": "array",
       "maxItems": 50,
       "uniqueItems": true,

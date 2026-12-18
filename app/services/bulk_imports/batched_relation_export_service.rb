@@ -82,6 +82,11 @@ module BulkImports
     def finish_export!
       # Reached only when the relation is empty, so the totals are zero. Setting them explicitly
       # avoids a count query and resets any stale totals from a previous export attempt.
+      export.total_objects_count = 0
+
+      # Written before the transition so the offline export cannot finish without the metadata.
+      Import::Offline::Exports::WriteRelationMetadataService.new(export).execute
+
       update_export!('finish', total_objects_count: 0, batches_count: 0)
     end
 

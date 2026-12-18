@@ -42,7 +42,7 @@ FactoryBot.define do
 
     trait :build_failed do
       action { Todo::BUILD_FAILED }
-      target factory: :merge_request
+      target { project ? association(:merge_request, source_project: project) : association(:merge_request) }
     end
 
     trait :marked do

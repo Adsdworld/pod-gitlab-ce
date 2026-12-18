@@ -75,7 +75,7 @@ RSpec.describe Repositories::ChangelogService, feature_category: :source_code_ma
         recorder = ActiveRecord::QueryRecorder.new { service.execute(commit_to_changelog: commit_to_changelog) }
         changelog = project.repository.blob_at('master', 'CHANGELOG.md')&.data
 
-        # 14 -> 16: resolve_project_access_from_memberships looks up memberships and shares (!263759).
+        # 14 -> 16: resolving project access looks up memberships and shares (!263759).
         expect(recorder.count).to eq(16)
         expect(changelog).to include('Title 1', 'Title 2')
       end

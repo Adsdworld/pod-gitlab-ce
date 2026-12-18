@@ -347,4 +347,83 @@ RSpec.describe GroupProjectsFinder do
       end
     end
   end
+
+  describe 'keyset_page' do
+    before_all do
+      root_group.add_maintainer(current_user)
+    end
+
+    let(:base_options) { { include_subgroups: true } }
+    let(:options) { base_options.merge(keyset_page: { size: 2, direction: direction }) }
+    let(:all_ids) do
+      described_class.new(group: group, current_user: current_user, options: base_options).execute.pluck(:id).sort
+    end
+
+    context 'when ascending' do
+      let(:direction) { :asc }
+
+      it 'limits each branch of the union to the lowest ids' do
+        expect(subject.order_id_asc.limit(2).pluck(:id)).to eq(all_ids.first(2))
+        expect(subject.to_a.size).to be <= 4
+      end
+
+      context 'with a cursor' do
+        let(:params) { { id_after: all_ids.first } }
+
+        it 'returns the next lowest ids' do
+          expect(subject.order_id_asc.limit(2).pluck(:id)).to eq(all_ids[1, 2])
+        end
+      end
+    end
+
+    context 'when descending' do
+      let(:direction) { :desc }
+      let(:params) { { id_before: all_ids.last } }
+
+      it 'returns the next highest ids' do
+        expect(subject.order_id_desc.limit(2).pluck(:id)).to eq(all_ids[-3, 2].reverse)
+      end
+    end
+
+    context 'with subgroups and ancestor groups' do
+      let(:direction) { :asc }
+      let(:options) { base_options.merge(include_ancestor_groups: true, keyset_page: { size: 2, direction: direction }) }
+
+      it 'limits the subgroup, ancestor and shared branches separately' do
+        expect(subject.to_sql.scan(/ORDER BY "projects"."id" ASC LIMIT 2\b/).size).to eq(3)
+        expect(subject.order_id_asc.limit(2).pluck(:id))
+          .to eq(described_class.new(group: group, current_user: current_user, options: base_options.merge(include_ancestor_groups: true)).execute.pluck(:id).sort.first(2))
+      end
+    end
+
+    context 'with the descendants cache' do
+      let(:direction) { :desc }
+      let(:new_project) { create(:project, :public, namespace: group) }
+
+      before do
+        create(:namespace_descendants, namespace: group)
+        new_project
+      end
+
+      it 'reads the cached ids, so a project added after the cache was built is not listed yet' do
+        expect(subject.pluck(:id)).not_to include(new_project.id)
+      end
+
+      context 'when the cache row was never built' do
+        before do
+          Namespaces::Descendants.find_by(namespace_id: group.id).update!(calculated_at: nil, all_project_ids: [])
+        end
+
+        it 'uses the normal query' do
+          expect(subject.pluck(:id)).to include(new_project.id)
+        end
+      end
+
+      it 'still lists the new project without a keyset page' do
+        finder = described_class.new(group: group, current_user: current_user, options: base_options)
+
+        expect(finder.execute.pluck(:id)).to include(new_project.id)
+      end
+    end
+  end
 end

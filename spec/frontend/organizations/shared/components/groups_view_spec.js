@@ -311,7 +311,7 @@ describe('GroupsView', () => {
       await waitForPromises();
 
       expect(createAlert).toHaveBeenCalledWith({
-        message: GroupsView.i18n.errorMessage,
+        message: 'An error occurred loading the groups. Please refresh the page to try again.',
         error,
         captureError: true,
       });

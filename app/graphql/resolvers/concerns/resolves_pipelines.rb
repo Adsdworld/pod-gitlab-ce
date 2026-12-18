@@ -75,7 +75,7 @@ module ResolvesPipelines
 
     extract_scope_from_params!(params)
 
-    pipelines = Ci::PipelinesFinder.new(project, context[:current_user], params).execute
+    pipelines = Ci::PipelinesFinder.new(project, context[:current_user], params).execute.preload_project
 
     if %w[branches tags].include?(params[:scope])
       # `branches` and `tags` scopes are ordered in a complex way that is not supported by the keyset pagination.

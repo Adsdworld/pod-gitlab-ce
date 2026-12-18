@@ -39,8 +39,8 @@ module Gitlab
 
         ZERO_OFFSET = 1
         BUCKET_ID_MASK = (Buckets::TOTAL_BUCKETS - ZERO_OFFSET).to_s(2)
-        BIT_31_MASK = "B'0#{'1' * 31}'"
-        BIT_32_NORMALIZED_BUCKET_ID_MASK = "B'#{'0' * (32 - BUCKET_ID_MASK.size)}#{BUCKET_ID_MASK}'"
+        BIT_31_MASK = "B'0#{'1' * 31}'".freeze
+        BIT_32_NORMALIZED_BUCKET_ID_MASK = "B'#{'0' * (32 - BUCKET_ID_MASK.size)}#{BUCKET_ID_MASK}'".freeze
 
         WRONG_CONFIGURATION_ERROR = Class.new(ActiveRecord::StatementInvalid)
 
@@ -92,7 +92,7 @@ module Gitlab
         def hll_buckets_for_batch(start, finish)
           @relation
             .connection
-            .execute(bucketed_data_sql % { source_query: source_query(start, finish) })
+            .execute(format(bucketed_data_sql, source_query: source_query(start, finish)))
             .map(&:values)
             .to_h
         end

@@ -2,7 +2,6 @@ import { TYPENAME_NAMESPACE, TYPENAME_WORK_ITEM } from '~/graphql_shared/constan
 import workItemIdFragment from '~/work_items/graphql/work_item_id.fragment.graphql';
 import getWorkItemsSlimQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_slim.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
-import { boardColumnQuery } from '~/work_items/board/utils';
 import { getWorkItemsConnection } from '~/work_items/utils';
 import { WI_REALTIME_TAG_KEY } from './realtime_request_tag';
 
@@ -49,18 +48,12 @@ export const findMatchingWorkItems = async ({
   ids,
   useRestApi,
   isBoardView,
-  glFeatures,
 }) => {
   if (ids.length > MAX_MATCH_IDS) {
     return null;
   }
 
-  let query = getWorkItemsSlimQuery;
-  if (isBoardView) {
-    query = boardColumnQuery(glFeatures);
-  } else if (useRestApi) {
-    query = getWorkItemsRestQuery;
-  }
+  const query = useRestApi || isBoardView ? getWorkItemsRestQuery : getWorkItemsSlimQuery;
 
   const { data } = await client.query({
     query,

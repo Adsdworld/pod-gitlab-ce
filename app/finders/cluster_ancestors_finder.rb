@@ -28,8 +28,7 @@ class ClusterAncestorsFinder
 
   # This unfortunately returns an Array, not a Relation!
   def ancestor_clusters
-    strong_memoize(:ancestor_clusters) do
-      Clusters::Cluster.ancestor_clusters_for_clusterable(clusterable)
-    end
+    Clusters::Cluster.ancestor_clusters_for_clusterable(clusterable)
   end
+  strong_memoize_attr :ancestor_clusters
 end

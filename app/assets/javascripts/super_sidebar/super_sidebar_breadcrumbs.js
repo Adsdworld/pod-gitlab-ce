@@ -21,7 +21,7 @@ export function initPageBreadcrumbs() {
   const superSidebarBreadcrumbsApp = new Vue({
     el,
     name: 'SuperSidebarBreadcrumbs',
-    destroyed() {
+    unmounted() {
       this.$el?.remove();
       registerSuperSidebarBreadcrumbs(null);
     },

@@ -11,7 +11,16 @@ module ExportCsv # rubocop:disable Gitlab/BoundedContexts -- pre-existing namesp
     end
 
     def count
-      relation.count
+      return relation.count if relation.klass.nullable_column?('created_at')
+
+      total = 0
+      narrow = keyset_scope.reselect(:created_at, :id)
+
+      Gitlab::Pagination::Keyset::Iterator.new(scope: narrow).each_batch(of: BATCH_SIZE) do |batch|
+        total += batch.length
+      end
+
+      total
     end
 
     def each(&block)
@@ -27,9 +36,12 @@ module ExportCsv # rubocop:disable Gitlab/BoundedContexts -- pre-existing namesp
 
     attr_reader :relation, :associations_to_preload
 
+    def keyset_scope
+      relation.reorder(created_at: :asc, id: :asc) # rubocop:disable CodeReuse/ActiveRecord -- keyset scope
+    end
+
     def iterator
-      scope = relation.reorder(created_at: :asc, id: :asc) # rubocop:disable CodeReuse/ActiveRecord -- keyset scope
-      Gitlab::Pagination::Keyset::Iterator.new(scope: scope)
+      Gitlab::Pagination::Keyset::Iterator.new(scope: keyset_scope)
     end
 
     def preload_associations(records)

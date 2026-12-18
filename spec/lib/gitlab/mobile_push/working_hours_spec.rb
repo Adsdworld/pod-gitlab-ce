@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Gitlab::MobilePush::WorkingHours, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::WorkingHours, feature_category: :mobile do
   # 2026-10-05 is a Monday; Europe/Berlin is UTC+2 (CEST) in early October.
   let(:zone) { ActiveSupport::TimeZone['Europe/Berlin'] }
   let(:window) { described_class::Window.new(start_minute: 9 * 60, end_minute: 17 * 60) }

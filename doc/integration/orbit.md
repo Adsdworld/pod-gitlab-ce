@@ -24,14 +24,11 @@ description: Configure GitLab Orbit for GitLab Self-Managed and GitLab Dedicated
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/260183) in GitLab 19.5 behind a feature flag named `orbit_trial`, disabled by default.
-- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/633557) in GitLab 19.6. Feature flag `orbit_trial` enabled by default.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/260183) in GitLab 19.5 [with a feature flag](../administration/feature_flags/_index.md) named `orbit_trial`. Disabled by default.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/633557) in GitLab 19.6.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/633557) in GitLab 19.7. Feature flag `orbit_trial` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 If your top-level group is not yet licensed for Orbit, you can start a free trial.
 The trial gives the group free GitLab credits for Orbit.
@@ -71,12 +68,9 @@ To keep using Orbit, contact sales.
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261678) in GitLab 19.6 behind feature flags named `orbit_trial` and `orbit_promo_access_gate`, disabled by default.
 - [Enabled on GitLab Self-Managed and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/work_items/633557) in GitLab 19.4.4, 19.5.2, and 19.6. Feature flags `orbit_trial` and `orbit_promo_access_gate` enabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/633557) in GitLab 19.6. Feature flags `orbit_trial` and `orbit_promo_access_gate` removed in 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by feature flags.
-> For more information, see the history.
 
 When your instance is not in the Orbit beta and has not purchased Orbit, an administrator
 can start a free trial for the instance.
@@ -143,9 +137,8 @@ dialog shows the end date of the trial.
 
 On GitLab Self-Managed and GitLab Dedicated, you can turn on Orbit for a group without a free trial
 or a purchase. Orbit indexes the group, and the **Status** tab shows the index status.
-When the `orbit_promo_access_gate` feature flag is enabled, the instance needs a free trial or
-a purchase to run Orbit queries. Until then, the **Overview** tab shows the item counts of your groups,
-and a card over the map says how the instance gets Orbit queries. An administrator of an instance
+The instance needs a free trial or a purchase to run Orbit queries. Until then, the **Overview** tab
+shows the item counts of your groups, and a card over the map says how the instance gets Orbit queries. An administrator of an instance
 that can start its free trial sees **Go to GitLab Orbit settings** on the card. The **Query editor** tab
 says how to get Orbit queries. After the free trial of the instance ends, you can still turn on Orbit
 for more groups.
@@ -213,8 +206,8 @@ These changes can take up to one hour.
 Personal namespaces are not enrolled.
 
 The job enrolls groups without a free trial or a purchase.
-When the `orbit_promo_access_gate` feature flag is enabled and the free trial of the instance
-has ended, the job enrolls groups only when the instance has purchased Orbit.
+After the free trial of the instance ends, the job enrolls groups only when the instance has
+purchased Orbit.
 
 When you turn off **Turn on GitLab Orbit for all top-level groups automatically**, existing non-excluded
 enrollments remain.

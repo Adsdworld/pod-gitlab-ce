@@ -34,6 +34,15 @@ RSpec.describe Gitlab::Diff::FileCollection::Base, feature_category: :code_revie
       expect(described_class.new(diffable, project: merge_request.project).raw_diff_files.all? { |file| file.max_blob_size == max_blob_size }).to be_truthy
     end
 
+    it 'uses the max_blob_size diff option over the class limit' do
+      allow(described_class).to receive(:max_blob_size).and_return(max_blob_size)
+      expect(diffable).to receive(:raw_diffs).with(hash_excluding(:max_blob_size)).and_call_original
+
+      collection = described_class.new(diffable, project: merge_request.project, diff_options: { max_blob_size: 0 })
+
+      expect(collection.raw_diff_files.map(&:max_blob_size)).to be_present.and all(eq(0))
+    end
+
     context 'when the diffs contain notebooks', :use_clean_rails_redis_caching, :request_store do
       let_it_be(:project) { create(:project, :repository) }
       # Changes, adds and deletes a notebook.
@@ -72,7 +81,9 @@ RSpec.describe Gitlab::Diff::FileCollection::Base, feature_category: :code_revie
       end
 
       it 'renders the same files as single cache reads' do
-        expect(Rails.cache).to receive(:read).exactly(keys.size).times.and_call_original
+        allow(Rails.cache).to receive(:read).and_call_original
+        expect(Rails.cache).to receive(:read).with(satisfy { |key| keys.include?(key) })
+          .exactly(keys.size).times.and_call_original
 
         single_reads = rendered_output(collection(use_extra_viewer_as_main: false).raw_diff_files.map(&:rendered))
         batched = rendered_output(collection.raw_diff_files)

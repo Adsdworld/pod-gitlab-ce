@@ -13,7 +13,7 @@ RSpec.describe API::Concerns::McpAccess, feature_category: :mcp_server do
 
         def allow_access_with_scope(scope, options = {})
           self.access_scopes ||= []
-          self.access_scopes << { scope: scope, if: options[:if] }
+          access_scopes << { scope: scope, if: options[:if] }
         end
       end
     end

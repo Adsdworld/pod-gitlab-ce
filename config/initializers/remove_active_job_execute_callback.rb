@@ -20,8 +20,6 @@ Rails.application.configure do
         callbacks.first.filter.source_location.first.ends_with?('lib/active_job/railtie.rb')
     end
 
-    if active_job_railtie_callback?
-      ActiveJob::Callbacks.singleton_class.reset_callbacks(:execute)
-    end
+    ActiveJob::Callbacks.singleton_class.reset_callbacks(:execute) if active_job_railtie_callback?
   end
 end

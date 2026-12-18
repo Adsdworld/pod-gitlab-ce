@@ -108,6 +108,9 @@ RSpec.describe Gitlab::Graphql::Subscriptions::ActionCableWithLoadBalancing, fea
         expect(subscriptions).not_to receive(:execute_all)
         expect(Gitlab::Graphql::Subscriptions::DroppedEvents).to receive(:count)
           .with(:ci_pipeline_statuses_updated, :rate_limited)
+        expect(Gitlab::Graphql::Subscriptions::DroppedEvents).to receive(:log_rate_limited)
+          .with(::Subscriptions::Ci::Pipelines::StatusesUpdated, :ci_pipeline_statuses_subscription,
+            { project: project })
 
         trigger
       end

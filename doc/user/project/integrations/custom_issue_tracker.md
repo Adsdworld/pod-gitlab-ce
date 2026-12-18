@@ -27,21 +27,21 @@ in the left sidebar in your project.
 
 To turn on a custom issue tracker in a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
-1. Select **Custom issue tracker**.
-1. Under **Enable integration**, select the **Active** checkbox.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
+1. Select {{< ui text="IssueTracker|Custom issue tracker" >}}.
+1. Under {{< ui text="Enable integration" >}}, select the {{< ui text="Active" >}} checkbox.
 1. Fill in the required fields:
-   - **Project URL**: The URL to view all the issues in the custom issue tracker.
-   - **Issue URL**: The URL to view an issue in the custom issue tracker. The URL must contain `:id`.
+   - {{< ui text="Project URL" >}}: The URL to view all the issues in the custom issue tracker.
+   - {{< ui text="IssueTracker|Issue URL" >}}: The URL to view an issue in the custom issue tracker. The URL must contain `:id`.
      GitLab replaces `:id` with the issue number (for example,
      `https://customissuetracker.test/project-name/:id`, which becomes
      `https://customissuetracker.test/project-name/123`).
-   - **New issue URL**: Enter any URL.
+   - {{< ui text="IssueTracker|New issue URL" >}}: Enter any URL.
      This URL is not used and an [issue exists](https://gitlab.com/gitlab-org/gitlab/-/issues/327503)
      to remove it.
-1. Optional. Select **Test settings**.
-1. Select **Save changes**.
+1. Optional. Select {{< ui text="Test settings" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Reference issues in a custom issue tracker
 
@@ -57,7 +57,7 @@ You can reference issues in a custom issue tracker using:
   - `<ID>` is a number.
 
 GitLab ignores `<PROJECT>` when it creates the link.
-The link uses the **Issue URL**, with `:id` replaced by `<ID>`.
+The link uses the {{< ui text="IssueTracker|Issue URL" >}}, with `:id` replaced by `<ID>`.
 For example, `API_32-143` (`<PROJECT>` of `API_32`) and `WEB-143` (`<PROJECT>` of `WEB`)
 both link to `https://customissuetracker.test/project-name/143`.
 

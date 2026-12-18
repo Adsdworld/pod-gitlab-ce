@@ -1,30 +1,27 @@
 <script>
-import { GlButton, GlTableLite, GlTruncate } from '@gitlab/ui';
+import { GlTableLite } from '@gitlab/ui';
 import { s__ } from '~/locale';
-import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
 import {
   activeSessionHistoryNumberFields,
   formatActiveSessions,
   formatShareOfLoad,
 } from '../utils';
-
-// Keyboard users cannot reach the tooltip, so every query can expand in place. A
-// tooltip for longer or multi-line text would cover the table, so those get none.
-const TOOLTIP_TEXT_LIMIT = 200;
+import ActiveSessionHistoryQuery from './active_session_history_query.vue';
 
 export default {
   name: 'ActiveSessionHistoryQueries',
-  components: { ClipboardButton, GlButton, GlTableLite, GlTruncate },
+  components: { ActiveSessionHistoryQuery, GlTableLite },
   props: {
     queries: {
       type: Array,
       required: true,
     },
-  },
-  data() {
-    return {
-      expandedQueryIds: [],
-    };
+    // A list instead of a table, for narrow containers such as a drawer.
+    list: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   computed: {
     // Load that pg_ash could not tie to a query is a remainder, so it goes last
@@ -37,88 +34,52 @@ export default {
     },
   },
   methods: {
-    formatActiveSessions,
-    formatShareOfLoad,
-    isLongQuery({ query_text: queryText }) {
-      return queryText.length > TOOLTIP_TEXT_LIMIT || queryText.includes('\n');
+    formatLoad(key, query) {
+      return key === 'pct' ? formatShareOfLoad(query.pct) : formatActiveSessions(query[key]);
     },
-    isExpanded({ query_id: queryId }) {
-      return this.expandedQueryIds.includes(queryId);
-    },
-    toggleQueryText({ query_id: queryId }) {
-      this.expandedQueryIds = this.expandedQueryIds.includes(queryId)
-        ? this.expandedQueryIds.filter((id) => id !== queryId)
-        : [...this.expandedQueryIds, queryId];
+    queryKey({ query_id: queryId }) {
+      return queryId ?? 'unattributed';
     },
   },
   fields: [
     { key: 'query', label: s__('DatabaseDiagnostics|Query') },
     ...activeSessionHistoryNumberFields(),
   ],
+  numberFields: activeSessionHistoryNumberFields(),
 };
 </script>
 
 <template>
-  <gl-table-lite :items="sortedQueries" :fields="$options.fields" fixed stacked="md">
+  <ul v-if="list" class="gl-mb-0 gl-list-none gl-p-0">
+    <li
+      v-for="query in sortedQueries"
+      :key="queryKey(query)"
+      class="gl-border-b gl-py-4 first:gl-pt-0"
+      data-testid="query-list-item"
+    >
+      <active-session-history-query :query="query" />
+      <dl
+        class="gl-mb-0 gl-mt-2 gl-flex gl-flex-wrap gl-gap-x-5 gl-text-sm"
+        data-testid="query-load"
+      >
+        <div v-for="field in $options.numberFields" :key="field.key" class="gl-flex gl-gap-2">
+          <dt class="gl-font-normal gl-text-subtle">{{ field.label }}</dt>
+          <dd class="gl-mb-0">{{ formatLoad(field.key, query) }}</dd>
+        </div>
+      </dl>
+    </li>
+  </ul>
+  <gl-table-lite v-else :items="sortedQueries" :fields="$options.fields" fixed stacked="md">
     <template #table-colgroup="{ fields: columns }">
       <col v-for="column in columns" :key="column.key" :class="column.columnClass" />
     </template>
 
     <template #cell(query)="{ item }">
-      <span v-if="item.query_id === null" class="gl-text-subtle" data-testid="unattributed">
-        {{ s__('DatabaseDiagnostics|Not attributed to a query') }}
-      </span>
-      <template v-else>
-        <span
-          v-if="item.query_text && isExpanded(item)"
-          class="gl-whitespace-pre-wrap gl-break-words gl-font-monospace"
-          data-testid="query-text"
-          >{{ item.query_text }}</span
-        >
-        <gl-truncate
-          v-else-if="item.query_text"
-          :text="item.query_text"
-          :with-tooltip="!isLongQuery(item)"
-          class="gl-font-monospace"
-          data-testid="query-text"
-        />
-        <span v-else class="gl-text-subtle">
-          {{ s__('DatabaseDiagnostics|Query text not available') }}
-        </span>
-        <div
-          class="gl-flex gl-flex-wrap gl-items-center gl-gap-x-3 gl-text-sm gl-text-subtle"
-          data-testid="query-id"
-        >
-          <span>{{
-            sprintf(s__('DatabaseDiagnostics|Query ID: %{queryId}'), { queryId: item.query_id })
-          }}</span>
-          <template v-if="item.query_text">
-            <gl-button
-              variant="link"
-              size="small"
-              :aria-expanded="String(isExpanded(item))"
-              data-testid="toggle-query-text"
-              @click="toggleQueryText(item)"
-            >
-              {{
-                isExpanded(item)
-                  ? s__('DatabaseDiagnostics|Hide full query')
-                  : s__('DatabaseDiagnostics|Show full query')
-              }}
-            </gl-button>
-            <clipboard-button
-              :text="item.query_text"
-              :title="s__('DatabaseDiagnostics|Copy query')"
-              category="tertiary"
-              size="small"
-            />
-          </template>
-        </div>
-      </template>
+      <active-session-history-query :query="item" />
     </template>
 
-    <template #cell(pct)="{ item }">{{ formatShareOfLoad(item.pct) }}</template>
-    <template #cell(avg_aas)="{ item }">{{ formatActiveSessions(item.avg_aas) }}</template>
-    <template #cell(peak_aas)="{ item }">{{ formatActiveSessions(item.peak_aas) }}</template>
+    <template #cell(pct)="{ item }">{{ formatLoad('pct', item) }}</template>
+    <template #cell(avg_aas)="{ item }">{{ formatLoad('avg_aas', item) }}</template>
+    <template #cell(peak_aas)="{ item }">{{ formatLoad('peak_aas', item) }}</template>
   </gl-table-lite>
 </template>

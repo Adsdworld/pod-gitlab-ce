@@ -1,6 +1,8 @@
 import { GlAlert, GlLink, GlSprintf, GlLoadingIcon } from '@gitlab/ui';
 import { EditorContent, Editor } from '@tiptap/vue-2';
-import { nextTick } from 'vue';
+import { markRaw, nextTick } from 'vue';
+import * as Y from 'yjs';
+import { Awareness } from 'y-protocols/awareness';
 import MockAdapter from 'axios-mock-adapter';
 import axios from '~/lib/utils/axios_utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
@@ -349,6 +351,52 @@ describe('ContentEditor', () => {
     });
   });
 
+  describe('when collaborating', () => {
+    let collaborationProvider;
+
+    beforeEach(async () => {
+      const doc = new Y.Doc();
+
+      collaborationProvider = markRaw({
+        doc,
+        awareness: new Awareness(doc),
+        whenSynced: Promise.resolve({ seed: false }),
+        seed: jest.fn(),
+        seeded: false,
+      });
+      createWrapper({ markdown: 'Saved page', collaborationProvider });
+
+      await waitForPromises();
+    });
+
+    it('does not report or expose the document before it is seeded', () => {
+      findEditorStateObserver().vm.$emit('doc-update');
+
+      expect(wrapper.emitted('change')).toBeUndefined();
+      expect(wrapper.vm.getSerializedContent()).toBeNull();
+    });
+
+    it('stays read-only and loading until the seed arrives', async () => {
+      expect(findEditorContent().props('editor').isEditable).toBe(false);
+      expect(findLoadingIndicator().exists()).toBe(true);
+
+      collaborationProvider.seeded = true;
+      collaborationProvider.doc.getMap('seed').set('complete', true);
+      await nextTick();
+
+      expect(findEditorContent().props('editor').isEditable).toBe(true);
+      expect(findLoadingIndicator().exists()).toBe(false);
+    });
+
+    it('reports and exposes a seeded document, even when it is empty', () => {
+      collaborationProvider.seeded = true;
+      findEditorStateObserver().vm.$emit('doc-update');
+
+      expect(wrapper.emitted('change')).toEqual([[{ markdown: '' }]]);
+      expect(wrapper.vm.getSerializedContent()).toBe('');
+    });
+  });
+
   describe('when editorStateObserver emits keydown event', () => {
     it('bubbles up event', () => {
       const event = new Event('keydown');
@@ -377,7 +425,6 @@ describe('ContentEditor', () => {
     beforeEach(() => {
       window.gon = {
         iframe_rendering_providers: iframeProviders(),
-        features: { allowIframesInMarkdown: true },
       };
 
       createWrapper();
@@ -531,6 +578,27 @@ describe('ContentEditor', () => {
 
     it('renders an editor mode dropdown', () => {
       expect(wrapper.findComponent(EditorModeSwitcher).exists()).toBe(true);
+    });
+  });
+
+  describe.each([true, false])('when readableWidth is %s', (readableWidth) => {
+    beforeEach(async () => {
+      createWrapper({ markdown: '', readableWidth });
+      await nextTick();
+    });
+
+    it('sets the readable width class on the editable element accordingly', () => {
+      expect(findEditorDom().classList.contains('md-readable-width')).toBe(readableWidth);
+    });
+
+    it('places the placeholder in the readable text column accordingly', () => {
+      expect(wrapper.find('.placeholder').classes('md-readable-width-column')).toBe(readableWidth);
+    });
+
+    it('insets the formatting toolbar to the readable text column accordingly', () => {
+      expect(wrapper.findComponent(FormattingToolbar).classes('md-readable-width-inset')).toBe(
+        readableWidth,
+      );
     });
   });
 });

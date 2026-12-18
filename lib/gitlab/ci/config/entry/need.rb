@@ -58,6 +58,12 @@ module Gitlab
               validates :job, type: String, presence: true
               validates :artifacts, boolean: true, allow_nil: true
               validates :optional, boolean: true, allow_nil: true
+
+              validate on: :composed do
+                next unless parallel_matrix_value_alias?
+
+                errors.add(:config, 'parallel:matrix value aliases are not supported in needs')
+              end
             end
 
             def type
@@ -74,6 +80,15 @@ module Gitlab
               result[:parallel] = parallel_value if has_parallel?
 
               result
+            end
+
+            def parallel_matrix_value_alias?
+              matrix = parallel_value.is_a?(Hash) ? parallel_value[:matrix] : nil
+              return false unless matrix.is_a?(Array)
+
+              matrix.any? do |vars|
+                vars.is_a?(Hash) && vars.values.any? { |values| values.any?(Hash) }
+              end
             end
           end
 

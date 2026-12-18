@@ -31,10 +31,14 @@ describe('AddOrganizationUsersTrigger', () => {
     expect(findModal().props('visible')).toBe(false);
   });
 
-  it('opens the modal when the button is clicked', async () => {
-    await findButton().vm.$emit('click');
+  describe('when the button is clicked', () => {
+    beforeEach(async () => {
+      await findButton().vm.$emit('click');
+    });
 
-    expect(findModal().props('visible')).toBe(true);
+    it('opens the modal', () => {
+      expect(findModal().props('visible')).toBe(true);
+    });
   });
 
   it('closes the modal on change event', async () => {

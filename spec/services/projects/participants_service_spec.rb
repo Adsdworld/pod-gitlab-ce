@@ -90,6 +90,45 @@ RSpec.describe Projects::ParticipantsService, feature_category: :groups_and_proj
 
         expect(usernames.first(2)).to eq([issue.author.username, 'zzz_assignee_a'])
       end
+
+      context 'when an AI service account is an assignee or reviewer' do
+        let_it_be(:ai_account, freeze: false) { create(:user, :ai_service_account, username: 'zzz_ai_account') }
+        let_it_be(:private_project) { create(:project, :private, developers: [user, reviewer, ai_account]) }
+
+        it 'lists an AI service account reviewer that can read the merge request' do
+          merge_request = create(:merge_request, source_project: private_project, reviewers: [ai_account, reviewer])
+
+          usernames = described_class.new(private_project, user, params).execute(merge_request).pluck(:username)
+
+          expect(usernames.first(3)).to eq([merge_request.author.username, 'zzz_ai_account', 'zzz_reviewer'])
+        end
+
+        it 'lists an AI service account assignee that can read the issue' do
+          issue = create(:issue, project: private_project, assignees: [ai_account])
+
+          usernames = described_class.new(private_project, user, params).execute(issue).pluck(:username)
+
+          expect(usernames.first(2)).to eq([issue.author.username, 'zzz_ai_account'])
+        end
+
+        it 'does not list an AI service account that cannot read the noteable' do
+          non_member_project = create(:project, :private, developers: [user, reviewer])
+          merge_request = create(:merge_request, source_project: non_member_project, reviewers: [ai_account, reviewer])
+
+          usernames = described_class.new(non_member_project, user, params).execute(merge_request).pluck(:username)
+
+          expect(usernames).not_to include('zzz_ai_account')
+          expect(usernames).to include('zzz_reviewer')
+        end
+
+        it 'lists an AI service account reviewer that is not a member of a public project' do
+          merge_request = create(:merge_request, source_project: project, reviewers: [ai_account])
+
+          usernames = described_class.new(project, user, params).execute(merge_request).pluck(:username)
+
+          expect(usernames.first(2)).to eq([merge_request.author.username, 'zzz_ai_account'])
+        end
+      end
     end
 
     context 'when the mentioned param is given' do
@@ -180,6 +219,31 @@ RSpec.describe Projects::ParticipantsService, feature_category: :groups_and_proj
         )
 
         expect { run_service.to_a }.not_to exceed_query_limit(control)
+      end
+
+      it 'avoids N+1 OrganizationUserDetail queries for noteable participants' do
+        issue = create(:issue, project: project)
+        first_commenter = create(:user, developer_of: project)
+        create(:organization_user_detail, user: first_commenter, username: 'first_commenter_alias')
+        create(:note, project: project, noteable: issue, author: first_commenter)
+        execute = -> { described_class.new(project, user, params).execute(Issue.find(issue.id)) }
+
+        execute.call
+        BatchLoader::Executor.clear_current
+
+        control = ActiveRecord::QueryRecorder.new { execute.call }
+
+        BatchLoader::Executor.clear_current
+
+        commenter = create(:user, developer_of: project)
+        create(:organization_user_detail, user: commenter, username: 'commenter_alias')
+        create(:note, project: project, noteable: issue, author: commenter)
+        create(:note, project: project, noteable: issue, author: create(:user, developer_of: project))
+
+        result = nil
+
+        expect { result = execute.call }.not_to exceed_query_limit(control)
+        expect(result.pluck(:username)).to include('commenter_alias')
       end
     end
 

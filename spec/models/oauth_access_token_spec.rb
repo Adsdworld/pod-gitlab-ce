@@ -527,6 +527,10 @@ RSpec.describe OauthAccessToken, feature_category: :system_access, factory_defau
   describe '.record_iam_outbox_deletes' do
     let!(:tokens) { create_list(:oauth_access_token, 2, application: app_one) }
 
+    def delete_row_ids(for_tokens)
+      token_rows.where(event_type: :delete, entity_id: for_tokens.map(&:id)).ids
+    end
+
     it 'records a delete row per token carrying the owning cell and the source id' do
       described_class.record_iam_outbox_deletes(described_class.where(id: tokens))
 
@@ -535,18 +539,66 @@ RSpec.describe OauthAccessToken, feature_category: :system_access, factory_defau
       )
     end
 
-    it 'schedules a delete drain per token after commit' do
-      expect(Authn::IamReplication::DrainWorker).to receive(:bulk_perform_in)
-        .with(drain_delay, match_array(tokens.map { |t| ['oauth_access_token', t.id, 'delete'] }))
+    it 'schedules one bulk drain per batch' do
+      stub_const('Authn::IamReplication::BulkDrainWorker::BATCH_SIZE', 1)
 
       described_class.record_iam_outbox_deletes(described_class.where(id: tokens))
+
+      expect(Authn::IamReplication::BulkDrainWorker.jobs.pluck('args')).to match_array(
+        delete_row_ids(tokens).map { |id| ['oauth_access_token', [id]] }
+      )
+    end
+
+    context 'with tokens in two organizations' do
+      let_it_be(:other_organization) { create(:organization) }
+      let!(:other_token) { create(:oauth_access_token, application: app_one, organization: other_organization) }
+
+      def record_deletes
+        described_class.record_iam_outbox_deletes(described_class.where(id: [*tokens, other_token]))
+      end
+
+      it 'schedules one bulk drain per organization, with its context, after the drain delay',
+        :aggregate_failures, :freeze_time do
+        record_deletes
+
+        jobs = Authn::IamReplication::BulkDrainWorker.jobs
+        expect(jobs.map { |job| [job['args'], job['meta.organization_id']] }).to contain_exactly(
+          [['oauth_access_token', match_array(delete_row_ids(tokens))], tokens.first.organization_id],
+          [['oauth_access_token', delete_row_ids([other_token])], other_organization.id]
+        )
+        expect(jobs.pluck('at')).to all(be_within(1).of(drain_delay.from_now.to_f))
+      end
+
+      it 'schedules no DrainWorker job for the deletes' do
+        record_deletes
+
+        delete_drains = Authn::IamReplication::DrainWorker.jobs.select { |job| job['args'].last == 'delete' }
+        expect(delete_drains).to be_empty
+      end
+
+      it 'loads the organizations of the batch in one query' do
+        recorder = ActiveRecord::QueryRecorder.new { record_deletes }
+
+        expect(recorder.log.grep(/FROM "organizations"/).count).to eq(1)
+      end
+    end
+
+    context 'when the surrounding transaction rolls back' do
+      it 'schedules no job' do
+        expect(Authn::IamReplication::BulkDrainWorker).not_to receive(:bulk_perform_in_with_contexts)
+
+        ApplicationRecord.transaction do
+          described_class.record_iam_outbox_deletes(described_class.where(id: tokens))
+          raise ActiveRecord::Rollback
+        end
+      end
     end
 
     context 'when every token in the batch lacks a refresh token' do
       let!(:tokens) { create_list(:oauth_access_token, 2, application: app_one, refresh_token: nil) }
 
       it 'records no row and schedules no drain', :aggregate_failures do
-        expect(Authn::IamReplication::DrainWorker).not_to receive(:bulk_perform_in)
+        expect(Authn::IamReplication::BulkDrainWorker).not_to receive(:bulk_perform_in_with_contexts)
 
         expect { described_class.record_iam_outbox_deletes(described_class.where(id: tokens)) }
           .not_to change { Authn::IamOutbox.count }
@@ -557,7 +609,8 @@ RSpec.describe OauthAccessToken, feature_category: :system_access, factory_defau
   describe 'IAM outbox replication' do
     # The token factory also builds an application, which replicates too.
     let(:client) do
-      instance_double(Authn::IamService::GrpcClient, upsert_oauth_refresh_token: nil, upsert_oauth_application: nil)
+      instance_double(Authn::IamService::GrpcClient,
+        upsert_oauth_refresh_token: nil, upsert_oauth_application: nil, bulk_delete_oauth_refresh_tokens: nil)
     end
 
     before do
@@ -612,6 +665,13 @@ RSpec.describe OauthAccessToken, feature_category: :system_access, factory_defau
         row = token_rows.where(event_type: :delete, entity_id: token.id).sole
 
         expect(row.payload).to eq({ 'owning_cell_id' => Gitlab.config.cell.id.to_i, 'source_id' => token.id })
+      end
+
+      it 'sends the delete to IAM immediately' do
+        token.destroy!
+
+        expect(client).to have_received(:bulk_delete_oauth_refresh_tokens)
+          .with(token_ids: [{ owning_cell_id: Gitlab.config.cell.id.to_i, source_id: token.id }])
       end
     end
 

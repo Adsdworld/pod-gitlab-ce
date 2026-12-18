@@ -15,6 +15,6 @@ module MergeRequestReviewerState
 
     validates :state,
       presence: true,
-      inclusion: { in: self.states.keys }
+      inclusion: { in: states.keys }
   end
 end

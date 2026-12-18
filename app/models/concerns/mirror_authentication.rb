@@ -39,9 +39,9 @@ module MirrorAuthentication
         # Removal of the password, username, etc, generally causes an update of
         # the value to the empty string. Detect and gracefully handle this case.
         if value.present?
-          self.credentials[name] = value
+          credentials[name] = value
         else
-          self.credentials.delete(name)
+          credentials.delete(name)
         end
       end
     end

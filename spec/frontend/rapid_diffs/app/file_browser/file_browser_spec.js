@@ -16,7 +16,7 @@ describe('FileBrowser', () => {
 
   const createComponent = (props = {}) => {
     wrapper = shallowMount(FileBrowser, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: props,
     });
   };
@@ -92,22 +92,11 @@ describe('FileBrowser', () => {
       ];
     });
 
-    it('records an in-tree selection in the store without emitting a click', async () => {
+    it('highlights no file in multi-file mode', async () => {
       useDiffsView().singleFileMode = false;
       createComponent();
-      await findTree().vm.$emit('select-file', { fileHash: 'second' });
-      expect(useDiffsView().setCurrentFile).toHaveBeenCalledWith('second');
-      expect(wrapper.emitted('click-file')).toBeUndefined();
-    });
-
-    it('reflects the selected file from the store when not in single-file mode', async () => {
-      useDiffsView().singleFileMode = false;
-      createComponent();
+      await findTree().vm.$emit('click-file', { fileHash: 'second' });
       expect(findTree().props('currentDiffFileId')).toBe(null);
-      // selectFile() (tree click, file finder, hotkey nav) records this in the store
-      useDiffsView().currentFileHash = 'second';
-      await nextTick();
-      expect(findTree().props('currentDiffFileId')).toBe('second');
     });
 
     describe('in single-file mode', () => {

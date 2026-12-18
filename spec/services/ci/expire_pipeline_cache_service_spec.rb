@@ -12,7 +12,6 @@ RSpec.describe Ci::ExpirePipelineCacheService, feature_category: :continuous_int
 
   describe '#execute' do
     it 'invalidates Etag caching for project pipelines path' do
-      pipelines_path = "/#{project.full_path}/-/pipelines.json"
       new_mr_pipelines_path = "/#{project.full_path}/-/merge_requests/new.json"
       pipeline_path = "/#{project.full_path}/-/pipelines/#{pipeline.id}.json"
       commit_pipelines_path = "/#{project.full_path}/-/commit/#{pipeline.sha}/pipelines.json"
@@ -22,7 +21,6 @@ RSpec.describe Ci::ExpirePipelineCacheService, feature_category: :continuous_int
       graphql_project_pipelines_path = "/api/graphql:project_pipelines/#{project.id}"
 
       expect_touched_etag_caching_paths(
-        pipelines_path,
         new_mr_pipelines_path,
         pipeline_path,
         commit_pipelines_path,

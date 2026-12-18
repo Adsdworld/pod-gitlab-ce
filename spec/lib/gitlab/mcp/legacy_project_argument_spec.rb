@@ -6,9 +6,12 @@ RSpec.describe Gitlab::Mcp::LegacyProjectArgument, feature_category: :mcp_server
   describe '.normalize!' do
     let(:declared) { { project: :project_id } }
     let(:properties) { { project_id: { type: 'string' } } }
+    let(:legacy_id_is_project) { false }
     let(:tool) do
       instance_double(Mcp::Tools::Base::BaseService,
-        container_arguments: declared, input_schema: { type: 'object', properties: properties })
+        container_arguments: declared,
+        input_schema: { type: 'object', properties: properties },
+        legacy_id_is_project?: legacy_id_is_project)
     end
 
     def normalize(arguments)
@@ -126,6 +129,44 @@ RSpec.describe Gitlab::Mcp::LegacyProjectArgument, feature_category: :mcp_server
       end
     end
 
+    context 'when the tool declares that a legacy id is the project' do
+      let(:legacy_id_is_project) { true }
+      let(:properties) do
+        { project_id: { type: 'string' }, merge_request_iid: { type: 'integer' } }
+      end
+
+      it 'renames a create-shaped legacy id with no iid to project_id' do
+        arguments = {
+          'id' => 'flightjs/Flight',
+          'title' => 'Add feature',
+          'source_branch' => 'feature',
+          'target_branch' => 'master'
+        }
+
+        expect(normalize(arguments)).to eq(['id->project_id'])
+        expect(arguments).to eq(
+          'project_id' => 'flightjs/Flight',
+          'title' => 'Add feature',
+          'source_branch' => 'feature',
+          'target_branch' => 'master'
+        )
+      end
+
+      it 'renames id when the caller also sent merge_request_iid' do
+        arguments = { 'id' => 'flightjs/Flight', 'merge_request_iid' => 3 }
+
+        expect(normalize(arguments)).to eq(['id->project_id'])
+        expect(arguments).to eq('project_id' => 'flightjs/Flight', 'merge_request_iid' => 3)
+      end
+
+      it 'does not rewrite when the caller sent both keys' do
+        arguments = { 'id' => 'foo/bar', 'project_id' => 'baz/qux' }
+
+        expect(normalize(arguments)).to eq([])
+        expect(arguments).to eq('id' => 'foo/bar', 'project_id' => 'baz/qux')
+      end
+    end
+
     context 'when the tool declares id as its project argument' do
       let(:declared) { { project: :id } }
       let(:properties) { { id: { type: 'string' } } }
@@ -211,7 +252,7 @@ RSpec.describe Gitlab::Mcp::LegacyProjectArgument, feature_category: :mcp_server
       expect(skipped.keys).to match_array(%w[
         accept_merge_request get_issue get_merge_request get_merge_request_commits get_merge_request_conflicts
         get_merge_request_diffs get_merge_request_notes get_merge_request_pipelines get_work_item get_workitem_notes
-        link_work_items list_work_items save_merge_request save_merge_request_review save_note save_pipeline
+        link_work_items list_work_items save_merge_request_review save_note save_pipeline
         save_work_item
       ])
     end

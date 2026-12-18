@@ -11,7 +11,7 @@ module Gitlab
       delegate :new_file?, :deleted_file?, :renamed_file?, :unidiff,
         :old_path, :new_path, :a_mode, :b_mode, :mode_changed?,
         :submodule?, :expanded?, :too_large?, :collapsed?, :line_count, :has_binary_notice?,
-        :generated?, :collapsed_for_deletion?, to: :diff, prefix: false
+        :generated?, :collapsed_for_deletion?, :external_diff_missing?, to: :diff, prefix: false
 
       # Finding a viewer for a diff file happens based only on extension and whether the
       # diff file blobs are binary or text, which means 1 diff file should only be matched by 1 viewer,
@@ -203,7 +203,7 @@ module Gitlab
       def unfold_diff_lines(position)
         return unless position
 
-        range_start = line_range_start_to_unfold(position)
+        range_start = position.line_range_start_position
 
         # Checking the diff lines first keeps the old blob unread when the start is already shown.
         if range_start && !line_for_position(range_start)
@@ -223,9 +223,14 @@ module Gitlab
         @highlighted_diff_lines.present?
       end
 
+      # Whether Gitlab::Diff::HighlightCache may store the highlighted lines.
+      def highlight_cacheable?
+        true
+      end
+
       def highlighted_diff_lines
         @highlighted_diff_lines ||=
-          Gitlab::Diff::Highlight.new(self, repository: self.repository, plain: !!@prevent_syntax_highlighting).highlight
+          Gitlab::Diff::Highlight.new(self, repository: repository, plain: !!@prevent_syntax_highlighting).highlight
       end
 
       def prevent_syntax_highlighting!
@@ -432,8 +437,9 @@ module Gitlab
         false
       end
 
+      # @note The rendered notebook clones this diff, so it would inherit the missing stored diff anyway.
       def renderable_notebook?
-        ipynb? && modified_file? && !collapsed? && !too_large?
+        ipynb? && modified_file? && !collapsed? && !too_large? && !external_diff_missing?
       end
 
       def ipynb?
@@ -467,7 +473,16 @@ module Gitlab
       end
 
       def no_preview?
-        collapsed_without_preview? || !modified_file? || (empty? && !content_changed? && !submodule?)
+        external_diff_missing_without_preview? ||
+          collapsed_without_preview? ||
+          !modified_file? ||
+          (empty? && !content_changed? && !submodule?)
+      end
+
+      # @note Only a patch that would be shown is lost: binary patches are a notice, and LFS and
+      #   `.gitattributes` files are never shown.
+      def external_diff_missing_without_preview?
+        external_diff_missing? && text? && diffable? && !stored_externally?
       end
 
       # Image diffs render from the blobs, so the diff limits do not hide them.
@@ -488,7 +503,7 @@ module Gitlab
       end
 
       def whitespace_only?
-        return false unless text?
+        return false if external_diff_missing? || !text?
 
         !collapsed? && diff_lines_for_serializer.nil? && (added_lines != 0 || removed_lines != 0)
       end
@@ -544,12 +559,6 @@ module Gitlab
       end
 
       private
-
-      def line_range_start_to_unfold(position)
-        return unless Feature.enabled?(:unfold_diff_note_line_range_start, repository.project)
-
-        position.line_range_start_position
-      end
 
       def unfold_diff_lines_at(position, extend_to: nil)
         unfolder = Gitlab::Diff::LinesUnfolder.new(self, position, extend_to: extend_to)

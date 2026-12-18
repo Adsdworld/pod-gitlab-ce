@@ -115,10 +115,7 @@ export default {
         v-if="item.userPermissions.readBuild"
         class="gl-w-full gl-border-none gl-text-left"
         data-testid="job-log"
-      >
-        <code v-safe-html="failureSummary(item.trace)" class="gl-bg-inherit gl-p-0" data-testid="job-trace-summary">
-        </code>
-      </pre>
+      ><code v-safe-html="failureSummary(item.trace)" class="gl-bg-inherit gl-p-0" data-testid="job-trace-summary"></code></pre>
     </template>
   </gl-table-lite>
 </template>

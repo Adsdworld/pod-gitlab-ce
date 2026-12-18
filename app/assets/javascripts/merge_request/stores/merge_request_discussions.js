@@ -21,6 +21,7 @@ import {
   positionMatchesLine,
 } from '~/rapid_diffs/utils/discussion_position';
 import { reactiveOverride } from '~/lib/utils/reactive_proxy';
+import { DESC } from '~/notes/constants';
 
 export const useMergeRequestDiscussions = defineStore('mergeRequestDiscussions', () => {
   const notes = useNotes();
@@ -59,8 +60,9 @@ export const useMergeRequestDiscussions = defineStore('mergeRequestDiscussions',
       collapseResolvedDiscussions();
       return;
     }
+    const prepend = notes.discussionSortOrder === DESC;
     for await (const batch of notes.fetchNotesBatches()) {
-      notes.addOrUpdateDiscussions(batch);
+      notes.addOrUpdateDiscussions(batch, { prepend });
       collapseResolvedDiscussions();
     }
   }

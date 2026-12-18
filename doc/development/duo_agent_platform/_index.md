@@ -131,6 +131,11 @@ The value is request-scoped and not propagated to Sidekiq jobs. `:duo_workflow_i
 belongs to `Gitlab::ApplicationContext::WEB_ONLY_KEYS`, so background jobs do not
 inherit it. To use the value in a job, pass it as an explicit argument.
 
+## AI Catalog agents in a custom flow
+
+For how GitLab serves AI Catalog agents to a custom flow when a session starts,
+see [AI Catalog agents as sub-agents of a custom flow](ai_catalog_sub_agents.md).
+
 ## Evaluate flow
 
 ### Running evals

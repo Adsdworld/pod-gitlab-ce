@@ -11,7 +11,9 @@ module Gitlab
         @running_import = project.latest_jira_import
         @jira_project_key = running_import&.jira_project_key
 
-        raise Projects::ImportService::Error, _('Unable to find Jira project to import data from.') unless @jira_project_key
+        unless @jira_project_key
+          raise Projects::ImportService::Error, _('Unable to find Jira project to import data from.')
+        end
 
         @project = project
         @client = client || project.jira_integration.client

@@ -126,13 +126,11 @@ RSpec.shared_examples 'a resource event for issues' do
     end
   end
 
-  if described_class.method_defined?(:issuable)
-    describe '#issuable' do
-      let_it_be(:event1, freeze: false) { create(resource_event, issue: issue2) }
+  describe '#issuable', if: described_class.method_defined?(:issuable) do
+    let_it_be(:event1, freeze: false) { create(resource_event, issue: issue2) }
 
-      it 'returns the expected issuable' do
-        expect(event1.issuable).to eq(issue2)
-      end
+    it 'returns the expected issuable' do
+      expect(event1.issuable).to eq(issue2)
     end
   end
 end
@@ -168,13 +166,11 @@ RSpec.shared_examples 'a resource event for merge requests' do
     end
   end
 
-  if described_class.method_defined?(:issuable)
-    describe '#issuable' do
-      let_it_be(:event1, freeze: false) { create(resource_event, merge_request: merge_request2) }
+  describe '#issuable', if: described_class.method_defined?(:issuable) do
+    let_it_be(:event1, freeze: false) { create(resource_event, merge_request: merge_request2) }
 
-      it 'returns the expected issuable' do
-        expect(event1.issuable).to eq(merge_request2)
-      end
+    it 'returns the expected issuable' do
+      expect(event1.issuable).to eq(merge_request2)
     end
   end
 

@@ -3,8 +3,8 @@
 module Authz
   module GranularScopes
     # Turns scope inputs into unsaved Authz::GranularScope records. The groups and projects
-    # a selected_memberships input names by ID are loaded here; IDs that match no record are
-    # dropped. It does not persist, deduplicate, or set organization_id.
+    # a selected_memberships input names by ID are loaded here. It does not persist,
+    # deduplicate, or set organization_id.
     class Builder
       ResourceNotAllowedError = Class.new(StandardError)
 
@@ -19,7 +19,8 @@ module Authz
       end
 
       # @return [Array<Authz::GranularScope>] one unsaved scope per boundary, in input order
-      # @raise [ResourceNotAllowedError] on the first resource the rule refuses
+      # @raise [ResourceNotAllowedError] on an ID that matches no record, or the first resource
+      #   the rule refuses
       def build
         inputs.flat_map { |input| build_for(input) }
       end
@@ -46,10 +47,20 @@ module Authz
       # Groups first, then projects, each with its project_namespace loaded so that
       # Boundary.for(project).namespace runs no query
       def load_resources(input)
-        groups = ::Group.id_in(Array(input[:group_ids]))
-        projects = ::Project.id_in(Array(input[:project_ids])).preload(:project_namespace)
+        group_ids = Array(input[:group_ids])
+        project_ids = Array(input[:project_ids])
+        groups = ::Group.id_in(group_ids).to_a
+        projects = ::Project.id_in(project_ids).preload(:project_namespace).to_a
 
-        groups.to_a + projects.to_a
+        # Refused like an unreadable resource, so the response does not reveal which IDs exist
+        raise ResourceNotAllowedError if missing_any?(groups, group_ids) || missing_any?(projects, project_ids)
+
+        groups + projects
+      end
+
+      # @note GraphQL and the OAuth application form pass Global ID model_ids, which are strings
+      def missing_any?(records, ids)
+        (ids.map(&:to_i) - records.map(&:id)).any?
       end
 
       def namespace_for(resource)

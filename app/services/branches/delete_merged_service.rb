@@ -7,7 +7,7 @@ module Branches
     end
 
     def execute
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :push_code, project)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :push_code, project)
 
       branches = project.repository.merged_branch_names
       return if branches.empty?

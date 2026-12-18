@@ -134,6 +134,62 @@ RSpec.describe API::Internal::Workhorse, :allow_forgery_protection, feature_cate
         it_behaves_like 'routes a missing or unknown client'
       end
 
+      context 'when the client_id is a Client ID Metadata Document URL' do
+        let(:params) { { client_id: 'https://client.example.com/oauth/client.json' } }
+
+        it 'routes to Rails', :aggregate_failures do
+          perform_request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response).to eq('destination' => 'rails')
+        end
+
+        context 'when the oauth_client_id_metadata_documents feature flag is disabled' do
+          before do
+            stub_feature_flags(oauth_client_id_metadata_documents: false)
+          end
+
+          it 'routes to IAM', :aggregate_failures do
+            perform_request
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response).to eq('destination' => 'iam')
+          end
+        end
+      end
+
+      context 'when the client_id is the uid of a Client ID Metadata Document application' do
+        let_it_be(:cimd_application) do
+          create(:oauth_application, cimd_url: 'https://client.example.com/oauth/client.json', confidential: false)
+        end
+
+        let(:params) { { client_id: cimd_application.uid } }
+
+        before do
+          stub_feature_flags(proxy_oauth_requests_to_iam_service: cimd_application)
+        end
+
+        it 'routes to Rails', :aggregate_failures do
+          perform_request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response).to eq('destination' => 'rails')
+        end
+
+        context 'when the oauth_client_id_metadata_documents feature flag is disabled' do
+          before do
+            stub_feature_flags(oauth_client_id_metadata_documents: false)
+          end
+
+          it 'routes to Rails', :aggregate_failures do
+            perform_request
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response).to eq('destination' => 'rails')
+          end
+        end
+      end
+
       context 'when the client_id parameter is missing' do
         let(:params) { {} }
 

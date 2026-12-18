@@ -43,7 +43,7 @@ README_FILES=$(find doc -name "README.md")
 if [ "${README_FILES}" != "" ]; then
   printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} README.md files found! Rename these files:\n"
   printf "  ${README_FILES}\n"
-  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/site_architecture/folder_structure/#work-with-directories-and-files\n\n"
+  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/styleguide/files-and-folders/#work-with-directories-and-files\n\n"
   ((ERRORCODE++))
 fi
 
@@ -52,7 +52,7 @@ DIRECTORY_NAMES_WITH_UPPERCASE=$(find doc -type d -name "*[[:upper:]]*")
 if [ "${DIRECTORY_NAMES_WITH_UPPERCASE}" != "" ]; then
   printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} Directory names with an uppercase letter found! Use lowercase instead for these directories:\n"
   printf "  ${DIRECTORY_NAMES_WITH_UPPERCASE}\n"
-  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/site_architecture/folder_structure/#work-with-directories-and-files\n\n"
+  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/styleguide/files-and-folders/#work-with-directories-and-files\n\n"
   ((ERRORCODE++))
 fi
 
@@ -71,7 +71,7 @@ FILENAMES_WITH_UPPERCASE=$(find doc -type f -name "*[[:upper:]]*.md" ! -name "AG
 if [ "${FILENAMES_WITH_UPPERCASE}" != "" ]; then
   printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} Filenames with an uppercase letter found! Use lowercase letters instead for these filenames:\n"
   printf "  ${FILENAMES_WITH_UPPERCASE}\n"
-  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/site_architecture/folder_structure/#work-with-directories-and-files\n\n"
+  printf "${ERROR_COLOR_SET}ERROR${COLOR_RESET} For more information, see https://docs.gitlab.com/development/documentation/styleguide/files-and-folders/#work-with-directories-and-files\n\n"
   ((ERRORCODE++))
 fi
 

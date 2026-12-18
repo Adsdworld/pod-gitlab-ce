@@ -14,7 +14,7 @@ FactoryBot.define do
 
     trait :rubygems do
       package { association(:rubygems_package) }
-      dependency { association(:packages_dependency, :rubygems) }
+      dependency { association(:packages_dependency, :rubygems, project: package.project) }
     end
 
     trait :dependencies do

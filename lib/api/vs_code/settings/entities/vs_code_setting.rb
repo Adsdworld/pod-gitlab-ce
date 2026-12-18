@@ -7,7 +7,7 @@ module API
         class VsCodeSetting < Grape::Entity
           expose :content, expose_nil: false
           expose :machines, expose_nil: false
-          expose :version
+          expose :version, documentation: { type: 'Integer' }
           expose :machine_id, as: :machineId, expose_nil: false
         end
       end

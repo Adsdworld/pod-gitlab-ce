@@ -3,13 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe UpdateContainerRegistryInfoWorker, feature_category: :container_registry do
+  subject(:worker) { described_class.new }
+
   describe '#perform' do
     it 'calls UpdateContainerRegistryInfoService' do
       expect_next_instance_of(UpdateContainerRegistryInfoService) do |service|
         expect(service).to receive(:execute)
       end
 
-      subject.perform
+      worker.perform
     end
   end
 end

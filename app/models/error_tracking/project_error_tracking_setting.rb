@@ -23,7 +23,7 @@ module ErrorTracking
     }x
 
     self.reactive_cache_key = ->(setting) { [setting.class.model_name.singular, setting.project_id] }
-    self.reactive_cache_work_type = :external_dependency
+    self.reactive_cache_work_type = :error_tracking
     self.reactive_cache_hard_limit = ErrorTracking::SentryClient::RESPONSE_MEMORY_SIZE_LIMIT
 
     self.table_name = 'project_error_tracking_settings'
@@ -54,16 +54,6 @@ module ErrorTracking
     # we want to immediately provide them with a first
     # working client key so they have a DSN for Sentry SDK.
     after_save :create_client_key!
-
-    # Switch to the dedicated worker only once the flag is on, so web nodes on new code do not
-    # enqueue jobs for a class Sidekiq has not deployed yet (sidekiq/compatibility_across_updates.md).
-    def self.reactive_cache_work_type
-      if Feature.enabled?(:error_tracking_dedicated_reactive_caching_worker, :instance)
-        :error_tracking
-      else
-        :external_dependency
-      end
-    end
 
     def sentry_enabled
       enabled && !integrated_client?
@@ -203,13 +193,13 @@ module ErrorTracking
     private
 
     def reset_token
-      if api_url_changed? && !encrypted_token_changed?
-        self.token = nil
-      end
+      self.token = nil if api_url_changed? && !encrypted_token_changed?
     end
 
     def ensure_issue_belongs_to_project!(project_id_from_api)
-      raise 'The Sentry issue appers to be outside of the configured Sentry project' if Integer(project_id_from_api) != ensure_sentry_project_id!
+      if Integer(project_id_from_api) != ensure_sentry_project_id!
+        raise 'The Sentry issue appears to be outside of the configured Sentry project'
+      end
     end
 
     def ensure_sentry_project_id!
@@ -293,13 +283,9 @@ module ErrorTracking
     def validate_api_url_path
       return if api_url.blank?
 
-      unless api_url_slug(:prefix)
-        return errors.add(:api_url, 'is invalid')
-      end
+      return errors.add(:api_url, 'is invalid') unless api_url_slug(:prefix)
 
-      unless api_url_slug(:organization)
-        errors.add(:project, 'is a required field')
-      end
+      errors.add(:project, 'is a required field') unless api_url_slug(:organization)
     end
 
     def client_key
@@ -311,9 +297,7 @@ module ErrorTracking
     end
 
     def create_client_key!
-      if enabled? && integrated_client? && !client_key
-        project.error_tracking_client_keys.create!
-      end
+      project.error_tracking_client_keys.create! if enabled? && integrated_client? && !client_key
     end
   end
 end

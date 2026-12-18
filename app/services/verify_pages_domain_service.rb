@@ -126,7 +126,7 @@ class VerifyPagesDomainService
   def notify(type)
     return unless verification_enabled?
 
-    Gitlab::AppLogger.info("Pages domain '#{domain.domain}' changed state to '#{type}'")
+    Gitlab::AppLogger.info(message: "Pages domain changed state", pages_domain: domain.domain, state: type.to_s)
     NotificationService.new.public_send("pages_domain_#{type}", domain) # rubocop:disable GitlabSecurity/PublicSend -- Technical debt
   end
 

@@ -2,12 +2,16 @@
 
 module UserSettings
   class IdentitiesController < ApplicationController
+    include AcceptsIamLoginChallenge
+
     feature_category :system_access
 
     before_action :verify_state, only: [:new]
     before_action :assign_variables_from_session
     before_action :verify_session_variables
     before_action :verify_intended_user
+
+    helper_method :cancel_identity_link_path
 
     def new
       # rubocop:disable CodeReuse/ActiveRecord -- Specific use-case
@@ -18,7 +22,7 @@ module UserSettings
 
       if @identity.persisted?
         delete_session_variables
-        return redirect_to profile_two_factor_auth_path, notice: _('Identity already exists')
+        return redirect_to after_identity_link_path, notice: _('Identity already exists')
       end
 
       render layout: 'devise'
@@ -33,7 +37,7 @@ module UserSettings
                end
 
       delete_session_variables
-      redirect_to profile_two_factor_auth_path, notice: notice
+      redirect_to after_identity_link_path, notice: notice
     end
 
     private
@@ -69,6 +73,23 @@ module UserSettings
       session.delete(:identity_link_provider)
       session.delete(:identity_link_extern_uid)
       session.delete(:identity_link_user_id)
+    end
+
+    def after_identity_link_path
+      iam_login_challenge_redirect_path(current_user) || profile_two_factor_auth_path
+    end
+
+    # @note A signed-in user who opens the sign-in URL with the challenge gets it accepted by SessionsController.
+    def cancel_identity_link_path
+      challenge_params = pending_login_challenge_params
+      return profile_two_factor_auth_path if challenge_params.empty?
+
+      new_user_session_path(challenge_params)
+    end
+
+    # @note False, since this controller signs nobody in.
+    def known_sign_in_check_pending?
+      false
     end
   end
 end

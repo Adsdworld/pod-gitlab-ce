@@ -5,7 +5,11 @@ require 'rubocop_spec_helper'
 require_relative '../../../rubocop/cop/sidekiq_api_usage'
 
 RSpec.describe RuboCop::Cop::SidekiqApiUsage, feature_category: :scalability do
-  let(:msg) { described_class::MSG }
+  let(:msg) do
+    'Refrain from directly using Sidekiq APIs. Only permitted in migrations, administrations and Sidekiq ' \
+      'middlewares. When disabling the cop, ensure that Sidekiq APIs are wrapped with Sidekiq::Client.via(..) ' \
+      '{ ... } block to remain shard aware. See doc/development/sidekiq/index.md#sharding for more information.'
+  end
 
   context 'when calling Sidekiq::Worker' do
     it 'registers no offences for calling skipping_transaction_check' do

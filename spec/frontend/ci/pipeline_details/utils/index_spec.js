@@ -102,7 +102,7 @@ describe('utils functions', () => {
       });
     });
 
-    it('generates a dict where key is the a job and its value is an array of all its needs', () => {
+    it('generates a dict where key is a job and its value is an array of all its needs', () => {
       const jobsWithNeeds = {
         [jobName1]: job1,
         [jobName2]: job2,
@@ -119,7 +119,7 @@ describe('utils functions', () => {
     });
 
     it('removes needs which are not in the data', () => {
-      const inexistantJobName = 'job5';
+      const nonexistentJobName = 'job5';
       const jobsWithNeeds = {
         [jobName1]: job1,
         [jobName2]: job2,
@@ -128,7 +128,7 @@ describe('utils functions', () => {
           name: jobName4,
           script: 'echo deploy',
           stage: 'deploy',
-          needs: [inexistantJobName],
+          needs: [nonexistentJobName],
         },
       };
 
@@ -178,14 +178,137 @@ describe('utils functions', () => {
   });
 
   describe('getInitialFilterParams', () => {
+    describe.each([true, false, undefined])(
+      'with pipelineNameFilter set to %s',
+      (pipelineNameFilter) => {
+        it.each([
+          ['name[]=Nightly+build', ['Nightly build']],
+          ['name[value]=Nightly+build', { value: 'Nightly build' }],
+        ])('ignores the non-scalar name in %s and keeps other filters', (query, name) => {
+          setWindowLocation(
+            `https://gitlab.com/group/project/-/pipelines?${query}&ref=release%2B1`,
+          );
+
+          expect(
+            getInitialFilterParams({ name, status: 'failed' }, { pipelineNameFilter }),
+          ).toEqual({
+            status: 'failed',
+            ref: 'release+1',
+          });
+        });
+      },
+    );
+
+    it.each([undefined, false])(
+      'ignores server and URL names with the flag %s',
+      (pipelineNameFilter) => {
+        setWindowLocation(
+          'https://gitlab.com/group/project/-/pipelines?name=Nightly+build&ref=release%2B1',
+        );
+        const params = {
+          name: 'Server name',
+          username: 'root',
+          status: 'failed',
+          source: 'schedule',
+        };
+
+        expect(getInitialFilterParams(params, { pipelineNameFilter })).toEqual({
+          username: 'root',
+          status: 'failed',
+          source: 'schedule',
+          ref: 'release+1',
+        });
+      },
+    );
+
+    describe('when feature flag options are not supplied', () => {
+      beforeEach(() => {
+        setWindowLocation('https://gitlab.com/group/project/-/pipelines?name=Nightly+build');
+      });
+
+      it('ignores a name', () => {
+        expect(getInitialFilterParams({ name: 'Server name', status: 'success' })).toEqual({
+          status: 'success',
+        });
+      });
+    });
+
+    it('keeps a pipeline name supplied by the server', () => {
+      setWindowLocation('https://gitlab.com/group/project/-/pipelines');
+      expect(
+        getInitialFilterParams(
+          { name: 'Nightly build', status: 'success' },
+          { pipelineNameFilter: true },
+        ),
+      ).toEqual({
+        name: 'Nightly build',
+        status: 'success',
+      });
+    });
+
+    it.each([
+      'Nightly build',
+      '  Nightly build  ',
+      'Any',
+      'build+test',
+      'Release "candidate" / тест',
+      '100% ready',
+      'тест 🧪 & ? = # % + \\ path',
+      '\uFEFF',
+      ' \uFEFF ',
+    ])('restores the exact pipeline name %s from the URL', (name) => {
+      setWindowLocation(
+        `https://gitlab.com/group/project/-/pipelines?name=${encodeURIComponent(name)}`,
+      );
+
+      expect(getInitialFilterParams({ status: 'failed' }, { pipelineNameFilter: true })).toEqual({
+        name,
+        status: 'failed',
+      });
+    });
+
+    it('ignores an empty pipeline name and unsupported params', () => {
+      setWindowLocation('https://gitlab.com/group/project/-/pipelines?name=');
+
+      expect(
+        getInitialFilterParams({ name: '', unsupported: 'value' }, { pipelineNameFilter: true }),
+      ).toEqual({});
+    });
+
+    it.each([' ', '\t\n', '\u00a0', '\u0085', '\u1680\u2000\u2028\u2029\u202f\u205f\u3000'])(
+      'ignores a blank name %j from the URL and server',
+      (name) => {
+        setWindowLocation(
+          `https://gitlab.com/group/project/-/pipelines?name=${encodeURIComponent(name)}`,
+        );
+
+        expect(
+          getInitialFilterParams({ name, status: 'failed' }, { pipelineNameFilter: true }),
+        ).toEqual({ status: 'failed' });
+      },
+    );
+
+    it('decodes spaces in a shared pipeline name URL', () => {
+      setWindowLocation('https://gitlab.com/group/project/-/pipelines?name=Nightly+build');
+
+      expect(getInitialFilterParams({}, { pipelineNameFilter: true })).toEqual({
+        name: 'Nightly build',
+      });
+    });
+
     it('merges server params with validated result', () => {
       setWindowLocation('https://gitlab.com/group/project/-/pipelines');
       expect(getInitialFilterParams({ status: 'success' })).toEqual({ status: 'success' });
     });
 
-    it('overrides params with ref from URL when ref is present', () => {
-      setWindowLocation('https://gitlab.com/group/project/-/pipelines?ref=main');
-      expect(getInitialFilterParams({})).toEqual({ ref: 'main' });
+    describe('when ref is present', () => {
+      beforeEach(() => {
+        setWindowLocation('https://gitlab.com/group/project/-/pipelines?ref=main');
+      });
+
+      it('overrides params with ref from URL', () => {
+        expect(getInitialFilterParams({})).toEqual({ ref: 'main' });
+      });
     });
 
     it('preserves plus in ref from URL (branch names containing +)', () => {

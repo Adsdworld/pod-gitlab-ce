@@ -253,7 +253,7 @@ RSpec.describe Git::BranchPushService, :use_clean_rails_redis_caching, :services
     end
 
     it "creates a note if a pushed commit mentions an issue", :sidekiq_might_not_need_inline do
-      expect(SystemNoteService).to receive(:cross_reference).with(issue, commit, user)
+      expect(SystemNoteService).to receive(:cross_reference).with(issue, commit, user, note_author: nil)
 
       subject
     end
@@ -278,7 +278,7 @@ RSpec.describe Git::BranchPushService, :use_clean_rails_redis_caching, :services
       end
 
       it "finds references", :sidekiq_inline do
-        expect(SystemNoteService).to receive(:cross_reference).with(issue, commit, user)
+        expect(SystemNoteService).to receive(:cross_reference).with(issue, commit, user, note_author: nil)
 
         subject
       end
@@ -374,7 +374,7 @@ RSpec.describe Git::BranchPushService, :use_clean_rails_redis_caching, :services
       end
 
       it "creates cross-reference notes", :sidekiq_inline, :use_clean_rails_redis_caching do
-        expect(SystemNoteService).to receive(:cross_reference).with(issue, closing_commit, user)
+        expect(SystemNoteService).to receive(:cross_reference).with(issue, closing_commit, user, note_author: nil)
         subject
       end
 

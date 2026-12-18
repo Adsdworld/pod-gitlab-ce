@@ -7,6 +7,7 @@ module Organizations
       include Organizations::Transfer::Concerns::OrganizationUpdater
 
       BATCH_SIZE = 50
+      TRANSFER_BLOCKED_USER_TYPES = (::User::INTERNAL_USER_TYPES - %w[placeholder]).freeze
 
       class << self
         include Gitlab::Utils::StrongMemoize
@@ -44,9 +45,7 @@ module Organizations
             "Ai::TokenDailyUsage",
             # AntiAbuse::Event would be auto-discovered through its only User association, the
             # reported user. Its organization_id derives from the parent report instead, so
-            # #update_abuse_reports transfers it by abuse_report_id. Events with a NULL
-            # abuse_report_id are not moved; the only writer,
-            # AntiAbuse::SpamAbuseEventsWorker, always sets it.
+            # #update_abuse_reports transfers it by abuse_report_id.
             "AntiAbuse::Event",
             # Owned by its dashboard; GroupsService transfers it scoped by dashboard.
             "Analytics::CustomDashboards::DashboardVersion",
@@ -69,7 +68,10 @@ module Organizations
             # cannot be updated independently under the
             # num_nonnulls(group_id, organization_id, project_id) = 1 check constraint.
             "Dependencies::DependencyListExport",
-            # OauthAccessToken subclasses Doorkeeper::AccessToken on the same table, so it moves these rows.
+            # OauthAccessGrant subclasses Doorkeeper::AccessGrant on the same table and moves these rows.
+            "Doorkeeper::AccessGrant",
+            # OauthAccessToken subclasses Doorkeeper::AccessToken on the same table;
+            # #update_oauth_access_tokens moves these rows.
             "Doorkeeper::AccessToken",
             "GitlabSubscriptions::AddOnPurchase",
             "GitlabSubscriptions::SeatAssignment",
@@ -85,6 +87,8 @@ module Organizations
             # makes the intent explicit.
             "Import::Sync::Repository",
             "MemberRole",
+            # Only active tokens move, in #update_oauth_access_tokens.
+            "OauthAccessToken",
             # Memberships in the new organization are created by #create_new_organization_memberships;
             # moving the old rows would collide with them and carry over access levels.
             "Organizations::OrganizationUser",
@@ -121,9 +125,12 @@ module Organizations
         end
       end
 
-      def initialize(users:, new_organization:)
+      # with_security_policy_bots: only the group transfer may move them, since it moves their project too.
+      def initialize(users:, new_organization:, with_security_policy_bots: false, import_user_namespace: nil)
         @users = users
         @new_organization = new_organization
+        @with_security_policy_bots = with_security_policy_bots
+        @import_user_namespace = import_user_namespace
       end
 
       def async_execute
@@ -207,12 +214,12 @@ module Organizations
 
       private
 
-      attr_reader :users, :new_organization
+      attr_reader :users, :new_organization, :with_security_policy_bots, :import_user_namespace
 
       def validate
         return ServiceResponse.error(message: transfer_error) unless can_transfer_users?
         return ServiceResponse.error(message: already_transferred_error) if already_transferred?
-        return ServiceResponse.error(message: internal_users_error) if internal_users?
+        return ServiceResponse.error(message: internal_users_error) if non_transferable_users?
 
         nil
       end
@@ -235,9 +242,30 @@ module Organizations
           update_clusters(user_ids)
           update_oauth_application_granular_scopes(user_ids)
           update_oauth_applications(user_ids)
+          update_oauth_access_tokens(user_ids)
           update_abuse_reports(user_ids)
           transfer_ee_associations(user_ids)
           update_personal_snippet_uploads(user_ids)
+          publish_transferred_event(user_ids)
+        end
+      end
+
+      # `old_organization` is memoized before the transfer runs, so it still names the
+      # source organization here. A caller such as Organizations::Transfer::GroupsService
+      # may wrap this service in its own transaction, and every write is `update_all`, so
+      # nothing can carry an after-commit callback: defer to the outermost commit instead,
+      # so a rollback publishes nothing.
+      def publish_transferred_event(user_ids)
+        old_organization_record = old_organization
+
+        ActiveRecord.after_all_transactions_commit do
+          Gitlab::EventStore.publish(
+            Organizations::UserTransferredEvent.build(
+              user_ids: user_ids,
+              old_organization: old_organization_record,
+              new_organization: new_organization
+            )
+          )
         end
       end
 
@@ -293,16 +321,43 @@ module Organizations
         end
       end
 
+      # @note Each state is walked once. A todo restored from done to pending after the pending walk
+      #   has passed its ID is in neither walk, so it keeps the old organization's bot author and organization_id.
       def update_todos(user_ids)
-        old_organization_bots.each do |user_type, old_bot|
-          new_bot = new_organization_bots[user_type]
+        %w[pending done].each do |state|
+          each_todo_id_batch(user_ids, state) do |todo_ids|
+            update_todo_authors(todo_ids)
+            update_organization_id_for(Todo) { |relation| relation.id_in(todo_ids) }
+          end
+        end
+      end
 
-          Todo.for_author(old_bot&.id).for_user(user_ids).update_all(author_id: new_bot.id)
+      def update_todo_authors(todo_ids)
+        return if new_bot_id_by_old_bot_id.empty?
+
+        new_author_id = Arel::Nodes::Case.new(Todo.arel_table[:author_id])
+        new_bot_id_by_old_bot_id.each { |old_bot_id, new_bot_id| new_author_id.when(old_bot_id).then(new_bot_id) }
+
+        Todo.id_in(todo_ids).for_author(new_bot_id_by_old_bot_id.keys).update_all(author_id: new_author_id)
+      end
+
+      def new_bot_id_by_old_bot_id
+        old_organization_bots.to_h { |user_type, old_bot| [old_bot.id, new_organization_bots[user_type].id] }
+      end
+      strong_memoize_attr :new_bot_id_by_old_bot_id
+
+      def each_todo_id_batch(user_ids, state)
+        array_mapping_scope = ->(user_id_expression) do
+          Todo.with_state(state).where(Todo.arel_table[:user_id].eq(user_id_expression))
         end
 
-        update_organization_id_for(Todo) do |relation|
-          relation.where(user_id: user_ids)
-        end
+        Gitlab::Pagination::Keyset::Iterator.new(
+          scope: Todo.with_state(state).select(:id).order(:id),
+          in_operator_optimization_options: {
+            array_scope: User.id_in(user_ids).select(:id),
+            array_mapping_scope: array_mapping_scope
+          }
+        ).each_batch(of: ORGANIZATION_ID_UPDATE_BATCH_SIZE) { |todos| yield todos.map(&:id) }
       end
 
       def update_import_failures(user_ids)
@@ -334,9 +389,18 @@ module Organizations
 
       # Internal users (the ghost user and organization-level bots) are looked up per organization
       # during the transfer, so they must not be moved. Service accounts and project bots are
-      # genuinely user-owned and transfer correctly, so they are allowed.
-      def internal_users?
-        users.with_user_types(::User::INTERNAL_USER_TYPES).exists?
+      # genuinely user-owned and transfer correctly, so they are allowed. Import placeholder
+      # users belong to their namespace and move with it. So does a root namespace's import user,
+      # but only when the caller specifies that namespace, so it stays blocked everywhere else.
+      def non_transferable_users?
+        blocked_types = TRANSFER_BLOCKED_USER_TYPES
+        blocked_types -= %w[security_policy_bot] if with_security_policy_bots
+        blocked_users = users.with_user_types(blocked_types)
+
+        allowed_import_user_id = import_user_namespace&.namespace_import_user&.user_id
+        blocked_users = blocked_users.id_not_in(allowed_import_user_id) if allowed_import_user_id
+
+        blocked_users.exists?
       end
 
       # These are organization-specific bots that may be the author of Todos.
@@ -469,14 +533,12 @@ module Organizations
       # rubocop:enable CodeReuse/ActiveRecord
 
       # rubocop:disable CodeReuse/ActiveRecord -- Query specific to this service
-      # Parent PATs and access grants are looked up in the old organization, so this must run before
+      # Parent PATs are looked up in the old organization, so this must run before
       # #update_associated_organization_ids moves them.
       def update_auth_artifacts(user_ids)
         update_pat_last_used_ips(user_ids)
 
-        grant_ids = Doorkeeper::AccessGrant
-          .where(resource_owner_id: user_ids, organization_id: old_organization.id)
-          .select(:id)
+        grant_ids = Doorkeeper::AccessGrant.where(resource_owner_id: user_ids).select(:id)
 
         # ANY(ARRAY(...)) resolves the grants first; as IN, users without grants make each_batch walk the pkey.
         update_organization_id_for(Doorkeeper::OpenidConnect::Request) do |relation|
@@ -545,6 +607,15 @@ module Organizations
       def update_oauth_applications(user_ids)
         update_organization_id_for(Authn::OauthApplication) do |relation|
           relation.owned_by_users(user_ids)
+        end
+      end
+
+      # Only active tokens have a resource_owner_id index. Revoked tokens stay behind because they
+      # can't authenticate. They're eligible for cleanup after the retention period when authn data
+      # retention cleanup is enabled.
+      def update_oauth_access_tokens(user_ids)
+        update_organization_id_for(OauthAccessToken) do |relation|
+          relation.where(resource_owner_id: user_ids, revoked_at: nil) # rubocop:disable CodeReuse/ActiveRecord -- query is specific to bulk user org transfers
         end
       end
 

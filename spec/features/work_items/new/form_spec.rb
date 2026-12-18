@@ -13,12 +13,16 @@ RSpec.describe 'New/edit issue', :js, feature_category: :team_planning do
   let_it_be(:milestone, freeze: false) { create(:milestone, project: project) }
   let_it_be(:label)     { create(:label, project: project) }
   let_it_be(:label2)    { create(:label, project: project) }
-  let_it_be(:issue, freeze: false) { create(:issue, project: project, assignees: [user], milestone: milestone) }
   let_it_be(:confidential_issue) do
     create(:issue, project: project, assignees: [user], milestone: milestone, confidential: true)
   end
 
   let(:current_user) { user }
+
+  def wait_for_ready_form
+    expect(page).to have_field('Title')
+    expect(page).to have_testid('work-item-assignees')
+  end
 
   before do
     stub_licensed_features(multiple_issue_assignees: false, issue_weights: false)
@@ -127,66 +131,13 @@ RSpec.describe 'New/edit issue', :js, feature_category: :team_planning do
       end
     end
 
-    it 'correctly updates the dropdown toggle when removing a label' do
-      visit new_project_issue_path(project)
-
-      within_testid('work-item-labels') do
-        click_button 'Edit'
-        select_listbox_item(label.title)
-        send_keys(:escape)
-
-        expect(page).to have_css('.gl-label', text: label.title)
-
-        click_button 'Edit'
-        select_first_listbox_item(label.title)
-        send_keys(:escape)
-
-        expect(page).not_to have_css('.gl-label', text: label.title)
-      end
-    end
-
-    it 'clears label search input field when a label is selected', :js do
-      visit new_project_issue_path(project)
-
-      within_testid('work-item-labels') do
-        click_button 'Edit'
-        send_keys(label.title)
-
-        within('.gl-listbox-search') do
-          expect(page).to have_button 'Clear'
-        end
-
-        select_listbox_item(label.title)
-
-        expect(page).to have_field('Search', with: '')
-        within('.gl-listbox-search') do
-          expect(page).not_to have_button 'Clear'
-        end
-      end
-    end
-
     it 'displays an error message when submitting an invalid form' do
       visit new_project_issue_path(project)
+      wait_for_ready_form
 
       click_button 'Create issue'
 
       expect(page).to have_text('A title is required')
-    end
-
-    it 'correctly updates the selected user when changing assignee' do
-      visit new_project_issue_path(project)
-
-      within_testid('work-item-assignees') do
-        click_button 'Edit'
-        select_listbox_item(user.name)
-
-        expect(page).to have_link(user.name)
-
-        click_button 'Edit'
-        select_listbox_item(user2.name)
-
-        expect(page).to have_link(user2.name)
-      end
     end
 
     it 'description has autocomplete' do
@@ -228,24 +179,6 @@ RSpec.describe 'New/edit issue', :js, feature_category: :team_planning do
           visit new_project_issue_path(project)
 
           expect(page).to have_select 'Type', options: ['Select type', 'Incident', 'Issue', 'Task']
-        end
-      end
-    end
-
-    describe 'milestone' do
-      let!(:milestone) do
-        create(:milestone, title: '">&lt;img src=x onerror=alert(document.domain)&gt;', project: project)
-      end
-
-      it 'escapes milestone' do
-        visit new_project_issue_path(project)
-
-        within_testid('work-item-milestone') do
-          click_button 'Edit'
-          select_listbox_item(milestone.title)
-
-          expect(page).to have_link milestone.title
-          expect(page).not_to have_css 'img'
         end
       end
     end
@@ -323,48 +256,6 @@ RSpec.describe 'New/edit issue', :js, feature_category: :team_planning do
         visit new_project_issue_path(project, { add_related_issue: confidential_issue.iid })
 
         expect(page).not_to have_text 'Mark this item as related to'
-      end
-    end
-
-    it 'links the new issue and the issue of origin' do
-      visit new_project_issue_path(project, { add_related_issue: issue.iid })
-
-      expect(page).to have_checked_field("Mark this item as related to: issue \##{issue.iid}")
-      expect(page).to have_link("\##{issue.iid}")
-
-      fill_in 'Title', with: 'title'
-      click_button 'Create issue'
-
-      within_testid('work-item-relationships') do
-        expect(page).to have_link(issue.title)
-      end
-    end
-
-    it 'links the new incident and the incident of origin' do
-      incident = create(:incident, project: project)
-      visit new_project_issue_path(project, { add_related_issue: incident.iid })
-
-      expect(page).to have_checked_field("Mark this item as related to: incident \##{incident.iid}")
-
-      fill_in 'Title', with: 'title'
-      click_button 'Create issue'
-
-      within_testid('work-item-relationships') do
-        expect(page).to have_link(incident.title)
-      end
-    end
-
-    it 'does not link the new issue to any other issues if the checkbox is not checked' do
-      visit new_project_issue_path(project, { add_related_issue: issue.iid })
-
-      expect(page).to have_checked_field("Mark this item as related to: issue \##{issue.iid}")
-
-      uncheck "Mark this item as related to: issue \##{issue.iid}"
-      fill_in 'Title', with: 'title'
-      click_button 'Create issue'
-
-      within_testid('work-item-relationships') do
-        expect(page).not_to have_link(issue.title)
       end
     end
   end

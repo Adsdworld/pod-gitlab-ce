@@ -27,6 +27,6 @@ RSpec.describe Gitlab::SidekiqMiddleware::SizeLimiter::Server, :clean_gitlab_red
   it 'calls the Compressor' do
     expect(::Gitlab::SidekiqMiddleware::SizeLimiter::Compressor).to receive(:decompress).with(job)
 
-    subject.call(worker, job, :test) {}
+    subject.call(worker, job, :test) { nil }
   end
 end

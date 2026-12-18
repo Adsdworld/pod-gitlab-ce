@@ -16,7 +16,7 @@ module Banzai
     class CommitTrailersFilter < HTML::Pipeline::Filter
       include ActionView::Helpers::TagHelper
       include AvatarsHelper
-      include Concerns::ReferenceResolving
+      prepend Concerns::ReferenceScoping
       prepend Concerns::PipelineTimingCheck
 
       def call

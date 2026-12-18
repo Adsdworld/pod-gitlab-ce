@@ -86,6 +86,44 @@ RSpec.describe 'Query.project(fullPath).pipelines.job(id)', feature_category: :c
     end
   end
 
+  describe '.jobDescription' do
+    let_it_be(:described_job) do
+      create(:ci_build, pipeline: pipeline, name: 'rspec', options: { script: 'echo', description: 'Unit tests' })
+    end
+
+    let(:path) { [:project, :pipelines, :nodes, 0, :job] }
+    let(:job_id) { global_id_of(described_job) }
+    let(:query) do
+      wrap_fields(
+        query_graphql_path(
+          [
+            [:project,   { full_path: project.full_path }],
+            [:pipelines, { first: 1 }],
+            [:nodes,     nil],
+            [:job,       { id: job_id }]
+          ],
+          'id jobDescription'
+        )
+      )
+    end
+
+    it 'returns the description of the job' do
+      post_graphql(query, current_user: user)
+
+      expect(graphql_data_at(*path)).to match a_graphql_entity_for(described_job, 'jobDescription' => 'Unit tests')
+    end
+
+    context 'when the job has no description' do
+      let(:job_id) { global_id_of(job_1) }
+
+      it 'returns null' do
+        post_graphql(query, current_user: user)
+
+        expect(graphql_data_at(*path)).to match a_graphql_entity_for(job_1, 'jobDescription' => be_nil)
+      end
+    end
+  end
+
   describe '.expandedEnvironmentName' do
     let_it_be(:environment) { create(:environment, project: project, name: 'production') }
     let_it_be(:deploy_job) do

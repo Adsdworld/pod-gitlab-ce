@@ -6,12 +6,15 @@ module API
       extend Grape::API::Helpers
 
       params :negatable_issue_filter_params_ee do
+        # Overridden in EE
       end
 
       params :optional_issue_params_ee do
+        # Overridden in EE
       end
 
       params :issues_stats_params_ee do
+        # Overridden in EE
       end
 
       def self.create_issue_mcp_params

@@ -6,41 +6,32 @@ module Gitlab
       module Chain
         module Validate
           class Abilities < Chain::Base
-            include Gitlab::Allowable
             include Chain::Helpers
             include Gitlab::Utils::StrongMemoize
 
             GL_BUILD_ID_KEY = "glBuildId"
 
             def perform!
-              if project.pending_delete?
-                return error('Project is deleted!')
-              end
+              return error('Project is deleted!') if project.pending_delete?
 
-              unless project.builds_enabled?
-                return error('Pipelines are disabled!')
-              end
+              return error('Pipelines are disabled!') unless project.builds_enabled?
 
-              if project.import_in_progress?
-                return error('You cannot run pipelines before project import is complete.')
-              end
+              return error('You cannot run pipelines before project import is complete.') if project.import_in_progress?
 
-              unless allowed_to_create_pipeline?
-                return error('Insufficient permissions to create a new pipeline')
-              end
+              return error('Insufficient permissions to create a new pipeline') unless allowed_to_create_pipeline?
 
               unless allowed_to_run_pipeline?
                 error("You do not have sufficient permission to run a pipeline on '#{command.ref}'. Please select a different branch or contact your administrator for assistance.")
               end
 
-              if push_from_ci?
-                Gitlab::AppLogger.info(
-                  message: "Pipeline creation blocked for CI job token push",
-                  build_id: command.gitaly_context[GL_BUILD_ID_KEY],
-                  project_id: project.id
-                )
-                error('Pipeline creation is not allowed when pushing from CI jobs. This prevents infinite pipeline loops.')
-              end
+              return unless push_from_ci?
+
+              Gitlab::AppLogger.info(
+                message: "Pipeline creation blocked for CI job token push",
+                build_id: command.gitaly_context[GL_BUILD_ID_KEY],
+                project_id: project.id
+              )
+              error('Pipeline creation is not allowed when pushing from CI jobs. This prevents infinite pipeline loops.')
             end
 
             def break?
@@ -50,7 +41,7 @@ module Gitlab
             private
 
             def allowed_to_create_pipeline?
-              can?(current_user, :create_pipeline, command)
+              Ability.allowed?(current_user, :create_pipeline, command)
             end
 
             def allowed_to_run_pipeline?
@@ -88,8 +79,8 @@ module Gitlab
             end
             strong_memoize_attr :user_access
 
-            # UserAccess ref checks bypass the composite identity intersection in Ability.allowed?,
-            # so check both principals. A missing counterpart gives a nil-user UserAccess, which denies.
+            # @note UserAccess ref checks bypass the composite identity intersection in Ability.allowed?,
+            #   so check both principals. A missing counterpart gives a nil-user UserAccess, which denies.
             def ref_accesses
               counterpart =
                 if current_user&.composite_identity_enforced?

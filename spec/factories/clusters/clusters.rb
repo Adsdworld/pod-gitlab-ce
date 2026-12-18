@@ -54,36 +54,46 @@ FactoryBot.define do
       provider_type { :user }
       platform_type { :kubernetes }
 
-      platform_kubernetes factory: [:cluster_platform_kubernetes, :configured]
+      platform_kubernetes do
+        association(:cluster_platform_kubernetes, :configured, cluster: instance, strategy: :build)
+      end
     end
 
     trait :provided_by_gcp do
       provider_type { :gcp }
       platform_type { :kubernetes }
 
-      provider_gcp factory: [:cluster_provider_gcp, :created]
-      platform_kubernetes factory: [:cluster_platform_kubernetes, :configured]
+      provider_gcp { association(:cluster_provider_gcp, :created, cluster: instance, strategy: :build) }
+      platform_kubernetes do
+        association(:cluster_platform_kubernetes, :configured, cluster: instance, strategy: :build)
+      end
     end
 
     trait :provided_by_aws do
       provider_type { :aws }
       platform_type { :kubernetes }
 
-      provider_aws factory: [:cluster_provider_aws, :created]
-      platform_kubernetes factory: [:cluster_platform_kubernetes, :configured]
+      provider_aws { association(:cluster_provider_aws, :created, cluster: instance, strategy: :build) }
+      platform_kubernetes do
+        association(:cluster_platform_kubernetes, :configured, cluster: instance, strategy: :build)
+      end
     end
 
     trait :providing_by_gcp do
       provider_type { :gcp }
-      provider_gcp factory: [:cluster_provider_gcp, :creating]
+      provider_gcp { association(:cluster_provider_gcp, :creating, cluster: instance, strategy: :build) }
     end
 
     trait :rbac_disabled do
-      platform_kubernetes factory: [:cluster_platform_kubernetes, :configured, :rbac_disabled]
+      platform_kubernetes do
+        association(:cluster_platform_kubernetes, :configured, :rbac_disabled, cluster: instance, strategy: :build)
+      end
     end
 
     trait :cloud_run_enabled do
-      provider_gcp factory: [:cluster_provider_gcp, :created, :cloud_run_enabled]
+      provider_gcp do
+        association(:cluster_provider_gcp, :created, :cloud_run_enabled, cluster: instance, strategy: :build)
+      end
     end
 
     trait :disabled do
@@ -105,8 +115,8 @@ FactoryBot.define do
 
       cluster_type { Clusters::Cluster.cluster_types[:project_type] }
 
-      before(:create) do |cluster, evaluator|
-        cluster_project = create(:cluster_project, cluster: cluster)
+      after(:create) do |cluster, evaluator|
+        cluster_project = cluster.cluster_project
 
         evaluator.environments.each do |env_name|
           environment = create(:environment, name: env_name, project: cluster_project.project)

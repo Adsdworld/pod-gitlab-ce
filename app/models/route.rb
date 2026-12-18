@@ -6,12 +6,19 @@ class Route < ApplicationRecord
   include AfterCommitQueue
   include Cells::Claimable
 
+  # Root paths only, because only the first path segment selects a cell. An optional
+  # `o/<organization>/` prefix followed by exactly one segment. The condition must match the
+  # predicate of the partial index `index_routes_on_id_for_root_paths` for it to be used.
   cells_claims_scope do
-    where("strpos(path, '/') = 0")
+    where("path ~ '^(o/[^/]+/)?[^/]+$'")
   end
 
+  # Prefixed roots (`o/<organization>/<group>`) claim the bare path, so until paths are unique per
+  # organization only one of the prefixed and bare forms can exist in the cluster.
+  # See https://gitlab.com/gitlab-org/gitlab/-/work_items/630141.
   cells_claims_attribute :path, type: CLAIMS_CLAIM_TYPE::CLAIM_TYPE_ROUTE,
-    if: ->(record) { record.path.exclude?('/') }
+    value: ->(path) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(path) },
+    if: ->(record) { Gitlab::Routing::OrganizationsHelper.unprefixed_route_path(record.path).exclude?('/') }
 
   cells_claims_metadata subject_type: CLAIMS_SUBJECT_TYPE::NAMESPACE, subject_key: :namespace_id
 

@@ -70,7 +70,7 @@ RSpec.shared_examples 'project policies as anonymous' do
     let(:project) { private_project }
     let(:current_user) { anonymous }
 
-    it { is_expected.to be_banned }
+    it_behaves_like 'prevent all'
   end
 end
 
@@ -90,7 +90,7 @@ RSpec.shared_examples 'deploy token does not get confused with user' do
 
   subject { described_class.new(deploy_token, project) }
 
-  it do
+  it 'disallows all permissions' do
     expect_disallowed(*guest_permissions)
     expect_disallowed(*reporter_permissions)
     expect_disallowed(*team_member_reporter_permissions)
@@ -275,7 +275,7 @@ RSpec.shared_examples 'project policies as organization owner' do
     let(:project) { private_project }
     let(:current_user) { organization_owner }
 
-    it do
+    it 'allows all permissions' do
       expect_allowed(*guest_permissions)
       expect_allowed(*planner_permissions)
       expect_allowed(*reporter_permissions)
@@ -328,21 +328,13 @@ RSpec.shared_examples 'project policies as admin without admin mode' do
     let(:project) { private_project }
     let(:current_user) { admin }
 
-    it { is_expected.to be_banned }
+    it_behaves_like 'prevent all except' do
+      # These depend only on the project and the default rule, not on the user's access.
+      let(:allowed_permissions) { %i[read_cross_project build_service_proxy_enabled set_pipeline_variables] }
+    end
 
-    context 'deploy token does not get confused with user' do
-      before do
-        allow(deploy_token).to receive(:id).and_return(admin.id)
-
-        # Project with public builds are available to all
-        project.update!(public_builds: false)
-      end
-
-      let(:deploy_token) { create(:deploy_token) }
-
-      subject { described_class.new(deploy_token, project) }
-
-      it { is_expected.to be_banned }
+    it_behaves_like 'deploy token does not get confused with user' do
+      let(:user_id) { admin.id }
     end
   end
 end
@@ -350,26 +342,5 @@ end
 RSpec.shared_examples 'package access with repository disabled' do
   include_context 'repository disabled via project features'
 
-  it { is_expected.to be_allowed(:read_package) }
-end
-
-RSpec.shared_examples 'equivalent project policy abilities' do
-  where(:project_visibility, :user_role_on_project) do
-    project_visibilities = [:public, :internal, :private]
-    user_role_on_project = [:anonymous, :non_member, :guest, :reporter, :developer, :maintainer, :owner, :admin]
-    project_visibilities.product(user_role_on_project)
-  end
-
-  with_them do
-    it 'evaluates the same' do
-      project = public_send("#{project_visibility}_project")
-      current_user = public_send(user_role_on_project)
-      enable_admin_mode!(current_user) if user_role_on_project == :admin
-      policy = ProjectPolicy.new(current_user, project)
-      old_permissions = policy.allowed?(old_policy)
-      new_permissions = policy.allowed?(new_policy)
-
-      expect(old_permissions).to eq new_permissions
-    end
-  end
+  it { expect_allowed(:read_package) }
 end

@@ -212,40 +212,7 @@ RSpec.describe 'GFM autocomplete', :js, feature_category: :text_editors do
       end
     end
 
-    context 'autocomplete wiki pages' do
-      # Use `let!` instead of `let_it_be` so wiki page creation runs in a
-      # `before(:each)` hook, which is skipped while the example below is
-      # quarantined. With `let_it_be`, the `before(:context)` hook still runs
-      # for the skipped example and fails the job when wiki repository
-      # creation raises Wiki::CouldNotCreateWikiError in CI.
-      # Restore `let_it_be` once the quarantine is no longer needed.
-      # See https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/43858
-      let!(:wiki_page1) { create(:wiki_page, project: project, title: 'Home') }
-      let!(:wiki_page2) { create(:wiki_page, project: project, title: 'How to use GitLab') }
-
-      it 'shows wiki pages in the autocomplete menu',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/3859' do
-        fill_in 'Add a reply', with: '[[ho'
-
-        expect(find_autocomplete_menu).to have_text('Home')
-        expect(find_autocomplete_menu).to have_text('How to use GitLab (How-to-use-GitLab)')
-
-        send_keys [:arrow_down, :enter]
-
-        expect(find_field('Add a reply').value).to have_text('[[How to use GitLab|How-to-use-GitLab]]')
-      end
-    end
-
     context 'if a selected value has special characters' do
-      it 'wraps the result in double quotes',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/4070' do
-        fill_in 'Add a reply', with: "~#{label.title[0..2]}"
-
-        find_highlighted_autocomplete_item.click
-
-        expect(find_field('Add a reply').value).to have_text("~\"#{label.title}\"")
-      end
-
       it 'doesn\'t wrap for emoji values' do
         fill_in 'Add a reply', with: ':cartwheel_'
 

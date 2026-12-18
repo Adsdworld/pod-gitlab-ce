@@ -10,9 +10,11 @@ describe('Bulk import details app', () => {
 
   const mockId = '151';
   const mockEntityId = '46584';
+  const mockEntityType = 'project';
   const defaultProps = {
     id: mockId,
     entityId: mockEntityId,
+    entityType: mockEntityType,
   };
 
   const createComponent = ({ props = {} } = {}) => {
@@ -35,18 +37,22 @@ describe('Bulk import details app', () => {
       expect(headingText).toBe(`Items that failed to be imported for ${mockEntityId}`);
     });
 
-    it('renders heading with fullPath when provided', () => {
+    describe('when fullPath is provided', () => {
       const mockFullPath = 'full/path';
 
-      createComponent({
-        props: {
-          fullPath: mockFullPath,
-        },
+      beforeEach(() => {
+        createComponent({
+          props: {
+            fullPath: mockFullPath,
+          },
+        });
       });
 
-      const headingText = wrapper.find('h1').text();
+      it('renders heading with fullPath', () => {
+        const headingText = wrapper.find('h1').text();
 
-      expect(headingText).toBe(`Items that failed to be imported for ${mockFullPath}`);
+        expect(headingText).toBe(`Items that failed to be imported for ${mockFullPath}`);
+      });
     });
 
     it('renders import table', () => {
@@ -56,6 +62,7 @@ describe('Bulk import details app', () => {
         id: mockId,
         bulkImport: true,
         entityId: mockEntityId,
+        entityType: mockEntityType,
       });
     });
   });

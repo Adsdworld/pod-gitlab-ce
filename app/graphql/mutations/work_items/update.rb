@@ -9,6 +9,7 @@ module Mutations
       include Mutations::SpamProtection
       include Mutations::WorkItems::SharedArguments
       include Mutations::WorkItems::Widgetable
+      include Mutations::Issuables::LockVersionArgument
 
       authorize :read_work_item
       authorize_granular_token permissions: :update_work_item,
@@ -33,6 +34,11 @@ module Mutations
         ::Types::WorkItems::Widgets::CurrentUserTodosInputType,
         required: false,
         description: 'Input for to-dos widget.'
+      argument :escalation_status_widget,
+        ::Types::WorkItems::Widgets::EscalationStatusInputType,
+        required: false,
+        experiment: { milestone: '19.7' },
+        description: 'Input for escalation status widget.'
       argument :hierarchy_widget,
         ::Types::WorkItems::Widgets::HierarchyUpdateInputType,
         required: false,
@@ -108,12 +114,16 @@ module Mutations
         # Treat reordering as a base attribute so it is covered by the permission check below.
         attributes[:move_between_ids] = move_between_ids if move_between_ids
 
-        extract_task_list_toggle!(attributes, widget_params)
+        # Not a base attribute: a widget-only update with `lockVersion` must not require `update_work_item`.
+        lock_version = attributes.delete(:lock_version)
+
+        extract_task_list_toggle!(attributes, widget_params, lock_version: lock_version)
 
         # Only checks permissions for base attributes because widgets define their own permissions independently.
         raise_resource_not_available_error! if attributes.present? && !can_update?(work_item)
 
         params = attributes.merge(scope_validator: context[:scope_validator])
+        params[:lock_version] = lock_version unless lock_version.nil?
 
         begin
           update_result = ::WorkItems::UpdateService.new(
@@ -124,19 +134,8 @@ module Mutations
             perform_spam_check: true
           ).execute(work_item)
         rescue ActiveRecord::StaleObjectError => e
-          raise if e.attempted_action != IssuableBaseService::TOGGLE_TASK_ITEM_ACTION
-
-          # Raised by the task list toggle path when the targeted line no longer
-          # matches what the client saw. Return the current server state so
-          # clients can recover without a refetch.
-          return {
-            work_item: work_item.reset,
-            errors: [format(
-              _("Someone edited this %{issueType} at the same time you did. " \
-                "The description has been updated and you will need to make your changes again."),
-              issueType: work_item.work_item_type.name.downcase
-            )]
-          }
+          # Return the current server state so clients can recover without a refetch.
+          return { work_item: work_item.reset, errors: [stale_work_item_error_message(work_item, e)] }
         end
 
         check_spam_action_response!(work_item)
@@ -160,18 +159,32 @@ module Mutations
         Ability.allowed?(current_user, :update_work_item, work_item)
       end
 
+      # A task list toggle no longer matching the description, a stale `lockVersion`,
+      # or a concurrent edit during the request. All of them are fixed by re-reading.
+      def stale_work_item_error_message(work_item, error)
+        if error.attempted_action == IssuableBaseService::TOGGLE_TASK_ITEM_ACTION
+          format(
+            _("Someone edited this %{issueType} at the same time you did. " \
+              "The description has been updated and you will need to make your changes again."),
+            issueType: work_item.work_item_type.name.downcase
+          )
+        else
+          _('Someone edited this work item at the same time you did. Read it again and reapply your changes.')
+        end
+      end
+
       # The task list toggle arrives in the description widget, but it's executed
       # by `update_task` (IssuableBaseService#update_task_event), which doesn't
       # run widget callbacks => no widget-level permission checking.
       #
       # We move it into the base attributes to ensure it triggers the `can_update?` check.
-      def extract_task_list_toggle!(attributes, widget_params)
+      def extract_task_list_toggle!(attributes, widget_params, lock_version:)
         toggle = widget_params[:description_widget]&.delete(:task_list_toggle)
         return unless toggle
 
         # `update_task` path doesn't run any other normal update processing,
         # so deny combining toggle with anything else.
-        if attributes.present? || widget_params.except(:description_widget).present?
+        if attributes.present? || widget_params.except(:description_widget).present? || !lock_version.nil?
           raise Gitlab::Graphql::Errors::ArgumentError,
             '`taskListToggle` cannot be combined with other arguments'
         end

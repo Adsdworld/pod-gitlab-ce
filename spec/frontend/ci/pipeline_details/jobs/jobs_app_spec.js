@@ -5,7 +5,9 @@ import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { createAlert } from '~/alert';
+import eventHub from '~/ci/jobs_page/event_hub';
 import JobsApp from '~/ci/pipeline_details/jobs/jobs_app.vue';
+import cacheConfig from '~/ci/pipeline_details/jobs/graphql/cache_config';
 import JobsTable from '~/ci/jobs_page/components/jobs_table.vue';
 import getPipelineJobsQuery from '~/ci/pipeline_details/jobs/graphql/queries/get_pipeline_jobs.query.graphql';
 import { POLL_INTERVAL } from '~/ci/pipeline_details/graph/constants';
@@ -29,7 +31,7 @@ describe('Jobs app', () => {
   const createMockApolloProvider = (resolver) => {
     const requestHandlers = [[getPipelineJobsQuery, resolver]];
 
-    return createMockApollo(requestHandlers);
+    return createMockApollo(requestHandlers, {}, cacheConfig);
   };
 
   const graphqlResourceEtag = '/api/graphql:pipelines/id/1';
@@ -58,11 +60,15 @@ describe('Jobs app', () => {
       triggerInfiniteScroll();
     };
 
-    it('displays loading spinner when fetching more jobs', async () => {
-      await setup();
+    describe('when fetching more jobs', () => {
+      beforeEach(async () => {
+        await setup();
+      });
 
-      expect(findLoadingSpinner().exists()).toBe(true);
-      expect(findSkeletonLoader().exists()).toBe(false);
+      it('displays loading spinner', () => {
+        expect(findLoadingSpinner().exists()).toBe(true);
+        expect(findSkeletonLoader().exists()).toBe(false);
+      });
     });
 
     it('hides loading spinner after jobs have been fetched', async () => {
@@ -89,6 +95,16 @@ describe('Jobs app', () => {
     expect(findJobsTable().exists()).toBe(true);
     expect(findSkeletonLoader().exists()).toBe(false);
     expect(createAlert).not.toHaveBeenCalled();
+  });
+
+  it('passes the browse artifacts path of each job to the jobs table', async () => {
+    createComponent(resolverSpy);
+
+    await waitForPromises();
+
+    expect(findJobsTable().props('jobs')[0].browseArtifactsPath).toBe(
+      '/root/ci-project/-/jobs/620/artifacts/browse',
+    );
   });
 
   it('handles job fetch error correctly', async () => {
@@ -127,6 +143,58 @@ describe('Jobs app', () => {
     await waitForPromises();
 
     expect(findSkeletonLoader().exists()).toBe(false);
+  });
+
+  describe('when a job action refetches the jobs', () => {
+    let firstJob;
+    let secondJob;
+    let lastPageJob;
+
+    beforeEach(async () => {
+      const { pipeline } = mockPipelineJobsQueryResponse.data.project;
+      [firstJob, secondJob] = pipeline.jobs.nodes;
+      const jobsResponse = (nodes, pageInfo) => ({
+        data: {
+          project: {
+            ...mockPipelineJobsQueryResponse.data.project,
+            pipeline: {
+              ...pipeline,
+              jobs: {
+                ...pipeline.jobs,
+                nodes,
+                pageInfo: { ...pipeline.jobs.pageInfo, ...pageInfo },
+              },
+            },
+          },
+        },
+      });
+      lastPageJob = { ...secondJob, id: 'gid://gitlab/Ci::Build/618' };
+
+      resolverSpy
+        .mockResolvedValueOnce(mockPipelineJobsQueryResponse)
+        .mockResolvedValueOnce(
+          jobsResponse([lastPageJob], { endCursor: 'eyJpZCI6IjYxOCJ9', hasNextPage: false }),
+        )
+        .mockResolvedValueOnce(jobsResponse([{ ...firstJob, status: 'CANCELED' }, secondJob]));
+
+      createComponent(resolverSpy);
+      await waitForPromises();
+
+      triggerInfiniteScroll();
+      await waitForPromises();
+
+      eventHub.$emit('job-action-performed');
+      await waitForPromises();
+    });
+
+    it('keeps the loaded jobs', () => {
+      expect(resolverSpy).toHaveBeenCalledTimes(3);
+      expect(
+        findJobsTable()
+          .props('jobs')
+          .map(({ id }) => id),
+      ).toEqual([firstJob.id, secondJob.id, lastPageJob.id]);
+    });
   });
 
   describe('polling', () => {

@@ -23,9 +23,9 @@ To search for and clone a GitLab project:
 1. Open the Command Palette by pressing:
    - MacOS: <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
    - Windows: <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
-1. Run the **Git: Clone** command.
+1. Run the {{< external-ui text="Git: Clone" >}} command.
 1. Select either GitHub or GitLab as a repository source.
-1. Search for and then select a **Repository name**.
+1. Search for and then select a {{< external-ui text="Repository name" >}}.
 1. If cloning a GitLab repository, select a cloning method:
    - To clone with Git, select the URL that begins with `user@hostname.com`.
    - To clone with HTTPS, select the URL that begins with `https://`. This method uses your access token to clone the repository, fetch commits, and push commits.
@@ -45,10 +45,10 @@ To browse a GitLab repository in read-only mode:
 1. Open the Command Palette by pressing:
    - MacOS: <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
    - Windows: <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
-1. Run the **GitLab: Open Remote Repository** command.
-1. Select **Open in current window**, **Open in new window**, or **Add to workspace**.
-1. To add a repository, select `Enter gitlab-remote URL`, then enter the `gitlab-remote://` URL for your desired project.
-1. To view a repository you've already added, select **Choose a project**, then select your desired project from the dropdown list.
+1. Run the {{< external-ui text="GitLab: Open Remote Repository" >}} command.
+1. Select {{< external-ui text="Open in current window" >}}, {{< external-ui text="Open in new window" >}}, or {{< external-ui text="Add to workspace" >}}.
+1. To add a repository, select {{< external-ui text="Enter gitlab-remote URL" >}}, then enter the `gitlab-remote://` URL for your desired project. <!-- markdownlint-disable-line MD044 -->
+1. To view a repository you've already added, select {{< external-ui text="Choose a project" >}}, then select your desired project from the dropdown list.
 1. In the dropdown list, select the Git branch you want to view, then press <kbd>Enter</kbd> to confirm.
 
 To add a `gitlab-remote` URL to your VS Code workspace file, see

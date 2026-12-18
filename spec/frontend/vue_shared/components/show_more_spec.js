@@ -8,7 +8,8 @@ describe('~/vue_shared/components/show_more.vue', () => {
     mountExtended(ShowMore, {
       propsData,
       scopedSlots: {
-        default: '<div :data-testid="props.item" :data-is-last="props.isLast">{{props.item}}</div>',
+        default:
+          '<div :data-testid="props.item" :data-is-last="String(props.isLast)">{{props.item}}</div>',
       },
     });
 
@@ -41,7 +42,7 @@ describe('~/vue_shared/components/show_more.vue', () => {
         if (i + 1 === items.length) {
           expect(isLast).toBe('true');
         } else {
-          expect(isLast).toBeUndefined();
+          expect(isLast).toBe('false');
         }
       });
     });

@@ -42,7 +42,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     task.save!
     visit project_work_items_path(project)
 
-    click_button 'Display'
+    click_button 'Display options'
     pajamas_sort_by 'Updated date', from: 'Created date'
 
     wait_for_requests
@@ -60,7 +60,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     it 'sorts by start date' do
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Start date', from: 'Created date'
 
       wait_for_requests
@@ -71,7 +71,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     it 'sorts by due date' do
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Due date', from: 'Created date'
 
       wait_for_requests
@@ -82,10 +82,12 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     it 'sorts by due date reverse order' do
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Due date', from: 'Created date'
+      within_testid('display-settings-sort') { expect(page).to have_button('Due date') }
 
       click_button _('Sort direction: Descending')
+      expect(page).to have_button(_('Sort direction: Ascending'))
 
       wait_for_requests
 
@@ -97,7 +99,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
 
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Due date', from: 'Created date'
 
       wait_for_requests
@@ -110,10 +112,12 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     it 'sorts by ascending' do
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Title', from: 'Created date'
+      within_testid('display-settings-sort') { expect(page).to have_button('Title') }
 
       click_button _('Sort direction: Descending')
+      expect(page).to have_button(_('Sort direction: Ascending'))
 
       wait_for_requests
 
@@ -123,7 +127,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
     it 'sorts by descending' do
       visit project_work_items_path(project)
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Title', from: 'Created date'
 
       wait_for_requests
@@ -145,7 +149,7 @@ RSpec.describe "User sorts work items", :js, feature_category: :planning_views d
 
       select_tokens 'Assignee', '=', user2.username, submit: true
 
-      click_button 'Display'
+      click_button 'Display options'
       pajamas_sort_by 'Title', from: 'Created date'
 
       wait_for_requests
@@ -191,34 +195,34 @@ RSpec.describe "User sorts work items when sorting by milestone, popularity, and
     visit(project_work_items_path(project))
     expect(page).to have_content(issue1.title)
 
-    click_button 'Display'
+    click_button 'Display options'
     pajamas_sort_by 'Milestone due date', from: 'Created date'
     expect(page).to have_content(issue1.title)
 
     visit(issues_dashboard_path(assignee_username: user.username))
     visit(project_work_items_path(project))
 
-    click_button 'Display'
+    click_button 'Display options'
     expect(page).to have_button 'Milestone'
 
     visit(group_work_items_path(group))
     expect(page).to have_content(issue1.title)
 
-    click_button 'Display'
+    click_button 'Display options'
     pajamas_sort_by 'Milestone due date', from: 'Created date'
     expect(page).to have_content(issue1.title)
 
     visit(issues_dashboard_path(assignee_username: user.username))
     visit(group_work_items_path(group))
 
-    click_button 'Display'
+    click_button 'Display options'
     expect(page).to have_button 'Milestone'
   end
 
   it 'sorts by popularity' do
     visit(project_work_items_path(project))
 
-    click_button 'Display'
+    click_button 'Display options'
     pajamas_sort_by 'Popularity', from: 'Created date'
 
     page.within(".issues-list") do

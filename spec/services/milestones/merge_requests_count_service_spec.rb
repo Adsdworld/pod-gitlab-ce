@@ -8,8 +8,8 @@ RSpec.describe Milestones::MergeRequestsCountService, :use_clean_rails_memory_st
   let_it_be(:milestone) { create(:milestone, project: project) }
 
   before_all do
-    create(:merge_request, milestone: milestone, source_project: project)
-    create(:merge_request, :closed, milestone: milestone, source_project: project)
+    create(:merge_request, :skip_diff_creation, milestone: milestone, source_project: project)
+    create(:merge_request, :skip_diff_creation, :closed, milestone: milestone, source_project: project)
   end
 
   subject { described_class.new(milestone) }

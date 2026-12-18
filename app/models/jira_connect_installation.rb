@@ -48,6 +48,9 @@ class JiraConnectInstallation < ApplicationRecord
   # Set at first-link and refreshed via the app-context forge_token call;
   # optional so a row stays valid if they are cleared (forge_direct? gates use).
   validates :jira_api_base_url, public_url: true, allow_blank: true
+  # Keeps the encrypted value inside the 8192 character column limit.
+  validates :forge_system_token, length: { maximum: 4096 }, allow_nil: true,
+    if: :encrypted_forge_system_token_changed?
   validate :instance_url_parseable_by_uri, if: :instance_url_changed?
 
   before_validation :normalize_instance_url
@@ -96,6 +99,10 @@ class JiraConnectInstallation < ApplicationRecord
     return if cloud_id.blank?
 
     for_site(cloud_id, organization_id).where(client_key: nil).where.not(forge_installation_xid: nil).first
+  end
+
+  def self.forge_installation_xid_held?(forge_installation_xid, except: nil)
+    where(forge_installation_xid: forge_installation_xid).excluding(except).exists?
   end
 
   # The single outbound client selector: a Forge system-token client once the
@@ -147,6 +154,20 @@ class JiraConnectInstallation < ApplicationRecord
   # direct outbound dev-info. See Atlassian::Forge::SystemTokenClient.
   def forge_direct?
     jira_api_base_url.present? && forge_system_token.present?
+  end
+
+  # @note The flag governs Connect installations only: with it off, a Connect
+  #   row goes back to its shared secret. A native row has no other credential.
+  #   GitLab.com does not hold the token of a self-managed site.
+  def forge_system_token_attributes(token)
+    return { forge_system_token: nil } if proxy?
+
+    if shared_secret.present? &&
+        Feature.disabled?(:jira_connect_use_forge_system_token, Feature::ActorWrapper.new(self.class, id))
+      return { forge_system_token: nil }
+    end
+
+    { forge_system_token: token }.compact
   end
 
   # A row can hold neither credential set: #forge? makes the Connect columns

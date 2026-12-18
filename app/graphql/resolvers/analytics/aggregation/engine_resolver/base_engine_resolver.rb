@@ -29,9 +29,9 @@ module Resolvers
             authorize!(object) if self.class.authorization.any?
 
             non_metric_filters = engine_class.filters.reject(&:metric?)
-            filters = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            filters = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
               .arguments_to_filters(non_metric_filters, arguments)
-            request = ::Gitlab::Database::Aggregation::Request.new(filters: filters, metrics: [])
+            request = ::Gitlab::Analytics::Aggregation::Request.new(filters: filters, metrics: [])
 
             {
               engine: engine_class.new(context: engine_context(arguments)),
@@ -65,25 +65,25 @@ module Resolvers
             return if date_filters.empty?
 
             identifiers = date_filters.map(&:identifier)
-            bounded = engine_request.filters.filter_map do |config|
-              range = config[:values]
-              next unless identifiers.include?(config[:identifier]) && range.is_a?(Range) && range.begin
-
-              [config[:identifier], range.begin, range.end || Time.current]
+            date_ranges = engine_request.filters.select do |config|
+              identifiers.include?(config[:identifier]) && config[:values].begin
             end
 
-            if bounded.empty?
+            if date_ranges.empty?
               arguments = identifiers.map { |identifier| "#{graphql_name_for(identifier)}From" }
 
               raise ::Gitlab::Graphql::Errors::ArgumentError,
                 "a date range start is required: set #{arguments.join(' or ')}"
             end
 
-            identifier, _start, _finish = bounded.detect { |_, start, finish| finish > start + MAX_DATE_RANGE_SPAN }
-            return unless identifier
+            overlong = date_ranges.detect do |config|
+              range = config[:values]
+              (range.end || Time.current) > range.begin + MAX_DATE_RANGE_SPAN
+            end
+            return unless overlong
 
             raise ::Gitlab::Graphql::Errors::ArgumentError,
-              "the #{graphql_name_for(identifier)} date range may not span more than " \
+              "the #{graphql_name_for(overlong[:identifier])} date range may not span more than " \
                 "#{MAX_DATE_RANGE_SPAN.in_days.to_i} days"
           end
 
@@ -100,7 +100,7 @@ module Resolvers
           end
 
           def date_range_filter?(filter)
-            filter.is_a?(::Gitlab::Database::Aggregation::ClickHouse::RangeFilter) &&
+            filter.is_a?(::Gitlab::Analytics::Aggregation::ClickHouse::RangeFilter) &&
               %i[date datetime].include?(filter.type.to_sym)
           end
 
@@ -108,11 +108,15 @@ module Resolvers
             identifier.to_s.camelize(:lower)
           end
 
+          def base_scope_options(_arguments)
+            {}
+          end
+
           def engine_context(arguments)
             sources = aggregation_sources(arguments)
 
             {
-              scope: engine_class.prepare_base_aggregation_scope(sources),
+              scope: engine_class.prepare_base_aggregation_scope(sources, **base_scope_options(arguments)),
               current_user: current_user,
               authorization_resources: sources
             }
@@ -122,3 +126,5 @@ module Resolvers
     end
   end
 end
+
+Resolvers::Analytics::Aggregation::EngineResolver::BaseEngineResolver.prepend_mod

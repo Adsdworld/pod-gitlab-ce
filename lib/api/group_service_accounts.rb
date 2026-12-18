@@ -263,6 +263,13 @@ module API
               '[introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250307) in GitLab 19.4. ' \
               'This feature was introduced in GitLab 16.1.'
             success Entities::PersonalAccessTokenWithToken
+            failure [
+              { code: 400, message: 'Bad Request' },
+              { code: 401, message: 'Unauthorized' },
+              { code: 403, message: 'Forbidden' },
+              { code: 404, message: 'Not Found' },
+              { code: 422, message: 'Unprocessable entity' }
+            ]
             tags %w[access_tokens service_accounts]
           end
 
@@ -333,6 +340,12 @@ module API
               '`granular_scopes` attribute was [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/632896) in ' \
               'GitLab 19.5.'
             success Entities::PersonalAccessTokenWithToken
+            failure [
+              { code: 400, message: 'Bad request' },
+              { code: 401, message: 'Unauthorized' },
+              { code: 403, message: 'Forbidden' },
+              { code: 404, message: 'Not found' }
+            ]
             tags %w[access_tokens service_accounts]
           end
           params do

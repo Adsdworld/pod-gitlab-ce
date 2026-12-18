@@ -2,7 +2,7 @@
 
 module Types
   module Ci
-    # rubocop: disable Graphql/AuthorizeTypes
+    # rubocop: disable Graphql/AuthorizeTypes -- static platform list, no record to authorize
     class RunnerPlatformType < BaseObject
       graphql_name 'RunnerPlatform'
 
@@ -15,5 +15,6 @@ module Types
       field :name, GraphQL::Types::String, null: false,
         description: 'Name slug of the runner platform.'
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

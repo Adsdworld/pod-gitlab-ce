@@ -66,7 +66,6 @@ RSpec.shared_context 'ProjectPolicy context' do
         admin_issue_board
         admin_issue_board_list
         admin_label
-        admin_milestone
         admin_wiki
         admin_work_item
         create_label
@@ -74,7 +73,8 @@ RSpec.shared_context 'ProjectPolicy context' do
         create_wiki
         delete_label
         delete_milestone
-        destroy_issue
+        delete_wiki
+        delete_issue
         download_wiki_code
         promote_milestone
         read_confidential_issues
@@ -91,7 +91,6 @@ RSpec.shared_context 'ProjectPolicy context' do
       admin_issue
       admin_issue_board_list
       admin_label
-      admin_milestone
       admin_work_item
       create_incident
       create_label
@@ -157,10 +156,12 @@ RSpec.shared_context 'ProjectPolicy context' do
       create_release
       create_repository_tag
       create_wiki
+      delete_container_image
+      delete_container_registry_protection_tag_rule
+      delete_container_repository_tag
+      delete_release
       delete_repository_tag
-      destroy_container_image
-      destroy_container_image_tag
-      destroy_release
+      delete_wiki
       push_code
       read_observability_portal
       read_pod_logs
@@ -183,46 +184,63 @@ RSpec.shared_context 'ProjectPolicy context' do
 
   let(:base_maintainer_permissions) do
     %i[
+      _update_owned_trigger
       add_cluster
       admin_build
       admin_cicd_variables
       admin_container_image
-      admin_environment
-      admin_integrations
       admin_member_access_request
       admin_note
       admin_pipeline
       admin_project
       admin_project_member
-      admin_protected_branch
-      admin_push_rules
-      admin_terraform_state
       admin_upload
       admin_wiki
       create_branch_rule
+      create_container_registry_protection_tag_rule
       create_container_repository_protection_rule
       create_deploy_token
+      create_environment_terminal
+      create_project_member
+      create_project_repository
       create_protected_branch
+      create_protected_tag
+      create_repository
       create_squash_option
+      create_trigger
       delete_branch_rule
       delete_container_repository_protection_rule
+      delete_deploy_token
+      delete_protected_branch
+      delete_protected_tag
       delete_snippet
       delete_squash_option
-      destroy_deploy_token
-      destroy_upload
-      manage_deploy_tokens
-      manage_merge_request_settings
-      manage_protected_tags
+      delete_trigger
+      delete_upload
+      delete_wiki
+      update_merge_request_setting
       push_to_delete_protected_branch
       read_branch_rule
+      read_container_registry_protection_tag_rule
       read_container_repository_protection_rule
       read_deploy_token
+      read_integration
       read_member_access_request
+      read_package_protection_rule
+      read_project_member_invite
       rename_project
       read_runners
       read_squash_option
+      read_trigger
+      read_variable
       update_branch_rule
+      update_container_registry_protection_tag_rule
       update_container_repository_protection_rule
+      update_integration
+      update_project
+      update_project_member
+      update_protected_branch
+      update_protected_tag
       update_snippet
       update_squash_option
     ]
@@ -250,8 +268,8 @@ RSpec.shared_context 'ProjectPolicy context' do
       change_visibility_level
       create_group_link
       delete_group_link
-      destroy_issue
-      destroy_merge_request
+      delete_issue
+      delete_merge_request
       manage_owners
       remove_fork_project
       remove_project

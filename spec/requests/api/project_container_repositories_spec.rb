@@ -48,28 +48,28 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
     stub_container_registry_info
   end
 
-  shared_context 'using API user' do
-    subject { public_send(method, api(url, api_user), params: params) }
+  shared_context 'with API user' do
+    subject(:api_request) { public_send(method, api(url, api_user), params: params) }
   end
 
-  shared_context 'using job token' do
+  shared_context 'with job token' do
     before do
       stub_exclusive_lease
     end
 
-    subject { public_send(method, api(url), params: params.merge({ job_token: job.token })) }
+    subject(:api_request) { public_send(method, api(url), params: params.merge({ job_token: job.token })) }
   end
 
-  shared_context 'using job token from another project' do
+  shared_context 'with job token from another project' do
     before do
       stub_exclusive_lease
     end
 
-    subject { public_send(method, api(url), params: { job_token: job2.token }) }
+    subject(:api_request) { public_send(method, api(url), params: { job_token: job2.token }) }
   end
 
   shared_examples 'rejected job token scopes' do
-    include_context 'using job token from another project' do
+    include_context 'with job token from another project' do
       it_behaves_like 'rejected container repository access', :maintainer, :forbidden
     end
   end
@@ -77,22 +77,24 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
   describe 'GET /projects/:id/registry/repositories' do
     let(:url) { "/projects/#{project.id}/registry/repositories" }
 
-    context 'using job token' do
-      include_context 'using job token' do
+    context 'with job token' do
+      include_context 'with job token' do
         context "when requested project is not equal job's project" do
           let(:url) { "/projects/#{project2.id}/registry/repositories" }
 
           it_behaves_like 'rejected container repository access',
-            :maintainer, :forbidden, "403 Forbidden - This project's CI/CD job token cannot be used to authenticate with the container registry of a different project."
+            :maintainer, :forbidden,
+            "403 Forbidden - This project's CI/CD job token cannot be used to authenticate with the " \
+              'container registry of a different project.'
         end
       end
     end
 
-    ['using API user', 'using job token'].each do |context|
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
-        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'using job token'
+        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'with job token'
         it_behaves_like 'rejected container repository access', :anonymous, :not_found
         it_behaves_like 'a package tracking event', described_class.name, 'list_repositories'
         it_behaves_like 'handling network errors with the container registry' do
@@ -130,7 +132,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
       end
     end
 
-    ['using API user', 'using job token'].each do |context|
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
@@ -144,7 +146,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
           it_behaves_like 'destroying the container repository'
 
           it 'marks the repository as delete_scheduled' do
-            expect { subject }.to change { root_repository.reload.status }.from(nil).to('delete_scheduled')
+            expect { api_request }.to change { root_repository.reload.status }.from(nil).to('delete_scheduled')
 
             expect(response).to have_gitlab_http_status(:accepted)
           end
@@ -163,7 +165,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
     context 'with delete protection rule', :enable_admin_mode do
       using RSpec::Parameterized::TableSyntax
 
-      include_context 'using API user'
+      include_context 'with API user'
 
       let_it_be(:owner) { create(:user, owner_of: [project, project2]) }
       let_it_be(:instance_admin) { create(:admin) }
@@ -191,7 +193,9 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
         it 'returns error message' do
           subject
 
-          expect(json_response).to include('message' => '403 Forbidden - Deleting protected container repository forbidden.')
+          expect(json_response).to include(
+            'message' => '403 Forbidden - Deleting protected container repository forbidden.'
+          )
         end
 
         context 'when feature flag :container_registry_protected_containers_delete is disabled' do
@@ -234,7 +238,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
         subject
 
         expect(json_response.length).to eq(2)
-        expect(json_response.map { |repository| repository['name'] }).to eq %w[latest rootA]
+        expect(json_response.pluck('name')).to eq %w[latest rootA]
       end
 
       it 'returns a matching schema' do
@@ -245,11 +249,11 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
       end
     end
 
-    ['using API user', 'using job token'].each do |context|
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
-        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'using job token'
+        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'with job token'
         it_behaves_like 'rejected container repository access', :anonymous, :not_found
         it_behaves_like 'handling network errors with the container registry'
 
@@ -264,10 +268,12 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
           it_behaves_like 'returning values correctly'
 
           context 'when ordered by published_at without keyset pagination' do
-            let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags?order_by=published_at" }
+            let(:url) do
+              "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags?order_by=published_at"
+            end
 
             it 'returns bad request' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:bad_request)
             end
@@ -318,7 +324,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               let(:response_body) do
                 {
                   pagination: pagination,
-                  response_body: ::Gitlab::Json.parse(tags_response.to_json)
+                  response_body: Gitlab::Json::SafeParser.parse(tags_response.to_json)
                 }
               end
 
@@ -338,10 +344,13 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                 end
 
                 with_them do
-                  let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags?pagination=keyset&#{order_params}" }
+                  let(:url) do
+                    "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags" \
+                      "?pagination=keyset&#{order_params}"
+                  end
 
                   it 'returns bad request' do
-                    subject
+                    api_request
 
                     expect(response).to have_gitlab_http_status(:bad_request)
                     expect(json_response['message']).to eq("400 Bad request - #{message}")
@@ -360,7 +369,10 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               end
 
               with_them do
-                let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags?pagination=keyset&#{parameter}" }
+                let(:url) do
+                  "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags" \
+                    "?pagination=keyset&#{parameter}"
+                end
 
                 it "passes the parameters correctly to the container registry API" do
                   expect_next_instances_of(ContainerRegistry::GitlabApiClient, 1) do |client|
@@ -378,7 +390,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                     )
                   end
 
-                  subject
+                  api_request
                 end
               end
 
@@ -393,7 +405,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                 end
 
                 it 'returns the correct link to the next page' do
-                  subject
+                  api_request
 
                   expect(response.header['Link']).to include('pagination=keyset')
                   expect(response.header['Link']).to include('per_page=10')
@@ -409,11 +421,15 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                   end
 
                   with_them do
-                    let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags?pagination=keyset&#{order_params}" }
+                    let(:url) do
+                      "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags" \
+                        "?pagination=keyset&#{order_params}"
+                    end
+
                     let(:pagination) { { next: { uri: URI('/test?n=10&last=last-item') } } }
 
                     it 'keeps the order in the link to the next page' do
-                      subject
+                      api_request
 
                       expect(response.header['Link']).to include("order_by=#{order_by}")
                       expect(response.header['Link']).to include("sort=#{sort}")
@@ -425,7 +441,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                   let(:pagination) { {} }
 
                   it 'does not return a Link to the next page' do
-                    subject
+                    api_request
 
                     expect(response.header).not_to include('Link')
                   end
@@ -436,7 +452,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
                 let(:tags_response) { [] }
 
                 it 'returns an empty array' do
-                  subject
+                  api_request
                   expect(json_response).to be_empty
                 end
               end
@@ -448,7 +464,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               end
 
               it 'returns method not allowed' do
-                subject
+                api_request
                 expect(response).to have_gitlab_http_status(:method_not_allowed)
               end
             end
@@ -464,11 +480,13 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
     let(:method) { :delete }
     let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags" }
 
-    ['using API user', 'using job token'].each do |context|
+    invalid_regex_param_names = %i[name_regex_delete name_regex name_regex_keep]
+
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
-        context 'disallowed' do
+        context 'when disallowed' do
           let(:params) do
             { name_regex_delete: 'v10.*' }
           end
@@ -483,7 +501,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
 
           context 'without required parameters' do
             it 'returns bad request' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:bad_request)
             end
@@ -497,13 +515,13 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
             end
 
             it 'returns bad request' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:bad_request)
             end
           end
 
-          context 'passes all declared parameters' do
+          context 'when passing all declared parameters' do
             let(:params) do
               { name_regex_delete: 'v10.*',
                 name_regex_keep: 'v10.1.*',
@@ -527,15 +545,15 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               expect(CleanupContainerRepositoryWorker).to receive(:perform_async)
                 .with(maintainer.id, root_repository.id, worker_params)
 
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:accepted)
             end
 
-            context 'called multiple times in one hour', :clean_gitlab_redis_shared_state do
+            context 'when called multiple times in one hour', :clean_gitlab_redis_shared_state do
               it 'returns 400 with an error message' do
                 stub_exclusive_lease_taken(lease_key, timeout: 1.hour)
-                subject
+                api_request
 
                 expect(response).to have_gitlab_http_status(:bad_request)
                 expect(response.body).to include('This request has already been made.')
@@ -544,7 +562,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               it 'executes service only for the first time' do
                 expect(CleanupContainerRepositoryWorker).to receive(:perform_async).once
 
-                2.times { subject }
+                2.times { api_request }
               end
             end
           end
@@ -571,7 +589,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               expect(CleanupContainerRepositoryWorker).to receive(:perform_async)
                 .with(maintainer.id, root_repository.id, worker_params)
 
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:accepted)
             end
@@ -600,7 +618,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               stub_last_activity_update
             end
 
-            %i[name_regex_delete name_regex name_regex_keep].each do |param_name|
+            invalid_regex_param_names.each do |param_name|
               context "for #{param_name}" do
                 let(:params) { { param_name => invalid_regex } }
 
@@ -625,11 +643,11 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
   describe 'GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name' do
     let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags/rootA" }
 
-    ['using API user', 'using job token'].each do |context|
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
-        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'using job token'
+        it_behaves_like 'rejected container repository access', :guest, :forbidden unless context == 'with job token'
         it_behaves_like 'rejected container repository access', :anonymous, :not_found
 
         context 'for reporter' do
@@ -664,7 +682,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
             let(:response_body) do
               {
                 pagination: {},
-                response_body: ::Gitlab::Json.parse(tags_response.to_json)
+                response_body: Gitlab::Json::SafeParser.parse(tags_response.to_json)
               }
             end
 
@@ -718,7 +736,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               let_it_be(:tags_response) { {} }
 
               it 'returns not found' do
-                subject
+                api_request
 
                 expect(response).to have_gitlab_http_status(:not_found)
                 expect(json_response['message']).to include('Tag Not Found')
@@ -757,7 +775,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
               end
 
               it 'returns the tag with a blank size instead of 500', :aggregate_failures do
-                subject
+                api_request
 
                 expect(response).to have_gitlab_http_status(:ok)
                 expect(json_response).to include('name' => 'rootA')
@@ -790,7 +808,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
       let(:response_body) do
         {
           pagination: {},
-          response_body: ::Gitlab::Json.parse(tags_response.to_json)
+          response_body: Gitlab::Json::SafeParser.parse(tags_response.to_json)
         }
       end
 
@@ -805,10 +823,9 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
   describe 'DELETE /projects/:id/registry/repositories/:repository_id/tags/:tag_name' do
     let(:method) { :delete }
     let(:url) { "/projects/#{project.id}/registry/repositories/#{root_repository.id}/tags/#{tag_name_param}" }
-    let(:service) { double('service') }
     let(:tag_name_param) { 'rootA' }
 
-    ['using API user', 'using job token'].each do |context|
+    ['with API user', 'with job token'].each do |context|
       context context do
         include_context context
 
@@ -831,7 +848,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
             end
 
             it 'properly removes tag' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:ok)
               expect_snowplow_event(
@@ -855,7 +872,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
             end
 
             it 'returns a forbidden response' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:forbidden)
               expect(response.body).to include(::Projects::ContainerRepository::Gitlab::DeleteTagsService::PROTECTED_TAGS_ERROR_MESSAGE)
@@ -872,7 +889,7 @@ RSpec.describe API::ProjectContainerRepositories, :with_current_organization, fe
             end
 
             it 'returns an bad request response' do
-              subject
+              api_request
 
               expect(response).to have_gitlab_http_status(:bad_request)
             end

@@ -80,7 +80,6 @@ const FLOW_TYPES = [
   'recommend_reviewers/v1',
   'troubleshoot_job/v1',
   'workplan/v1',
-  'readiness_score/v1',
   'trigger_flow/v1',
   'ai_catalog_item/v1',
   'analytics_insights/experimental',

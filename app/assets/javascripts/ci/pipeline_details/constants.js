@@ -1,6 +1,8 @@
-import { __, s__ } from '~/locale';
+import { __ } from '~/locale';
 
-export const SUPPORTED_FILTER_PARAMETERS = ['username', 'ref', 'status', 'source'];
+export const SUPPORTED_FILTER_PARAMETERS = ['username', 'ref', 'status', 'source', 'name'];
+// Cannot use trim() as it strips U+FEFF, which the backend treats as a non-blank name.
+export const NON_BLANK_PIPELINE_NAME = /[^\p{White_Space}]/u;
 
 // The `needs` field of a job, should match the GraphQL field. This is needed to build the dependency arrows in the pipeline graph.
 export const NEEDS_PROPERTY = 'needs';
@@ -46,8 +48,6 @@ export const validPipelineTabNames = [
   codeQualityTabName,
   manualVariablesTabName,
 ];
-
-export const CREATING_PIPELINE_TOAST_MESSAGE = s__('Pipeline|Creating pipeline.');
 
 export const DEFAULT_FIELDS = [
   {

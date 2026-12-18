@@ -22,11 +22,24 @@ RSpec.describe PlanLimits do
     it { is_expected.to validate_numericality_of(:web_hook_calls_mid).is_greater_than_or_equal_to(0) }
     it { is_expected.to validate_numericality_of(:integration_executions).is_greater_than_or_equal_to(0) }
     it { is_expected.to validate_numericality_of(:integration_executions_datadog).is_greater_than_or_equal_to(0) }
+    it { is_expected.to validate_numericality_of(:ci_pipeline_inputs_count).only_integer.is_in(0..500) }
 
     it 'validates max_pipelines_per_merge_train is at least 1' do
       is_expected.to validate_numericality_of(:max_pipelines_per_merge_train)
         .only_integer
         .is_greater_than_or_equal_to(1)
+    end
+
+    it 'keeps git_egress_bytes_per_month within a bigint column' do
+      is_expected.to validate_numericality_of(:git_egress_bytes_per_month).only_integer.is_greater_than_or_equal_to(0)
+        .is_less_than_or_equal_to(Gitlab::Database::MAX_BIGINT_VALUE)
+    end
+
+    it 'rejects an unknown git_egress_limit_mode' do
+      subject.git_egress_limit_mode = 'slow'
+
+      expect(subject).not_to be_valid
+      expect(subject.errors[:git_egress_limit_mode]).to be_present
     end
 
     describe 'plan_name_uid' do
@@ -309,6 +322,10 @@ RSpec.describe PlanLimits do
         ci_variable_value_size
         ci_variable_file_value_size
         ci_job_variables_count
+        ci_project_variables_count
+        ci_group_variables_count
+        ci_pipeline_schedule_variables_count
+        git_egress_bytes_per_month
       ] + disabled_max_artifact_size_columns
     end
 
@@ -324,6 +341,10 @@ RSpec.describe PlanLimits do
       %w[limits_history]
     end
 
+    let(:enum_columns) do
+      %w[git_egress_limit_mode]
+    end
+
     it 'has positive values for enabled limits' do
       attributes = plan_limits.attributes
       attributes = attributes.except(described_class.primary_key)
@@ -332,6 +353,7 @@ RSpec.describe PlanLimits do
       attributes = attributes.except(*columns_with_nil)
       attributes = attributes.except(*datetime_columns)
       attributes = attributes.except(*history_columns)
+      attributes = attributes.except(*enum_columns)
 
       expect(attributes).to all(include(be_positive))
     end
@@ -341,6 +363,12 @@ RSpec.describe PlanLimits do
       attributes = attributes.slice(*columns_with_zero)
 
       expect(attributes).to all(include(be_zero))
+    end
+
+    # The API and instance limits docs say gitway only logs a namespace that has reached its limit, until
+    # git_egress_limit_mode is set to hard.
+    it 'defaults git_egress_limit_mode to log' do
+      expect(plan_limits).to be_git_egress_limit_log
     end
 
     it "has a non-zero default for ci_max_artifact_size_sarif" do

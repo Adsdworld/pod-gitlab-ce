@@ -27,7 +27,7 @@ module Integrations
       end
 
       def authorized?
-        Ability.allowed?(current_user, :admin_project, project)
+        Ability.allowed?(current_user, :update_integration, project)
       end
 
       def find_or_create_integration!

@@ -71,12 +71,16 @@ describe('TopicToken', () => {
   });
 
   describe('fetching topics', () => {
-    it('fetches topics when base token emits fetch-suggestions', async () => {
-      createComponent();
+    describe('when base token emits fetch-suggestions', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      await triggerFetchSuggestions('ruby');
+        await triggerFetchSuggestions('ruby');
+      });
 
-      expect(queryHandler).toHaveBeenCalledWith({ search: 'ruby' });
+      it('fetches topics', () => {
+        expect(queryHandler).toHaveBeenCalledWith({ search: 'ruby' });
+      });
     });
 
     it('passes fetched topics as suggestions to base token', async () => {

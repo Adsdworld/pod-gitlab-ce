@@ -39,32 +39,44 @@ describe('Create Runner Required Fields', () => {
       });
     });
 
-    it('renders error when user click next button with no tags or runUntagged provided', async () => {
-      findNextButton().vm.$emit('click');
-      await nextTick();
+    describe('when the user clicks the next button with no tags or runUntagged provided', () => {
+      beforeEach(async () => {
+        findNextButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(findAlert().exists()).toBe(true);
-      expect(wrapper.emitted('on-required-fields-update')).toBeUndefined();
+      it('renders an error', () => {
+        expect(findAlert().exists()).toBe(true);
+        expect(wrapper.emitted('on-required-fields-update')).toBeUndefined();
+      });
     });
 
-    it('does not render error when user click next button with tags provided', async () => {
-      findTagsInput().setValue('tag1, tag2');
-      findTagsInput().trigger('blur');
-      findNextButton().vm.$emit('click');
-      await nextTick();
+    describe('when the user clicks the next button with tags provided', () => {
+      beforeEach(async () => {
+        findTagsInput().setValue('tag1, tag2');
+        findTagsInput().trigger('blur');
+        findNextButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(findAlert().exists()).toBe(false);
-      expect(wrapper.emitted('on-required-fields-update')).toEqual([
-        [{ tags: 'tag1, tag2', runUntagged: false }],
-      ]);
+      it('does not render an error', () => {
+        expect(findAlert().exists()).toBe(false);
+        expect(wrapper.emitted('on-required-fields-update')).toEqual([
+          [{ tags: 'tag1, tag2', runUntagged: false }],
+        ]);
+      });
     });
 
-    it('does not renders error when user click next button with runUntagged provided', async () => {
-      findRunUntaggedCheckbox().vm.$emit('input', ['untagged']);
-      findNextButton().vm.$emit('click');
-      await nextTick();
+    describe('when the user clicks the next button with runUntagged provided', () => {
+      beforeEach(async () => {
+        findRunUntaggedCheckbox().vm.$emit('input', ['untagged']);
+        findNextButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(findAlert().exists()).toBe(false);
+      it('does not render an error', () => {
+        expect(findAlert().exists()).toBe(false);
+      });
     });
   });
 

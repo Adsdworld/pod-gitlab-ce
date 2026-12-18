@@ -41,9 +41,7 @@ module Gitlab
             def validate_location!
               super
 
-              unless template_name_valid?
-                errors.push("Template file `#{masked_location}` is not a valid location!")
-              end
+              errors.push("Template file `#{masked_location}` is not a valid location!") unless template_name_valid?
             end
 
             private

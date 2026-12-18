@@ -37,12 +37,12 @@ query getCommitList(
           title
           titleHtml
           description
-          hasAgentSession
           webPath
           webUrl
           tags
           authoredDate
           authorName
+          authorEmail
           authorGravatar
           author {
             id
@@ -50,7 +50,10 @@ query getCommitList(
             username
             avatarUrl
             webPath
+            bot
           }
+          committerName
+          committerEmail
           committedDate
           signature {
             ... on GpgSignature {

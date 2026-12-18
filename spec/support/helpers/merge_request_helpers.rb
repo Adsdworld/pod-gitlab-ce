@@ -6,7 +6,7 @@ module MergeRequestHelpers
   end
 
   def first_merge_request
-    page.all('ul.issuable-list > li').first.text
+    page.first('ul.issuable-list > li').text
   end
 
   def last_merge_request

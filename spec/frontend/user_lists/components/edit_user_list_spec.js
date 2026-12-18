@@ -36,7 +36,7 @@ describe('user_lists/components/edit_user_list', () => {
     store.$patch({ projectId: '1', userListIid: '2' });
 
     wrapper = mount(EditUserList, {
-      pinia,
+      global: { plugins: [pinia] },
       provide: {
         userListsDocsPath: '/docs/user_lists',
       },

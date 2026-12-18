@@ -136,7 +136,14 @@ ActiveRecord::Tasks::PostgreSQLDatabaseTasks.prepend(PostgreSQLDatabaseTasksPatc
 
 # Batches per-table DELETEs into a single execute() to cut round-trips during
 # suite/migration cleanup. GitLab only calls the :deletion strategy without
-# :reset_ids, so we deliberately omit the base gem's sequence-reset path.
+# :reset_ids or :pre_count, so we deliberately omit the base gem's
+# sequence-reset and pre-count paths.
+#
+# The gem wraps the deletes in disable_referential_integrity, which runs ALTER
+# TABLE ... DISABLE/ENABLE TRIGGER ALL on every table on each clean and
+# resets ENABLE ALWAYS triggers to ENABLE. session_replication_role = replica
+# skips FK and ordinary triggers without touching pg_trigger. It needs the same
+# superuser rights, and raises InsufficientPrivilege without them.
 #
 # The batched statement spans tables from multiple gitlab_schemas, which trips
 # both GitlabSchemasValidateConnection and the PreventCrossJoins spec guard.
@@ -144,6 +151,16 @@ ActiveRecord::Tasks::PostgreSQLDatabaseTasks.prepend(PostgreSQLDatabaseTasksPatc
 # Upstream: https://github.com/DatabaseCleaner/database_cleaner-active_record/pull/113
 module DatabaseCleanerDeletionBatchPatch
   AUTO_EXPLAIN_SETTING = 'auto_explain.log_min_duration'
+
+  def clean
+    connection.transaction do
+      connection.execute('SET LOCAL session_replication_role = replica')
+
+      delete_tables(connection, tables_to_clean(connection))
+    end
+
+    connection_class.connection_pool.release_connection
+  end
 
   private
 
@@ -156,9 +173,9 @@ module DatabaseCleanerDeletionBatchPatch
 
     Gitlab::Database::QueryAnalyzers::GitlabSchemasValidateConnection.with_suppressed do
       Gitlab::Database.allow_cross_joins_across_databases(url: 'https://gitlab.com/gitlab-org/gitlab/-/work_items/589022') do
-        without_auto_explain(connection) do
-          connection.execute(statements.join)
-        end
+        suppress_auto_explain(connection)
+
+        connection.execute(statements.join)
       end
     end
   end
@@ -172,54 +189,12 @@ module DatabaseCleanerDeletionBatchPatch
   #
   # These plans are noise anyway: full-table cleanup has no partition key to
   # prune on, so scripts/database/query_analyzers already discards them.
-  def without_auto_explain(connection)
-    previous = connection.select_value("SELECT current_setting('#{AUTO_EXPLAIN_SETTING}', true)")
-
+  def suppress_auto_explain(connection)
     # nil means the extension was never loaded, so there is nothing to suppress.
-    return yield if previous.nil?
+    return if connection.select_value("SELECT current_setting('#{AUTO_EXPLAIN_SETTING}', true)").nil?
 
-    connection.execute("SET #{AUTO_EXPLAIN_SETTING} = -1")
-
-    begin
-      yield
-    ensure
-      connection.execute("SET #{AUTO_EXPLAIN_SETTING} = #{connection.quote(previous)}")
-    end
+    connection.execute("SET LOCAL #{AUTO_EXPLAIN_SETTING} = -1")
   end
 end
 
 DatabaseCleaner::ActiveRecord::Deletion.prepend(DatabaseCleanerDeletionBatchPatch)
-
-# disable_referential_integrity (called by the cleaner) ends with ENABLE TRIGGER
-# ALL, which resets tgenabled to 'O' and silently drops ALWAYS. A pg_dump against
-# a cleaned database then omits the ENABLE ALWAYS TRIGGER line, so a regenerated
-# db/structure.sql loses it. Re-assert ALWAYS after cleaning.
-# https://gitlab.com/gitlab-org/gitlab/-/work_items/613826
-#
-# Parents only (tgparentid = 0): ALTER on a partitioned parent recurses to its
-# partitions, so the cloned child triggers need no statement of their own.
-module DatabaseCleanerPreserveAlwaysTriggersPatch
-  ALWAYS_TRIGGERS_SQL = <<~SQL
-    SELECT n.nspname, c.relname, t.tgname FROM pg_trigger t
-    JOIN pg_class c ON c.oid = t.tgrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE t.tgenabled = 'A' AND NOT t.tgisinternal AND t.tgparentid = 0
-  SQL
-
-  def clean
-    always_triggers = connection.select_rows(ALWAYS_TRIGGERS_SQL)
-
-    super
-
-    always_triggers.each do |schema, table, trigger|
-      connection.execute(
-        "ALTER TABLE #{connection.quote_table_name("#{schema}.#{table}")} " \
-          "ENABLE ALWAYS TRIGGER #{connection.quote_column_name(trigger)}"
-      )
-    end
-  end
-end
-
-# GitLab only uses the :deletion strategy, and Deletion defines its own #clean
-# (it does not inherit Truncation's), so the patch must go on Deletion.
-DatabaseCleaner::ActiveRecord::Deletion.prepend(DatabaseCleanerPreserveAlwaysTriggersPatch)

@@ -8,7 +8,7 @@ module Gitlab
         QueryAnalyzerError = Class.new(Exception) # rubocop:disable Lint/InheritException
 
         def self.suppressed?
-          Thread.current[self.suppress_key] || @suppress_in_rspec
+          Thread.current[suppress_key] || @suppress_in_rspec
         end
 
         # Cached queries are not analyzed by default, even if they'd require tracking.
@@ -22,7 +22,7 @@ module Gitlab
         end
 
         def self.suppress=(value)
-          Thread.current[self.suppress_key] = value
+          Thread.current[suppress_key] = value
         end
 
         # The other suppress= method stores the
@@ -53,7 +53,7 @@ module Gitlab
         end
 
         def self.with_suppressed(value = true, &blk)
-          previous = self.suppressed?
+          previous = suppressed?
           self.suppress = value
           yield
         ensure
@@ -61,15 +61,15 @@ module Gitlab
         end
 
         def self.begin!
-          Thread.current[self.context_key] = {}
+          Thread.current[context_key] = {}
         end
 
         def self.end!
-          Thread.current[self.context_key] = nil
+          Thread.current[context_key] = nil
         end
 
         def self.context
-          Thread.current[self.context_key]
+          Thread.current[context_key]
         end
 
         def self.enabled?
@@ -81,15 +81,15 @@ module Gitlab
         end
 
         def self.context_key
-          @context_key ||= :"analyzer_#{self.analyzer_key}_context"
+          @context_key ||= :"analyzer_#{analyzer_key}_context"
         end
 
         def self.suppress_key
-          @suppress_key ||= :"analyzer_#{self.analyzer_key}_suppressed"
+          @suppress_key ||= :"analyzer_#{analyzer_key}_suppressed"
         end
 
         def self.analyzer_key
-          @analyzer_key ||= self.name.demodulize.underscore.to_sym
+          @analyzer_key ||= name.demodulize.underscore.to_sym
         end
       end
     end

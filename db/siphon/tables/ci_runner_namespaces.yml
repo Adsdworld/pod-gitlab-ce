@@ -4,6 +4,12 @@ database: ci
 replication_targets:
   - name: clickhouse_main
     target: siphon_ci_runner_namespaces
+    consistency_checks:
+      - identifier: ci_runner_namespaces
+        columns:
+          - id
+          - namespace_id
+          - runner_id
     dedup_by_columns_lookup_table: siphon_ci_runner_namespaces_pg_pkey_ordered
     dedup_by:
       - id

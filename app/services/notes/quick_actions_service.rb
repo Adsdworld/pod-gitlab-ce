@@ -54,9 +54,7 @@ module Notes
       return unless supported?(note)
 
       # We need the `id` after the note is persisted
-      if update_params[:spend_time]
-        update_params[:spend_time][:note_id] = note.id
-      end
+      update_params[:spend_time][:note_id] = note.id if update_params[:spend_time]
 
       service_response = execute_update_service(note, update_params)
       execute_triggers(note, update_params)
@@ -89,8 +87,8 @@ module Notes
                        end
 
       service_errors.blank? ? ServiceResponse.success : ServiceResponse.error(message: service_errors)
-    rescue ::RateLimitedService::RateLimitedError => e
-      # The note is already saved by the time commands run, so report the throttle as a command error
+    rescue ::RateLimitedService::RateLimitedError, ::Issuable::Callbacks::Base::Error => e
+      # The note is already saved by the time commands run, so report the failure as a command error
       ServiceResponse.error(message: [e.message])
     end
 

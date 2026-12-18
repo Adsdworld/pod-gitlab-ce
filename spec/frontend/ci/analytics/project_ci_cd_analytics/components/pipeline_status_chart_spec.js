@@ -3,6 +3,7 @@ import { GlStackedColumnChart } from '@gitlab/ui/src/charts';
 import { shallowMount } from '@vue/test-utils';
 import PipelineStatusChart from '~/ci/analytics/project_ci_cd_analytics/components/pipeline_status_chart.vue';
 import { stubComponent } from 'helpers/stub_component';
+import { useTimeZoneWestOfUtc } from 'jest/ci/analytics/time_zone_helper';
 
 describe('PipelineStatusChart', () => {
   let wrapper;
@@ -44,7 +45,7 @@ describe('PipelineStatusChart', () => {
       ],
       groupBy: [],
       customPalette: ['#619025', '#b93d71', '#617ae2'],
-      xAxisTitle: 'Time',
+      xAxisTitle: 'Date (UTC)',
       xAxisType: 'category',
       yAxisTitle: 'Number of Pipelines',
       includeLegendAvgMax: false,
@@ -87,6 +88,26 @@ describe('PipelineStatusChart', () => {
       });
 
       expect(findStackedColumnChart().text()).toMatchInterpolatedText(expectedTooltip);
+    });
+
+    describe('when the viewer is in a time zone west of UTC', () => {
+      useTimeZoneWestOfUtc();
+
+      beforeEach(() => {
+        createComponent({
+          stubs: {
+            GlStackedColumnChart: stubComponent(GlStackedColumnChart, {
+              template: `<div>
+                          <slot name="tooltip-title" :params="{ value: '2021-12-01' }"></slot>
+                        </div>`,
+            }),
+          },
+        });
+      });
+
+      it('shows the date of the data point', () => {
+        expect(findStackedColumnChart().text()).toBe('Dec 1, 2021');
+      });
     });
   });
 });

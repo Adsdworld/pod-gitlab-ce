@@ -7,7 +7,12 @@ module MergeRequests
     data_consistency :always
     feature_category :code_review_workflow
     urgency :low
-    defer_on_database_health_signal :gitlab_main, [:todos], 1.minute
+    # Skips the WAL archive queue indicator: these few writes add almost no WAL, so waiting only delays users.
+    defer_on_database_health_signal :gitlab_main,
+      indicators: [
+        ::Gitlab::Database::HealthStatus::Indicators::PatroniApdex,
+        ::Gitlab::Database::HealthStatus::Indicators::WalRate
+      ]
     idempotent!
 
     def handle_event(event)

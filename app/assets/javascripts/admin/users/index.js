@@ -1,6 +1,7 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import Translate from '~/vue_shared/translate';
 import createDefaultClient from '~/lib/graphql';
 import { convertObjectPropsToCamelCase } from '~/lib/utils/common_utils';
@@ -25,21 +26,19 @@ const initApp = ({ el, component, userPropKey, name, props = {}, provide = {} })
 
   const { [userPropKey]: user, paths } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name,
     provide: {
       ...provide,
     },
     apolloProvider,
-    render: (createElement) =>
-      createElement(component, {
-        props: {
-          [userPropKey]: convertObjectPropsToCamelCase(JSON.parse(user), { deep: true }),
-          paths: convertObjectPropsToCamelCase(JSON.parse(paths)),
-          ...props,
-        },
-      }),
+    component,
+    props: {
+      [userPropKey]: convertObjectPropsToCamelCase(JSON.parse(user), { deep: true }),
+      paths: convertObjectPropsToCamelCase(JSON.parse(paths)),
+      ...props,
+    },
   });
 };
 
@@ -50,16 +49,14 @@ export const initAdminUsersFilterApp = () => {
     return false;
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'AdminUsersFilterAppRoot',
     apolloProvider,
-    render: (createElement) =>
-      createElement(AdminUsersFilterApp, {
-        props: {
-          showFilterTokens: parseBoolean(el.dataset.showFilterTokens),
-        },
-      }),
+    component: AdminUsersFilterApp,
+    props: {
+      showFilterTokens: parseBoolean(el.dataset.showFilterTokens),
+    },
   });
 };
 

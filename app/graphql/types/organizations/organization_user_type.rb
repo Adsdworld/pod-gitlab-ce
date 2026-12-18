@@ -27,6 +27,7 @@ module Types
         [::Types::Organizations::OrganizationUserBadgeType],
         null: true,
         description: 'Badges describing the user within the organization.',
+        authorize: :read_admin_users,
         experiment: { milestone: '16.4' }
       field :id,
         GraphQL::Types::ID,

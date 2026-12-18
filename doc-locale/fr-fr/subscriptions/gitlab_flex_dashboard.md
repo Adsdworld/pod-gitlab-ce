@@ -53,7 +53,7 @@ La vue d'ensemble du mois affiche :
 
 - **Réservation mensuelle totale** : le montant réservé pour le mois, réparti entre les sièges et les capacités basées sur des crédits.
 - **Sièges** : sièges utilisés par rapport à votre réservation.
-- **Crédits Gitlab** : Crédits utilisés pour le mois par capacité, répartis entre les crédits prélevés sur votre réservation et les crédits à la demande.
+- **Crédits GitLab** : Crédits utilisés pour le mois par capacité, répartis entre les crédits prélevés sur votre réservation et les crédits à la demande.
 
 Un tableau détaille chaque capacité de votre réservation, indiquant le montant réservé, toute utilisation à la demande et vos dépenses réelles.
 

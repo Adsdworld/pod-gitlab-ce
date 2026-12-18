@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Database::CollationCheckerWorker, :suppress_gitlab_schemas_validate_connection, feature_category: :database do
-  let(:worker) { described_class.new }
+  let(:worker) { described_class.new.tap { |worker| worker.jid = 'a1b2c3' } }
   let(:mock_result) do
     {
       'main' => {
@@ -25,7 +25,8 @@ RSpec.describe Database::CollationCheckerWorker, :suppress_gitlab_schemas_valida
 
       expected_data = {
         'metadata' => {
-          'last_run_at' => Time.current.iso8601
+          'last_run_at' => Time.current.iso8601,
+          'job_id' => 'a1b2c3'
         },
         'databases' => mock_result
       }
@@ -51,7 +52,7 @@ RSpec.describe Database::CollationCheckerWorker, :suppress_gitlab_schemas_valida
       expect(stored_data['databases']).to eq(new_result)
     end
 
-    context 'when CollationChecker raises an error' do
+    context 'when CollationChecker raises an error', :freeze_time do
       it 'logs the error and re-raises it' do
         error_message = 'Database connection failed'
         expect(Gitlab::Database::CollationChecker).to receive(:run)
@@ -62,6 +63,23 @@ RSpec.describe Database::CollationCheckerWorker, :suppress_gitlab_schemas_valida
           .with("CollationCheckerWorker failed: #{error_message}")
 
         expect { worker.perform }.to raise_error(StandardError, error_message)
+      end
+
+      it 'stores the error in Redis' do
+        error_message = 'Database connection failed'
+        allow(Gitlab::Database::CollationChecker).to receive(:run).and_raise(StandardError, error_message)
+
+        expect { worker.perform }.to raise_error(StandardError, error_message)
+
+        stored_data = Gitlab::Json.parse(Rails.cache.read(described_class::COLLATION_CHECK_CACHE_KEY))
+        expect(stored_data).to eq({
+          'error' => true,
+          'message' => error_message,
+          'metadata' => {
+            'last_run_at' => Time.current.iso8601,
+            'job_id' => 'a1b2c3'
+          }
+        })
       end
     end
   end

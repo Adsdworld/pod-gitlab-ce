@@ -3,7 +3,6 @@ import { GlKeysetPagination, GlSprintf } from '@gitlab/ui';
 import { mapState, mapActions } from 'pinia';
 import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
 import { useFileBrowser } from '~/diffs/stores/file_browser';
-import { __ } from '~/locale';
 
 export default {
   name: 'FileByFileNavigation',
@@ -29,9 +28,6 @@ export default {
   methods: {
     ...mapActions(useDiffsView, ['goToNextFile', 'goToPrevFile']),
   },
-  i18n: {
-    fileCount: __('File %{current} of %{total}'),
-  },
 };
 </script>
 
@@ -43,7 +39,7 @@ export default {
       @prev="goToPrevFile"
       @next="goToNextFile"
     />
-    <gl-sprintf :message="$options.i18n.fileCount">
+    <gl-sprintf :message="__('File %{current} of %{total}')">
       <template #current>{{ currentFileNumber }}</template>
       <template #total>{{ flatBlobsList.length }}</template>
     </gl-sprintf>

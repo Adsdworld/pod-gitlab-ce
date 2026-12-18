@@ -30,7 +30,8 @@ module API
             users: current_user,
             state: state,
             type: parent_work_item.todoable_target_type_name,
-            target_id: parent_work_item.id
+            target_id: parent_work_item.id,
+            organization_id: Current.organization.id
           ).execute
 
           # Preload the associations Entities::Todo serializes per row (target, author, note, project, group)
@@ -46,7 +47,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -54,7 +55,6 @@ module API
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of the current user to-do items for a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Todo
             failure FAILURE_RESPONSES
             is_array true
@@ -66,7 +66,7 @@ module API
               desc: 'Return to-do items with the given state. Returns both states when omitted.'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -88,7 +88,6 @@ module API
           desc 'List current user to-do items on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of the current user to-do items for a work item in a project.'
-            hidden true
             success ::API::Entities::Todo
             failure FAILURE_RESPONSES
             is_array true
@@ -100,7 +99,7 @@ module API
               desc: 'Return to-do items with the given state. Returns both states when omitted.'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -122,7 +121,6 @@ module API
           desc 'List current user to-do items on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of the current user to-do items for a work item in a group.'
-            hidden true
             success ::API::Entities::Todo
             failure FAILURE_RESPONSES
             is_array true
@@ -134,7 +132,7 @@ module API
               desc: 'Return to-do items with the given state. Returns both states when omitted.'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,

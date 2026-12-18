@@ -203,4 +203,26 @@ RSpec.describe Gitlab::Ci::Variables::Collection::Sort do
       end
     end
   end
+
+  describe 'graph traversal' do
+    let(:variables) do
+      [
+        { key: 'variable', value: 'value' },
+        { key: 'variable2', value: 'result2' },
+        { key: 'variable3', value: 'key$variable$variable2' }
+      ]
+    end
+
+    let(:collection) { Gitlab::Ci::Variables::Collection.new(variables) }
+
+    subject(:sort) { described_class.new(collection) }
+
+    it 'walks the dependency graph once for both the errors and the order' do
+      # tsort_each_node enumerates the collection once per walk of the dependency graph
+      expect(sort).to receive(:tsort_each_node).once.and_call_original
+
+      expect(sort.errors).to be_nil
+      expect(sort.tsort.pluck(:key)).to eq(%w[variable variable2 variable3])
+    end
+  end
 end

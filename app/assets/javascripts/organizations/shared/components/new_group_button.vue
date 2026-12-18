@@ -1,12 +1,8 @@
 <script>
 import { GlButton } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'NewGroupButton',
-  i18n: {
-    newGroup: __('New group'),
-  },
   components: {
     GlButton,
   },
@@ -28,6 +24,6 @@ export default {
 
 <template>
   <gl-button v-if="showButton" :href="newGroupPath" :category="category" variant="confirm">{{
-    $options.i18n.newGroup
+    __('New group')
   }}</gl-button>
 </template>

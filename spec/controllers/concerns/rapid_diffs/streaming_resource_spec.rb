@@ -434,18 +434,56 @@ RSpec.describe RapidDiffs::StreamingResource, feature_category: :source_code_man
       before do
         stub_feature_flags(rapid_diffs_diff_blobs: user)
         allow(controller_instance).to receive(:current_user).and_return(user)
+        allow(mock_presenter).to receive(:diff_files_for_streaming_by_changed_paths).and_yield(diff_files)
       end
 
       context 'when diff files are present' do
-        before do
-          allow(mock_presenter).to receive(:diff_files_for_streaming_by_changed_paths).and_yield(diff_files)
-        end
+        let(:diff_files) { build_list(:diff_file, 2) }
 
         it 'streams diff files using diff_blobs path' do
           controller_instance.send(:diffs_stream)
 
           expect(mock_presenter).to have_received(:diff_files_for_streaming_by_changed_paths)
-          expect(response.stream).to have_received(:write).with(diff_html)
+          expect(response.stream).to have_received(:write).with(diff_html).twice
+        end
+
+        it 'does not build the highlighted collection' do
+          controller_instance.send(:diffs_stream)
+
+          expect(mock_presenter).not_to have_received(:diff_files_for_streaming)
+        end
+
+        it 'times loading the blobs as rpc, not highlighting', :aggregate_failures do
+          timings = Gitlab::RapidDiffs::ServerTimings.new
+          allow(controller_instance).to receive(:server_timings).and_return(timings)
+          allow(timings).to receive(:measure).and_call_original
+          diff_files.each do |file|
+            allow(file).to receive(:no_preview?) do
+              expect(timings).to have_received(:measure).with(:rpc).at_least(:once)
+              true
+            end
+          end
+
+          controller_instance.send(:diffs_stream)
+
+          expect(timings).not_to have_received(:measure).with(:highlighting)
+        end
+
+        it 'highlights each file right before writing it', :aggregate_failures do
+          events = []
+          diff_files.each_with_index do |file, index|
+            # Stubbed so only the explicit highlighted_diff_lines call records an event.
+            allow(file).to receive_messages(no_preview?: false, diffable_text?: true)
+            allow(file).to receive(:highlighted_diff_lines) do
+              events << "highlight #{index}"
+              []
+            end
+          end
+          allow(stream).to receive(:write) { |html| events << 'write' if html == diff_html }
+
+          controller_instance.send(:diffs_stream)
+
+          expect(events).to eq(['highlight 0', 'write', 'highlight 1', 'write'])
         end
       end
 
@@ -461,6 +499,14 @@ RSpec.describe RapidDiffs::StreamingResource, feature_category: :source_code_man
           controller_instance.send(:diffs_stream)
 
           expect(response.stream).to have_received(:write).with(empty_state_html)
+        end
+
+        it 'does not render empty state when continuing the stream' do
+          allow(controller_instance).to receive(:params).and_return(ActionController::Parameters.new(offset: '1'))
+
+          controller_instance.send(:diffs_stream)
+
+          expect(response.stream).not_to have_received(:write).with(empty_state_html)
         end
       end
     end

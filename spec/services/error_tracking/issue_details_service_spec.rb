@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::IssueDetailsService, feature_category: :observability do
+RSpec.describe ErrorTracking::IssueDetailsService, feature_category: :incident_management do
   include_context 'sentry error tracking context'
 
   subject(:service) { described_class.new(project, user, params) }

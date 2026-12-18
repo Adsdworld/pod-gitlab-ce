@@ -66,9 +66,16 @@ module Gitlab
           # set when the event comes from ClickHouse::Client.select.
           operation = ::ClickHouse::ReadOnlyMarker.active? ? :read : :execute
           duration = event.duration / 1000.0
+          rows_read, bytes_read = read_statistics(event)
 
-          add_to_request_store(event, operation, duration)
+          add_to_request_store(operation, duration, rows_read, bytes_read)
           expose_metrics(operation, duration)
+
+          return unless operation == :read
+
+          ::ClickHouse::QueryLimiting::UserBudget.charge_current_user!(
+            read_bytes: bytes_read, read_rows: rows_read, duration_s: duration
+          )
         end
 
         private
@@ -76,14 +83,21 @@ module Gitlab
         # The client fills `statistics` from the JSON `statistics` object on SELECT
         # (rows_read, bytes_read) and from the X-ClickHouse-Summary header otherwise
         # (read_rows, read_bytes, as strings); either may be missing.
-        def add_to_request_store(event, operation, duration)
-          return unless Gitlab::SafeRequestStore.active?
-
+        def read_statistics(event)
           statistics = event.payload[:statistics] || {}
 
+          [
+            (statistics[:rows_read] || statistics[:read_rows]).to_i,
+            (statistics[:bytes_read] || statistics[:read_bytes]).to_i
+          ]
+        end
+
+        def add_to_request_store(operation, duration, rows_read, bytes_read)
+          return unless Gitlab::SafeRequestStore.active?
+
           self.class.increment_counter(QUERIES_COUNT)
-          self.class.increment_counter(ROWS_READ, (statistics[:rows_read] || statistics[:read_rows]).to_i)
-          self.class.increment_counter(BYTES_READ, (statistics[:bytes_read] || statistics[:read_bytes]).to_i)
+          self.class.increment_counter(ROWS_READ, rows_read)
+          self.class.increment_counter(BYTES_READ, bytes_read)
           self.class.increment_counter(DURATION, duration)
           self.class.increment_counter(operation == :read ? READ_DURATION : EXECUTE_DURATION, duration)
         end

@@ -11,6 +11,7 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
   # authorizing user is the earliest point at which we know who is behind the app.
   DYNAMIC_APP_AUTHORIZED_BY = ' — authorized by @'
 
+  prepend_before_action :resolve_cimd_client_id, only: [:new, :create]
   prepend_before_action :set_current_organization
 
   before_action :enforce_organization_maintenance_mode
@@ -39,6 +40,8 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
       else
         redirect_uri = URI(authorize_with_sanctioned_write.redirect_uri)
         allow_redirect_uri_form_action(redirect_uri.scheme)
+        # The view's pre_auth application is a separate instance, so it renders these preloaded scopes
+        @granular_scopes = doorkeeper_application.preload_granular_scopes.granular_scopes if granular_application?
 
         render "doorkeeper/authorizations/new"
       end
@@ -194,8 +197,8 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
     # Cannot be achieved with a before_action hook, due to the execution order.
     downgrade_scopes! if action_name == 'new'
 
-    # Force the appropriate MCP scope for MCP server requests and dynamic MCP applications.
-    # This ensures that even if a client requests other scopes, dynamic MCP applications
+    # Force the appropriate MCP scope for MCP server requests and dynamic and CIMD MCP applications.
+    # This ensures that even if a client requests other scopes, dynamic and CIMD MCP applications
     # are restricted to the correct scope only, regardless of what was requested.
     # Applications that declare granular scopes mint tokens carrying only the granular marker.
     # rubocop:disable Rails/StrongParams -- In-place writes to params consumed by Doorkeeper's pre_auth via super
@@ -224,7 +227,7 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
   end
 
   def should_force_scope_for_dynamic_app?(scope)
-    doorkeeper_application&.dynamic? &&
+    (doorkeeper_application&.dynamic? || doorkeeper_application&.cimd?) &&
       doorkeeper_application&.scopes == Doorkeeper::OAuth::Scopes.from_string(scope.to_s)
   end
 
@@ -262,6 +265,39 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
     ::Doorkeeper::OAuth::Client.find(permitted_params[:client_id].to_s)&.application
   end
   strong_memoize_attr :doorkeeper_application
+
+  def resolve_cimd_client_id
+    client_id = params.permit(:client_id)[:client_id].to_s
+    return unless client_id.start_with?('https://')
+    return unless Feature.enabled?(:oauth_client_id_metadata_documents, :instance)
+
+    application = ::Authn::OauthApplication.find_by_cimd_url(::Current.organization, client_id)
+    application ||= create_cimd_application(client_id)
+    params[:client_id] = application.uid if application # rubocop:disable Rails/StrongParams -- In-place write consumed by Doorkeeper's pre_auth
+  end
+
+  # @note Only active users register clients. Requests that later callbacks reject (unconfirmed email,
+  #   2FA setup, maintenance) are left for them to render; this runs first, so those checks repeat here.
+  def create_cimd_application(client_id)
+    return unless current_user&.active? && current_user.confirmed?
+    return if organization_maintenance_mode?
+    return if two_factor_authentication_required? && current_user_requires_two_factor?
+
+    result = ::Authn::OauthApplications::CreateFromClientMetadataDocumentService.new(
+      url: client_id, organization: ::Current.organization, user: current_user, request: request
+    ).execute
+    return result.payload[:application] if result.success?
+
+    response.headers['Retry-After'] = result.payload[:retry_after].to_s if result.reason == :rate_limited
+
+    render "doorkeeper/authorizations/error",
+      locals: {
+        error_description_override:
+          format(_('Client registration failed: %{error}'), error: result.message)
+      },
+      status: result.reason == :rate_limited ? :too_many_requests : :bad_request
+    nil
+  end
 
   def application_has_read_user_scope?
     doorkeeper_application&.includes_scope?(Gitlab::Auth::READ_USER_SCOPE)
@@ -314,10 +350,16 @@ class Oauth::AuthorizationsController < Doorkeeper::AuthorizationsController
   end
 
   def validate_pkce_for_dynamic_applications
-    return unless doorkeeper_application&.dynamic?
+    return unless doorkeeper_application&.dynamic? || doorkeeper_application&.cimd?
 
     if permitted_params[:code_challenge].blank?
-      pre_auth.error = :pkce_required_for_dynamic_applications
+      pre_auth.error =
+        if doorkeeper_application.cimd?
+          :pkce_required_for_client_id_metadata_document_applications
+        else
+          :pkce_required_for_dynamic_applications
+        end
+
       render "doorkeeper/authorizations/error"
       return
     end

@@ -4,11 +4,13 @@ import CatalogSearch from '~/ci/catalog/components/list/catalog_search.vue';
 import TopicToken from '~/ci/catalog/components/tokens/topic_token.vue';
 import VerificationLevelToken from '~/ci/catalog/components/tokens/verification_level_token.vue';
 import {
+  SORT_OPTION_NAME,
   SORT_ASC,
   SORT_DESC,
   SORT_OPTION_POPULARITY,
   SORT_OPTION_RELEASED,
   SORT_OPTION_STAR_COUNT,
+  VERIFICATION_LEVEL_GITLAB_MAINTAINED,
 } from '~/ci/catalog/constants';
 
 describe('CatalogSearch', () => {
@@ -42,6 +44,7 @@ describe('CatalogSearch', () => {
         token: VerificationLevelToken,
         unique: true,
       });
+      expect(verificationToken.excludedLevels).toBeUndefined();
     });
 
     it('configures the topic token', () => {
@@ -64,6 +67,57 @@ describe('CatalogSearch', () => {
 
     it('renders the `Popularity` option as the default', () => {
       expect(findSorting().props('text')).toBe('Popularity');
+    });
+  });
+
+  describe('with excluded verification levels', () => {
+    beforeEach(() => {
+      createComponent({ excludedVerificationLevels: [VERIFICATION_LEVEL_GITLAB_MAINTAINED] });
+    });
+
+    it('passes the excluded levels to the verification level token only', () => {
+      const tokens = findFilteredSearch().props('availableTokens');
+
+      expect(tokens.find((t) => t.type === 'verificationLevel').excludedLevels).toEqual([
+        VERIFICATION_LEVEL_GITLAB_MAINTAINED,
+      ]);
+      expect(tokens.filter((t) => t.excludedLevels)).toHaveLength(1);
+    });
+  });
+
+  describe('with custom tokens, sort options and placeholder', () => {
+    const sortOptions = [
+      { value: SORT_OPTION_RELEASED, text: 'Released date' },
+      { value: SORT_OPTION_NAME, text: 'Name' },
+    ];
+
+    beforeEach(() => {
+      createComponent({
+        availableTokens: [],
+        sortOptions,
+        initialSorting: `${SORT_OPTION_NAME}_${SORT_ASC}`,
+        placeholder: 'Search components',
+      });
+    });
+
+    it('passes the tokens and placeholder to the filtered search', () => {
+      expect(findFilteredSearch().props('availableTokens')).toEqual([]);
+      expect(findFilteredSearch().props('placeholder')).toBe('Search components');
+    });
+
+    it('renders the given sort options with the initial sorting selected', () => {
+      expect(findAllSortingItems()).toEqual(sortOptions);
+      expect(findSorting().props()).toMatchObject({
+        sortBy: SORT_OPTION_NAME,
+        text: 'Name',
+        isAscending: true,
+      });
+    });
+
+    it('emits the new sorting with the custom option', async () => {
+      await findSorting().vm.$emit('sort-by-change', SORT_OPTION_RELEASED);
+
+      expect(wrapper.emitted('update-sorting')).toEqual([[`${SORT_OPTION_RELEASED}_${SORT_ASC}`]]);
     });
   });
 

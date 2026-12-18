@@ -1,6 +1,6 @@
 ---
-source_checksum: 2d68a0afe55722ac
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 5eea28cf9cbb2a85
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -107,10 +107,11 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Keep a Capybara test when the database change is what the test must prove. If a database assertion only stands in for visible behavior, assert the UI result before moving the test to frontend integration. Keep Capybara whenever authorization, backend state that fixtures cannot represent, or navigation across server-rendered pages requires it.
 - Run `tooling/bin/fe_test_janitor <spec_file_or_directory>` to find Capybara migration candidates. Treat its `migrate`, `reframe`, `keep`, and `partial` labels as suggestions, and verify each against the source guidance before moving a test.
 - Use `fullMount` from `test_helpers.js` (wraps `mount` and attaches to `document.body`) to mount the root component with the real `apolloProvider`.
-- Use `waitFor` from `@testing-library/dom` after actions that trigger API calls; boot the app in `beforeEach` with `waitForSetup` (longer timeout than test bodies), and keep waits in test bodies under two seconds (slower waits are logged as `[integration] slow wait` and listed at the end of a `yarn jest:integration` run and in the merge request test summary comment).
-- Mount before calling `waitForSetup`, and pass `waitForSetup` a callback that only checks the page is ready; DO NOT mount inside the callback (it is polled and remounts on every tick).
-- When a test body wait is logged as `[integration] slow wait`, move the operation it covers (boot, opening a view, loading data) into `waitForSetup`; DO NOT wrap the test body in `waitForSetup` to silence the log.
-- When a test body action opens a view that fetches its own data, move the action into a nested `describe` with its own `beforeEach` that waits for the view with `waitForSetup`, and keep the `it` body for the assertion.
+- Use `waitFor` from `@testing-library/dom` after actions that trigger API calls; boot the app in `setupBeforeEach` (every wait inside it, including waits inside helpers it calls, gets a longer timeout than test bodies), and keep waits in test bodies under two seconds (slower waits are logged as `[integration] slow wait` and listed at the end of a `yarn jest:integration` run and in the merge request test summary comment). A slow wait or slow setup wait in a spec your merge request changes fails the `jest-integration` jobs unless the spec is listed in `ee/spec/frontend/integration/helpers/slow_wait_allowlist.txt`; remove a spec from that file when you fix it and DO NOT add specs to it.
+- Investigate `ProjectedSlowWaitError` before changing timeouts: a local wait outside `setupBeforeEach` fails above two projected CI seconds (nine times CPU time plus idle time), unless the spec is allowlisted. Diagnose with one spec file at a time; a full local run can fail more waits. Set `JEST_INTEGRATION_FAIL_ON_SLOW=0` for one run to log projected slow waits instead.
+- Put the boot (mounting and waiting for the page to be ready) in `setupBeforeEach`; DO NOT nest a `setupBeforeEach` below another one or use two in the same block (ESLint flags both). Use `beforeEach` for hooks below the boot; they get the regular wait budget.
+- When a wait is logged as `[integration] slow wait` or fails with `ProjectedSlowWaitError`, find out why it is slow first; if it covers the boot, move the boot (opening a view, loading data) into `setupBeforeEach`. DO NOT move the action under test into `setupBeforeEach` to escape the regular budget. Exception: when a wait outside `setupBeforeEach` cannot be made faster, pass an explicit `timeout` and disable the ESLint rule on that line with the reason (the wait is still logged).
+- If a view is opened after the app has booted and the assertion depends on that view, open it and wait for it in a nested `describe` with a regular `beforeEach`. Keep the assertion in the test body.
 - Use native DOM APIs for all interactions and assertions in integration tests; DO NOT use VTU wrapper methods (`wrapper.find()`, `wrapper.trigger()`, `wrapper.text()`, etc.).
 - Use `screen.queryByTestId` / `screen.queryAllByTestId` (re-exported by `test_helpers.js`) instead of `document.querySelector` for `data-testid` lookups; reserve raw `querySelector` for scoping inside an already-found element or selectors Testing Library cannot express.
 - Scope polled queries (`waitFor`/`waitForElement` finders) with `within` on a container found by test ID, and null-guard the container; DO NOT poll unscoped `ByRole` queries in a `fullMount`. Use role queries for one-shot assertions, and query portaled content (`GlModal`, dropdowns, tooltips) from `screen`.
@@ -118,10 +119,10 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - DO NOT mock child components in frontend integration tests.
 - Reset the Apollo cache in `beforeEach` to prevent state leakage between tests.
 - DO NOT add `afterEach` cleanup for wrapper destruction or Apollo client teardown in integration test files; `test_setup.js` handles this globally. Exception: add your own `afterEach` for state the harness cannot reach (e.g. websocket, workflow stream, and panel storage teardown, such as `teardownDuoChatTest` in the `ai_duo_panel` specs).
-- Pass apps booted by a real page bootstrap function (not mounted with `fullMount`) to `registerBootstrappedApp` from `test_helpers.js` so the harness unmounts them and clears their Apollo cache.
-- DO NOT add `server.listen`, `server.resetHandlers`, or `server.close` in individual integration test files; these are handled globally by `test_setup.js`.
+- Pass apps booted by a real page bootstrap function (not mounted with `fullMount`) to `registerBootstrappedApp` from `test_helpers.js` so the harness unmounts them and clears their Apollo cache; when the app renders panel actions with `PanelActionsPortal`, create its mount element with `createPaneledPage`.
+- DO NOT add `server.listen`, `server.resetHandlers`, or `server.close` in individual integration test files; `setupIntegrationTests` in `server.js` manages the server lifecycle.
 - Use `setFeatureFlags` and `setLicensedFeatures` from `setup_utils` before mounting to enable feature flags and licensed features; DO NOT pass `glFeatures`/`glLicensedFeatures` through `provide` or assign `window.gon.licensed_features` directly.
-- Add a handler for every GraphQL operation and REST `GET` request that fires during an integration test; unhandled ones return 400 and are listed as missing operations at the end of the suite (unmocked `GET` requests are recorded with `captureMissingOperation`); unmatched requests with other HTTP methods go to the `onUnhandledRequest` option that `test_setup.js` passes to `server.listen` instead.
+- Add a handler for every GraphQL operation and REST `GET` request that the test makes. A missing handler returns 400 and fails the test with a list of missing operations after the test. Other unmatched HTTP methods fail through MSW `onUnhandledRequest`, which `setupIntegrationTests` sets to `error`.
 - Place feature handler files in `<feature>/handlers.js` and register them in the top-level `handlers.js`.
 - Use `assignRouter` from `test_helpers.js` to create a router; DO NOT call router factory functions directly or push routes manually.
 - Use `loadFixturesMap` from `fixture_utils.js` to auto-load fixtures from a directory and map them to operation names by `camelCase` conversion.
@@ -133,14 +134,19 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Run all frontend integration tests with `yarn jest:integration`; in CI, tier-1 and tier-2 merge request pipelines run only specs related to the changed files, while tier-3 pipelines and `master` run the full suite.
 - Declare fixture variants using `defineFixtureVariants({ query, variants })` in a file at `ee/spec/frontend/integration/<feature>/fixture_variants/<query>.js`; always include a `BASE` key. Build variants with `setFixtureData`, `setFixtureErrors`, or `setFixtureItemsCount` from `fixture_utils.js` — each helper deep-clones its input, so DO NOT clone or mutate the imported fixture directly.
 - Use `defineRestFixtureVariants({ query, variants })` for REST endpoint variants (raw JSON bodies; `query` is only a registry key); set the variant file's default export as the endpoint descriptor's `variants` property instead of `response`, and activate it in the spec with `setQueryVariant`. DO NOT derive a REST response from which GraphQL variant is active.
+- Use `respond({ status, body, headers })` from `fixture_variant_schema` only to answer with a non-200 status or to add headers (a fixture, variant, or handler result is already served as a 200 without wrapping); in a GraphQL feature resolver, return the handler's result as is and DO NOT pass it through `HttpResponse.json` (it turns a `respond()` value into a 200 with the object as the body). Use `setFixtureErrors` when the GraphQL API ran and rejected the operation (still a 200 with `errors`); use `respond()` when the request itself fails. DO NOT register a `server.use` handler only to change a response status.
 - Use `createFixturePaginator` from `fixture_utils.js` (created once per connection at module level, called on every request) with an item-count variant (for example, `setFixtureItemsCount` with `itemCount: 51`) to test pagination without recording each page; prefer recorded page fixtures when the test depends on what Rails returns for a specific page.
 - Use the fixture paginator only for GraphQL connections. For REST pagination, register a `server.use` handler in the spec that slices the rows and sets the cursor headers the client reads; a REST fixture alone serves one fixed response and fixed headers.
 - Activate a fixture variant in a test with `setQueryVariant(queryConstant).<variantKey>()` (for example, `.empty()` for `EMPTY`); the active variant resets to `BASE` automatically in `afterEach`.
 - Generate a manifest of registered queries and variant keys with `yarn integration:variants` (writes to `tmp/tests/frontend/integration_variants.manifest.json`); use it to discover which variants exist for which queries.
-- Import variant files as side-effect imports in the feature handler (not in the spec) so that `defineFixtureVariants` registers the query at module load time.
+- Import variant files as side-effect imports in the feature handler (not in the spec) so that `defineFixtureVariants` registers the query at module load time; keep one variant file per `query` name (declaring the same `query` in two variant files throws).
 - Use `getActiveVariant('operationName') ?? defaultFixture` in handlers so the handler's own default fixture is served when no variant is active.
 - To test a license-gated feature's unlicensed state, record a real fixture with the feature stubbed off (`stub_licensed_features(licensed_features.merge(feature: false))`), register it as a named variant, and activate it in the spec; pair the negative assertion with a positive one confirming the expected state was reached.
 - Record a combined fixture as a single variant when a scenario needs several features unlicensed at once (only one variant is active per operation); activate variants for every response feeding the component (including REST payloads and alternate operation keys a handler branches to) so another response does not reintroduce the data.
+- DO NOT test polling in a frontend integration test (it runs on real timers, so every poll costs the full interval); test the poll interval and the logic that starts, pauses, and stops polling in a unit or component test with fake timers.
+- When the page under test polls in the background, DO NOT wait for a poll (for example, by switching a variant mid-test with `setQueryVariant`); choose a fixture already in the state you assert on, assert mutation results right after the action (a poll returns the recorded fixture and overwrites the Apollo cache), and DO NOT list a polled query in the `forbid` option of `expectGraphQLCalls`. Exception: when the new state must outlast one poll interval, make the handler stateful (the mutation handler sets a variable and the polled query returns a recorded "after" fixture while it is set; the domain mount helper resets it).
+- Mount the same root app component that the page entrypoint mounts (the component passed to `new Vue`, `initVueApp`, or `initSimpleApp`), not a child or router page component; a test mounting a child skips the router, app shell, and Apollo root setup and is a component test, not an integration test. Check mounts inside shared helpers such as `test_setup.js` as well.
+- To test GraphQL subscriptions, call `waitForAppToSubscribe(operationName)` in `setupBeforeEach` after the mount (many apps subscribe only after their page query loads), call `pushSubscriptionData(operationName, data)` in a nested `beforeEach`, and wait for the result in the DOM in the test; both helpers are exported from `test_helpers.js`, the harness removes every recorded subscription in `afterEach`, and the mock never calls the subscription's `connected` callback.
 
 ### Capybara Feature Tests
 
@@ -167,7 +173,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Place new test helpers in `spec/frontend/__helpers__`.
 - Use `testAction` helper (object argument form) for testing Vuex actions.
 - Use `waitFor(url, callback)` or `waitForAll(callback)` from the Axios mock helper when no direct Promise handle is available.
-- Use `shallowMountExtended` or `mountExtended` to access DOM Testing Library queries (`findByTestId`, `findByRole`, etc.) on VTU wrappers.
+- Use `shallowMountExtended` or `mountExtended` to access DOM Testing Library queries (`findByTestId`, `findByRole`, etc.) on VTU wrappers; single-result `find*` finders return extended wrappers, so lookups chain (for example, `wrapper.findByTestId('a').findComponentByTestId('b')`), while `findAll*` variants return a plain `WrapperArray`.
 
 ### Jest Timeout
 
@@ -203,3 +209,4 @@ describe('when X', () => {
 For the full picture, see:
 
 - doc/development/testing_guide/frontend_testing.md
+

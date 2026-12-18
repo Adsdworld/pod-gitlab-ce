@@ -7,6 +7,7 @@ import {
   GlDisclosureDropdownGroup,
   GlToastMixin,
 } from '@gitlab/ui';
+import { createAlert } from '~/alert';
 import { __, sprintf } from '~/locale';
 import EmojiPicker from '~/emoji/components/picker.vue';
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
@@ -18,9 +19,7 @@ export default {
   i18n: {
     buttonText: __('Reply to comment'),
     editCommentLabel: __('Edit comment'),
-    deleteCommentLabel: __('Delete comment'),
     moreActionsLabel: __('More actions'),
-    reportAbuse: __('Report abuse'),
   },
   name: 'NoteActions',
   components: {
@@ -150,14 +149,27 @@ export default {
       this.$toast?.show(__('Link copied to clipboard.'));
     },
     async onResolve() {
+      const resolve = !this.isResolved;
       this.loading = true;
       try {
-        await this.$apollo.mutate({
+        const { data } = await this.$apollo.mutate({
           mutation: discussionToggleResolveMutation,
           variables: {
             id: this.discussionId,
-            resolve: !this.isResolved,
+            resolve,
           },
+        });
+        const errors = data?.discussionToggleResolve?.errors;
+        if (errors?.length) {
+          throw new Error(errors.join(', '));
+        }
+      } catch (error) {
+        createAlert({
+          message: resolve
+            ? __('Something went wrong while resolving this discussion. Please try again.')
+            : __('Something went wrong while reopening this discussion. Please try again.'),
+          error,
+          captureError: true,
         });
       } finally {
         this.loading = false;
@@ -264,7 +276,7 @@ export default {
             @action="toggleAbuseDrawer(true)"
           >
             <template #list-item>
-              {{ $options.i18n.reportAbuse }}
+              {{ __('Report abuse') }}
             </template>
           </gl-disclosure-dropdown-item>
           <gl-disclosure-dropdown-item

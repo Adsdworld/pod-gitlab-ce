@@ -10,13 +10,6 @@ export default {
     fetchError: __('There was a problem fetching the keep latest artifacts setting.'),
     updateError: __('There was a problem updating the keep latest artifacts setting.'),
   },
-  i18n: {
-    enabledHelpText: __(
-      'The latest artifacts created by jobs in the most recent successful pipeline will be stored.',
-    ),
-    helpLinkText: __('Learn more.'),
-    labelText: __('Keep artifacts from most recent successful jobs'),
-  },
   components: {
     GlAlert,
     GlToggle,
@@ -58,7 +51,9 @@ export default {
       return this.errorMessage && !this.isAlertDismissed;
     },
     helpText() {
-      return this.$options.i18n.enabledHelpText;
+      return __(
+        'The latest artifacts created by jobs in the most recent successful pipeline will be stored.',
+      );
     },
   },
   methods: {
@@ -99,12 +94,12 @@ export default {
     <gl-toggle
       v-model="keepLatestArtifact"
       :is-loading="$apollo.loading"
-      :label="$options.i18n.labelText"
+      :label="__('Keep artifacts from most recent successful jobs')"
       @change="updateSetting"
     >
       <template #help>
         {{ helpText }}
-        <gl-link :href="helpPagePath">{{ $options.i18n.helpLinkText }}</gl-link>
+        <gl-link :href="helpPagePath">{{ __('Learn more.') }}</gl-link>
       </template>
     </gl-toggle>
   </div>

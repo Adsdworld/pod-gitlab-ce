@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 query ciPipelineCreationInputs($fullPath: ID!, $ref: String!, $failOnCacheMiss: Boolean = false) {
   project(fullPath: $fullPath) {
     id

@@ -60,7 +60,7 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::AvoidSilentRescueExceptions, f
         def perform
           connection.execute('SELECT 1;')
         rescue JSON::ParserError
-        ^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+        ^^^^^^^^^^^^^^^^^^^^^^^^ Avoid rescuing exceptions inside job classes. See https://docs.gitlab.com/development/database/batched_background_migrations/#best-practices
           logger.error(message: error.message, class: self.class.name)
         end
       RUBY
@@ -69,7 +69,7 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::AvoidSilentRescueExceptions, f
         def perform
           connection.execute('SELECT 1;')
         rescue StandardError, ActiveRecord::StatementTimeout => error
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid rescuing exceptions inside job classes. See https://docs.gitlab.com/development/database/batched_background_migrations/#best-practices
           logger.error(message: error.message, class: self.class.name)
         end
       RUBY
@@ -89,7 +89,7 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::AvoidSilentRescueExceptions, f
         def perform
           connection.execute('SELECT 1;')
         rescue => error
-        ^^^^^^ #{described_class::MSG}
+        ^^^^^^ Avoid rescuing exceptions inside job classes. See https://docs.gitlab.com/development/database/batched_background_migrations/#best-practices
           logger.error(message: error.message, class: self.class.name)
         end
       RUBY

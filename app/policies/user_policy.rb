@@ -20,7 +20,7 @@ class UserPolicy < BasePolicy
   rule { ~anonymous }.enable :read_user
 
   rule { ~subject_ghost & (user_is_self | admin) }.policy do
-    enable :destroy_user
+    enable :delete_user
     enable :update_user
     enable :update_user_status
     enable :create_saved_reply
@@ -32,7 +32,7 @@ class UserPolicy < BasePolicy
     enable :read_user_organizations
     enable :read_saved_reply
     enable :read_user_email_address
-    enable :admin_user_email_address
+    enable :update_commit_email
     enable :make_profile_private
     enable :read_user_preference
   end

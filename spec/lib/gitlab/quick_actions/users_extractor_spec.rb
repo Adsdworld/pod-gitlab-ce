@@ -84,7 +84,7 @@ RSpec.describe Gitlab::QuickActions::UsersExtractor do
       let(:text) { group.to_reference }
 
       it 'reports an error' do
-        [pancakes, waffles].each { group.add_developer(_1) }
+        [pancakes, waffles].each { |user| group.add_developer(user) }
 
         expect { extractor.execute }.to raise_error(described_class::MissingError, include('breakfast-foods'))
       end

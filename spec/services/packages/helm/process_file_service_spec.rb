@@ -30,7 +30,10 @@ RSpec.describe Packages::Helm::ProcessFileService, feature_category: :package_re
           .to not_change { Packages::Package.count }
           .and not_change { Packages::PackageFile.count }
           .and not_change { Packages::Helm::FileMetadatum.count }
-          .and raise_error(Packages::Helm::ProcessFileService::ExtractionError, 'Helm chart was not processed - package_file is not set')
+          .and raise_error(
+            Packages::Helm::ProcessFileService::ExtractionError,
+            'Helm chart was not processed - package_file is not set'
+          )
       end
     end
 
@@ -55,7 +58,8 @@ RSpec.describe Packages::Helm::ProcessFileService, feature_category: :package_re
           .and not_change { package.version }
           .and not_change { package.status }
           .and not_change { Packages::PackageFile.count }
-          .and change { package_file.file_name }.from(package_file.file_name).to("#{expected['name']}-#{expected['version']}.tgz")
+          .and change { package_file.file_name }
+            .from(package_file.file_name).to("#{expected['name']}-#{expected['version']}.tgz")
           .and change { Packages::Helm::FileMetadatum.count }.from(1).to(2)
           .and change { package_file.helm_file_metadatum }.from(nil)
 
@@ -66,7 +70,7 @@ RSpec.describe Packages::Helm::ProcessFileService, feature_category: :package_re
         expect(package_file.helm_file_metadatum.metadata).to eq(expected)
       end
 
-      context 'marked as pending_destruction' do
+      context 'when marked as pending_destruction' do
         before do
           existing_package.pending_destruction!
         end
@@ -90,7 +94,8 @@ RSpec.describe Packages::Helm::ProcessFileService, feature_category: :package_re
           .and change { package.version }.from(package.version).to(expected['version'])
           .and change { package.status }.from('processing').to('default')
           .and not_change { Packages::PackageFile.count }
-          .and change { package_file.file_name }.from(package_file.file_name).to("#{expected['name']}-#{expected['version']}.tgz")
+          .and change { package_file.file_name }
+            .from(package_file.file_name).to("#{expected['name']}-#{expected['version']}.tgz")
           .and change { Packages::Helm::FileMetadatum.count }.by(1)
           .and change { package_file.helm_file_metadatum }.from(nil)
 
@@ -103,7 +108,7 @@ RSpec.describe Packages::Helm::ProcessFileService, feature_category: :package_re
       before do
         expect_next_instances_of(Gem::Package::TarReader::Entry, 14) do |entry|
           expect(entry).to receive(:full_name).exactly(:once).and_wrap_original do |m, *args|
-            m.call(*args) + '_suffix'
+            "#{m.call(*args)}_suffix"
           end
         end
       end

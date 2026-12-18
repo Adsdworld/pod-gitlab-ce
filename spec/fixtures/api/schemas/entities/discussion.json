@@ -134,9 +134,6 @@
           "note_html": {
             "type": "string"
           },
-          "body_first_line_html": {
-            "type": "string"
-          },
           "current_user": {
             "type": "object"
           },

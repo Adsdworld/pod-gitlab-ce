@@ -152,7 +152,7 @@ export default {
 <template>
   <div>
     <gl-disclosure-dropdown-item
-      v-gl-tooltip.bottom.viewport="deleteButtonTooltip"
+      v-gl-tooltip.bottom="deleteButtonTooltip"
       data-testid="delete-agent-button-tooltip"
       :tabindex="containerTabIndex"
       @action="showModal"

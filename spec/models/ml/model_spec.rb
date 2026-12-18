@@ -103,10 +103,10 @@ RSpec.describe Ml::Model, feature_category: :mlops do
     end
 
     describe '.including_latest_version' do
-      subject { described_class.including_latest_version }
+      subject(:models) { described_class.including_latest_version }
 
       it 'loads latest version' do
-        expect(subject.first.association_cached?(:latest_version)).to be(true)
+        expect(models.first.association_cached?(:latest_version)).to be(true)
       end
     end
 
@@ -122,19 +122,19 @@ RSpec.describe Ml::Model, feature_category: :mlops do
     end
 
     describe '.including_user' do
-      subject { described_class.including_user }
+      subject(:models) { described_class.including_user }
 
       it 'loads the user' do
-        expect(subject.first.association_cached?(:user)).to be(true)
+        expect(models.first.association_cached?(:user)).to be(true)
       end
     end
   end
 
   describe '.including_project' do
-    subject { described_class.including_project }
+    subject(:models) { described_class.including_project }
 
-    it 'loads latest version' do
-      expect(subject.first.association_cached?(:project)).to be(true)
+    it 'loads the project' do
+      expect(models.first.association_cached?(:project)).to be(true)
     end
   end
 
@@ -246,6 +246,17 @@ RSpec.describe Ml::Model, feature_category: :mlops do
     it { is_expected.to contain_exactly(existing_model) }
   end
 
+  describe '.ready_for_deletion' do
+    let_it_be(:marked) { create(:ml_models, project: project1, deleted_on: 1.minute.ago) }
+    let_it_be(:held) { create(:ml_models, project: project1, deleted_on: 1.minute.from_now) }
+
+    subject { described_class.by_project(project1).ready_for_deletion }
+
+    it 'returns marked models, but not unmarked ones or ones that a worker holds' do
+      is_expected.to contain_exactly(marked)
+    end
+  end
+
   describe '#all_packages' do
     it 'returns an empty array when no model versions exist' do
       expect(existing_model.all_packages).to eq([])
@@ -275,6 +286,130 @@ RSpec.describe Ml::Model, feature_category: :mlops do
       create(:ml_model_versions, model: existing_model)
 
       expect(existing_model.package_ids).to contain_exactly(version.package_id)
+    end
+  end
+
+  describe '#packages?' do
+    it 'is true only when a version has a package' do
+      expect(create(:ml_models, :with_versions, project: project1).packages?).to be(false)
+      expect(create(:ml_models, :with_latest_version_and_package, project: project1).packages?).to be(true)
+    end
+  end
+
+  describe '#mark_for_deletion' do
+    let(:model) { create(:ml_models, name: 'model_to_delete', project: project1) }
+
+    it 'hides the model and its default experiment and frees both names', :freeze_time do
+      expect(model.mark_for_deletion).to be(true)
+
+      deletion_name = /\Adeletion_scheduled-#{model.id}-\h{16}\z/
+      expect(model.reload).to have_attributes(deleted_on: Time.current, name: deletion_name)
+      expect(model.default_experiment.reload)
+        .to have_attributes(name: "[model]#{model.name}", model_id: model.id, deleted_on: Time.current)
+      expect(described_class.by_project_id_and_name(project1.id, 'model_to_delete')).to be_nil
+      expect(Ml::Experiment.by_project_id_and_name(project1.id, '[model]model_to_delete')).to be_nil
+      expect(Projects::Ml::ExperimentFinder.new(project1).execute).not_to include(model.default_experiment)
+      expect(Ml::Experiment.ready_for_deletion).not_to include(model.default_experiment)
+    end
+
+    it 'locks the model row' do
+      recorder = ActiveRecord::QueryRecorder.new { model.mark_for_deletion }
+
+      expect(recorder.log).to include(a_string_matching(/FROM "ml_models".*FOR UPDATE/))
+    end
+
+    context 'when another deletion marked the model first' do
+      it 'returns false without renaming the model again' do
+        stale_model = described_class.find(model.id)
+        model.mark_for_deletion
+        name = model.reload.name
+
+        expect(stale_model.mark_for_deletion).to be(false)
+
+        expect(stale_model.errors.full_messages).to eq([described_class::ALREADY_MARKED_FOR_DELETION_ERROR])
+        expect(model.reload.name).to eq(name)
+      end
+    end
+
+    context 'when the model has no default experiment' do
+      before do
+        model.default_experiment.update_column(:model_id, nil)
+        model.reload
+      end
+
+      it 'returns false without renaming the model' do
+        expect(model.mark_for_deletion).to be(false)
+
+        expect(model.errors.full_messages).to include("Default experiment can't be blank")
+        expect(model.reload).to have_attributes(deleted_on: nil, name: 'model_to_delete')
+      end
+    end
+
+    context 'when the new model name is taken' do
+      before do
+        taken = create(:ml_models, name: "deletion_scheduled-#{model.id}-0123456789abcdef", project: project1)
+        taken.default_experiment.update_column(:name, 'another_experiment')
+        allow(SecureRandom).to receive(:hex).and_call_original
+        allow(SecureRandom).to receive(:hex).with(8).and_return('0123456789abcdef')
+      end
+
+      it 'renames neither record' do
+        expect(model.mark_for_deletion).to be(false)
+
+        expect(model.errors.full_messages).to eq(['Name has already been taken'])
+        expect(model).to have_attributes(deleted_on: nil, name: 'model_to_delete', changed?: false)
+        expect(model.reload).to have_attributes(deleted_on: nil, name: 'model_to_delete')
+        expect(model.default_experiment.reload.name).to eq('[model]model_to_delete')
+      end
+
+      it 'renames neither record inside an outer transaction' do
+        ApplicationRecord.transaction do
+          expect(model.mark_for_deletion).to be(false)
+        end
+
+        expect(model.reload).to have_attributes(deleted_on: nil, name: 'model_to_delete')
+        expect(model.default_experiment.reload.name).to eq('[model]model_to_delete')
+      end
+    end
+
+    context 'when the new experiment name is taken' do
+      before do
+        create(:ml_experiments, name: "[model]deletion_scheduled-#{model.id}-0123456789abcdef", project: project1)
+        allow(SecureRandom).to receive(:hex).and_call_original
+        allow(SecureRandom).to receive(:hex).with(8).and_return('0123456789abcdef')
+      end
+
+      it 'renames neither record and adds the experiment error to the model' do
+        expect(model.mark_for_deletion).to be(false)
+
+        expect(model.errors.full_messages).to eq(['Name should be unique in the project'])
+        expect(model.reload).to have_attributes(deleted_on: nil, name: 'model_to_delete')
+        expect(model.default_experiment.reload.name).to eq('[model]model_to_delete')
+      end
+    end
+  end
+
+  describe '.next_ready_for_deletion' do
+    subject { described_class.next_ready_for_deletion }
+
+    it 'returns the model marked first, even when it has a higher id' do
+      create(:ml_models, project: project1, deleted_on: 1.hour.ago)
+      marked_first = create(:ml_models, project: project1, deleted_on: 2.hours.ago)
+
+      is_expected.to eq(marked_first)
+    end
+
+    it 'returns the model with the lowest id when several were marked at the same time', :freeze_time do
+      first = create(:ml_models, project: project1, deleted_on: 1.hour.ago)
+      create(:ml_models, project: project1, deleted_on: 1.hour.ago)
+
+      is_expected.to eq(first)
+    end
+
+    it 'returns nil when no model is ready' do
+      create(:ml_models, project: project1, deleted_on: 1.minute.from_now)
+
+      is_expected.to be_nil
     end
   end
 

@@ -11,6 +11,7 @@ import { setGitlabNext, isGitlabNextEnabled } from '~/lib/utils/gitlab_next';
 import { waitForElement } from '~/lib/utils/dom_utils';
 import { findAndFollowLink } from '~/lib/utils/navigation_utility';
 import { refreshCurrentPage } from '~/lib/utils/url_utility';
+import { clickDetailLayoutSidebarToggle } from '~/detail_layout_sidebar';
 import {
   keysFor,
   TOGGLE_KEYBOARD_SHORTCUTS_DIALOG,
@@ -33,6 +34,7 @@ import {
   GO_TO_YOUR_SNIPPETS,
   GO_TO_YOUR_REVIEW_REQUESTS,
   DUO_CHAT,
+  TOGGLE_DETAIL_LAYOUT_SIDEBAR,
 } from './keybindings';
 import { keyboardShortcutsDisabled } from './shortcuts_disabled';
 import { markShortcutExtensionReady } from './shortcuts_ready_marker';
@@ -116,6 +118,7 @@ export default class Shortcuts {
 
       [TOGGLE_MARKDOWN_PREVIEW, Shortcuts.toggleMarkdownPreview],
       [DUO_CHAT, Shortcuts.focusDuoChat],
+      [TOGGLE_DETAIL_LAYOUT_SIDEBAR, Shortcuts.toggleDetailLayoutSidebar],
     ]);
 
     addStopCallback((e, element, combo) =>
@@ -276,6 +279,11 @@ export default class Shortcuts {
     refreshCurrentPage();
   }
 
+  // Returning false makes Mousetrap prevent the key's default action.
+  static toggleDetailLayoutSidebar() {
+    return !clickDetailLayoutSidebarToggle();
+  }
+
   static toggleMarkdownPreview(e) {
     document.dispatchEvent(
       new CustomEvent(MARKDOWN_EVENT_TOGGLE, { detail: { keyboardEvent: e } }),
@@ -325,7 +333,7 @@ export default class Shortcuts {
   }
 
   static hideAppearingContent(e) {
-    const elements = document.querySelectorAll('.tooltip, .popover');
+    const elements = document.querySelectorAll('.popover');
 
     elements.forEach((element) => {
       element.style.display = 'none';

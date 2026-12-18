@@ -121,17 +121,21 @@ module Gitlab
       config = {
         apiVersion: 'v1',
         clusters: [
-          name: 'gitlab-deploy',
-          cluster: {
-            server: url
+          {
+            name: 'gitlab-deploy',
+            cluster: {
+              server: url
+            }
           }
         ],
         contexts: [
-          name: 'gitlab-deploy',
-          context: {
-            cluster: 'gitlab-deploy',
-            namespace: namespace,
-            user: 'gitlab-deploy'
+          {
+            name: 'gitlab-deploy',
+            context: {
+              cluster: 'gitlab-deploy',
+              namespace: namespace,
+              user: 'gitlab-deploy'
+            }
           }
         ],
         'current-context': 'gitlab-deploy',

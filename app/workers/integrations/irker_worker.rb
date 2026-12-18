@@ -140,14 +140,14 @@ module Integrations
       new_commits = 'new commit'.pluralize(push_data['total_commits_count'])
 
       send_to_irker("[#{@repo_name}] #{@committer} pushed #{commits} #{new_commits} " \
-                    "to #{@branch}: #{url}")
+        "to #{@branch}: #{url}")
     end
 
     def compare_url(sha_before, sha_after)
       sha1 = Commit.truncate_sha(sha_before)
       sha2 = Commit.truncate_sha(sha_after)
       compare_url = "#{Gitlab.config.gitlab.url}/#{@repo_path}/-/compare" \
-                    "/#{sha1}...#{sha2}"
+        "/#{sha1}...#{sha2}"
 
       colorize_url(compare_url)
     end

@@ -47,16 +47,22 @@ describe('AmbiguousRefModal component', () => {
     expect(findViewBranchButton().exists()).toBe(true);
   });
 
-  describe('when clicking the action buttons', () => {
-    it('redirects to the tag ref when tag button is clicked', () => {
+  describe('when the tag button is clicked', () => {
+    beforeEach(() => {
       findViewTagButton().vm.$emit('click');
-
-      expect(visitUrl).toHaveBeenCalledWith(`${TEST_HOST}/?ref_type=tags`);
     });
 
-    it('redirects to the branch ref when branch button is clicked', () => {
-      findViewBranchButton().vm.$emit('click');
+    it('redirects to the tag ref', () => {
+      expect(visitUrl).toHaveBeenCalledWith(`${TEST_HOST}/?ref_type=tags`);
+    });
+  });
 
+  describe('when the branch button is clicked', () => {
+    beforeEach(() => {
+      findViewBranchButton().vm.$emit('click');
+    });
+
+    it('redirects to the branch ref', () => {
       expect(visitUrl).toHaveBeenCalledWith(`${TEST_HOST}/?ref_type=heads`);
     });
   });

@@ -77,9 +77,7 @@ module API
         def destroy_list(list)
           destroy_conditionally!(list) do |list|
             service = ::Boards::Lists::DestroyService.new(board_parent, current_user)
-            if service.execute(list).error?
-              render_api_error!({ error: 'List could not be deleted!' }, 400)
-            end
+            render_api_error!({ error: 'List could not be deleted!' }, 400) if service.execute(list).error?
           end
         end
 
@@ -88,7 +86,7 @@ module API
         end
 
         params :update_params_ce do
-          optional :name, type: String, desc: 'Name of the board.'
+          optional :name, type: String, desc: 'Name of the board. Maximum 255 characters.'
           optional :hide_backlog_list, type: Grape::API::Boolean, desc: 'If `true`, hides the Open list.'
           optional :hide_closed_list, type: Grape::API::Boolean, desc: 'If `true`, hides the Closed list.'
         end

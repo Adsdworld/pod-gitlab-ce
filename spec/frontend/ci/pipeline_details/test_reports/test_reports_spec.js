@@ -4,13 +4,10 @@ import Vue from 'vue';
 import { createTestingPinia } from '@pinia/testing';
 import { PiniaVuePlugin } from 'pinia';
 import testReports from 'test_fixtures/pipelines/test_report.json';
+import setWindowLocation from 'helpers/set_window_location_helper';
 import { extendedWrapper } from 'helpers/vue_test_utils_helper';
-import {
-  getParameterValues,
-  updateHistory,
-  removeParams,
-  setUrlParams,
-} from '~/lib/utils/url_utility';
+import waitForPromises from 'helpers/wait_for_promises';
+import { mergeUrlParams, updateHistory, removeParams, setUrlParams } from '~/lib/utils/url_utility';
 import EmptyState from '~/ci/pipeline_details/test_reports/empty_state.vue';
 import TestReports from '~/ci/pipeline_details/test_reports/test_reports.vue';
 import TestSummaryTable from '~/ci/pipeline_details/test_reports/test_summary_table.vue';
@@ -24,7 +21,6 @@ Vue.use(PiniaVuePlugin);
 
 jest.mock('~/lib/utils/url_utility', () => ({
   ...jest.requireActual('~/lib/utils/url_utility'),
-  getParameterValues: jest.fn().mockReturnValue([]),
   updateHistory: jest.fn().mockName('updateHistory'),
   removeParams: jest.fn().mockName('removeParams'),
   setUrlParams: jest.fn().mockName('setUrlParams'),
@@ -43,32 +39,30 @@ describe('Test reports app', () => {
   const backButton = () => wrapper.findComponent('.js-back-button');
 
   beforeEach(() => {
-    getParameterValues.mockReturnValue([]);
+    setWindowLocation('/');
   });
 
-  const createComponent = ({ state = {}, glFeatures = {} } = {}) => {
+  const createComponent = ({ state = {} } = {}) => {
     pinia = createTestingPinia();
     store = useTestReportsStore();
     Object.assign(store, { testReports, ...state });
 
     wrapper = extendedWrapper(
       shallowMount(TestReports, {
-        pinia,
-        provide: {
-          glFeatures: {
-            junitTestReportSearch: true,
-            ...glFeatures,
-          },
-        },
+        global: { plugins: [pinia] },
       }),
     );
   };
 
   describe('when component is created', () => {
-    it('should call fetchSummary when pipeline has test report', () => {
-      createComponent();
+    describe('when pipeline has test report', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(store.fetchSummary).toHaveBeenCalled();
+      it('should call fetchSummary', () => {
+        expect(store.fetchSummary).toHaveBeenCalled();
+      });
     });
   });
 
@@ -107,29 +101,41 @@ describe('Test reports app', () => {
     });
   });
 
-  describe('when feature flag is disabled', () => {
-    beforeEach(() => {
-      createComponent({ glFeatures: { junitTestReportSearch: false } });
-    });
-
-    it('does not render the search input', () => {
-      expect(searchInput().exists()).toBe(false);
-    });
-  });
-
   describe('when a job name is provided as a query parameter', () => {
-    beforeEach(() => {
-      getParameterValues.mockReturnValue(['javascript']);
-      createComponent();
-    });
+    it.each(['plain job', 'Some job & test', 'unit: [C++]', 'unit: [jdk=21]'])(
+      'opens the suite for the job named %s',
+      async (name) => {
+        const [firstSuite] = testReports.test_suites;
+        setWindowLocation(mergeUrlParams({ job_name: name }, '/-/pipelines/1/test_report'));
+        createComponent({
+          state: {
+            testReports: {
+              ...testReports,
+              test_suites: [firstSuite, { ...firstSuite, name }],
+            },
+          },
+        });
 
-    it('shows tests details', () => {
-      expect(testsDetail().exists()).toBe(true);
-    });
+        await waitForPromises();
 
-    it('should call setSelectedSuiteIndex and fetchTestSuite', () => {
-      expect(store.setSelectedSuiteIndex).toHaveBeenCalled();
-      expect(store.fetchTestSuite).toHaveBeenCalled();
+        expect(store.setSelectedSuiteIndex).toHaveBeenCalledWith(1);
+        expect(store.fetchTestSuite).toHaveBeenCalledWith(1);
+      },
+    );
+
+    describe('when the job name does not match a suite', () => {
+      beforeEach(async () => {
+        setWindowLocation('?job_name=removed-job');
+        createComponent();
+
+        await waitForPromises();
+      });
+
+      it('keeps the summary visible', () => {
+        expect(testSummaryTable().exists()).toBe(true);
+        expect(store.setSelectedSuiteIndex).not.toHaveBeenCalled();
+        expect(store.fetchTestSuite).not.toHaveBeenCalled();
+      });
     });
   });
 

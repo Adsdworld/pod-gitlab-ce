@@ -7,7 +7,6 @@ Gitlab/ServiceResponse:
     - 'app/services/branches/delete_service.rb'
     - 'app/services/bulk_imports/create_service.rb'
     - 'app/services/bulk_imports/export_service.rb'
-    - 'app/services/ci/build_cancel_service.rb'
     - 'app/services/ci/build_erase_service.rb'
     - 'app/services/ci/build_unschedule_service.rb'
     - 'app/services/ci/prometheus_metrics/observe_histograms_service.rb'

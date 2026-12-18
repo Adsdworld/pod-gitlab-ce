@@ -3,13 +3,13 @@
 require 'spec_helper'
 
 RSpec.describe ContainerRegistry::Path do
-  subject { described_class.new(path) }
+  subject(:registry_path) { described_class.new(path) }
 
   describe '#components' do
     let(:path) { 'path/to/some/project' }
 
     it 'splits components by a forward slash' do
-      expect(subject.components).to eq %w[path to some project]
+      expect(registry_path.components).to eq %w[path to some project]
     end
   end
 
@@ -18,7 +18,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'path/to/some/project' }
 
       it 'return all project path like node in reverse order' do
-        expect(subject.nodes).to eq %w[path/to/some/project
+        expect(registry_path.nodes).to eq %w[path/to/some/project
           path/to/some
           path/to]
       end
@@ -28,7 +28,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { '' }
 
       it 'rasises en error' do
-        expect { subject.nodes }
+        expect { registry_path.nodes }
           .to raise_error described_class::InvalidRegistryPathError
       end
     end
@@ -39,7 +39,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'some/image' }
 
       it 'return a string with a repository path' do
-        expect(subject.to_s).to eq 'some/image'
+        expect(registry_path.to_s).to eq 'some/image'
       end
     end
 
@@ -47,7 +47,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'SoMe/ImAgE' }
 
       it 'return a string with a repository path' do
-        expect(subject.to_s).to eq 'some/image'
+        expect(registry_path.to_s).to eq 'some/image'
       end
     end
   end
@@ -148,7 +148,7 @@ RSpec.describe ContainerRegistry::Path do
       end
 
       it 'returns a correct project' do
-        expect(subject.repository_project.group).to eq group
+        expect(registry_path.repository_project.group).to eq group
       end
     end
 
@@ -156,18 +156,18 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'not/matching' }
 
       it 'returns nil' do
-        expect(subject.repository_project).to be_nil
+        expect(registry_path.repository_project).to be_nil
       end
     end
 
     context 'when initialized with a project' do
-      subject { described_class.new(path, project: project) }
+      subject(:registry_path) { described_class.new(path, project: project) }
 
       let(:project) { create(:project) }
       let(:path) { 'any_path' }
 
       it 'returns initialized project' do
-        expect(subject.repository_project).to eq project
+        expect(registry_path.repository_project).to eq project
       end
     end
 
@@ -180,7 +180,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { project.full_path }
 
         it 'supports zero-level path' do
-          expect(subject.repository_project).to eq project
+          expect(registry_path.repository_project).to eq project
         end
       end
 
@@ -188,7 +188,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { "#{project.full_path}/repository" }
 
         it 'supports first-level path' do
-          expect(subject.repository_project).to eq project
+          expect(registry_path.repository_project).to eq project
         end
       end
 
@@ -196,7 +196,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { "#{project.full_path}/repository/name" }
 
         it 'supports second-level path' do
-          expect(subject.repository_project).to eq project
+          expect(registry_path.repository_project).to eq project
         end
       end
 
@@ -204,7 +204,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { "#{project.full_path}/repository/name/invalid" }
 
         it 'does not support three-levels of nesting' do
-          expect(subject.repository_project).to be_nil
+          expect(registry_path.repository_project).to be_nil
         end
       end
     end
@@ -215,7 +215,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'some/name' }
 
       it 'returns nil' do
-        expect(subject.repository_name).to be_nil
+        expect(registry_path.repository_name).to be_nil
       end
     end
 
@@ -230,7 +230,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { 'some_group/some_project' }
 
         it 'returns an empty string' do
-          expect(subject.repository_name).to eq ''
+          expect(registry_path.repository_name).to eq ''
         end
       end
 
@@ -238,7 +238,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { 'some_group/some_project/repository' }
 
         it 'returns a correct repository name' do
-          expect(subject.repository_name).to eq 'repository'
+          expect(registry_path.repository_name).to eq 'repository'
         end
       end
 
@@ -246,7 +246,7 @@ RSpec.describe ContainerRegistry::Path do
         let(:path) { 'some_group/some_project/repository/image' }
 
         it 'returns a correct repository name' do
-          expect(subject.repository_name).to eq 'repository/image'
+          expect(registry_path.repository_name).to eq 'repository/image'
         end
       end
     end
@@ -257,7 +257,7 @@ RSpec.describe ContainerRegistry::Path do
       let(:path) { 'some/name' }
 
       it 'returns nil' do
-        expect(subject.project_path).to be_nil
+        expect(registry_path.project_path).to be_nil
       end
     end
 
@@ -270,7 +270,7 @@ RSpec.describe ContainerRegistry::Path do
       end
 
       it 'returns downcased project path' do
-        expect(subject.project_path).to eq 'somegroup/myproject'
+        expect(registry_path.project_path).to eq 'somegroup/myproject'
       end
     end
   end

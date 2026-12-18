@@ -108,14 +108,25 @@ RSpec.describe Authz::GranularScopes::Builder, feature_category: :permissions do
         end
       end
 
-      context 'when an ID matches no record' do
+      context 'when a group ID matches no record' do
         let(:inputs) do
           [{ access: :selected_memberships, permissions: permissions,
-             group_ids: [group.id, non_existing_record_id], project_ids: [non_existing_record_id] }]
+             group_ids: [group.id, non_existing_record_id], project_ids: [project.id] }]
         end
 
-        it 'drops it' do
-          expect(scopes.map(&:namespace)).to eq([group])
+        it 'raises ResourceNotAllowedError, as for a refused resource' do
+          expect { scopes }.to raise_error(described_class::ResourceNotAllowedError)
+        end
+      end
+
+      context 'when a project ID matches no record' do
+        let(:inputs) do
+          [{ access: :selected_memberships, permissions: permissions,
+             group_ids: [group.id], project_ids: [project.id, non_existing_record_id] }]
+        end
+
+        it 'raises ResourceNotAllowedError, as for a refused resource' do
+          expect { scopes }.to raise_error(described_class::ResourceNotAllowedError)
         end
       end
 

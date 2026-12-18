@@ -49,7 +49,7 @@ module ResourceEvents
     def commit_id_of(mentionable_source)
       return unless mentionable_source.is_a?(Commit)
 
-      mentionable_source.id[0...40]
+      mentionable_source.id
     end
 
     def merge_request_id_of(mentionable_source)

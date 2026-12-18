@@ -13,13 +13,12 @@ module Ci
     before_validation :set_project_id, on: :create
 
     query_constraints :id, :partition_id
-    partitionable scope: :build, partitioned: true
+    partitionable partitioned: true
 
     belongs_to :build,
-      ->(need) { in_partition(need) },
       class_name: 'Ci::Processable',
-      foreign_key: :build_id,
-      partition_foreign_key: :partition_id,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :needs
 
     validates :build, presence: true

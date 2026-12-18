@@ -34,6 +34,31 @@ RSpec.describe 'Admin::DatabaseDiagnostics', feature_category: :database do
     end
   end
 
+  shared_examples 'a run that joins a queued run' do |worker, cache_key|
+    before do
+      allow(worker).to receive(:perform_async).and_return(nil)
+    end
+
+    it 'returns 200 response with the job ID that was cached before scheduling' do
+      allow(Rails.cache).to receive(:read)
+      expect(Rails.cache).to receive(:read).with(cache_key).ordered
+        .and_return({ metadata: { job_id: 'cached_job_id' } }.to_json)
+      expect(worker).to receive(:perform_async).ordered.and_return(nil)
+
+      send_request
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response).to eq('status' => 'already_scheduled', 'previous_job_id' => 'cached_job_id')
+    end
+
+    it 'returns 200 response without a previous job ID when no result is cached' do
+      send_request
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response).to eq('status' => 'already_scheduled', 'previous_job_id' => nil)
+    end
+  end
+
   describe 'GET /admin/database_diagnostics' do
     subject(:send_request) do
       get admin_database_diagnostics_path
@@ -74,6 +99,15 @@ RSpec.describe 'Admin::DatabaseDiagnostics', feature_category: :database do
         expect(response.body).to include('data-database-information')
         expect(response.body).to include('&quot;statement_timeout&quot;:&quot;15s&quot;')
       end
+
+      it 'points the loose foreign keys backlog check at its endpoints' do
+        send_request
+
+        expect(response.body).to include(
+          'data-run-lfk-backlog-check-url="/admin/database_diagnostics/run_lfk_backlog_check.json"',
+          'data-lfk-backlog-check-results-url="/admin/database_diagnostics/lfk_backlog_check_results.json"'
+        )
+      end
     end
   end
 
@@ -98,14 +132,8 @@ RSpec.describe 'Admin::DatabaseDiagnostics', feature_category: :database do
         expect(json_response).to include('status' => 'scheduled', 'job_id' => 'job_id')
       end
 
-      it 'returns 500 response when worker fails to schedule' do
-        expect(::Database::CollationCheckerWorker).to receive(:perform_async).and_return(nil)
-
-        send_request
-
-        expect(response).to have_gitlab_http_status(:internal_server_error)
-        expect(json_response).to include('error' => 'Failed to schedule job')
-      end
+      it_behaves_like 'a run that joins a queued run',
+        ::Database::CollationCheckerWorker, ::Database::CollationCheckerWorker::COLLATION_CHECK_CACHE_KEY
     end
   end
 
@@ -129,14 +157,8 @@ RSpec.describe 'Admin::DatabaseDiagnostics', feature_category: :database do
         expect(json_response).to include('status' => 'scheduled', 'job_id' => 'schema_job_id')
       end
 
-      it 'returns 500 response when worker fails to schedule' do
-        expect(::Database::SchemaCheckerWorker).to receive(:perform_async).and_return(nil)
-
-        send_request
-
-        expect(response).to have_gitlab_http_status(:internal_server_error)
-        expect(json_response).to include('error' => 'Failed to schedule job')
-      end
+      it_behaves_like 'a run that joins a queued run',
+        ::Database::SchemaCheckerWorker, ::Database::SchemaCheckerWorker::SCHEMA_CHECK_CACHE_KEY
     end
   end
 
@@ -161,14 +183,9 @@ RSpec.describe 'Admin::DatabaseDiagnostics', feature_category: :database do
         expect(json_response).to include('status' => 'scheduled', 'job_id' => 'lfk_job_id')
       end
 
-      it 'returns 500 response when worker fails to schedule' do
-        expect(::Database::LooseForeignKeysBacklogCheckerWorker).to receive(:perform_async).and_return(nil)
-
-        send_request
-
-        expect(response).to have_gitlab_http_status(:internal_server_error)
-        expect(json_response).to include('error' => 'Failed to schedule job')
-      end
+      it_behaves_like 'a run that joins a queued run',
+        ::Database::LooseForeignKeysBacklogCheckerWorker,
+        ::Database::LooseForeignKeysBacklogCheckerWorker::BACKLOG_CHECK_CACHE_KEY
     end
   end
 

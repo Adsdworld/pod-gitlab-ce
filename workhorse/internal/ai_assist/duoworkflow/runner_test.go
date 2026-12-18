@@ -10,10 +10,12 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
+	redis "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	pb "gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/clients/gopb/contract"
@@ -52,6 +54,14 @@ type mockWebSocketConn struct {
 	blockCh            chan bool
 	pongHandlerMu      sync.Mutex
 	pongHandler        func(string) error
+	writeControlMu     sync.Mutex
+	writeControls      []writeControlCall
+}
+
+type writeControlCall struct {
+	msgType  int
+	data     []byte
+	deadline time.Time
 }
 
 func (m *mockWebSocketConn) ReadMessage() (int, []byte, error) {
@@ -86,10 +96,7 @@ func (m *mockWebSocketConn) Close() error {
 	return m.closeError
 }
 
-func (m *mockWebSocketConn) WriteControl(_ int, data []byte, _ time.Time) error {
-	if m.writeControlError != nil {
-		return m.writeControlError
-	}
+func (m *mockWebSocketConn) WriteControl(msgType int, data []byte, deadline time.Time) error {
 	// Mirror gorilla's real WriteControl, which rejects any control frame whose
 	// payload exceeds the WebSocket 125-byte limit. The previous mock ignored
 	// the payload and silently accepted oversized close reasons, hiding the
@@ -98,7 +105,25 @@ func (m *mockWebSocketConn) WriteControl(_ int, data []byte, _ time.Time) error 
 	if len(data) > maxControlFramePayloadSize {
 		return errors.New("websocket: invalid control frame")
 	}
+	m.writeControlMu.Lock()
+	m.writeControls = append(m.writeControls, writeControlCall{
+		msgType:  msgType,
+		data:     append([]byte(nil), data...),
+		deadline: deadline,
+	})
+	m.writeControlMu.Unlock()
+	if m.writeControlError != nil {
+		return m.writeControlError
+	}
 	return nil
+}
+
+func (m *mockWebSocketConn) getWriteControls() []writeControlCall {
+	m.writeControlMu.Lock()
+	defer m.writeControlMu.Unlock()
+	out := make([]writeControlCall, len(m.writeControls))
+	copy(out, m.writeControls)
+	return out
 }
 
 func (m *mockWebSocketConn) SetReadDeadline(t time.Time) error {
@@ -343,6 +368,23 @@ func Test_newRunner(t *testing.T) {
 	runner.Close()
 }
 
+func Test_newRunner_WithClientIP(t *testing.T) {
+	server := setupTestServer(t)
+
+	req := httptest.NewRequest("GET", "/duo", nil)
+	req.RemoteAddr = testRemoteAddr
+	cfg := &api.DuoWorkflow{
+		Service:  &api.DuoWorkflowServiceConfig{URI: server.Addr},
+		ClientIP: "203.0.113.7",
+	}
+
+	runner, err := newRunner(newWsManager(&mockWebSocketConn{}), nil, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}), "", req, cfg, nil)
+	require.NoError(t, err)
+	defer runner.Close()
+
+	require.Equal(t, "203.0.113.7", runner.session.forwardedFor)
+}
+
 func Test_gitlabToken(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -383,11 +425,6 @@ func Test_gitlabToken(t *testing.T) {
 			require.Equal(t, tt.expected, gitlabToken(tt.cfg))
 		})
 	}
-}
-
-func Test_mcpSetupTimeout(t *testing.T) {
-	require.Equal(t, mcpServerSetupTimeout, mcpSetupTimeout(&api.DuoWorkflow{TimeoutMcpSetup: true}))
-	require.Zero(t, mcpSetupTimeout(&api.DuoWorkflow{}))
 }
 
 func Test_newRunner_WithServerCapabilities(t *testing.T) {
@@ -438,6 +475,27 @@ func Test_newRunner_WithServerCapabilities(t *testing.T) {
 			require.Equal(t, tt.serverCapabilities, runner.serverCapabilities)
 
 			runner.Close()
+		})
+	}
+}
+
+func Test_newRunner_passesSkipInternalMcpHandshakeToManager(t *testing.T) {
+	server := setupTestServer(t)
+	mcpServer := setupMockMcpServer(t, "", []mcpTool{{Name: "test_tool"}})
+
+	for _, skip := range []bool{true, false} {
+		t.Run(fmt.Sprint(skip), func(t *testing.T) {
+			cfg := &api.DuoWorkflow{
+				Service:                  &api.DuoWorkflowServiceConfig{URI: server.Addr, Headers: map[string]string{}},
+				McpServers:               map[string]api.McpServerConfig{"test-server": {URL: mcpServer.URL}},
+				SkipInternalMcpHandshake: skip,
+			}
+
+			runner, err := newRunner(newWsManager(&mockWebSocketConn{}), nil, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), "", httptest.NewRequest("GET", "/duo", nil), cfg, nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { runner.Close() })
+
+			require.Equal(t, skip, runner.mcpManager.(*manager).serverSessions[0].skipInternalHandshake)
 		})
 	}
 }
@@ -723,6 +781,11 @@ func TestRunner_Execute_with_close_errors(t *testing.T) {
 			expectedReason: "WORKHORSE_WEBSOCKET_CLOSE_1001",
 		},
 		{
+			name:           "websocket no status received",
+			wsReadError:    &websocket.CloseError{Code: websocket.CloseNoStatusReceived},
+			expectedReason: "WORKHORSE_WEBSOCKET_CLOSE_1005",
+		},
+		{
 			name:           "websocket pong timeout",
 			wsReadError:    &timeoutError{},
 			expectedReason: "WORKHORSE_WEBSOCKET_PONG_TIMEOUT",
@@ -849,6 +912,27 @@ func TestRunner_handleClientEvent(t *testing.T) {
 			message:            []byte(`{"startRequest": {"workflowID": "id-123", "goal": "test goal", "clientCapabilities": ["shell_command", "read_file_chunked", "command_timeout"]}}`),
 			clientCapabilities: []string{"shell_command", "read_file_chunked", "command_timeout", "advanced_search"},
 			serverCapabilities: []string{"advanced_search"},
+			expectedErrMsg:     "",
+		},
+		{
+			name:               "file_access_policy passes when Rails granted it",
+			message:            []byte(`{"startRequest": {"workflowID": "id-123", "goal": "test goal", "clientCapabilities": ["shell_command", "file_access_policy"]}}`),
+			clientCapabilities: []string{"shell_command", "file_access_policy"},
+			serverCapabilities: []string{"file_access_policy"},
+			expectedErrMsg:     "",
+		},
+		{
+			name:               "file_access_policy is dropped when Rails did not grant it",
+			message:            []byte(`{"startRequest": {"workflowID": "id-123", "goal": "test goal", "clientCapabilities": ["shell_command", "file_access_policy"]}}`),
+			clientCapabilities: []string{"shell_command", "advanced_search"},
+			serverCapabilities: []string{"advanced_search"},
+			expectedErrMsg:     "",
+		},
+		{
+			name:               "a Rails grant alone does not add file_access_policy",
+			message:            []byte(`{"startRequest": {"workflowID": "id-123", "goal": "test goal", "clientCapabilities": ["shell_command"]}}`),
+			clientCapabilities: []string{"shell_command"},
+			serverCapabilities: []string{"file_access_policy"},
 			expectedErrMsg:     "",
 		},
 		{
@@ -1463,6 +1547,21 @@ func Test_intersectServerCapabilities(t *testing.T) {
 			fromServer: []string{"idle_status_event"},
 			expected:   []string{"idle_status_event"},
 		},
+		{
+			name:       "pull_ai_catalog_items server capability passes through",
+			fromServer: []string{"pull_ai_catalog_items"},
+			expected:   []string{"pull_ai_catalog_items"},
+		},
+		{
+			name:       "mailbox server capability passes through",
+			fromServer: []string{"mailbox"},
+			expected:   []string{"mailbox"},
+		},
+		{
+			name:       "web_search server capability passes through",
+			fromServer: []string{"web_search"},
+			expected:   []string{"web_search"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1477,12 +1576,19 @@ func Test_intersectClientCapabilities(t *testing.T) {
 	tests := []struct {
 		name       string
 		fromClient []string
+		fromServer []string
 		expected   []string
+		withheld   []string
 	}{
 		{
 			name:       "returns empty when no matches",
 			fromClient: []string{"unknown_capability"},
 			expected:   []string{},
+		},
+		{
+			name:       "pull_ai_catalog_items client capability passes through, a local client's offer",
+			fromClient: []string{"pull_ai_catalog_items"},
+			expected:   []string{"pull_ai_catalog_items"},
 		},
 		{
 			name:       "empty input returns empty",
@@ -1520,6 +1626,30 @@ func Test_intersectClientCapabilities(t *testing.T) {
 			expected:   []string{"shell_command", "auto_mode"},
 		},
 		{
+			name:       "file_access_policy passes when Rails granted it",
+			fromClient: []string{"shell_command", "file_access_policy"},
+			fromServer: []string{"file_access_policy"},
+			expected:   []string{"shell_command", "file_access_policy"},
+		},
+		{
+			name:       "file_access_policy is withheld without a Rails grant",
+			fromClient: []string{"shell_command", "file_access_policy"},
+			fromServer: []string{"advanced_search"},
+			expected:   []string{"shell_command"},
+			withheld:   []string{"file_access_policy"},
+		},
+		{
+			name:       "file_access_policy is withheld when Rails sent no capabilities",
+			fromClient: []string{"file_access_policy"},
+			expected:   []string{},
+			withheld:   []string{"file_access_policy"},
+		},
+		{
+			name:       "a Rails grant alone adds nothing",
+			fromServer: []string{"file_access_policy"},
+			expected:   []string{},
+		},
+		{
 			name:       "idle_status capability passes through",
 			fromClient: []string{"shell_command", "idle_status"},
 			expected:   []string{"shell_command", "idle_status"},
@@ -1528,9 +1658,18 @@ func Test_intersectClientCapabilities(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := intersectClientCapabilities(tt.fromClient)
+			result, withheld := intersectClientCapabilities(tt.fromClient, tt.fromServer)
 			assert.Equal(t, tt.expected, result)
+			assert.Equal(t, tt.withheld, withheld)
 		})
+	}
+}
+
+func Test_grantedClientCapabilitiesAreNeverServerCapabilities(t *testing.T) {
+	for _, cap := range clientCapabilitiesRequiringGrant {
+		assert.NotContains(t, ServerCapabilities, cap,
+			"%q is a Rails grant; forwarding it as a server capability enables it for every executor", cap)
+		assert.Contains(t, ClientCapabilities, cap)
 	}
 }
 
@@ -3283,4 +3422,175 @@ func TestMarkClientInjected(t *testing.T) {
 	for _, tool := range tools {
 		assert.True(t, tool.GetClientInjected(), tool.Name)
 	}
+}
+
+// existsCounter counts the EXISTS commands sent through a Redis client.
+type existsCounter struct{ calls atomic.Int32 }
+
+func (h *existsCounter) DialHook(next redis.DialHook) redis.DialHook { return next }
+
+func (h *existsCounter) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "exists" {
+			h.calls.Add(1)
+		}
+		return next(ctx, cmd)
+	}
+}
+
+func (h *existsCounter) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
+func newAbnormalCloseRunner(readErr error, signal *stopSignal) (*runner, *mockWorkflowStream, chan bool) {
+	blockCh := make(chan bool)
+	mockWf := &mockWorkflowStream{recvError: io.EOF, blockCh: blockCh}
+
+	sess := newSession(httptest.NewRequest("GET", "/duo", nil))
+	sess.setWorkflowID(testWorkflowID)
+
+	r := &runner{
+		client:  newWsManager(&mockWebSocketConn{readError: readErr}),
+		session: sess,
+		streamManager: &streamManager{
+			wf:      mockWf,
+			session: sess,
+		},
+		stop:                    stopCoordinator{acked: make(chan struct{})},
+		abnormalCloseStopSignal: signal,
+	}
+
+	return r, mockWf, blockCh
+}
+
+// executeUntilStopSent runs the runner until its read error made it send a
+// stop request, then has the fake DWS end the stream with EOF, as it does for
+// a stop that is not an infrastructure one.
+func executeUntilStopSent(t *testing.T, r *runner, mockWf *mockWorkflowStream, blockCh chan bool) error {
+	t.Helper()
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- r.Execute(context.Background()) }()
+
+	require.Eventually(t, func() bool {
+		return len(mockWf.getSendEvents()) == 1
+	}, 2*time.Second, 10*time.Millisecond)
+
+	blockCh <- true
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-time.After(2 * time.Second):
+		t.Fatal("Execute did not return")
+		return nil
+	}
+}
+
+func TestRunner_handleClientReadError_abnormalCloseWithStopSignal(t *testing.T) {
+	readErrors := map[string]error{
+		"abnormal closure":  &websocket.CloseError{Code: websocket.CloseAbnormalClosure, Text: "unexpected EOF"},
+		"not a close error": errors.New("connection reset by peer"),
+	}
+
+	for name, readErr := range readErrors {
+		t.Run(name, func(t *testing.T) {
+			rdb := initRdb(t)
+			setStopSignal(t, rdb)
+
+			r, mockWf, blockCh := newAbnormalCloseRunner(readErr, newOneShotStopSignal(rdb))
+
+			require.NoError(t, executeUntilStopSent(t, r, mockWf, blockCh))
+
+			stopEvent := mockWf.getSendEvents()[0].GetStopWorkflow()
+			require.NotNil(t, stopEvent)
+			require.Equal(t, reasonStopRequested, stopEvent.Reason)
+			require.Equal(t, teardownStopRequested, r.teardown.load())
+		})
+	}
+}
+
+func TestRunner_handleClientReadError_abnormalCloseWithStopSignalWhenStopFails(t *testing.T) {
+	readErr := &websocket.CloseError{Code: websocket.CloseAbnormalClosure, Text: "unexpected EOF"}
+	sendErr := errors.New("stream closed")
+
+	rdb := initRdb(t)
+	setStopSignal(t, rdb)
+
+	r, mockWf, _ := newAbnormalCloseRunner(readErr, newOneShotStopSignal(rdb))
+	mockWf.sendError = sendErr
+
+	err := r.handleClientReadError(readErr, &atomic.Bool{}, make(chan struct{}))
+
+	require.ErrorIs(t, err, sendErr)
+	require.ErrorIs(t, err, readErr)
+	require.Equal(t, teardownStopRequested, r.teardown.load())
+}
+
+func TestRunner_handleClientReadError_abnormalCloseWithoutStopSignal(t *testing.T) {
+	readErr := &websocket.CloseError{Code: websocket.CloseAbnormalClosure, Text: "unexpected EOF"}
+
+	tests := map[string]*stopSignal{
+		"the signal is unset":          newOneShotStopSignal(initRdb(t)),
+		"Redis fails":                  newOneShotStopSignal(unreachableRedis(t)),
+		"there is no Redis configured": nil,
+	}
+
+	for name, signal := range tests {
+		t.Run(name, func(t *testing.T) {
+			r, mockWf, _ := newAbnormalCloseRunner(readErr, signal)
+
+			err := r.handleClientReadError(readErr, &atomic.Bool{}, make(chan struct{}))
+
+			require.ErrorIs(t, err, readErr)
+			require.EqualError(t, err, "handleClientEvents: failed to read a client event: "+readErr.Error())
+			require.Equal(t, teardownClientReadFailed, r.teardown.load())
+			require.Empty(t, mockWf.getSendEvents(), "no stop request is sent")
+		})
+	}
+}
+
+func TestRunner_handleClientReadError_orderlyCloseSkipsTheStopSignalCheck(t *testing.T) {
+	tests := map[string]struct {
+		readErr  error
+		expected teardownReason
+	}{
+		"normal closure": {&websocket.CloseError{Code: websocket.CloseNormalClosure}, teardownClientNormalClose},
+		"going away":     {&websocket.CloseError{Code: websocket.CloseGoingAway}, teardownClientNormalClose},
+		"pong timeout":   {&timeoutError{}, teardownClientPongTimeout},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			rdb := initRdb(t)
+			setStopSignal(t, rdb)
+			counter := &existsCounter{}
+			rdb.AddHook(counter)
+
+			signal := newOneShotStopSignal(rdb)
+			r, mockWf, blockCh := newAbnormalCloseRunner(tt.readErr, signal)
+
+			require.NoError(t, executeUntilStopSent(t, r, mockWf, blockCh))
+
+			require.Zero(t, counter.calls.Load(), "no EXISTS call is made")
+			require.False(t, signal.seen.Load())
+			require.NotEqual(t, reasonStopRequested, mockWf.getSendEvents()[0].GetStopWorkflow().Reason)
+			require.Equal(t, tt.expected, r.teardown.load())
+		})
+	}
+}
+
+func TestRunner_handleClientEvent_startClearsALeftoverStopSignal(t *testing.T) {
+	rdb := initRdb(t)
+	r, _ := newValidationRunner(t)
+	r.abnormalCloseStopSignal = newOneShotStopSignal(rdb)
+
+	key := stopSignalPrefix + "wf-1"
+	require.NoError(t, rdb.Set(context.Background(), key, "1", time.Minute).Err())
+
+	require.NoError(t, r.handleClientEvent(testStartRequestEvent()))
+
+	n, err := rdb.Exists(context.Background(), key).Result()
+	require.NoError(t, err)
+	require.Zero(t, n, "a signal from an earlier stop must not outlive the start of the run")
 }

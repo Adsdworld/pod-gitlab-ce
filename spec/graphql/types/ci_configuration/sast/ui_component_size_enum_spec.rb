@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::CiConfiguration::Sast::UiComponentSizeEnum do
+RSpec.describe Types::CiConfiguration::Sast::UiComponentSizeEnum, feature_category: :static_application_security_testing do
   specify { expect(described_class.graphql_name).to eq('SastUiComponentSize') }
 
   it 'exposes all sizes of ui components' do

@@ -6,7 +6,7 @@ module Environments
       flux_resource_path auto_stop_setting].freeze
 
     def execute
-      unless can?(current_user, :create_environment, project)
+      unless Ability.allowed?(current_user, :create_environment, project)
         return ServiceResponse.error(
           message: _('Unauthorized to create an environment'),
           payload: { environment: nil }

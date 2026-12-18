@@ -112,7 +112,7 @@ describe('~/ci/runner/graphql/list/local_state', () => {
   `('setRunnersChecked', ({ inputs, expected }) => {
     beforeEach(() => {
       inputs.forEach(([ids, isChecked]) => {
-        ids.forEach(addMockRunnerToCache);
+        ids.forEach((id) => addMockRunnerToCache(id));
 
         localState.localMutations.setRunnersChecked({
           runners: ids.map((id) => makeRunner(id)),

@@ -7,7 +7,7 @@ RSpec.shared_context 'when doing OIDC key discovery' do
   let_it_be(:rsa_key_2, freeze: false) { OpenSSL::PKey::RSA.new(2048) }
 
   subject(:jwks) do
-    get '/oauth/discovery/keys'
+    get keys_path
 
     jwks = Gitlab::Json.parse(response.body)
     jwks['keys'].map { |json| ::JWT::JWK.new(json) }

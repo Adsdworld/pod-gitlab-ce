@@ -102,6 +102,39 @@ RSpec.describe Ci::Catalog::Resources::Component, feature_category: :pipeline_co
       end
     end
 
+    context 'with a limit on the serialized `spec` size' do
+      let(:limit) { 100 }
+
+      before do
+        stub_const("#{described_class}::MAX_SPEC_SIZE", limit)
+      end
+
+      def spec_with_size(bytes)
+        { 'description' => 'a' * (bytes - Gitlab::Json.dump('description' => '').bytesize) }
+      end
+
+      context 'when `spec` is at the limit' do
+        it 'returns no errors' do
+          component.spec = spec_with_size(limit)
+
+          expect(component).to be_valid
+        end
+      end
+
+      context 'when `spec` is over the limit' do
+        it 'returns errors' do
+          component.spec = spec_with_size(limit + 1)
+
+          aggregate_failures do
+            expect(component).to be_invalid
+            expect(component.errors.full_messages).to contain_exactly(
+              'Spec is too large. Maximum size allowed is 100 B'
+            )
+          end
+        end
+      end
+    end
+
     context 'when `spec` contains a valid `inputs_order`' do
       it 'returns no errors' do
         component.spec = {

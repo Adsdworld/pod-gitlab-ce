@@ -13,8 +13,7 @@ RSpec.describe Banzai::FeatureFlags, feature_category: :markdown do
 
   {
     markdown_placeholders_enabled?: :markdown_placeholders,
-    glql_load_on_click_enabled?: :glql_load_on_click,
-    allow_iframes_in_markdown_enabled?: :allow_iframes_in_markdown
+    glql_load_on_click_enabled?: :glql_load_on_click
   }.each do |method_name, feature_flag|
     describe ".#{method_name}" do
       subject { described_class.public_send(method_name, *containers) }

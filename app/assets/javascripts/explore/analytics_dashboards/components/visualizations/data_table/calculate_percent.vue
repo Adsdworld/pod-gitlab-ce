@@ -1,12 +1,12 @@
 <script>
 import { GlTooltipDirective } from '@gitlab/ui';
-import {
-  calculateRate,
-  generateMetricTableTooltip,
-} from '~/explore/analytics_dashboards/metrics/ai_impact/utils';
 import { UNITS } from '~/analytics/shared/constants';
 import { isNumeric } from '~/lib/utils/number_utils';
-import { formatMetric } from '~/explore/analytics_dashboards/metrics/utils';
+import {
+  calculateRate,
+  formatMetric,
+  generateMetricTableTooltip,
+} from '~/explore/analytics_dashboards/metrics/utils';
 import { formatNumber } from '~/locale';
 
 // How the rate renders: the percentage alone, or the numerator at full size with the

@@ -141,15 +141,19 @@ describe('UserGroupCalloutDismisser', () => {
       );
     });
 
-    it('hides the callout when dismissed', async () => {
-      callDismissSlotProp();
+    describe('when dismissed', () => {
+      beforeEach(async () => {
+        callDismissSlotProp();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(defaultScopedSlotSpy).toHaveBeenLastCalledWith(
-        initialSlotProps({ shouldShowCallout: false }),
-      );
-      expect(Sentry.captureException).not.toHaveBeenCalled();
+      it('hides the callout', () => {
+        expect(defaultScopedSlotSpy).toHaveBeenLastCalledWith(
+          initialSlotProps({ shouldShowCallout: false }),
+        );
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      });
     });
   });
 

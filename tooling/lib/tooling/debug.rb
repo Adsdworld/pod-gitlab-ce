@@ -9,13 +9,13 @@ module Tooling
     def print(*args)
       return unless Tooling::Debug.debug
 
-      super(*args)
+      super
     end
 
     def puts(*args)
       return unless Tooling::Debug.debug
 
-      super(*args)
+      super
     end
   end
 end

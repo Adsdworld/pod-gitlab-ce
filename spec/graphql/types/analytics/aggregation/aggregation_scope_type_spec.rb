@@ -18,7 +18,7 @@ RSpec.describe Types::Analytics::Aggregation::AggregationScopeType, feature_cate
     subject(:complexity) { field.complexity.call(ctx, arguments, 9) }
 
     context 'with a ClickHouse engine' do
-      let(:engine) { Class.new(Gitlab::Database::Aggregation::ClickHouse::Engine) }
+      let(:engine) { Class.new(Gitlab::Analytics::Aggregation::ClickHouse::Engine) }
 
       where(:arguments, :expected_complexity) do
         {}              | 60
@@ -36,7 +36,7 @@ RSpec.describe Types::Analytics::Aggregation::AggregationScopeType, feature_cate
     end
 
     context 'with an engine without its own cap' do
-      let(:engine) { Class.new(Gitlab::Database::Aggregation::ActiveRecord::Engine) }
+      let(:engine) { Class.new(Gitlab::Analytics::Aggregation::ActiveRecord::Engine) }
       let(:arguments) { { first: 250 } }
 
       it 'uses the schema default cap' do

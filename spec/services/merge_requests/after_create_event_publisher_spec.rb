@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe MergeRequests::AfterCreateEventPublisher,
   :clean_gitlab_redis_shared_state,
   feature_category: :code_review_workflow do
-  let_it_be(:merge_request) { create(:merge_request) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
 
   let(:redis_key) { "merge_requests:pending_after_create_publish:#{merge_request.id}" }
 
@@ -47,10 +47,59 @@ RSpec.describe MergeRequests::AfterCreateEventPublisher,
       end
 
       it 'is scoped per merge request' do
-        other_mr = create(:merge_request, :unique_branches, source_project: merge_request.source_project)
+        other_mr = create(
+          :merge_request, :skip_diff_creation, :unique_branches, source_project: merge_request.source_project
+        )
 
         expect { described_class.new(other_mr).publish_deferred }
           .not_to publish_event(::MergeRequests::AfterCreateCloudEvent)
+      end
+    end
+
+    context 'with the IP of the request that created the merge request' do
+      let(:client_ip) { '203.0.113.7' }
+      let(:ip_during_publish) { [] }
+
+      before do
+        allow(Gitlab::EventStore).to receive(:publish) { ip_during_publish << Gitlab::IpAddressState.current }
+      end
+
+      it 'publishes with that IP, whoever runs the check, and restores the IP after', :aggregate_failures do
+        publisher.defer_to_mergeability_check(client_ip: client_ip)
+
+        Gitlab::IpAddressState.with('198.51.100.1') do
+          publisher.publish_deferred
+
+          expect(Gitlab::IpAddressState.current).to eq('198.51.100.1')
+        end
+
+        expect(ip_during_publish).to eq([client_ip])
+      end
+
+      it 'publishes without an IP when the creating request had none' do
+        publisher.defer_to_mergeability_check(client_ip: nil)
+
+        Gitlab::IpAddressState.with('198.51.100.1') { publisher.publish_deferred }
+
+        expect(ip_during_publish).to eq([nil])
+      end
+
+      it 'publishes without an IP for a flag deferred before the IP was stored' do
+        Gitlab::Redis::SharedState.with { |redis| redis.set(redis_key, 1) }
+
+        publisher.publish_deferred
+
+        expect(ip_during_publish).to eq([nil])
+      end
+
+      it 'restores the IP when publishing raises' do
+        allow(Gitlab::EventStore).to receive(:publish).and_raise(StandardError)
+        publisher.defer_to_mergeability_check(client_ip: client_ip)
+
+        Gitlab::IpAddressState.with('198.51.100.1') do
+          expect { publisher.publish_deferred }.to raise_error(StandardError)
+          expect(Gitlab::IpAddressState.current).to eq('198.51.100.1')
+        end
       end
     end
 
@@ -63,7 +112,7 @@ RSpec.describe MergeRequests::AfterCreateEventPublisher,
 
     context 'when the merge request was prepared longer ago than the TTL' do
       let(:prepared_long_ago) do
-        create(:merge_request, :unique_branches,
+        create(:merge_request, :skip_diff_creation, :unique_branches,
           source_project: merge_request.source_project,
           prepared_at: described_class::TTL.ago - 1.minute)
       end
@@ -78,7 +127,7 @@ RSpec.describe MergeRequests::AfterCreateEventPublisher,
 
     context 'when the merge request was prepared within the TTL' do
       let(:prepared_recently) do
-        create(:merge_request, :unique_branches,
+        create(:merge_request, :skip_diff_creation, :unique_branches,
           source_project: merge_request.source_project,
           prepared_at: 1.minute.ago)
       end

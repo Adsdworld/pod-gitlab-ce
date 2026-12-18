@@ -7,7 +7,7 @@ module Gitlab
         formatter = Gitlab::ErrorTracking::LogFormatter.new
         log_hash = formatter.generate_log(exception, context_payload)
 
-        self.error(log_hash)
+        error(log_hash)
       end
 
       def self.file_name_noext

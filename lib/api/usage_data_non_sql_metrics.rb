@@ -9,7 +9,9 @@ module API
 
     namespace 'usage_data' do
       desc 'List all non-SQL metrics' do
-        detail 'Lists all non-SQL metrics data used in the Service ping. Administrators only.'
+        detail 'Lists all non-SQL metrics data used in the Service ping. Administrators only. ' \
+          'This feature was introduced in GitLab 13.11 with a feature flag named ' \
+          '`usage_data_non_sql_metrics`, disabled by default, and made generally available in GitLab 19.5.'
         success code: 200
         failure [
           { code: 401, message: 'Unauthorized' },

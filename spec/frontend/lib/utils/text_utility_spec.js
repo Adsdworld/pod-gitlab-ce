@@ -44,11 +44,11 @@ describe('text_utility', () => {
       expect(textUtils.capitalizeFirstCharacter('gitlab')).toEqual('Gitlab');
     });
 
-    it('returns empty string when given string is empty', () => {
+    it('returns empty string for an empty string', () => {
       expect(textUtils.capitalizeFirstCharacter('')).toEqual('');
     });
 
-    it('returns empty string when given string is invalid', () => {
+    it('returns empty string for an invalid value', () => {
       expect(textUtils.capitalizeFirstCharacter(undefined)).toEqual('');
     });
   });
@@ -283,19 +283,20 @@ describe('text_utility', () => {
   });
 
   describe('truncateByWords', () => {
-    describe('when word count is less than maxWords', () => {
-      it('returns the original string when word count is less than maxWords', () => {
+    describe('with fewer words than maxWords', () => {
+      it('returns the original string', () => {
         const str = 'This is short';
         expect(textUtils.truncateByWords(str, 7)).toBe(str);
       });
+
       it('handles single word correctly', () => {
         const str = 'word';
         expect(textUtils.truncateByWords(str, 7)).toBe('word');
       });
     });
 
-    describe('when word count exceeds maxWords', () => {
-      it('truncates and adds ellipsis when word count exceeds maxWords', () => {
+    describe('with more words than maxWords', () => {
+      it('truncates and adds ellipsis', () => {
         const str = 'This is a much longer string with many words';
         expect(textUtils.truncateByWords(str, 7)).toBe('This is a much longer string with…');
       });
@@ -311,15 +312,15 @@ describe('text_utility', () => {
       });
     });
 
-    describe('when word count equals maxWords', () => {
-      it('returns the original string when word count equals maxWords', () => {
+    describe('with as many words as maxWords', () => {
+      it('returns the original string', () => {
         const str = 'one two three four five six seven';
         expect(textUtils.truncateByWords(str, 7)).toBe(str);
       });
     });
 
     describe('with default parameters', () => {
-      it('uses default maxWords of 7 when not specified', () => {
+      it('uses default maxWords of 7', () => {
         const str = 'one two three four five six seven eight nine';
         expect(textUtils.truncateByWords(str)).toBe('one two three four five six seven…');
       });
@@ -389,11 +390,11 @@ describe('text_utility', () => {
   });
 
   describe('convertUnicodeToAscii', () => {
-    it('does nothing on an empty string', () => {
+    it('does not change an empty string', () => {
       expect(textUtils.convertUnicodeToAscii('')).toBe('');
     });
 
-    it('does nothing on an already ascii string', () => {
+    it('does not change an already ascii string', () => {
       expect(textUtils.convertUnicodeToAscii('The quick brown fox jumps over the lazy dog.')).toBe(
         'The quick brown fox jumps over the lazy dog.',
       );
@@ -579,12 +580,9 @@ describe('text_utility', () => {
       ${"Foo'Bar"}   | ${"Foo'Bar"}
       ${'Foo"Bar'}   | ${'Foo"Bar'}
       ${'Foo Bar'}   | ${'Foo Bar'}
-    `(
-      'returns string $outputValue when called with string $inputValue',
-      ({ inputValue, outputValue }) => {
-        expect(textUtils.stripQuotes(inputValue)).toBe(outputValue);
-      },
-    );
+    `('returns string $outputValue for the string $inputValue', ({ inputValue, outputValue }) => {
+      expect(textUtils.stripQuotes(inputValue)).toBe(outputValue);
+    });
   });
 
   describe('convertEachWordToTitleCase', () => {
@@ -596,12 +594,9 @@ describe('text_utility', () => {
       ${'FOO BAr'} | ${'Foo Bar'}
       ${'FOO BAR'} | ${'Foo Bar'}
       ${'fOO bar'} | ${'Foo Bar'}
-    `(
-      'returns string $outputValue when called with string $inputValue',
-      ({ inputValue, outputValue }) => {
-        expect(textUtils.convertEachWordToTitleCase(inputValue)).toBe(outputValue);
-      },
-    );
+    `('returns string $outputValue for the string $inputValue', ({ inputValue, outputValue }) => {
+      expect(textUtils.convertEachWordToTitleCase(inputValue)).toBe(outputValue);
+    });
   });
 
   describe('sha256', () => {

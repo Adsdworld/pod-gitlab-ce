@@ -6,7 +6,7 @@ module WorkItems
       # Validate inside the create transaction so an invalid link aborts creation.
       def before_create
         each_target_merge_request do |merge_request|
-          unless can?(current_user, :create_merge_request_work_item_relation, merge_request)
+          unless Ability.allowed?(current_user, :create_merge_request_work_item_relation, merge_request)
             raise_error(
               format(
                 _('You are not allowed to link this work item to merge request %{reference}.'),

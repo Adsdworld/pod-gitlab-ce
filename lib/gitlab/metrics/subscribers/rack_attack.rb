@@ -66,9 +66,7 @@ module Gitlab
             matched: req.env['rack.attack.matched']
           }
 
-          if status
-            rack_attack_info[:status] = status
-          end
+          rack_attack_info[:status] = status if status
 
           discriminator = req.env['rack.attack.match_discriminator'].to_s
           discriminator_id = discriminator.split(':').last

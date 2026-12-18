@@ -12,6 +12,9 @@ module API
         module Constants
           JSONRPC_VERSION = '2.0'
 
+          # Result `_meta` key that carries the server identity in MCP revision 2026-07-28.
+          SERVER_INFO_META_KEY = 'io.modelcontextprotocol/serverInfo'
+
           # See: https://www.jsonrpc.org/specification#error_object
           # Parse error -32700 is not listed because Workhorse answers 400 before it reaches Rails.
           JSONRPC_ERRORS = {
@@ -100,6 +103,14 @@ module API
             error: JSONRPC_ERRORS[:invalid_params].merge({ data: { params: message } }),
             id: jsonrpc_request_id
           }, 400)
+        end
+
+        def validate_tools_call_params!
+          call_params = params[:params]
+          render_invalid_jsonrpc_params!('params must be an object') unless call_params.is_a?(Hash)
+          render_invalid_jsonrpc_params!('name must be a string') unless call_params[:name].is_a?(String)
+          arguments = call_params[:arguments]
+          render_invalid_jsonrpc_params!('arguments must be an object') unless arguments.nil? || arguments.is_a?(Hash)
         end
 
         def method_not_found!(method_name)

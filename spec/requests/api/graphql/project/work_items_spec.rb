@@ -4,6 +4,7 @@ require 'spec_helper'
 
 RSpec.describe 'getting a work item list for a project', feature_category: :portfolio_management do
   include_context 'with work items list request'
+  include_context 'when user tracking is disabled'
 
   let_it_be(:label1) { create(:label, project: project) }
   let_it_be(:label2) { create(:label, project: project) }
@@ -474,38 +475,18 @@ RSpec.describe 'getting a work item list for a project', feature_category: :port
         .find { |counts| counts.dig('workItemType', 'name') == 'Task' }['countsByState']
     end
 
-    shared_examples 'returns the rolled up counts' do
-      it 'returns the counts of descendants by type and state for each work item' do
-        post_graphql(query, current_user: current_user)
+    it 'returns the counts of descendants by type and state for each work item' do
+      post_graphql(query, current_user: current_user)
 
-        expect(task_counts_for(item1)).to eq('all' => 2, 'opened' => 1, 'closed' => 1)
-        expect(task_counts_for(item2)).to eq('all' => 0, 'opened' => 0, 'closed' => 0)
-      end
+      expect(task_counts_for(item1)).to eq('all' => 2, 'opened' => 1, 'closed' => 1)
+      expect(task_counts_for(item2)).to eq('all' => 0, 'opened' => 0, 'closed' => 0)
     end
-
-    it_behaves_like 'returns the rolled up counts'
 
     it 'loads the counts of all work items with one batched query' do
       expect(::WorkItems::ParentLink).to receive(:descendant_counts_by_type_and_state)
         .with(array_including(item1.id, item2.id)).once.and_call_original
 
       post_graphql(query, current_user: current_user)
-    end
-
-    context 'when batch_work_item_rolled_up_counts is disabled' do
-      before do
-        stub_feature_flags(batch_work_item_rolled_up_counts: false)
-      end
-
-      it_behaves_like 'returns the rolled up counts'
-
-      it 'does not use the batched query' do
-        expect(::WorkItems::ParentLink).not_to receive(:descendant_counts_by_type_and_state)
-
-        post_graphql(query, current_user: current_user)
-
-        expect_graphql_errors_to_be_empty
-      end
     end
 
     it 'avoids N+1 queries', :use_sql_query_cache do
@@ -683,17 +664,32 @@ RSpec.describe 'getting a work item list for a project', feature_category: :port
       expect(subscription_data[item_with_no_subscription.to_gid.to_s]).to be false
     end
 
-    it 'executes limited number of N+1 queries', :use_sql_query_cache do
-      control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
-        post_graphql(query, current_user: current_user)
+    context 'with N+1 queries', :use_sql_query_cache do
+      let!(:control) do
+        post_graphql(query, current_user: current_user) # warm-up
+
+        ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          post_graphql(query, current_user: current_user)
+        end
       end
 
-      create_list(:work_item, 3, project: project)
+      it 'avoids N+1 queries for work items with a subscription' do
+        create_list(:work_item, 3, project: project).each do |work_item|
+          create(:subscription, subscribable: work_item, user: current_user, project: project, subscribed: true)
+        end
 
-      # Participant check for items without subscription records may add a constant query
-      expect { post_graphql(query, current_user: current_user) }
-        .not_to exceed_all_query_limit(control).with_threshold(1)
-      expect_graphql_errors_to_be_empty
+        expect { post_graphql(query, current_user: current_user) }.not_to exceed_all_query_limit(control)
+        expect_graphql_errors_to_be_empty
+      end
+
+      # Items without a subscription fall back to a participant check, which loads notes and users per item
+      it 'runs at most 2 queries per work item without a subscription' do
+        create_list(:work_item, 3, project: project)
+
+        expect { post_graphql(query, current_user: current_user) }
+          .not_to exceed_all_query_limit(control).with_threshold(2 * 3)
+        expect_graphql_errors_to_be_empty
+      end
     end
   end
 
@@ -854,6 +850,116 @@ RSpec.describe 'getting a work item list for a project', feature_category: :port
       # Issuable#notes_for_participants, each adding one query per new item.
       expect { post_graphql(query, current_user: current_user) }
         .not_to exceed_all_query_limit(control).with_threshold(4)
+    end
+  end
+
+  context 'when fetching the description widget descriptionHtml' do
+    # The referenced groups share this root. To check a referenced issue's work item type, Banzai loads the issue's
+    # top-level group once per request, and notes pay the same cost. Batching doesn't change that, so a new root for
+    # each added item would fail the N+1 spec on a cost this field doesn't add.
+    let_it_be(:referenced_root_group, freeze: false) { create(:group, :private) }
+
+    let(:fields) do
+      <<~GRAPHQL
+        nodes {
+          id
+          widgets {
+            ... on WorkItemWidgetDescription { descriptionHtml }
+          }
+        }
+      GRAPHQL
+    end
+
+    it 'renders the descriptions of all the work items in one pass' do
+      2.times { create_work_item_referencing_another_project }
+
+      expect(Banzai::ObjectRenderer).to receive(:new).once.and_call_original
+
+      post_graphql(query, current_user: current_user)
+
+      expect_graphql_errors_to_be_empty
+    end
+
+    it 'renders each description as it would on its own, redacting references the user cannot read',
+      :aggregate_failures do
+      hidden_work_item = create(:work_item, project: create(:project, :private), title: 'Hidden work item title')
+      readable_work_item = create(:work_item, project: create(:project, :private, reporters: current_user),
+        title: 'Readable work item title')
+      referencing_work_item = create(:work_item, project: project, description: <<~MARKDOWN)
+        Related to #{hidden_work_item.to_reference(full: true)} and #{readable_work_item.to_reference(full: true)}.
+      MARKDOWN
+      work_item_without_description = create(:work_item, project: project, description: nil)
+
+      post_graphql(query, current_user: current_user)
+
+      expect_graphql_errors_to_be_empty
+
+      description_html = description_html_for(referencing_work_item)
+      expect(description_html).to include(readable_work_item.title)
+      expect(description_html).not_to include(hidden_work_item.title)
+      expect(description_html).to eq(
+        MarkupHelper.markdown_field(referencing_work_item.reload, :description, current_user: current_user)
+      )
+      expect(description_html_for(work_item_without_description)).to eq(
+        MarkupHelper.markdown_field(work_item_without_description, :description, current_user: current_user)
+      )
+    end
+
+    it 'matches the per-item HTML for code blocks and upload links' do
+      work_item = create(:work_item, project: project, description: <<~MARKDOWN)
+        ![screenshot](/uploads/0123456789abcdef0123456789abcdef/screenshot.png)
+
+        ```ruby
+        first_line
+        second_line
+        ```
+      MARKDOWN
+
+      post_graphql(query, current_user: current_user)
+
+      expect_graphql_errors_to_be_empty
+      expect(description_html_for(work_item)).to eq(
+        MarkupHelper.markdown_field(work_item.reload, :description, current_user: current_user)
+      )
+    end
+
+    # The control uses two items because one referenced project is queried differently from several.
+    it 'avoids N+1 queries when descriptions reference records in other projects' do
+      2.times { create_work_item_referencing_another_project }
+
+      post_graphql(query, current_user: current_user) # warm-up
+
+      control = ActiveRecord::QueryRecorder.new do
+        post_graphql(query, current_user: current_user)
+      end
+
+      2.times { create_work_item_referencing_another_project }
+
+      expect { post_graphql(query, current_user: current_user) }.not_to exceed_query_limit(control)
+
+      expect_graphql_errors_to_be_empty
+      descriptions_linking_a_merge_request = graphql_dig_at(items_data, :widgets, :descriptionHtml).count do |html|
+        html&.include?('gfm-merge_request')
+      end
+      expect(descriptions_linking_a_merge_request).to eq(4)
+    end
+
+    def create_work_item_referencing_another_project
+      referenced_group = create(:group, :private, parent: referenced_root_group)
+      referenced_project = create(:project, :private, group: referenced_group, reporters: current_user)
+      referenced_issue = create(:issue, project: referenced_project)
+      referenced_merge_request = create(:merge_request, source_project: referenced_project)
+
+      create(:work_item, project: project, description: <<~MARKDOWN)
+        Blocked by #{referenced_issue.to_reference(full: true)}, fixed in #{referenced_merge_request.to_reference(full: true)}.
+        cc #{create(:user).to_reference}
+      MARKDOWN
+    end
+
+    def description_html_for(work_item)
+      node = items_data.find { |item| item['id'] == work_item.to_gid.to_s }
+
+      node['widgets'].find { |widget| widget.key?('descriptionHtml') }['descriptionHtml']
     end
   end
 
@@ -1476,6 +1582,95 @@ RSpec.describe 'getting a work item list for a project', feature_category: :port
         it 'returns an error' do
           expect_graphql_errors_to_include(
             'Only one of [milestoneTitle, milestoneWildcardId] arguments is allowed at the same time.'
+          )
+        end
+      end
+    end
+
+    context 'when filtering by parent' do
+      let_it_be(:child_item) { create(:work_item, :task, project: project, title: 'child') }
+
+      let(:parent_gid) { item1.to_global_id.to_s }
+      let(:item_filter_params) { { parent_ids: [parent_gid] } }
+
+      before_all do
+        create(:parent_link, work_item_parent: item1, work_item: child_item)
+      end
+
+      before do
+        post_graphql(query, current_user: current_user)
+      end
+
+      it 'returns items with the parent' do
+        expect(item_ids).to contain_exactly(child_item.to_global_id.to_s)
+      end
+
+      context 'when using NOT' do
+        let(:item_filter_params) { { not: { parent_ids: [parent_gid] } } }
+
+        it 'returns items without the parent' do
+          expect(item_ids).to contain_exactly(
+            item1.to_global_id.to_s, item2.to_global_id.to_s, confidential_item.to_global_id.to_s
+          )
+        end
+      end
+
+      context 'when using the ANY wildcard' do
+        let(:item_filter_params) { { parent_wildcard_id: :ANY } }
+
+        it 'returns items with a parent' do
+          expect(item_ids).to contain_exactly(child_item.to_global_id.to_s)
+        end
+      end
+
+      context 'when using the NONE wildcard' do
+        let(:item_filter_params) { { parent_wildcard_id: :NONE } }
+
+        it 'returns items without a parent' do
+          expect(item_ids).to contain_exactly(
+            item1.to_global_id.to_s, item2.to_global_id.to_s, confidential_item.to_global_id.to_s
+          )
+        end
+      end
+
+      context 'when using a wildcard through hierarchyFilters' do
+        let(:item_filter_params) { { hierarchy_filters: { parent_wildcard_id: :ANY } } }
+
+        it 'returns items with a parent' do
+          expect(item_ids).to contain_exactly(child_item.to_global_id.to_s)
+        end
+      end
+
+      context 'when both parentIds and parentWildcardId are provided' do
+        let(:item_filter_params) { { parent_ids: [parent_gid], parent_wildcard_id: :ANY } }
+
+        it 'returns an error' do
+          expect_graphql_errors_to_include(
+            'Only one of [parentIds, parentWildcardId] arguments is allowed at the same time.'
+          )
+        end
+      end
+
+      context 'when both hierarchyFilters and parentWildcardId are provided' do
+        let(:item_filter_params) do
+          { hierarchy_filters: { parent_wildcard_id: :ANY }, parent_wildcard_id: :ANY }
+        end
+
+        it 'returns an error' do
+          expect_graphql_errors_to_include(
+            'Only one of [hierarchyFilters, parentWildcardId] arguments is allowed at the same time.'
+          )
+        end
+      end
+
+      context 'when both hierarchyFilters and parentIds are provided' do
+        let(:item_filter_params) do
+          { hierarchy_filters: { parent_wildcard_id: :ANY }, parent_ids: [parent_gid] }
+        end
+
+        it 'returns an error' do
+          expect_graphql_errors_to_include(
+            'Only one of [hierarchyFilters, parentIds] arguments is allowed at the same time.'
           )
         end
       end

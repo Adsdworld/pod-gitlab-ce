@@ -30,6 +30,48 @@ function extractPropertyName(node) {
   return null;
 }
 
+// Matches `glFeatures` and `this.glFeatures`.
+function isFeatureFlagObject(node) {
+  if (node?.type === 'Identifier') {
+    return FEATURE_FLAG_PATTERNS.includes(node.name);
+  }
+
+  return (
+    node?.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object.type === 'ThisExpression' &&
+    FEATURE_FLAG_PATTERNS.includes(extractPropertyName(node.property))
+  );
+}
+
+// Matches `const { flag } = this.glFeatures`, `({ flag } = glFeatures)`
+// and the nested `const { glFeatures: { flag } } = this`.
+function isDestructuredFromFeatureFlags(pattern) {
+  const { parent } = pattern;
+
+  switch (parent.type) {
+    case 'VariableDeclarator':
+      return parent.id === pattern && isFeatureFlagObject(parent.init);
+    case 'AssignmentExpression':
+      return parent.left === pattern && isFeatureFlagObject(parent.right);
+    // A pattern with a default, such as `{ glFeatures: { flag } = {} }`.
+    case 'AssignmentPattern':
+      return (
+        parent.left === pattern &&
+        (isFeatureFlagObject(parent.right) || isDestructuredFromFeatureFlags(parent))
+      );
+    case 'Property':
+      return (
+        parent.value === pattern &&
+        parent.parent.type === 'ObjectPattern' &&
+        !parent.computed &&
+        FEATURE_FLAG_PATTERNS.includes(extractPropertyName(parent.key))
+      );
+    default:
+      return false;
+  }
+}
+
 export const noOrphanedFeatureFlagReferences = {
   meta: {
     type: 'problem',
@@ -61,6 +103,23 @@ export const noOrphanedFeatureFlagReferences = {
     }
 
     return {
+      ObjectPattern(node) {
+        if (!isDestructuredFromFeatureFlags(node)) {
+          return;
+        }
+
+        node.properties.forEach((property) => {
+          if (property.type !== 'Property' || property.computed) {
+            return;
+          }
+
+          const propertyName = extractPropertyName(property.key);
+          if (propertyName) {
+            checkFeatureFlagReference(property.key, propertyName);
+          }
+        });
+      },
+
       MemberExpression(node) {
         if (
           node.object?.type === 'Identifier' &&

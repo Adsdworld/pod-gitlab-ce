@@ -122,9 +122,9 @@ module Gitlab
             logger.instrument(:pipeline_seed_build_to_resource) do
               resource =
                 if bridge?
-                  ::Ci::Bridge.fabricate(**attributes)
+                  ::Ci::Bridge.fabricate(**resource_attributes)
                 else
-                  ::Ci::Build.fabricate(**attributes)
+                  ::Ci::Build.fabricate(**resource_attributes)
                 end
 
               add_rules_parse_error_message(resource)
@@ -138,6 +138,14 @@ module Gitlab
 
           delegate :logger, to: :@context
 
+          # Assigning needs records, unlike needs_attributes, marks the association loaded, so
+          # Chain::Create reads them from memory once the job is marked persisted.
+          def resource_attributes
+            attrs = attributes
+            needs = Array(attrs.delete(:needs_attributes)).map { |need| ::Ci::BuildNeed.new(need) }
+            attrs.merge(needs: needs)
+          end
+
           # Chain::Create persists this: bulk insert skips autosave.
           def add_rules_parse_error_message(resource)
             return unless @rules_parse_failure
@@ -145,8 +153,7 @@ module Gitlab
             resource.job_messages.build(
               content: rules_parse_error_message,
               severity: :error,
-              project_id: resource.project_id,
-              partition_id: resource.partition_id
+              project_id: resource.project_id
             )
           end
 
@@ -310,8 +317,10 @@ module Gitlab
           def inputs_attributes
             return {} unless @inputs
 
+            # `options` is stored as jsonb, which reorders object keys by length. Record the
+            # declared order in an array, because jsonb keeps array order. Always server-set.
             {
-              options: { inputs: @inputs }
+              options: { inputs: @inputs, inputs_order: @inputs.keys.map(&:to_s) }
             }
           end
 

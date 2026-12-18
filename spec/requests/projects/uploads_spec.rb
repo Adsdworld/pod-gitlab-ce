@@ -6,7 +6,7 @@ RSpec.describe 'File uploads', feature_category: :shared do
   include WorkhorseHelpers
 
   let(:project) { create(:project, :public, :repository) }
-  let(:user) { create(:user) }
+  let(:user) { create(:user, maintainer_of: project) }
 
   describe 'POST /:namespace/:project/create/:branch' do
     let(:branch) { 'master' }
@@ -24,8 +24,6 @@ RSpec.describe 'File uploads', feature_category: :shared do
     end
 
     before do
-      project.add_maintainer(user)
-
       login_as(user)
     end
 

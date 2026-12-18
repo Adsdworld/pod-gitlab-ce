@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :design_action, class: 'DesignManagement::Action' do
     design
-    association :version, factory: :design_version
+    version { association(:design_version, issue: design.issue) }
     event { :creation }
 
     trait :with_image_v432x230 do

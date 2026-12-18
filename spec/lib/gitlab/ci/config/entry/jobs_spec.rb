@@ -143,7 +143,7 @@ RSpec.describe Gitlab::Ci::Config::Entry::Jobs, feature_category: :pipeline_comp
         end
       end
 
-      describe '#value' do
+      describe '#value keys' do
         it 'returns value of visible jobs only' do
           expect(entry.value.keys).to eq [:regular_job, :my_trigger]
         end

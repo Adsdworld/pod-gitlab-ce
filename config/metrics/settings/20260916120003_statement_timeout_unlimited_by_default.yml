@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.statement_timeout_unlimited_by_default
 description: Whether the cluster's default statement_timeout is 0, letting sessions other than GitLab's own run a query with no limit.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

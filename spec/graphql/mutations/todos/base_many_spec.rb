@@ -61,7 +61,7 @@ RSpec.describe Mutations::Todos::BaseMany, feature_category: :notifications do
     end
 
     context 'when abstract methods are not implemented' do
-      it 'raises NotImplementedError for missing process_todos' do
+      it 'raises Gitlab::AbstractMethodError for missing process_todos' do
         stub_const('MissingProcessTodosMutation', Class.new(described_class) do
           def todo_state_to_find
             :pending
@@ -70,10 +70,10 @@ RSpec.describe Mutations::Todos::BaseMany, feature_category: :notifications do
 
         mutation = MissingProcessTodosMutation.new(object: nil, context: query_context, field: nil)
         expect { mutation.resolve(ids: [global_id_of(todo1)]) }
-          .to raise_error(NotImplementedError, /must implement #process_todos/)
+          .to raise_error(Gitlab::AbstractMethodError, /must implement #process_todos/)
       end
 
-      it 'raises NotImplementedError for missing todo_state_to_find' do
+      it 'raises Gitlab::AbstractMethodError for missing todo_state_to_find' do
         stub_const('MissingTodoStateToFindMutation', Class.new(described_class) do
           def process_todos(todos)
             todos.map(&:id)
@@ -82,13 +82,13 @@ RSpec.describe Mutations::Todos::BaseMany, feature_category: :notifications do
 
         mutation = MissingTodoStateToFindMutation.new(object: nil, context: query_context, field: nil)
         expect { mutation.resolve(ids: [global_id_of(todo1)]) }
-          .to raise_error(NotImplementedError, /must implement #todo_state_to_find/)
+          .to raise_error(Gitlab::AbstractMethodError, /must implement #todo_state_to_find/)
       end
     end
 
     context 'when exceeding maximum update amount' do
       it 'raises an error when too many todos are requested' do
-        ids = Array.new((described_class::MAX_UPDATE_AMOUNT + 1)) { global_id_of(todo1) }
+        ids = Array.new(described_class::MAX_UPDATE_AMOUNT + 1) { global_id_of(todo1) }
 
         expect { mutation.resolve(ids: ids) }
           .to raise_error(Gitlab::Graphql::Errors::ArgumentError, 'Too many to-do items requested.')

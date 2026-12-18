@@ -64,7 +64,7 @@ export default {
 
     this.$options.mousetrap.bind(MOUSETRAP_COPY_KEYBOARD_SHORTCUT, this.handleKeyboardCopy);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (!this.$options.mousetrap) {
       return;
     }

@@ -1,4 +1,4 @@
-import { GlListboxItem, GlCollapsibleListbox, GlDropdownDivider, GlIcon } from '@gitlab/ui';
+import { GlListboxItem, GlCollapsibleListbox, GlIcon } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import CiEnvironmentsDropdown from '~/ci/common/private/ci_environments_dropdown';
 
@@ -20,7 +20,8 @@ describe('Ci environments dropdown', () => {
   const findListbox = () => wrapper.findComponent(GlCollapsibleListbox);
   const findListboxText = () => findListbox().props('toggleText');
   const findCreateScopeButton = () => wrapper.findByTestId('create-scope-button');
-  const findDropdownDivider = () => wrapper.findComponent(GlDropdownDivider);
+  const findFooterDivider = () => wrapper.findByTestId('footer-divider');
+  const hasFooterBorder = () => findFooterDivider().classes('gl-border-t-1');
   const findSearchQueryNote = () => wrapper.findByTestId('search-query-note');
 
   const createComponent = ({ props = {}, searchTerm = '' } = {}) => {
@@ -83,7 +84,7 @@ describe('Ci environments dropdown', () => {
       });
 
       it('renders dropdown divider', () => {
-        expect(findDropdownDivider().exists()).toBe(true);
+        expect(hasFooterBorder()).toBe(true);
       });
 
       it('renders create button with search term if environments do not contain search term', () => {
@@ -142,14 +143,18 @@ describe('Ci environments dropdown', () => {
   });
 
   describe('selectedEnvironment syncing with selectedEnvironmentScope', () => {
-    it('updates `selectedEnvironment` when `selectedEnvironmentScope` changes', async () => {
-      createComponent({
-        props: { selectedEnvironmentScope: 'review/*' },
+    describe('when `selectedEnvironmentScope` changes', () => {
+      beforeEach(async () => {
+        createComponent({
+          props: { selectedEnvironmentScope: 'review/*' },
+        });
+
+        await wrapper.setProps({ selectedEnvironmentScope: 'staging' });
       });
 
-      await wrapper.setProps({ selectedEnvironmentScope: 'staging' });
-
-      expect(wrapper.vm.selectedEnvironment).toBe('staging');
+      it('selects the new scope in the listbox', () => {
+        expect(findListbox().props('selected')).toBe('staging');
+      });
     });
   });
 
@@ -171,7 +176,7 @@ describe('Ci environments dropdown', () => {
     });
 
     it('renders dropdown divider', () => {
-      expect(findDropdownDivider().exists()).toBe(true);
+      expect(hasFooterBorder()).toBe(true);
     });
 
     it('renders environments passed down to it', async () => {
@@ -185,7 +190,7 @@ describe('Ci environments dropdown', () => {
 
       expect(findListbox().props('loading')).toBe(true);
       expect(findListbox().props('searching')).toBe(false);
-      expect(findDropdownDivider().exists()).toBe(false);
+      expect(hasFooterBorder()).toBe(false);
     });
 
     it('renders search loading icon while search query is loading and dropdown is open', async () => {
@@ -196,13 +201,19 @@ describe('Ci environments dropdown', () => {
       expect(findListbox().props('searching')).toBe(true);
     });
 
-    it('emits event when searching', async () => {
+    it('emits `search-environment-scope` once initially', () => {
       expect(wrapper.emitted('search-environment-scope')).toHaveLength(1);
+    });
 
-      await findListbox().vm.$emit('search', currentEnv);
+    describe('when searching', () => {
+      beforeEach(async () => {
+        await findListbox().vm.$emit('search', currentEnv);
+      });
 
-      expect(wrapper.emitted('search-environment-scope')).toHaveLength(2);
-      expect(wrapper.emitted('search-environment-scope')[1]).toEqual([currentEnv]);
+      it('emits `search-environment-scope` with the search term', () => {
+        expect(wrapper.emitted('search-environment-scope')).toHaveLength(2);
+        expect(wrapper.emitted('search-environment-scope')[1]).toEqual([currentEnv]);
+      });
     });
 
     it('displays note about max environments', () => {
@@ -218,11 +229,11 @@ describe('Ci environments dropdown', () => {
 
       beforeEach(() => {
         createComponent();
+
+        findListbox().vm.$emit('select', envs[itemIndex]);
       });
 
-      it('emits `select-environment` when an environment is clicked', () => {
-        findListbox().vm.$emit('select', envs[itemIndex]);
-
+      it('emits `select-environment`', () => {
         expect(wrapper.emitted('select-environment')).toEqual([[envs[itemIndex]]]);
       });
     });

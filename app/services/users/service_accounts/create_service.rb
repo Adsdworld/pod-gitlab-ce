@@ -41,7 +41,7 @@ module Users
       end
 
       def can_create_service_account?
-        can?(current_user, :admin_service_accounts)
+        Ability.allowed?(current_user, :admin_service_accounts)
       end
 
       def create_user

@@ -1,13 +1,15 @@
 <script>
 import WorkItemAttribute from '~/vue_shared/components/work_item_attribute.vue';
-import { parseSeconds, stringifyTime } from '~/lib/utils/datetime_utility';
+import {
+  localizeTimeTrackingDuration,
+  parseSeconds,
+  stringifyTime,
+  usesTimeTrackingSyntax,
+} from '~/lib/utils/datetime_utility';
 import { sprintf, __ } from '~/locale';
 
 export default {
   name: 'IssueTimeEstimate',
-  i18n: {
-    timeEstimate: __('Time estimate'),
-  },
   components: {
     WorkItemAttribute,
   },
@@ -19,16 +21,19 @@ export default {
     },
   },
   computed: {
+    parsedEstimate() {
+      return parseSeconds(this.estimate, { limitToHours: this.timeTrackingLimitToHours });
+    },
     title() {
-      return stringifyTime(
-        parseSeconds(this.estimate, { limitToHours: this.timeTrackingLimitToHours }),
-        true,
-      );
+      if (usesTimeTrackingSyntax()) {
+        return stringifyTime(this.parsedEstimate, true);
+      }
+      return localizeTimeTrackingDuration(stringifyTime(this.parsedEstimate), {
+        unitDisplay: 'long',
+      });
     },
     timeEstimate() {
-      return stringifyTime(
-        parseSeconds(this.estimate, { limitToHours: this.timeTrackingLimitToHours }),
-      );
+      return localizeTimeTrackingDuration(stringifyTime(this.parsedEstimate));
     },
   },
   methods: {
@@ -58,7 +63,7 @@ export default {
     </template>
     <template #tooltip-text>
       <span data-testid="issue-time-estimate">
-        <span class="gl-block gl-font-bold">{{ $options.i18n.timeEstimate }}</span>
+        <span class="gl-block gl-font-bold">{{ __('Time estimate') }}</span>
         <span>{{ title }}</span>
       </span>
     </template>

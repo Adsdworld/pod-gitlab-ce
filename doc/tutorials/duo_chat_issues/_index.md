@@ -25,7 +25,7 @@ In this tutorial, you'll complete the following tasks to help you get to know th
 First, get familiar with the chat interface and start your first chat.
 
 1. In the top bar, select **Search or go to** and find your project.
-1. In the GitLab Duo sidebar on the right, select **Add new chat**.
+1. In the GitLab Duo sidebar on the right, select **New GitLab Duo Chat**.
 1. Now choose which agent to use. To ask a general question, select **GitLab Duo**.
 
    ![Start a chat and choose an agent.](img/add_new_chat_v18_9.png)
@@ -44,9 +44,7 @@ Now try it out!
 
 1. In the chat text box, type:
 
-   ```plaintext
-   Give me an overview of this project's architecture.
-   ```
+   > Give me an overview of this project's architecture.
 
 1. Press <kbd>Enter</kbd> or select **Send**.
 
@@ -59,12 +57,10 @@ You want to identify all high-priority bugs in the project.
 
 For this task, switch to the Planner Agent.
 
-1. In the GitLab Duo sidebar, select **Add new chat** > **Planner**.
+1. In the GitLab Duo sidebar, select **New GitLab Duo Chat** > **Planner**.
 1. In the chat text box, type:
 
-   ```plaintext
-   List all open issues labeled 'bug' and 'high-priority' created in the last 30 days.
-   ```
+   > List all open issues labeled 'bug' and 'high-priority' created in the last 30 days.
 
 1. Press <kbd>Enter</kbd> or select **Send**.
 
@@ -73,9 +69,7 @@ You receive a list of matching issues with their titles, issue numbers, and link
 
 Next, try some follow-up prompts to filter by different labels, date ranges, or other criteria. For example:
 
-```plaintext
-Order this list by date created, and then alphabetically by name.
-```
+> Order this list by date created, and then alphabetically by name.
 
 ## Analyze an issue and create subtasks
 
@@ -83,9 +77,7 @@ You're going to use Chat to see a list of issues assigned to you, and analyze on
 
 1. In the Planner Agent conversation, in the chat text box, type:
 
-   ```plaintext
-   Show me all the open issues assigned to me.
-   ```
+   > Show me all the open issues assigned to me.
 
 1. Press <kbd>Enter</kbd> or select **Send**.
 1. Choose one of the issues. Now you will use the Planner Agent to create child items
@@ -94,16 +86,12 @@ You're going to use Chat to see a list of issues assigned to you, and analyze on
    Don't worry if you don't need the child items, you can always close them later.
 1. In the chat text box, type:
 
-   ```plaintext
-   Analyze issue #<selected_issue_number> and suggest how to break up the work into two or three subtasks.
-   ```
+   > Analyze issue `#<selected_issue_number>` and suggest how to break up the work into two or three subtasks.
 
 1. Press <kbd>Enter</kbd> or select **Send**.
 1. Review the suggested child items, and if you agree with them, type:
 
-   ```plaintext
-   Create these subtasks as child items under issue #<selected_issue_number>.
-   ```
+   > Create these subtasks as child items under issue `#<selected_issue_number>`.
 
    Alternatively, use follow-up prompts to request more refinements until you're satisfied.
 1. Press <kbd>Enter</kbd> or select **Send**.
@@ -120,15 +108,13 @@ Congratulations! You've learned how to use GitLab Duo Chat and the Planner Agent
 
 You can continue to iterate on the details of the subtasks, for example:
 
-- `Can you provide more detail on task 3?`
-- `Split task 2 into separate tasks`
-- `Add technical implementation notes to these tasks`
+- > Can you provide more detail on task 3?
+- > Split task 2 into separate tasks
+- > Add technical implementation notes to these tasks
 
 Or, if you were trying this out as an experiment, you can close the subtasks:
 
-```plaintext
-Close these subtasks and add a comment in each that says: "This subtask was created as part of a tutorial exercise."
-```
+> Close these subtasks and add a comment in each that says: "This subtask was created as part of a tutorial exercise."
 
 To review the work you've done, you can go back to your previous chats.
 On the GitLab Duo sidebar, select **GitLab Duo Chat history** ({{< icon name="history" >}}).

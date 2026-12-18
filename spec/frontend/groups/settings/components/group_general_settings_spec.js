@@ -21,7 +21,7 @@ jest.mock('~/lib/utils/csrf', () => ({
 // FOSS test runs.
 const RepositorySizeLimitFieldStub = {
   name: 'RepositorySizeLimitField',
-  props: ['value', 'helpText', 'fieldNamePrefix'],
+  props: ['value', 'lfsEnabled', 'fieldNamePrefix'],
   template: '<div data-testid="repository-size-limit-field"></div>',
 };
 
@@ -40,11 +40,6 @@ describe('GroupGeneralSettings', () => {
     groupReadmePath: '',
     readmeProjectPath: '',
     visibilityLevel: VISIBILITY_LEVEL_PRIVATE_INTEGER,
-    visibilityLevels: [
-      VISIBILITY_LEVEL_PRIVATE_INTEGER,
-      VISIBILITY_LEVEL_INTERNAL_INTEGER,
-      VISIBILITY_LEVEL_PUBLIC_INTEGER,
-    ],
   };
 
   const createComponent = (props = {}) => {
@@ -257,12 +252,12 @@ describe('GroupGeneralSettings', () => {
       createComponent({
         canEditRepositorySizeLimit: true,
         repositorySizeLimitValue: 100,
-        repositorySizeLimitHelpText: 'Help',
+        repositorySizeLimitLfsEnabled: true,
       });
 
       expect(findSizeLimitField().props()).toMatchObject({
         value: 100,
-        helpText: 'Help',
+        lfsEnabled: true,
         fieldNamePrefix: 'group',
       });
       expect(findCta().exists()).toBe(false);
@@ -312,10 +307,7 @@ describe('GroupGeneralSettings', () => {
   });
 
   describe('visibility level', () => {
-    const disabledVisibilityLevels = {
-      [VISIBILITY_LEVEL_PUBLIC_INTEGER]:
-        'Not allowed because a child of Test Group is public. %{linkStart}Learn more%{linkEnd}.',
-    };
+    const disabledVisibilityLevels = { [VISIBILITY_LEVEL_PUBLIC_INTEGER]: 'restricted' };
 
     describe('when the user can change the visibility level', () => {
       beforeEach(() => {
@@ -326,7 +318,11 @@ describe('GroupGeneralSettings', () => {
         expect(findVisibilityRadios().props()).toMatchObject({
           checked: VISIBILITY_LEVEL_PRIVATE_INTEGER,
           name: 'group[visibility_level]',
-          visibilityLevels: defaultProps.visibilityLevels,
+          visibilityLevels: [
+            VISIBILITY_LEVEL_PRIVATE_INTEGER,
+            VISIBILITY_LEVEL_INTERNAL_INTEGER,
+            VISIBILITY_LEVEL_PUBLIC_INTEGER,
+          ],
           visibilityLevelDescriptions: GROUP_VISIBILITY_LEVEL_DESCRIPTIONS,
           disabledVisibilityLevels,
         });
@@ -342,13 +338,43 @@ describe('GroupGeneralSettings', () => {
       });
     });
 
-    it('renders the disabled reason with a documentation link', () => {
-      createFullComponent({ canChangeVisibilityLevel: true, disabledVisibilityLevels });
+    it.each`
+      reason            | expectedText
+      ${'restricted'}   | ${'This visibility level has been restricted by your administrator.'}
+      ${'parent'}       | ${'This visibility level is not allowed because the parent group has a more restrictive visibility level.'}
+      ${'organization'} | ${'This visibility level is not allowed because the organization has a more restrictive visibility level.'}
+    `('renders the $reason disabled reason', ({ reason, expectedText }) => {
+      createFullComponent({
+        canChangeVisibilityLevel: true,
+        disabledVisibilityLevels: { [VISIBILITY_LEVEL_PUBLIC_INTEGER]: reason },
+      });
+
+      expect(
+        wrapper.findByTestId('visibility-level-disabled-reason').text(),
+      ).toMatchInterpolatedText(expectedText);
+    });
+
+    it('renders a generic disabled reason when the reason key is unknown', () => {
+      createFullComponent({
+        canChangeVisibilityLevel: true,
+        disabledVisibilityLevels: { [VISIBILITY_LEVEL_PUBLIC_INTEGER]: 'unknown' },
+      });
+
+      expect(wrapper.findByTestId('visibility-level-disabled-reason').text()).toBe(
+        'This visibility level is not available.',
+      );
+    });
+
+    it('renders the child disabled reason with the group name and a documentation link', () => {
+      createFullComponent({
+        canChangeVisibilityLevel: true,
+        disabledVisibilityLevels: { [VISIBILITY_LEVEL_PRIVATE_INTEGER]: 'child' },
+      });
 
       const reason = wrapper.findByTestId('visibility-level-disabled-reason');
 
       expect(reason.text()).toMatchInterpolatedText(
-        'Not allowed because a child of Test Group is public. Learn more.',
+        'This visibility level is not allowed because a child of Test Group has a less restrictive visibility level. Learn more.',
       );
       expect(reason.find('a').attributes('href')).toBe('/help/user/public_access');
     });

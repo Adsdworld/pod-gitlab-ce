@@ -97,7 +97,7 @@ RSpec.describe Gitlab::ImportExport::AttributesFinder, feature_category: :import
       end
 
       it 'generates the correct hash for a single sub-relation' do
-        setup_yaml(tree: { project: [issues: [:notes]] })
+        setup_yaml(tree: { project: [{ issues: [:notes] }] })
 
         is_expected.to match(
           include: [{ issues: { include: [{ notes: { include: [] } }],
@@ -107,7 +107,7 @@ RSpec.describe Gitlab::ImportExport::AttributesFinder, feature_category: :import
       end
 
       it 'generates the correct hash for a multiple sub-relation' do
-        setup_yaml(tree: { project: [merge_requests: [:notes, :merge_request_diff]] })
+        setup_yaml(tree: { project: [{ merge_requests: [:notes, :merge_request_diff] }] })
 
         is_expected.to match(
           include: [{ merge_requests:
@@ -119,7 +119,7 @@ RSpec.describe Gitlab::ImportExport::AttributesFinder, feature_category: :import
       end
 
       it 'generates the correct hash for a sub-relation with another sub-relation' do
-        setup_yaml(tree: { project: [merge_requests: [notes: [:author]]] })
+        setup_yaml(tree: { project: [{ merge_requests: [{ notes: [:author] }] }] })
 
         is_expected.to match(
           include: [{ merge_requests: {

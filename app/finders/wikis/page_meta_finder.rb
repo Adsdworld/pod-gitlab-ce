@@ -8,12 +8,14 @@
 #   user - which user to scope visibility for
 #   params:
 #     search: string - filter by title (ILIKE match)
+#     organization_id: integer - keep only wiki pages of projects and groups in this organization
 #
 module Wikis
   class PageMetaFinder
-    def initialize(user, search: nil, **)
+    def initialize(user, search: nil, organization_id: nil, **)
       @user = user
       @search = search
+      @organization_id = organization_id
     end
 
     def execute
@@ -29,13 +31,18 @@ module Wikis
 
     private
 
-    attr_reader :user, :search
+    attr_reader :user, :search, :organization_id
 
     def init_collection
-      WikiPage::Meta.from_union([
-        WikiPage::Meta.active.for_projects_visible_to_user(user),
-        WikiPage::Meta.active.for_groups_visible_to_user(user)
-      ])
+      project_metas = WikiPage::Meta.active.for_projects_visible_to_user(user)
+      group_metas = WikiPage::Meta.active.for_groups_visible_to_user(user)
+
+      if organization_id
+        project_metas = project_metas.merge(Project.in_organization(organization_id))
+        group_metas = group_metas.merge(Namespace.in_organization(organization_id))
+      end
+
+      WikiPage::Meta.from_union([project_metas, group_metas])
     end
 
     def by_search(items)

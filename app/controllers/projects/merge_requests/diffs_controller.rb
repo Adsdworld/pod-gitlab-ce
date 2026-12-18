@@ -7,6 +7,7 @@ class Projects::MergeRequests::DiffsController < Projects::MergeRequests::Applic
   include Gitlab::Cache::Helpers
   include Gitlab::Tracking::Helpers
 
+  before_action :check_diff_download_rate_limit!, only: [:show], if: :diff_download_format?
   before_action :commit
   before_action :define_diff_vars
   before_action :define_diff_comment_vars, except: [:diffs_batch, :diffs_metadata]
@@ -80,8 +81,7 @@ class Projects::MergeRequests::DiffsController < Projects::MergeRequests::Applic
       diff_options_hash[:expanded],
       diffs_batch_params[:page],
       diffs_batch_params[:per_page],
-      options[:merge_ref_head_diff],
-      Feature.enabled?(:unfold_diff_note_line_range_start, @merge_request.project)
+      options[:merge_ref_head_diff]
     ]
 
     return unless stale?(etag: [cache_context + diff_options_hash.fetch(:paths, []), diffs])
@@ -263,7 +263,7 @@ class Projects::MergeRequests::DiffsController < Projects::MergeRequests::Applic
   end
 
   def note_positions
-    @note_positions ||= Gitlab::Diff::PositionCollection.new(renderable_notes.map(&:position), project: @project)
+    @note_positions ||= Gitlab::Diff::PositionCollection.new(renderable_notes.map(&:position))
   end
 
   def renderable_notes

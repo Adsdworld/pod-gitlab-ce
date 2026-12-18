@@ -32,10 +32,14 @@ export const parseRepositoryAppDataset = (dataset) => {
     ref,
     escapedRef,
     refType,
+    ambiguousRef,
     historyLink,
     canDownloadCode,
     hasRevsFile,
     explainCodeAvailable,
+    codeOwnersAvailable,
+    canViewBranchRules,
+    branchRulesPath,
   } = dataset;
 
   return {
@@ -49,6 +53,7 @@ export const parseRepositoryAppDataset = (dataset) => {
       projectId,
       currentRef: ref,
       refType,
+      ambiguousRef: parseBoolean(ambiguousRef),
       historyLink,
       forkInfo: parseForkInfo(dataset, { projectPath, ref }),
     },
@@ -58,6 +63,9 @@ export const parseRepositoryAppDataset = (dataset) => {
       explainCodeAvailable: parseBoolean(explainCodeAvailable),
       canDownloadCode: parseBoolean(canDownloadCode),
       hasRevsFile: parseBoolean(hasRevsFile),
+      codeOwnersAvailable: parseBoolean(codeOwnersAvailable),
+      canViewBranchRules: parseBoolean(canViewBranchRules),
+      branchRulesPath,
     },
   };
 };

@@ -37,8 +37,73 @@ RSpec.describe SessionsController, feature_category: :system_access do
       end
     end
 
+    context 'when auto sign-in names a provider with an iam_ partner' do
+      before do
+        stub_omniauth_setting(auto_sign_in_with_provider: 'github')
+        stub_feature_flags(iam_federated_login: true)
+        allow(Gitlab::Auth::OAuth::Provider).to receive(:providers).and_return([:github, :iam_github])
+        allow(controller).to receive(:omniauth_authorize_path).with(:user, 'github').and_return('/users/auth/github')
+        allow(controller).to receive(:omniauth_authorize_path).with(:user, 'iam_github')
+          .and_return('/users/auth/iam_github')
+      end
+
+      it 'redirects to the iam_ provider that the rollout flag picks' do
+        get(:new)
+
+        expect(assigns(:provider_path)).to eq('/users/auth/iam_github')
+      end
+
+      context 'when the rollout flag is disabled' do
+        before do
+          stub_feature_flags(federated_oidc_rollout_github: false)
+        end
+
+        it 'redirects to the direct provider' do
+          get(:new)
+
+          expect(assigns(:provider_path)).to eq('/users/auth/github')
+        end
+
+        it 'redirects to the iam_ provider while the direct one is disabled for sign-in' do
+          stub_application_setting(disabled_oauth_sign_in_sources: ['github'])
+
+          get(:new)
+
+          expect(assigns(:provider_path)).to eq('/users/auth/iam_github')
+        end
+      end
+
+      context 'when iam_federated_login is disabled' do
+        before do
+          stub_feature_flags(iam_federated_login: false)
+        end
+
+        it 'redirects to the direct provider' do
+          get(:new)
+
+          expect(assigns(:provider_path)).to eq('/users/auth/github')
+        end
+      end
+    end
+
     context 'with the ChatGPT connector installation flow' do
       let(:provider_session) { { Authn::ProviderSignInRedirect::SESSION_KEY => 'chatgpt' } }
+
+      context 'when the ChatGPT direct provider is disabled for sign-in and iam_chatgpt is configured' do
+        before do
+          stub_feature_flags(iam_federated_login: true, federated_oidc_rollout_chatgpt: false)
+          stub_application_setting(disabled_oauth_sign_in_sources: ['chatgpt'])
+          allow(Gitlab::Auth::OAuth::Provider).to receive(:providers).and_return([:chatgpt, :iam_chatgpt])
+          allow(controller).to receive(:omniauth_authorize_path).with(:user, 'iam_chatgpt')
+            .and_return('/users/auth/iam_chatgpt')
+        end
+
+        it 'redirects to the iam_ provider' do
+          get(:new, session: provider_session)
+
+          expect(assigns(:provider_path)).to eq('/users/auth/iam_chatgpt')
+        end
+      end
 
       context 'when the session carries the ChatGPT provider and the provider is enabled' do
         before do
@@ -196,6 +261,47 @@ RSpec.describe SessionsController, feature_category: :system_access do
       get(:new, params: { redirect_to_referer: :yes })
 
       expect(controller.stored_location_for(:redirect)).to eq(search_path)
+    end
+
+    context 'when user is already signed in' do
+      let(:user) { create(:user) }
+
+      before do
+        sign_in(user)
+      end
+
+      it 'redirects to the referer when redirect_to_referer is yes and host is allowed' do
+        search_path = '/search?search=seed_project'
+        request.headers[:HTTP_REFERER] = "http://#{request.host}#{search_path}"
+
+        get(:new, params: { redirect_to_referer: :yes })
+
+        expect(response).to redirect_to("http://#{request.host}#{search_path}")
+      end
+
+      it 'redirects to root_path when referer host is not allowed' do
+        request.headers[:HTTP_REFERER] = 'https://evil.example.com/phish'
+
+        get(:new, params: { redirect_to_referer: :yes })
+
+        expect(response).to redirect_to(root_path)
+      end
+
+      it 'redirects to root_path when redirect_to_referer is not set' do
+        request.headers[:HTTP_REFERER] = "http://#{request.host}/search"
+
+        get(:new)
+
+        expect(response).to redirect_to(root_path)
+      end
+
+      it 'redirects to root_path when referer is the sign-in path' do
+        request.headers[:HTTP_REFERER] = "http://#{request.host}#{new_user_session_path}"
+
+        get(:new, params: { redirect_to_referer: :yes })
+
+        expect(response).to redirect_to(root_path)
+      end
     end
 
     it 'redirects when in_initial_setup_state? is detected' do

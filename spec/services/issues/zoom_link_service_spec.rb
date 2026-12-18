@@ -35,7 +35,7 @@ RSpec.describe Issues::ZoomLinkService, feature_category: :team_planning do
 
   shared_context 'insufficient issue create permissions' do
     before do
-      expect(service).to receive(:can?).with(user, :create_issue, project).and_return(false)
+      stub_ability(user, project, create_issue: false)
     end
   end
 

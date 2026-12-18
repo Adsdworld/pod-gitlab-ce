@@ -233,8 +233,9 @@ RSpec.describe RapidDiffs::Resource, feature_category: :source_code_management d
 
     context 'when file is whitespace_only and ignore_whitespace_changes is true' do
       let(:params_hash) { { old_path: 'file.rb', new_path: 'file.rb', ignore_whitespace_changes: 'true' } }
+      let(:too_large) { false }
       let(:diff_file_double) do
-        instance_double(Gitlab::Diff::File, whitespace_only?: true, blob: blob_double)
+        instance_double(Gitlab::Diff::File, whitespace_only?: true, too_large?: too_large, blob: blob_double)
       end
 
       let(:non_whitespace_diff_file) do
@@ -257,6 +258,9 @@ RSpec.describe RapidDiffs::Resource, feature_category: :source_code_management d
         controller_instance.diff_file
 
         expect(presenter_double).to have_received(:diff_files).twice
+        expect(presenter_double).to have_received(:diff_files).with(
+          hash_including(ignore_whitespace_change: false, fallback_on_overflow: true)
+        )
         expect(RapidDiffs::DiffFileComponent).to have_received(:new).with(
           hash_including(diff_file: non_whitespace_diff_file)
         )
@@ -268,6 +272,34 @@ RSpec.describe RapidDiffs::Resource, feature_category: :source_code_management d
         expect(RapidDiffs::DiffFileComponent).to have_received(:new).with(
           hash_including(extra_file_data: { show_whitespace: true })
         )
+      end
+
+      context 'when the whitespace-only file is too large to expand' do
+        let(:too_large) { true }
+
+        it 'keeps the lookup from falling back to the repository' do
+          controller_instance.diff_file
+
+          expect(presenter_double).to have_received(:diff_files).with(
+            hash_including(ignore_whitespace_change: false, fallback_on_overflow: false)
+          )
+        end
+      end
+
+      context 'when the file is not found without ignoring whitespace' do
+        before do
+          allow(presenter_double).to receive(:diff_files).and_return([diff_file_double], [])
+        end
+
+        it 'renders the file found with whitespace ignored, without show_whitespace', :aggregate_failures do
+          controller_instance.diff_file
+
+          expect(presenter_double).to have_received(:diff_files).twice
+          expect(controller_instance).not_to have_received(:render_404)
+          expect(RapidDiffs::DiffFileComponent).to have_received(:new).with(
+            hash_including(diff_file: diff_file_double, extra_file_data: {})
+          )
+        end
       end
     end
 

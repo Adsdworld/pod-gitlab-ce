@@ -31,7 +31,7 @@ describe('DuoReadinessRow', () => {
   it.each`
     status       | icon                     | variant
     ${'done'}    | ${'check-circle-filled'} | ${'success'}
-    ${'todo'}    | ${'check-circle-dashed'} | ${'subtle'}
+    ${'todo'}    | ${'check-circle'}        | ${'subtle'}
     ${'blocked'} | ${'dash-circle'}         | ${'disabled'}
     ${'error'}   | ${'error'}               | ${'danger'}
   `('shows the $status icon', ({ status, icon, variant }) => {
@@ -50,7 +50,7 @@ describe('DuoReadinessRow', () => {
   it('mutes the title while the row is blocked on a prerequisite', () => {
     createComponent({ status: 'blocked' });
 
-    expect(findTitle().classes()).toContain('gl-text-subtle');
+    expect(findTitle().classes()).toContain('gl-text-disabled');
   });
 
   it('keeps the status column but shows no icon for a row that is not a step', () => {
@@ -66,13 +66,14 @@ describe('DuoReadinessRow', () => {
       createComponent({ status: 'done', disabled: true });
     });
 
-    it('mutes the title', () => {
-      expect(findTitle().classes()).toContain('gl-text-subtle');
+    it('mutes the title and the description', () => {
+      expect(findTitle().classes()).toContain('gl-text-disabled');
+      expect(findDescription().classes()).toContain('gl-text-disabled');
     });
 
     it('shows the inactive icon regardless of the stored status', () => {
       expect(findIcon().props()).toMatchObject({
-        name: 'check-circle-dashed',
+        name: 'check-circle',
         variant: 'disabled',
       });
     });

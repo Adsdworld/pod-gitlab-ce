@@ -503,7 +503,7 @@ To remove a WIP limit, select {{< ui text="Remove limit" >}}.
 
 {{< /details >}}
 
-If an issue is [blocked by another issue](issues/related_issues.md#blocking-issues), an icon appears next to its title to indicate its blocked
+If an issue is [blocked by another issue](../work_items/linked_items.md#blocked-items), an icon appears next to its title to indicate its blocked
 status.
 
 When you hover over the blocked icon ({{< icon name="entity-blocked" >}}), a detailed information popover is displayed.

@@ -266,6 +266,17 @@ describe('Work item comment form component', () => {
 
       expect(findWorkItemToggleStateButton().exists()).toBe(false);
     });
+
+    it.each([true, false])(
+      'passes `isSubmitting` as `disabled` when it is %s',
+      async (isSubmitting) => {
+        createComponent({ isNewDiscussion: true, isSubmitting });
+
+        await waitForPromises();
+
+        expect(findWorkItemToggleStateButton().props('disabled')).toBe(isSubmitting);
+      },
+    );
   });
 
   describe('email participants', () => {
@@ -298,7 +309,6 @@ describe('Work item comment form component', () => {
         expect(emailParticipantsSuccessHandler).toHaveBeenCalledWith({
           fullPath,
           iid: '1',
-          useWorkItemFeatures: true,
         });
         expect(findCommentFieldLayout().props('noteableData').issue_email_participants).toEqual([
           { __typename: 'EmailParticipantType', email: 'feature-user@example.com' },
@@ -347,6 +357,40 @@ describe('Work item comment form component', () => {
       findMarkdownEditor().vm.$emit('input', 'new comment');
 
       expect(autosave.updateDraft).toHaveBeenCalledWith(mockAutosaveKey, 'new comment');
+    });
+  });
+
+  describe('on markdown editor input while a comment is saving', () => {
+    describe('when the form did not submit the comment being saved', () => {
+      beforeEach(async () => {
+        createComponent({ isSubmitting: true });
+
+        findMarkdownEditor().vm.$emit('input', 'next comment');
+        await nextTick();
+      });
+
+      it('accepts the input', () => {
+        expect(findMarkdownEditor().props('value')).toBe('next comment');
+        expect(findConfirmButton().props('disabled')).toBe(false);
+      });
+    });
+
+    describe('when the form submitted the comment being saved', () => {
+      beforeEach(async () => {
+        createComponent();
+        findMarkdownEditor().vm.$emit('input', 'saved comment');
+        findConfirmButton().vm.$emit('click');
+        await waitForPromises();
+        await wrapper.setProps({ isSubmitting: true });
+
+        findMarkdownEditor().vm.$emit('input', 'late input');
+        await nextTick();
+      });
+
+      it('ignores the input', () => {
+        expect(findMarkdownEditor().props('value')).toBe('saved comment');
+        expect(autosave.updateDraft).not.toHaveBeenCalledWith(mockAutosaveKey, 'late input');
+      });
     });
   });
 
@@ -561,7 +605,7 @@ describe('Work item comment form component', () => {
       it('should have the tooltip explaining the internal note capabilities', () => {
         expect(findInternalNoteTooltipIcon().exists()).toBe(true);
         expect(findInternalNoteTooltipIcon().attributes('title')).toBe(
-          WorkItemCommentForm.i18n.internalVisibility,
+          'Internal notes are only visible to members with the role of Planner or higher',
         );
       });
 
@@ -569,7 +613,7 @@ describe('Work item comment form component', () => {
         findInternalNoteCheckbox().vm.$emit('input', true);
         await nextTick();
 
-        expect(findConfirmButton().text()).toBe(WorkItemCommentForm.i18n.addInternalNote);
+        expect(findConfirmButton().text()).toBe('Add internal note');
       });
 
       it('calls `updateDraft` with correct parameters', () => {

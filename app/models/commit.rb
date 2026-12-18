@@ -2,7 +2,7 @@
 
 class Commit
   extend ActiveModel::Naming
-  extend Gitlab::Cache::RequestCache
+  extend Gitlab::SafeRequestStore::RequestCache
   extend Gitlab::Utils::Override
 
   include ActiveModel::Conversion
@@ -400,13 +400,21 @@ class Commit
 
   def signature
     strong_memoize(:signature) do
+      signed_commit&.signature
+    end
+  end
+
+  # @note Building the wrapper queues batched signature lookups without resolving
+  #   them. Call it on every commit before reading any `#signature` to batch them.
+  def signed_commit
+    strong_memoize(:signed_commit) do
       case signature_type
       when :PGP
-        gpg_commit.signature
+        gpg_commit
       when :X509
-        Gitlab::X509::Commit.new(self).signature
+        Gitlab::X509::Commit.new(self)
       when :SSH
-        Gitlab::Ssh::Commit.new(self).signature
+        Gitlab::Ssh::Commit.new(self)
       end
     end
   end

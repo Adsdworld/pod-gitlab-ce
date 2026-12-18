@@ -98,21 +98,25 @@ describe('Remove blobs', () => {
     describe('adding blob IDs', () => {
       beforeEach(() => findTextarea().vm.$emit('input', TEST_BLOB_ID));
 
-      it('enables the primary action when valid blob IDs are added', () => {
+      it('enables the primary action', () => {
         expect(removeBlobsButton().props('disabled')).toBe(false);
       });
 
-      it('disables the primary action when invalid blob IDs are added', async () => {
-        findTextarea().vm.$emit('input', 'invalid');
-        await nextTick();
+      describe('when invalid blob IDs are added', () => {
+        beforeEach(async () => {
+          findTextarea().vm.$emit('input', 'invalid');
+          await nextTick();
+        });
 
-        expect(removeBlobsButton().props('disabled')).toBe(true);
+        it('disables the primary action', () => {
+          expect(removeBlobsButton().props('disabled')).toBe(true);
+        });
       });
 
       describe('confirmation modal', () => {
         beforeEach(() => removeBlobsButton().vm.$emit('click'));
 
-        it('renders the confirmation modal when remove blobs button is clicked', () => {
+        it('renders the confirmation modal', () => {
           expect(findWarningModal().props('visible')).toBe(true);
         });
 
@@ -142,17 +146,21 @@ describe('Remove blobs', () => {
             );
           });
 
-          it('closes the drawer when removal is confirmed', async () => {
+          it('closes the drawer', async () => {
             await waitForPromises();
 
             expect(findDrawer().props('open')).toBe(false);
           });
 
-          it('clears the input on the modal when the hide event is emitted', async () => {
-            findWarningModal().vm.$emit('hide');
-            await nextTick();
+          describe('when the hide event is emitted', () => {
+            beforeEach(async () => {
+              findWarningModal().vm.$emit('hide');
+              await nextTick();
+            });
 
-            expect(findWarningModal().props('visible')).toBe(false);
+            it('hides the confirmation modal', () => {
+              expect(findWarningModal().props('visible')).toBe(false);
+            });
           });
 
           it('generates a housekeeping alert', async () => {

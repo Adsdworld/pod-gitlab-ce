@@ -83,13 +83,17 @@ describe('ml/model_registry/apps/index_ml_models', () => {
       });
     });
 
-    it('passes showActionButtons prop as false when user has no permission to write model registry', async () => {
-      await createWrapper({
-        resolver: emptyQueryResolver(),
-        props: { canWriteModelRegistry: false },
+    describe('when user has no permission to write model registry', () => {
+      beforeEach(async () => {
+        await createWrapper({
+          resolver: emptyQueryResolver(),
+          props: { canWriteModelRegistry: false },
+        });
       });
 
-      expect(findEmptyState().props('showActionButtons')).toBe(false);
+      it('passes showActionButtons prop as false', () => {
+        expect(findEmptyState().props('showActionButtons')).toBe(false);
+      });
     });
   });
 

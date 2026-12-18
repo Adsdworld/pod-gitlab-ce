@@ -8,6 +8,8 @@ module Types
         class StageMetricsType < BaseObject
           graphql_name 'ValueStreamStageMetrics'
 
+          authorize_granular_token parent_authorizes: :read_cycle_analytics
+
           field :average,
             ::Types::Analytics::CycleAnalytics::MetricType,
             description: 'Average duration in seconds.'

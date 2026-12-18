@@ -53,11 +53,10 @@ The MCP server has no standing credentials of its own. Each user authenticates
 with their own GitLab Observability API key, which their MCP client sends with
 every request. Access is scoped to what that key is allowed to see.
 
-To create an API key:
-
-1. In the top bar, select **Search or go to** and find your group or personal project.
-1. In the left sidebar, select **Observe** > **API Keys**.
-1. Create a key and copy it.
+To create an API key, create a service account, assign it a role, and add a key.
+For the steps, see [Get your API key](api_access.md#get-your-api-key).
+If the service account has no role, the MCP server returns an `authz_forbidden`
+error for every request.
 
 > [!warning]
 > Store your API key securely. Do not commit it to version control. Use your MCP
@@ -66,7 +65,7 @@ To create an API key:
 ## Get your MCP endpoint
 
 1. In the top bar, select **Search or go to** and find your group or personal project.
-1. In the left sidebar, select **Observe** > **Setup**.
+1. In the left sidebar, select {{< ui text="Observe" >}} > {{< ui text="Observability|Observability configuration" >}}.
 1. In the **MCP server** section, copy the **MCP endpoint**.
 
 Your MCP endpoint follows this pattern:

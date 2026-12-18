@@ -21,17 +21,18 @@ module ConfirmEmailWarning
     flash.now[:warning] = format(
       confirm_warning_message,
       email: email_to_display,
-      resend_link: view_context.link_to(_('Resend it'), user_confirmation_path(user: { email: email }), method: :post),
+      resend_link: view_context.link_to(_('Resend it'), user_confirmation_path(user: { email: confirm_warning_email }),
+        method: :post),
       update_link: view_context.link_to(_('Update it'), user_settings_profile_path)
     ).html_safe
   end
 
   private
 
-  def email
+  def confirm_warning_email
     current_user.unconfirmed_email || current_user.email
   end
-  strong_memoize_attr :email
+  strong_memoize_attr :confirm_warning_email
 
   def confirm_warning_message
     _("Please check your email (%{email}) to verify that you own this address and unlock the power of CI/CD. " \
@@ -39,6 +40,6 @@ module ConfirmEmailWarning
   end
 
   def email_to_display
-    ERB::Util.html_escape(email)
+    ERB::Util.html_escape(confirm_warning_email)
   end
 end

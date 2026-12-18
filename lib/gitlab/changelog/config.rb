@@ -4,9 +4,6 @@ module Gitlab
   module Changelog
     # Configuration settings used when generating changelogs.
     class Config
-      # When rendering changelog entries, authors are not included.
-      AUTHORS_NONE = 'none'
-
       # The default path to the configuration file as stored in the project's Git
       # repository.
       DEFAULT_FILE_PATH = '.gitlab/changelog_config.yml'
@@ -84,7 +81,9 @@ module Gitlab
         if (group_paths = Array(hash['include_groups']))
           group_paths.each do |group_path|
             group = Group.find_by_full_path(group_path)
-            config.always_credit_user_ids.merge(group&.users_ids_of_direct_members&.compact) if Ability.allowed?(user, :read_group, group)
+            if Ability.allowed?(user, :read_group, group)
+              config.always_credit_user_ids.merge(group&.users_ids_of_direct_members&.compact)
+            end
           end
         end
 

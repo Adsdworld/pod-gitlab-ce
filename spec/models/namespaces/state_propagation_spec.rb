@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Namespaces::StatePropagation, feature_category: :groups_and_projects do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:namespace) { create(:namespace) }
 
   describe 'associations' do
@@ -141,6 +143,129 @@ RSpec.describe Namespaces::StatePropagation, feature_category: :groups_and_proje
 
     it 'returns nil when the namespace has no records' do
       expect(described_class.next_for(namespace.id)).to be_nil
+    end
+  end
+
+  describe '#blocked?' do
+    let_it_be(:root_group) { create(:group) }
+    let_it_be(:subgroup) { create(:group, parent: root_group) }
+    let_it_be(:leaf_group) { create(:group, parent: subgroup) }
+    let_it_be(:sibling_group) { create(:group, parent: root_group) }
+    let_it_be(:other_root) { create(:group) }
+
+    let!(:propagation) { create(:namespace_state_propagation, namespace: subgroup) }
+
+    context 'when no other record exists' do
+      it { expect(propagation.blocked?).to be(false) }
+    end
+
+    where(:other_namespace, :status) do
+      ref(:root_group) | :pending
+      ref(:root_group) | :processing
+      ref(:leaf_group) | :pending
+      ref(:leaf_group) | :processing
+    end
+
+    with_them do
+      context 'when an older record exists on an ancestor or descendant' do
+        before do
+          create(:namespace_state_propagation, status, namespace: other_namespace, id: propagation.id - 1)
+        end
+
+        it { expect(propagation.blocked?).to be(true) }
+      end
+
+      context 'when the record on an ancestor or descendant is newer' do
+        before do
+          create(:namespace_state_propagation, status, namespace: other_namespace)
+        end
+
+        it { expect(propagation.blocked?).to be(false) }
+      end
+    end
+
+    context 'when an older record exists only on a sibling subtree' do
+      before do
+        create(:namespace_state_propagation, namespace: sibling_group, id: propagation.id - 1)
+      end
+
+      it { expect(propagation.blocked?).to be(false) }
+    end
+
+    context 'when an older record exists in another root' do
+      before do
+        create(:namespace_state_propagation, namespace: other_root, id: propagation.id - 1)
+      end
+
+      it { expect(propagation.blocked?).to be(false) }
+    end
+
+    context 'when a descendant with an older record moves into another root' do
+      let!(:moved_group) { create(:group, parent: subgroup) }
+      let!(:other_root_record) { create(:namespace_state_propagation, namespace: other_root, id: propagation.id - 2) }
+      let!(:moved_record) { create(:namespace_state_propagation, namespace: moved_group, id: propagation.id - 1) }
+
+      before do
+        moved_group.update!(parent: other_root)
+      end
+
+      it 'is blocked only by records in the new root' do
+        expect(propagation.blocked?).to be(false)
+        expect(moved_record.reload.blocked?).to be(true)
+      end
+    end
+  end
+
+  describe '#overlapping_namespaces' do
+    let_it_be(:root_group) { create(:group) }
+    let_it_be(:subgroup) { create(:group, parent: root_group) }
+    let_it_be(:leaf_group) { create(:group, parent: subgroup) }
+    let_it_be(:sibling_group) { create(:group, parent: root_group) }
+    let_it_be(:other_root) { create(:group) }
+
+    let!(:propagation) { create(:namespace_state_propagation, namespace: subgroup) }
+
+    it 'returns ancestors and descendants with records, excluding itself and siblings' do
+      [root_group, leaf_group, sibling_group, subgroup].each do |group|
+        create(:namespace_state_propagation, :archived_to_ancestor_inherited, namespace: group)
+      end
+
+      expect(propagation.overlapping_namespaces(10)).to contain_exactly(root_group, leaf_group)
+    end
+
+    context 'when the limit is hit' do
+      before do
+        create(:namespace_state_propagation, namespace: leaf_group)
+        create(:namespace_state_propagation, namespace: root_group)
+        create(:namespace_state_propagation, :archived_to_ancestor_inherited, namespace: leaf_group)
+      end
+
+      it 'returns the namespace holding the oldest record' do
+        expect(propagation.overlapping_namespaces(1)).to contain_exactly(leaf_group)
+      end
+    end
+
+    context 'when an older record exists in another root' do
+      before do
+        create(:namespace_state_propagation, namespace: other_root, id: propagation.id - 1)
+      end
+
+      it { expect(propagation.overlapping_namespaces(10)).to be_empty }
+    end
+
+    context 'when a descendant with a record moves into another root' do
+      let!(:moved_group) { create(:group, parent: subgroup) }
+      let!(:other_root_record) { create(:namespace_state_propagation, namespace: other_root) }
+
+      before do
+        create(:namespace_state_propagation, namespace: moved_group)
+        moved_group.update!(parent: other_root)
+      end
+
+      it 'is returned only for records in the new root' do
+        expect(propagation.overlapping_namespaces(10)).to be_empty
+        expect(other_root_record.overlapping_namespaces(10)).to contain_exactly(moved_group)
+      end
     end
   end
 

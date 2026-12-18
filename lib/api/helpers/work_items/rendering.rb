@@ -6,8 +6,11 @@ module API
       # Apart from render_work_item_response, the methods here reach into Preloads and Authorization, and the
       # collection renderers into CursorPagination, so endpoints mounting this module must mount those too.
       module Rendering
+        include ::API::Helpers::ParticipantWalkBudgetHelpers
+
         def render_work_items_collection_for(resource_parent)
           check_pagination_param!
+          check_timeframe_limit!(resource_parent)
           validate_requested_keys!
           validate_search_rate_limit! if params[:search].present?
 
@@ -23,13 +26,25 @@ module API
           )
 
           work_items = paginate_work_items_collection(work_items_relation)
-          preload_feature_authorization(work_items, feature_keys)
-          preload_field_authorization(work_items, field_keys)
+          preload_read_authorization(work_items, field_keys, feature_keys)
           work_items = filter_readable_work_items(work_items)
+          render_descriptions(work_items, feature_keys)
 
           present work_items,
             with: Entities::WorkItemBasic,
             **work_item_entity_options(work_items, field_keys, feature_keys, resource_parent: resource_parent)
+        end
+
+        # @note Group lists can span many projects, so like the GraphQL list they cap the timeframe span.
+        def check_timeframe_limit!(resource_parent)
+          timeframe = params[:timeframe]
+          return unless resource_parent.is_a?(::Group) && timeframe && timeframe[:start] && timeframe[:end]
+
+          years = (timeframe[:end] - timeframe[:start]).to_f / 365.25
+          return unless years > ListParams::TIMEFRAME_LIMIT_YEARS
+
+          bad_request!(format('Timeframe cannot exceed %{limit} years for work item queries',
+            limit: ListParams::TIMEFRAME_LIMIT_YEARS))
         end
 
         def render_work_item_response(result, status:, notifications_subscriptions: nil)
@@ -82,10 +97,9 @@ module API
           end
         end
 
-        # Work items are loaded via the parent relation (keyset-ordered, by relative position for children), not via
-        # WorkItemsFinder. Pagination runs first so finalize sees the full page and produces a correct next-cursor,
-        # then per-record :read_work_item policy filters the response in Ruby. A page may therefore present fewer items
-        # than per_page when some records are not readable, but cursor advancement stays correct.
+        # @note Loaded through the parent relation, not {WorkItems::WorkItemsFinder}. Pagination runs first so finalize
+        #   sees the full page and emits a correct next cursor, then :read_work_item filters per record in Ruby, so a
+        #   page can hold fewer than per_page items while the cursor still advances correctly.
         def render_paginated_work_items_for(parent_work_item, entity:)
           authorize_work_item_feature!(parent_work_item)
           check_pagination_param!
@@ -99,12 +113,12 @@ module API
           relation = yield(preloads)
 
           paginated = paginate_with_keyset_cursor(relation) do |records|
-            preload_feature_authorization(records, feature_keys)
-            preload_field_authorization(records, field_keys)
+            preload_read_authorization(records, field_keys, feature_keys)
             records
           end
 
           visible = filter_readable_work_items(Array(paginated))
+          render_descriptions(visible, feature_keys)
 
           present visible,
             with: entity,
@@ -128,7 +142,11 @@ module API
           # requirements access live only in the policy, so the found item still has to pass :read_work_item.
           not_found!('Work Item') unless can?(current_user, :read_work_item, work_item)
 
-          preload_feature_authorization([work_item], feature_keys)
+          # Only the notifications feature computes participants, through `subscribed`
+          check_participant_walk_budget! if feature_keys.include?(:notifications)
+
+          # The work item's own check reuses the policy the resource parent check loaded
+          preload_read_authorization([work_item], field_keys, feature_keys, related_only: true)
 
           # Single-item render path: opt into the participant? fallback so the entity matches GraphQL's `subscribed`
           present work_item,
@@ -140,7 +158,6 @@ module API
 
         private
 
-        # Entity options every work item render shares; `extra` carries the per-path additions.
         def work_item_entity_options(work_items, field_keys, feature_keys, **extra)
           {
             current_user: current_user,
@@ -153,7 +170,7 @@ module API
           }
         end
 
-        # create_note_email renders only when these options are present.
+        # @note create_note_email renders only when these options are present.
         def caller_token_options
           {
             scope_validator: ::Gitlab::Auth::ScopeValidator.new(
@@ -165,11 +182,19 @@ module API
         end
 
         def filter_readable_work_items(work_items)
-          preload_work_item_policies(work_items)
-
           DeclarativePolicy.user_scope do
             work_items.select { |work_item| Ability.allowed?(current_user, :read_work_item, work_item) }
           end
+        end
+
+        # @note Redacting one description at a time loads each referenced issue, merge request, user and project
+        #   separately for every work item. ObjectRenderer loads them once for the whole page, then redacts each
+        #   description against its own work item's project.
+        def render_descriptions(work_items, feature_keys)
+          return unless feature_keys.include?(:description)
+
+          ::WorkItems::DescriptionRenderer.new(user: current_user).render(work_items)
+          nil
         end
 
         def requested_field_keys(requested_fields)
@@ -211,7 +236,8 @@ module API
           split_requested_values(requested_param).filter_map { |value| available_keys[value] }.uniq
         end
 
-        # Write endpoints send `features` as a Hash; its valid names are the declared params, not the read entity.
+        # @note Write endpoints send `features` as a Hash, so the valid names are the declared params, not the
+        #   read entity.
         def declared_features
           declared_params(include_missing: false)[:features].to_h.stringify_keys
         end

@@ -1,8 +1,12 @@
 <script>
-import { GlButton, GlTooltipDirective, GlAnimatedChevronLgDownUpIcon } from '@gitlab/ui';
+import {
+  GlButton,
+  GlTooltipDirective,
+  GlAnimatedChevronLgDownUpIcon,
+  hideGlTooltip,
+} from '@gitlab/ui';
 import { __ } from '~/locale';
 import { STATUS_CLOSED, STATUS_MERGED } from '~/issues/constants';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
 import StatusIcon from './mr_widget_status_icon.vue';
@@ -75,7 +79,7 @@ export default {
   },
   methods: {
     hideTooltips() {
-      hideGlTooltip(this);
+      hideGlTooltip();
     },
   },
 };

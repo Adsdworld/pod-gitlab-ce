@@ -343,7 +343,7 @@ export default {
             {{ __('Resolved by') }}
             <gl-link
               class="link-inherit-color gl-text-sm gl-text-subtle gl-no-underline"
-              :href="discussion.resolvedBy.webUrl"
+              :href="discussion.resolvedBy.webPath"
               target="_blank"
               >{{ discussion.resolvedBy.name }}</gl-link
             >

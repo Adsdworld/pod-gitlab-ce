@@ -1,7 +1,6 @@
 <script>
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapGetters } from 'vuex';
-import { __ } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import ScopeSidebarNavigation from '~/search/sidebar/components/scope_sidebar_navigation.vue';
 import DomElementListener from '~/vue_shared/components/dom_element_listener.vue';
@@ -31,9 +30,6 @@ import WikiBlobsFilters from './wiki_blobs_filters.vue';
 import AllScopesStartFilters from './all_scopes_start_filters.vue';
 
 export default {
-  i18n: {
-    headerText: __('Search results'),
-  },
   name: 'GlobalSearchSidebar',
   components: {
     IssuesFilters,

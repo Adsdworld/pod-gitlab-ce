@@ -35,7 +35,20 @@ describe('StatesTableActions', () => {
       latestVersion: { downloadPath: '/path' },
       lockedAt: '2020-10-13T00:00:00Z',
     },
-    terraformAdmin: true,
+  };
+
+  const allPermissions = {
+    canLockTerraformState: true,
+    canUnlockTerraformState: true,
+    canDeleteTerraformState: true,
+    canRestoreTerraformState: true,
+  };
+
+  const noPermissions = {
+    canLockTerraformState: false,
+    canUnlockTerraformState: false,
+    canDeleteTerraformState: false,
+    canRestoreTerraformState: false,
   };
 
   // Same variables TerraformList uses for the states list query.
@@ -88,6 +101,7 @@ describe('StatesTableActions', () => {
     statesHandler = jest.fn().mockResolvedValue(getStatesResponse),
     {
       delayedDeletion = false,
+      permissions = allPermissions,
       restoreHandler = jest
         .fn()
         .mockResolvedValue({ data: { terraformStateRestore: { errors: [] } } }),
@@ -115,6 +129,7 @@ describe('StatesTableActions', () => {
       provide: {
         projectPath: 'path/to/project',
         glFeatures: { terraformStateDelayedDeletion: delayedDeletion },
+        ...permissions,
       },
       mocks: { $toast: { show: toast } },
       stubs: { GlDropdown, GlModal, GlSprintf },
@@ -562,11 +577,10 @@ describe('StatesTableActions', () => {
 
       describe('when the user does not have an administrator role', () => {
         beforeEach(() => {
-          return createComponent(
-            { ...deletedProps, terraformAdmin: false },
-            undefined,
-            delayedDeletion,
-          );
+          return createComponent(deletedProps, undefined, {
+            ...delayedDeletion,
+            permissions: noPermissions,
+          });
         });
 
         it('does not display a restore button', () => {
@@ -952,9 +966,28 @@ describe('StatesTableActions', () => {
     });
   });
 
+  describe.each`
+    permission                   | lockedAt                  | findAction
+    ${'canUnlockTerraformState'} | ${'2020-10-13T00:00:00Z'} | ${() => findUnlockBtn()}
+    ${'canLockTerraformState'}   | ${null}                   | ${() => findLockBtn()}
+    ${'canDeleteTerraformState'} | ${'2020-10-13T00:00:00Z'} | ${() => findRemoveBtn()}
+  `('when only $permission is withheld', ({ permission, lockedAt, findAction }) => {
+    beforeEach(() => {
+      return createComponent(
+        { ...defaultProps, state: { ...defaultProps.state, lockedAt } },
+        undefined,
+        { permissions: { ...allPermissions, [permission]: false } },
+      );
+    });
+
+    it('hides that action', () => {
+      expect(findAction().exists()).toBe(false);
+    });
+  });
+
   describe('when the user does not have an administrator role', () => {
     beforeEach(() => {
-      return createComponent({ ...defaultProps, terraformAdmin: false });
+      return createComponent(defaultProps, undefined, { permissions: noPermissions });
     });
 
     it('displays "copy init command" and "download" action buttons', () => {

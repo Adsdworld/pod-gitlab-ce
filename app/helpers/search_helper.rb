@@ -240,12 +240,8 @@ module SearchHelper
       if search_has_group?
         hash[:group] = { id: search_group.id, name: search_group.name, full_name: search_group.full_name }
         hash[:group_metadata] = {
-          issues_path: issues_group_path(search_group, organization_path: nil),
-          mr_path: merge_requests_group_path(
-            search_group,
-            assignee_username: current_user&.username,
-            organization_path: nil
-          )
+          issues_path: issues_group_path(search_group),
+          mr_path: merge_requests_group_path(search_group, assignee_username: current_user&.username)
         }
       end
 
@@ -254,17 +250,12 @@ module SearchHelper
         hash[:project_metadata] = {}
 
         if @project.feature_available?(:merge_requests, current_user)
-          mr_path = project_merge_requests_path(
-            @project,
-            assignee_username: current_user&.username,
-            organization_path: nil
-          )
+          mr_path = project_merge_requests_path(@project, assignee_username: current_user&.username)
           hash[:project_metadata][:mr_path] = mr_path
         end
 
         if @project.feature_available?(:issues, current_user)
-          hash[:project_metadata][:issues_path] =
-            project_issues_path(@project, organization_path: nil)
+          hash[:project_metadata][:issues_path] = project_issues_path(@project)
         end
 
         hash[:code_search] = search_scope.nil?
@@ -364,12 +355,9 @@ module SearchHelper
     end
   end
 
+  # Overridden in EE, where projects can have epics too
   def epics_enabled_for?(container)
-    if container.is_a?(Project)
-      container.try(:project_epics_enabled?)
-    else
-      container.licensed_feature_available?(:epics)
-    end
+    !container.is_a?(Project) && container.licensed_feature_available?(:epics)
   end
 
   def combined_generic_results
@@ -433,40 +421,40 @@ module SearchHelper
       if can?(current_user, :read_code, @project)
         result.concat([
           { category: "In this project", label: _("Files"),
-            url: project_tree_path(@project, ref, organization_path: nil) },
+            url: project_tree_path(@project, ref) },
           { category: "In this project", label: _("Commits"),
-            url: project_commits_path(@project, ref, organization_path: nil) }
+            url: project_commits_path(@project, ref) }
         ])
       end
 
       if can?(current_user, :read_repository_graphs, @project)
         result.concat([
           { category: "In this project", label: _("Network"),
-            url: project_network_path(@project, ref, organization_path: nil) },
+            url: project_network_path(@project, ref) },
           { category: "In this project", label: _("Graph"),
-            url: project_graph_path(@project, ref, organization_path: nil) }
+            url: project_graph_path(@project, ref) }
         ])
       end
 
       result.concat([
-        { category: "In this project", label: _("Issues"), url: project_issues_path(@project, organization_path: nil) },
+        { category: "In this project", label: _("Issues"), url: project_issues_path(@project) },
         { category: "In this project", label: _("Merge requests"),
-          url: project_merge_requests_path(@project, organization_path: nil) },
+          url: project_merge_requests_path(@project) },
         { category: "In this project", label: _("Milestones"),
-          url: project_milestones_path(@project, organization_path: nil) },
+          url: project_milestones_path(@project) },
         { category: "In this project", label: _("Snippets"),
-          url: project_snippets_path(@project, organization_path: nil) },
+          url: project_snippets_path(@project) },
         { category: "In this project", label: _("Members"),
-          url: project_project_members_path(@project, organization_path: nil) },
+          url: project_project_members_path(@project) },
         { category: "In this project", label: _("Wiki"),
-          url: project_wikis_path(@project, organization_path: nil) }
+          url: project_wikis_path(@project) }
       ])
 
       if can?(current_user, :read_feature_flag, @project)
         result << {
           category: "In this project",
           label: _("Feature Flags"),
-          url: project_feature_flags_path(@project, organization_path: nil)
+          url: project_feature_flags_path(@project)
         }
       end
 
@@ -488,7 +476,7 @@ module SearchHelper
         id: group.id,
         value: search_result_sanitize(group.name),
         label: search_result_sanitize(group.full_name),
-        url: group_path(group, organization_path: nil),
+        url: group_path(group),
         avatar_url: group.avatar_url || ''
       }
     end
@@ -506,7 +494,7 @@ module SearchHelper
         category: 'In this project',
         id: issue.id,
         label: search_result_sanitize("#{issue.title} (#{issue.to_reference})"),
-        url: issue_path(issue, organization_path: nil),
+        url: issue_path(issue),
         avatar_url: issue.project.avatar_url || ''
       }
     ]
@@ -528,7 +516,7 @@ module SearchHelper
         id: p.id,
         value: search_result_sanitize(p.name),
         label: search_result_sanitize(p.full_name),
-        url: project_path(p, organization_path: nil),
+        url: project_path(p),
         avatar_url: p.avatar_url || ''
       }
     end
@@ -547,7 +535,7 @@ module SearchHelper
         id: user.id,
         value: search_result_sanitize(user.name),
         label: search_result_sanitize(user.username),
-        url: user_path(user, organization_path: nil),
+        url: user_path(user),
         avatar_url: user.avatar_url || ''
       }
     end
@@ -561,7 +549,7 @@ module SearchHelper
         category: "Recent merge requests",
         id: mr.id,
         label: search_result_sanitize(mr.title),
-        url: merge_request_path(mr, organization_path: nil),
+        url: merge_request_path(mr),
         avatar_url: mr.target_project.avatar_url || '',
         project_id: mr.target_project_id,
         project_name: mr.target_project.name
@@ -581,7 +569,7 @@ module SearchHelper
         category: "Recent work items",
         id: wi.id,
         label: search_result_sanitize(wi.title),
-        url: work_item_path(wi, organization_path: nil),
+        url: work_item_path(wi),
         avatar_url: avatar_url,
         project_id: wi.project&.id,
         project_name: wi.project&.name
@@ -590,12 +578,15 @@ module SearchHelper
   end
 
   def recent_wiki_pages_autocomplete(term)
-    ::Gitlab::Search::RecentWikiPages.new(user: current_user).search(term).map do |wiki_page_meta|
+    organization_id = ::Gitlab::Organizations::Isolation.isolated_organization&.id
+
+    recent_wiki_pages = ::Gitlab::Search::RecentWikiPages.new(user: current_user, organization_id: organization_id)
+    recent_wiki_pages.search(term).map do |wiki_page_meta|
       {
         category: "Recent wiki pages",
         id: wiki_page_meta.id,
         label: search_result_sanitize(wiki_page_meta.title),
-        url: Gitlab::UrlBuilder.build(wiki_page_meta, organization_path: nil)
+        url: Gitlab::UrlBuilder.build(wiki_page_meta)
       }
     end
   end
@@ -631,7 +622,7 @@ module SearchHelper
       active: active_nav?(active_scope, active_type, type)
     }
     result[:count] = formatted_count(scope_name) if active_scope
-    result[:count_link] = search_count_path(search_params) unless active_scope
+
     result
   end
 

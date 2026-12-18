@@ -12,7 +12,7 @@ RSpec.describe Mutations::ContainerRepositories::Destroy, feature_category: :con
   let_it_be(:project) { container_repository.project }
   let(:id) { container_repository.to_global_id }
 
-  specify { expect(described_class).to require_graphql_authorizations(:destroy_container_image) }
+  specify { expect(described_class).to require_graphql_authorizations(:delete_container_image) }
 
   describe '#resolve' do
     let(:tags) { %w[a b c] }

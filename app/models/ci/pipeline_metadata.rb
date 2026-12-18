@@ -19,13 +19,15 @@ module Ci
       all: 1
     }, prefix: true
 
-    belongs_to :pipeline, class_name: "Ci::Pipeline", inverse_of: :pipeline_metadata
+    belongs_to :pipeline,
+      class_name: "Ci::Pipeline",
+      foreign_key: [:pipeline_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :pipeline_metadata
     belongs_to :project, class_name: "Project", inverse_of: :pipeline_metadata
 
     validates :pipeline, presence: true
     validates :project, presence: true
     validates :name, length: { minimum: 1, maximum: NAME_MAX_LENGTH }, allow_nil: true
-
-    partitionable scope: :pipeline
   end
 end

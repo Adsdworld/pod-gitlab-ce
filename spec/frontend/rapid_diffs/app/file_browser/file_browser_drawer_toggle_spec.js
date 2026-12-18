@@ -14,7 +14,7 @@ describe('FileBrowserDrawerToggle', () => {
 
   const createComponent = () => {
     wrapper = shallowMount(FileBrowserDrawerToggle, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

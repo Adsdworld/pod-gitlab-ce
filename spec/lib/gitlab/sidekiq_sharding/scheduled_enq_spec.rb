@@ -17,7 +17,6 @@ RSpec.describe Gitlab::SidekiqSharding::ScheduledEnq, :allow_unrouted_sidekiq_ca
 
     before do
       allow(Gitlab::SidekiqSharding::Router).to receive(:enabled?).and_return(true)
-      allow(Feature).to receive(:enabled?).and_return(true)
       Sidekiq.redis { |c| c.zadd('schedule', [1000.0, Sidekiq.dump_json(job_hash)]) }
     end
 
@@ -33,6 +32,7 @@ RSpec.describe Gitlab::SidekiqSharding::ScheduledEnq, :allow_unrouted_sidekiq_ca
 
     shared_examples 'updates queue key' do
       let(:sc) { instance_double(Sidekiq::Client) }
+
       before do
         allow(Sidekiq::Client).to receive(:new).and_call_original
         allow(Sidekiq::Client).to receive(:new).with(config: Sidekiq.default_configuration,
@@ -117,6 +117,37 @@ external_dependencies: "", feature_category: "", queue: "", scheduling: "", urge
 
       it_behaves_like 'uses sharding router'
       it_behaves_like 'updates queue key'
+
+      context 'when the job specifies a routing worker' do
+        let(:job_hash) do
+          { class: ConcurrencyLimit::ResumeWorker, args: [Chaos::CpuSpinWorker.name],
+            queue: 'previous_queue', store: 'main', routing_worker: Chaos::CpuSpinWorker.name }
+        end
+
+        it_behaves_like 'uses sharding router'
+
+        it 'uses the target routing without changing the executing worker' do
+          client = instance_double(Sidekiq::Client)
+          allow(Sidekiq::Client).to receive(:new).and_call_original
+          allow(Sidekiq::Client).to receive(:new).with(config: Sidekiq.default_configuration,
+            pool: Gitlab::Redis::Queues.sidekiq_redis).and_return(client)
+
+          expect(client).to receive(:push).with(hash_including(
+            'class' => 'ConcurrencyLimit::ResumeWorker', 'args' => [Chaos::CpuSpinWorker.name],
+            'queue' => queue_name))
+
+          enq.enqueue_jobs
+        end
+
+        context 'when the routing worker no longer exists' do
+          let(:job_hash) { super().merge(routing_worker: 'RemovedWorker') }
+          let(:store_name) { ConcurrencyLimit::ResumeWorker.get_sidekiq_options['store'] }
+          let(:queue_name) { ConcurrencyLimit::ResumeWorker.get_sidekiq_options['queue'] }
+
+          it_behaves_like 'uses sharding router'
+          it_behaves_like 'updates queue key'
+        end
+      end
 
       context 'when worker does not have queue set' do
         let(:sc) { instance_double(Sidekiq::Client) }

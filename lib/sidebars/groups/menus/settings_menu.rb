@@ -24,6 +24,11 @@ module Sidebars
           _('Settings')
         end
 
+        override :disclosure_title
+        def disclosure_title
+          _('Group settings')
+        end
+
         override :sprite_icon
         def sprite_icon
           'settings'
@@ -55,14 +60,14 @@ module Sidebars
           ::Sidebars::MenuItem.new(
             title: _('Integrations'),
             link: group_settings_integrations_path(context.group),
-            active_routes: { controller: :integrations },
+            active_routes: { controller: 'groups/settings/integrations' },
             item_id: :integrations,
             library_icon: 'settings'
           )
         end
 
         def access_tokens_menu_item
-          unless can?(context.current_user, :read_resource_access_tokens, context.group)
+          unless can?(context.current_user, :read_resource_access_token, context.group)
             return ::Sidebars::NilMenuItem.new(item_id: :access_tokens)
           end
 

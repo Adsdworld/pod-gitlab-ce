@@ -78,7 +78,7 @@ module MergeRequests
     def updated_check!
       unless source_matches?
         raise_error('Branch has been updated since the merge was requested. '\
-                    'Please review the changes.')
+          'Please review the changes.')
       end
     end
 

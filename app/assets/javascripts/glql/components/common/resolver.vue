@@ -1,6 +1,6 @@
 <script>
 import { GlKeysetPagination } from '@gitlab/ui';
-import { pick } from 'lodash-es';
+import { mapValues, pick } from 'lodash-es';
 import { s__, sprintf } from '~/locale';
 import { sha256 } from '~/lib/utils/text_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
@@ -17,6 +17,7 @@ import {
   PAGINATION_BY_DISPLAY_TYPE,
   PAGINATION_LOAD_MORE,
   PAGINATION_PAGED,
+  PANEL_FITTED_DISPLAY_TYPES,
   STANDARD_MAX_PAGE_SIZE,
 } from '~/glql/constants';
 import { parse } from '../../core/parser';
@@ -30,8 +31,11 @@ import {
   goToPage,
   hasCachedNextPage,
   hasPreviousPage,
+  lastPage,
   markCurrentPageAsLast,
+  rowCount,
   startPageList,
+  withPages,
 } from '../../utils/page_list';
 import GlqlPagination from './pagination.vue';
 
@@ -39,6 +43,15 @@ import GlqlPagination from './pagination.vue';
 // mode with no entry, or for an auto-paginated display outside LIMIT_PAGED_DISPLAY_TYPES with
 // a `limit:`.
 const PAGINATION_NONE = 'none';
+
+// A copy of the parsed variables with the given values set. Each request builds its own, so no
+// request depends on what an earlier one sent. A value for a variable the query does not declare
+// is dropped.
+const withValues = (variables, values) =>
+  variables &&
+  mapValues(variables, (variable, key) =>
+    Object.hasOwn(values, key) ? { ...variable, value: values[key] } : variable,
+  );
 
 export default {
   name: 'GlqlResolver',
@@ -48,6 +61,9 @@ export default {
     GlqlPagination,
   },
   mixins: [InternalEvents.mixin()],
+  inject: {
+    fitChartToPanel: { default: false },
+  },
   props: {
     glqlQuery: {
       required: true,
@@ -124,33 +140,52 @@ export default {
     return {
       loading: false,
 
-      data: undefined,
+      // What the first response carried besides its rows and page info, such as the total count.
+      // `pageList` holds the rows.
+      result: undefined,
       comparisonData: undefined,
-      comparisonPending: false,
-      query: undefined,
-      config: undefined,
-      variables: undefined,
-      fields: undefined,
-      mode: undefined,
-      source: undefined,
+      // From the moment `fetchComparison` starts until `applyComparison` applies its result, or
+      // until `resetData` clears it when the main query fails.
+      comparisonRunning: false,
+      // The main query as `parse` returned it. Requests never change it.
+      compiled: undefined,
+      // Nothing to show: the query, a request or the presenter failed.
       error: undefined,
+      // A Next or Load more request failed. The rows on screen are still good.
+      pageError: undefined,
       resultsTruncated: false,
       breakdownData: undefined,
       breakdownLoading: false,
       breakdownError: undefined,
 
-      // `paged` only: every page fetched so far, so Previous never refetches.
+      // Every page fetched so far, whatever the strategy. A paged table shows the current one, so
+      // Previous never refetches. Every other view shows them all.
       pageList: emptyPageList(),
       pageLoading: false,
-
-      // The pagination loop is a plain async function, so destroying the component does not
-      // stop it. Parents remount this component instead of mutating its props.
-      discarded: false,
     };
   },
   computed: {
+    config() {
+      return this.compiled?.config;
+    },
+    fields() {
+      return this.compiled?.fields;
+    },
+    mode() {
+      return this.compiled?.mode;
+    },
+    source() {
+      return this.compiled?.source;
+    },
     hasDisplayType() {
       return Boolean(this.config?.display);
+    },
+    // What the presenter shows and the `change` payload carries.
+    data() {
+      if (!this.result) return undefined;
+
+      const pages = this.isPaged ? [currentPage(this.pageList)] : this.pageList.pages;
+      return withPages(this.result, pages);
     },
     // The backend's cap, so each auto-paginated page is as large as it allows.
     aggregatedPageSize() {
@@ -182,18 +217,21 @@ export default {
 
       return strategy;
     },
+    // The page on screen says whether another follows. Load more is the last page fetched.
     hasNextPage() {
-      if (this.isPaged) return Boolean(this.data?.pageInfo?.hasNextPage);
-
-      return (
-        this.isLoadMore && Boolean(this.data?.count && this.data.nodes?.length < this.data.count)
-      );
+      return Boolean(currentPage(this.pageList)?.pageInfo?.hasNextPage);
     },
     isLoadMore() {
       return this.pagination === PAGINATION_LOAD_MORE;
     },
+    // Emitted, so consumers read what the view is instead of comparing strategy names.
     isPaged() {
       return this.pagination === PAGINATION_PAGED;
+    },
+    // This root scrolls, so a tile shorter than the chart's minimum height scrolls here instead
+    // of being clipped by the panel's overflow-hidden root.
+    fitsPanel() {
+      return this.fitChartToPanel && PANEL_FITTED_DISPLAY_TYPES.has(this.config?.display);
     },
     /**
      * The explicit `limit:` to send. The server silently caps `first`, at `aggregatedPageSize` in
@@ -209,9 +247,20 @@ export default {
 
       return Math.min(limit, cap);
     },
-    // The page size the request used, as `executeQuery` set it.
+    /**
+     * The page size every request of the main query sends. An explicit `limit:` wins, unless it
+     * sizes a chart's display-side pages. Otherwise lists and tables get the default page size,
+     * and aggregated displays take a full page that `autoPaginate` walks to the end of. Null when
+     * the query has no `limit` variable, or nothing sets it.
+     */
     pageSize() {
-      return this.variables?.limit?.value ?? null;
+      if (!this.compiled?.variables?.limit) return null;
+
+      if (this.config.limit != null && !this.displayPageSize) return this.requestedLimit;
+      if (this.isLoadMore || this.isPaged) return DEFAULT_PAGE_SIZE;
+      if (this.pagination === PAGINATION_AUTO) return this.aggregatedPageSize;
+
+      return null;
     },
     hasPreviousPage() {
       return hasPreviousPage(this.pageList);
@@ -229,30 +278,41 @@ export default {
     hasBreakdown() {
       return Boolean(this.breakdown?.query);
     },
+    // The comparison is a single page of `aggregatedPageSize` rows, so it can only pair every row
+    // of a main result that fits in one. A wider result drops it.
+    fitsComparisonPage() {
+      return !(this.data?.count > this.aggregatedPageSize);
+    },
+    // Keeps a column free for the comparison while it runs. It is released as soon as the main
+    // result turns out too wide, rather than when loading clears.
+    comparisonPending() {
+      return this.comparisonRunning && this.fitsComparisonPage;
+    },
   },
   created() {
-    // Not reactive: aborting it drops this instance's requests still waiting in the queue.
+    // Not reactive: aborting it drops this instance's requests still waiting in the queue. The
+    // pagination loops are plain async functions that destroying the component does not stop, so
+    // they check `discarded()` too. Parents remount this component instead of mutating its props.
     this.abortController = new AbortController();
   },
   mounted() {
     this.executeQuery();
   },
-  beforeDestroy() {
-    this.discarded = true;
+  beforeUnmount() {
     this.abortController.abort();
   },
   methods: {
+    discarded() {
+      return this.abortController.signal.aborted;
+    },
+
     resetData() {
-      this.data = undefined;
+      this.result = undefined;
       this.comparisonData = undefined;
-      this.comparisonPending = false;
-      this.query = undefined;
-      this.config = undefined;
-      this.variables = undefined;
-      this.fields = undefined;
-      this.mode = undefined;
-      this.source = undefined;
+      this.comparisonRunning = false;
+      this.compiled = undefined;
       this.error = undefined;
+      this.pageError = undefined;
       this.resultsTruncated = false;
       this.pageList = emptyPageList();
       this.pageLoading = false;
@@ -262,29 +322,35 @@ export default {
     },
 
     emitChange() {
-      this.$emit(
-        'change',
-        pick(this, [
-          'query',
+      this.$emit('change', {
+        ...this.compiled,
+        ...pick(this, [
           'data',
           'comparisonData',
-          'config',
-          'variables',
-          'fields',
-          'mode',
-          'source',
           'error',
+          'pageError',
           'loading',
-          'hasNextPage',
-          'pagination',
+          'isPaged',
           'resultsTruncated',
         ]),
-      );
+      });
     },
 
-    setVariable(key, value, variables = this.variables) {
-      const variable = variables?.[key];
-      if (variable) variable.value = value;
+    // Runs one request of a compiled query, with `values` set on a copy of its variables.
+    async run({ query, variables, fields, mode, source }, values = {}) {
+      const executionResult = await execute(query, withValues(variables, values), {
+        queue: this.queue,
+        priority: this.priority,
+        signal: this.abortController.signal,
+        tag: this.glqlQuery,
+      });
+
+      return transform(executionResult, { fields, mode, source });
+    },
+
+    // The values every request of the main query sends. Page turns add the cursor to these.
+    mainQueryValues() {
+      return this.pageSize == null ? {} : { limit: this.pageSize };
     },
 
     async executeQuery() {
@@ -296,57 +362,19 @@ export default {
       this.emitChange();
 
       try {
-        const { query, config, variables, fields, mode, source } = await parse(
-          this.glqlQuery,
-          this.scope,
-          { bindings: this.bindings },
-        );
-
-        this.query = query;
-        this.config = config;
-        this.variables = variables;
-        this.fields = fields;
-        this.mode = mode;
-        this.source = source;
-
-        // Honor an explicit `limit:`, unless it sizes a chart's display-side pages. Otherwise,
-        // lists and tables get the default page size; aggregated displays take a full page
-        // that `autoPaginate` walks to the end of.
-        if (this.config.limit != null && !this.displayPageSize) {
-          this.setVariable('limit', this.requestedLimit);
-        } else if ([PAGINATION_LOAD_MORE, PAGINATION_PAGED].includes(this.pagination)) {
-          this.setVariable('limit', DEFAULT_PAGE_SIZE);
-        } else if (this.pagination === PAGINATION_AUTO) {
-          this.setVariable('limit', this.aggregatedPageSize);
-        }
+        this.compiled = await parse(this.glqlQuery, this.scope, { bindings: this.bindings });
 
         // Started before the comparison, so the main query is queued first, and awaited only once
         // the comparison is underway, so both run at once. Every request carries the source as
         // its tag, so a panel reload can drop all of them from the dashboard result cache.
-        const mainRequest = execute(query, variables, {
-          queue: this.queue,
-          priority: this.priority,
-          signal: this.abortController.signal,
-          tag: this.glqlQuery,
-        });
+        const mainRequest = this.run(this.compiled, this.mainQueryValues());
         const comparisonRequest = this.fetchComparison();
-        this.comparisonPending = Boolean(this.comparison?.query);
-        const executionResult = await mainRequest;
 
-        this.data = await transform(executionResult, { fields, mode, source });
-        // A result wider than one page drops its comparison, so release the reserved column now
-        // rather than when loading clears.
-        if (this.data?.count > this.aggregatedPageSize) this.comparisonPending = false;
+        this.showFirstPage(await mainRequest);
 
-        if (this.pagination === PAGINATION_PAGED) {
-          this.pageList = startPageList({ nodes: this.data.nodes, pageInfo: this.data.pageInfo });
-        }
         if (this.pagination === PAGINATION_AUTO) await this.autoPaginate();
 
-        const comparisonData = await comparisonRequest;
-        this.comparisonData =
-          this.data?.count > this.aggregatedPageSize ? undefined : comparisonData;
-        this.comparisonPending = false;
+        this.applyComparison(await comparisonRequest);
 
         this.trackRender();
       } catch (error) {
@@ -355,35 +383,28 @@ export default {
         const { config } = this;
 
         this.resetData();
-        this.config = config;
+        this.compiled = { config };
         this.error = error;
       } finally {
         this.loading = false;
-        this.comparisonPending = false;
         this.emitChange();
       }
     },
 
     // Its `limit` variable stays null on purpose: the compiler never fills it and only the main
     // query gets the `limit:` config, so the backend serves its default page of `aggregatedPageSize`
-    // rows and a `limit: 5` table still pairs rows on its later pages. `executeQuery` drops the
+    // rows and a `limit: 5` table still pairs rows on its later pages. `applyComparison` drops the
     // comparison past that size, since one page then cannot pair every row. Never rejects.
     async fetchComparison() {
       if (!this.comparison?.query) return undefined;
 
+      this.comparisonRunning = true;
+
       try {
-        const { query, variables, fields, mode, source } = await parse(
-          this.comparison.query,
-          this.scope,
-          { bindings: this.comparison.bindings ?? this.bindings },
-        );
-        const executionResult = await execute(query, variables, {
-          queue: this.queue,
-          priority: this.priority,
-          signal: this.abortController.signal,
-          tag: this.glqlQuery,
+        const compiled = await parse(this.comparison.query, this.scope, {
+          bindings: this.comparison.bindings ?? this.bindings,
         });
-        const result = await transform(executionResult, { fields, mode, source });
+        const result = await this.run(compiled);
 
         return { ...result, metric: this.comparison.metric };
       } catch (error) {
@@ -393,6 +414,12 @@ export default {
         Sentry.captureException(error);
         return undefined;
       }
+    },
+
+    // Applies the comparison once the main result is in, so both render in the same change.
+    applyComparison(comparisonData) {
+      this.comparisonData = this.fitsComparisonPage ? comparisonData : undefined;
+      this.comparisonRunning = false;
     },
 
     // Runs once a presenter asks for it, for the whole result at once: its rows don't follow the
@@ -415,13 +442,13 @@ export default {
       }
 
       try {
-        this.setVariable('limit', this.aggregatedPageSize, compiled.variables);
-
-        const data = await this.paginate(await this.fetchPage(compiled), compiled);
-        if (this.discarded) return;
+        const values = { limit: this.aggregatedPageSize };
+        const { nodes, pageInfo, ...result } = await this.run(compiled, values);
+        const pageList = await this.paginate(startPageList({ nodes, pageInfo }), compiled, values);
+        if (this.discarded()) return;
 
         // With the fields it compiled to, so presenters can tell its dimensions apart.
-        this.breakdownData = { ...data, fields: compiled.fields };
+        this.breakdownData = { ...withPages(result, pageList.pages), fields: compiled.fields };
       } catch (error) {
         // Skip only the queue's own abort rejection, so real failures after teardown still report.
         if (error === this.abortController.signal.reason) return;
@@ -433,104 +460,103 @@ export default {
       }
     },
 
-    async fetchPage({ query, variables, fields, mode, source }) {
-      const executionResult = await execute(query, variables, {
-        queue: this.queue,
-        priority: this.priority,
-        signal: this.abortController.signal,
-        tag: this.glqlQuery,
-      });
-
-      return transform(executionResult, { fields, mode, source });
+    // Keeps the rows and page info of the main query's first response as its first page.
+    showFirstPage({ nodes, pageInfo, ...result }) {
+      this.result = result;
+      this.pageList = startPageList({ nodes, pageInfo });
     },
 
-    async fetchNextPage(data, compiled) {
-      const nextPage = await this.fetchPage(compiled);
+    // Fetches the page after the last one in `pageList` and returns the list with it appended.
+    // Load more, Next and the walk over every page all turn pages through this.
+    async fetchNextPage(pageList, compiled, values) {
+      const after = lastPage(pageList).pageInfo?.endCursor;
+      const { nodes, pageInfo } = await this.run(compiled, { ...values, after });
 
-      return { ...data, pageInfo: nextPage.pageInfo, nodes: [...data.nodes, ...nextPage.nodes] };
+      return appendPage(pageList, { nodes, pageInfo });
     },
 
-    showPage(pageList) {
-      const { nodes, pageInfo } = currentPage(pageList);
-      this.pageList = pageList;
-      this.data = { ...this.data, nodes, pageInfo };
-      this.emitChange();
+    // Next and Load more both end here with the list `fetchNextPage` returned.
+    applyFetchedPage(pageList) {
+      // The presenter failed while the page loaded, so there are no rows to add it to.
+      if (!this.result) return;
+
+      // An empty page means the data shrank between requests, so the last page with rows is the
+      // final one now. Showing the empty page would replace a paged table with its empty state,
+      // which has no way back. An empty page can also say another page follows yet carry no
+      // cursor. Keeping that one for Load more would leave the footer up, and the next click would
+      // fetch from the missing cursor and add the first page again.
+      this.pageList = currentPage(pageList).nodes?.length
+        ? pageList
+        : markCurrentPageAsLast(this.pageList);
     },
 
     previousPage() {
       if (this.pageLoading) return;
-      this.error = undefined;
+      this.pageError = undefined;
 
-      if (this.hasPreviousPage) this.showPage(goToPage(this.pageList, this.pageList.index - 1));
+      if (!this.hasPreviousPage) return;
+
+      this.pageList = goToPage(this.pageList, this.pageList.index - 1);
+      this.emitChange();
     },
 
     async nextPage() {
       if (this.pageLoading) return;
-      // A failed turn is over once the user turns again; keeping it would hide the panel's
-      // source actions and report the same error on every later change.
-      this.error = undefined;
+      // A failed turn is over once the user turns again, so it is not reported on later changes.
+      this.pageError = undefined;
 
       if (hasCachedNextPage(this.pageList)) {
-        this.showPage(goToPage(this.pageList, this.pageList.index + 1));
+        this.pageList = goToPage(this.pageList, this.pageList.index + 1);
+        this.emitChange();
         return;
       }
 
-      const after = this.data?.pageInfo?.endCursor;
-      if (!after) {
+      if (!currentPage(this.pageList)?.pageInfo?.endCursor) {
         this.emitChange();
         return;
       }
 
       try {
         this.pageLoading = true;
-        this.setVariable('after', after);
-
-        const { nodes, pageInfo } = await this.fetchPage(this.compiledMainQuery());
-
-        if (!nodes?.length) {
-          this.endOnCurrentPage();
-          return;
-        }
-
-        this.showPage(appendPage(this.pageList, { nodes, pageInfo }));
-      } catch (error) {
-        // The page on screen is still good; only the turn failed.
-        this.error = error;
+        // Clear a previous page error now, not once the request settles.
         this.emitChange();
+
+        const pageList = await this.fetchNextPage(
+          this.pageList,
+          this.compiled,
+          this.mainQueryValues(),
+        );
+
+        this.applyFetchedPage(pageList);
+      } catch (error) {
+        this.pageError = error;
       } finally {
         this.pageLoading = false;
+        this.emitChange();
       }
     },
 
-    // The data shrank between requests, so the page on screen is the last one now. Showing the
-    // empty page would hand the dashboard an empty result and replace the table with its empty
-    // state, which has no way back.
-    endOnCurrentPage() {
-      this.showPage(markCurrentPageAsLast(this.pageList));
-    },
-
-    // Walks the pages after `data` up to the row cap, and returns every row it gathered.
-    async paginate(data, compiled) {
-      let result = data;
+    // Walks the pages after the last one in `pageList` up to the row cap, and returns the list
+    // with every page it gathered. Each request sends `values` and the previous page's cursor.
+    async paginate(pageList, compiled, values) {
+      let list = pageList;
 
       // Bounds requests as well as rows, so a backend that keeps claiming another page can't spin.
       const maxPages = Math.ceil(MAX_AUTO_PAGINATED_ROWS / this.aggregatedPageSize);
 
       for (let page = 0; page < maxPages; page += 1) {
-        if (this.discarded) break;
+        if (this.discarded()) break;
 
-        const after = result.pageInfo?.endCursor;
-        if (!after || !result.pageInfo.hasNextPage) break;
-        if (result.nodes.length >= MAX_AUTO_PAGINATED_ROWS) break;
-
-        this.setVariable('after', after, compiled.variables);
+        const { pageInfo } = lastPage(list);
+        if (!pageInfo?.endCursor || !pageInfo.hasNextPage) break;
+        if (rowCount(list) >= MAX_AUTO_PAGINATED_ROWS) break;
 
         try {
           // Sequential by nature: each request needs the previous page's cursor.
           // eslint-disable-next-line no-await-in-loop
-          result = await this.fetchNextPage(result, compiled);
+          list = await this.fetchNextPage(list, compiled, values);
         } catch (error) {
-          if (this.discarded) break;
+          if (this.discarded()) break;
 
           // Rate limiting is keyed by query SHA, so once a page fails the next is rejected too.
           // Keep the pages already loaded rather than losing the rows. TODO: warn that the view
@@ -540,22 +566,18 @@ export default {
         }
       }
 
-      return result;
-    },
-
-    compiledMainQuery() {
-      return pick(this, ['query', 'variables', 'fields', 'mode', 'source']);
+      return list;
     },
 
     // Emits nothing: the caller emits once, so the chart never draws a partial aggregate.
     async autoPaginate() {
-      if (!this.data?.nodes) return;
+      if (!currentPage(this.pageList)?.nodes) return;
 
-      const data = await this.paginate(this.data, this.compiledMainQuery());
+      const pageList = await this.paginate(this.pageList, this.compiled, this.mainQueryValues());
       // A presenter that failed on the first page has cleared the rows, so they stay cleared.
-      if (this.discarded || !this.data) return;
+      if (this.discarded() || !this.result) return;
 
-      this.data = data;
+      this.pageList = pageList;
       // Every exit from `paginate` can leave rows behind, not just the row cap: a short page, a
       // missing cursor, or a failed continuation. Compare against the total rather than track
       // each one.
@@ -564,13 +586,18 @@ export default {
 
     async loadMore() {
       try {
-        this.setVariable('after', this.data.pageInfo?.endCursor);
         this.loading = true;
+        this.pageError = undefined;
         this.emitChange();
 
-        this.data = await this.fetchNextPage(this.data, this.compiledMainQuery());
+        const pageList = await this.fetchNextPage(
+          this.pageList,
+          this.compiled,
+          this.mainQueryValues(),
+        );
+        this.applyFetchedPage(pageList);
       } catch (error) {
-        this.error = error;
+        this.pageError = error;
       } finally {
         this.loading = false;
         this.emitChange();
@@ -589,8 +616,10 @@ export default {
 
     handlePresenterError(error) {
       // The presenter cannot render these rows, so there is nothing worth keeping on screen.
-      this.data = undefined;
+      this.result = undefined;
+      this.pageList = emptyPageList();
       this.error = error;
+      this.pageError = undefined;
       this.emitChange();
     },
   },
@@ -599,10 +628,14 @@ export default {
 <template>
   <!-- A paged table fills its panel and keeps the controls at the bottom, so turning to a
        shorter page does not move them. -->
-  <div :class="{ 'gl-flex gl-h-full gl-flex-col': isPaged }">
-    <!-- An error with rows already loaded (a failed continuation page) keeps them visible. -->
+  <div
+    :class="{
+      'gl-flex gl-h-full gl-flex-col': isPaged,
+      'gl-flex gl-h-full gl-min-h-0 gl-flex-col gl-overflow-y-auto gl-overflow-x-hidden': fitsPanel,
+    }"
+  >
     <data-presenter
-      v-if="hasDisplayType && (data || !error)"
+      v-if="hasDisplayType && !error"
       :data="data"
       :comparison-data="comparisonData"
       :comparison-pending="comparisonPending"
@@ -620,15 +653,14 @@ export default {
       @error="handlePresenterError"
       @load-breakdown="fetchBreakdown"
     />
-    <div v-if="isLoadMore && hasNextPage" class="glql-load-more gl-border-t gl-p-3">
-      <glql-pagination
-        :count="data.nodes.length"
-        :total-count="data.count"
-        :page-size="pageSize"
-        :loading="loading"
-        @load-more="loadMore"
-      />
-    </div>
+    <glql-pagination
+      v-if="isLoadMore && hasNextPage && data?.nodes"
+      :count="data.nodes.length"
+      :total-count="data.count"
+      :page-size="pageSize"
+      :loading="loading"
+      @load-more="loadMore"
+    />
     <div
       v-else-if="isPaged && (hasPreviousPage || hasNextPage)"
       class="glql-load-more gl-border-t gl-mt-auto gl-flex gl-items-center gl-justify-between gl-p-3"

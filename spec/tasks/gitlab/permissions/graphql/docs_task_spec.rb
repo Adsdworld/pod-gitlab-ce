@@ -255,6 +255,31 @@ RSpec.describe Tasks::Gitlab::Permissions::Graphql::DocsTask, :silence_stdout, f
           <sup>1</sup> Also requires the `Read Merge Request` permission.
         MARKDOWN
       end
+
+      context 'when the additional permission belongs to the same assignable' do
+        let(:deployment_type) do
+          mock_type('Deployment', directive: directive(:read_deployment, :read_deployment_environment))
+        end
+
+        before do
+          allow(::Authz::PermissionGroups::Assignable).to receive(:available_for_permission)
+            .with(:read_deployment_environment).and_return([deployment_assignable])
+        end
+
+        it 'does not add a footnote' do
+          expect(task.allowed_fields).to eq(<<~MARKDOWN.chomp)
+            ### CI/CD resources
+
+            #### Deployment
+
+            Grants the ability to read deployments
+
+            | Action | Access | Kind | Name |
+            | ------ | ------ | ---- | ---- |
+            | Read | Project | Type | `Deployment` |
+          MARKDOWN
+        end
+      end
     end
   end
 

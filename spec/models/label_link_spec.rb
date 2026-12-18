@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe LabelLink do
+RSpec.describe LabelLink, feature_category: :team_planning do
   let_it_be(:project) { create(:project) }
   let_it_be(:issue) { create(:issue, project: project) }
 
@@ -59,7 +59,7 @@ RSpec.describe LabelLink do
 
   describe '.for_target' do
     it 'returns the label links for a given target' do
-      label_link = create(:label_link, target: create(:merge_request))
+      label_link = create(:label_link, target: create(:merge_request, :skip_diff_creation))
 
       create(:label_link, target: create(:issue))
 

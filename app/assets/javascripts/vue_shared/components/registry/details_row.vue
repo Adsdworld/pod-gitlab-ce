@@ -40,7 +40,7 @@ export default {
       <gl-icon :name="icon" />
     </div>
     <div>
-      <slot></slot>
+      <slot />
     </div>
   </div>
 </template>

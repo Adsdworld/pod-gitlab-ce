@@ -10,13 +10,14 @@ module Types
         graphql_name 'WorkItemWidgetNotifications'
         description 'Represents the notifications widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 
         field :subscribed, GraphQL::Types::Boolean,
           null: false,
-          description: 'Whether the current user is subscribed to notifications on the work item.'
+          description: "Whether the current user is subscribed to notifications on the work item. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+          extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
 
         def subscribed
           return false unless current_user

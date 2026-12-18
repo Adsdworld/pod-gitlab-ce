@@ -24,11 +24,25 @@ module CollaborativeEditing
     end
 
     def find_document(container)
-      container.wiki.find_page(params[:slug].to_s, load_content: false)
+      wiki = Wiki.for_container(container, current_user)
+      page = wiki.find_page(params[:slug].to_s, load_content: false)
+      raise LookupError if wiki.error_message.present?
+
+      page
     end
 
     def document_key(container, page)
-      "wiki:#{container.class.name}:#{container.id}:#{CGI.escape(page.slug)}"
+      Gitlab::CollaborativeEditing::DocumentStore.document_key(container, page.slug)
+    end
+
+    def document_eligible?(page)
+      page.collaborative_editing_eligible?
+    end
+
+    def document_version(page)
+      page.last_commit_sha
+    rescue Gitlab::Git::BaseError
+      raise LookupError
     end
   end
 end

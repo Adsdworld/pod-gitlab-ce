@@ -32,6 +32,13 @@ The first section of the comment contains a summary of the test results, includi
   and the increment in the size of the database.
 - **Runtime histogram** - Expand this section to see a histogram of query runtimes across all migrations.
 
+> [!note]
+> The pipeline runs migrations and sampled batches with a statement timeout of 120 seconds.
+> GitLab.com uses a statement timeout of 15 seconds.
+> A statement that takes between 15 and 120 seconds succeeds in the pipeline, and the sampled batches report no failure.
+> The same statement times out on GitLab.com.
+> Compare the query timings in the comment with the [timing guidelines](query_performance.md#timing-guidelines-for-queries), not only the job status.
+
 ## Migration details
 
 The next section of the comment contains detailed information for each migration, including:

@@ -100,6 +100,10 @@ RSpec.shared_examples 'associations with defined deletion strategies', :aggregat
       subscription_seat_assignments
       compromised_password_detections
       arkose_sessions
+    ] + [
+      # No ON DELETE action on purpose: deleting an owner fails while their personal agents exist.
+      # https://gitlab.com/gitlab-org/gitlab/-/work_items/642868 deletes the agents first.
+      :provisioned_agent_details
     ]
   end
 
@@ -150,6 +154,10 @@ RSpec.shared_examples 'associations with defined deletion strategies', :aggregat
       duo_workflow_session_artifacts
       project_settings
       import_sync_repositories
+    ] + [
+      # The model is gone and the table stays until it is dropped; its user foreign key cascades.
+      # https://gitlab.com/gitlab-org/gitlab/-/issues/637389 drops the table and this entry.
+      'targeted_message_dismissals'
     ]
   end
 

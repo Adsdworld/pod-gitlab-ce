@@ -225,11 +225,19 @@ You can set up verification rules to ensure Jira issues referenced in commit mes
 
 When GitLab performs verification checks:
 
+- GitLab checks every new commit in the push, except the first commit to an empty repository
+  when that commit is created in the UI or with the API.
+  For example, GitLab doesn't check the commit that adds the `README` file when you create
+  a project with **Initialize repository with a README**.
 - If a commit message contains multiple Jira issue keys, only the first one is used for
   verification checks.
-- Because of a known issue, clearing the **Check issue exists** setting doesn't stop the check
-  from running. The only way to stop the check from running is to clear all Jira verification
-  checks.
+- Only **Check issue exists** requires a Jira issue key in every commit message.
+  The assignee and status checks run only on commits that reference an existing Jira issue.
+- **Check assignee** compares the commit author's email address and name with the email address
+  and display name of the Jira issue assignee. The check passes if either one matches exactly,
+  including case. If the Jira issue has no assignee, the check passes.
+- **Check issue status** matches the Jira issue status exactly, including case. If no allowed
+  statuses are set, any status passes.
 
 To configure Jira verification:
 
@@ -237,33 +245,42 @@ To configure Jira verification:
 1. In the left sidebar, select **Settings** > **Integrations**.
 1. Select **Jira issues**.
 1. Go to the **Jira verification** section.
-1. Configure the following verification checks:
-   - **Check issue exists**: Verifies that the Jira issue referenced in the commit message exists in Jira.
-   - **Check assignee**: Verifies that the committer is the assignee of the Jira issue referenced in the commit message.
+1. Select the **Enable Jira verification** checkbox.
+   GitLab runs only the verification checks you select in the next step.
+1. Select one or more of the following verification checks:
+   - **Check issue exists**: Requires every commit message to reference a Jira issue, and verifies that the issue exists in Jira.
+   - **Check assignee**: Verifies that the commit author is the assignee of the Jira issue referenced in the commit message.
    - **Check issue status**: Verifies that the Jira issue referenced in the commit message has one of the allowed statuses.
-   - **Allowed statuses**: A comma-separated list of allowed Jira issue statuses (for example, `Ready, In Progress, Review`). This text box is only available when **Check issue status** is selected.
+1. If you selected **Check issue status**, in the **Allowed statuses** text box, enter a
+   comma-separated list of Jira issue statuses (for example, `Ready, In Progress, Review`).
 1. Select **Save changes**.
 
 When a user attempts to push changes that don't meet the verification criteria, GitLab displays an error message indicating why the push was rejected.
 
 ### Example error messages
 
+- If a commit message doesn't contain a Jira issue key (when **Check issue exists** is selected):
+
+  ```plaintext
+  No Jira issue found in commit message
+  ```
+
 - If a referenced Jira issue doesn't exist (when **Check issue exists** is selected):
 
   ```plaintext
-  Jira issue PROJECT-123 does not exist.
+  Jira issue PROJECT-123 does not exist
   ```
 
-- If a referenced Jira issue isn't assigned to the committer (when **Check assignee** is selected):
+- If a referenced Jira issue isn't assigned to the commit author (when **Check assignee** is selected):
 
   ```plaintext
-  Jira issue PROJECT-123 is not assigned to you. It is assigned to Jane Doe.
+  Jira issue PROJECT-123 is not assigned to you. It is assigned to Jane Doe
   ```
 
 - If a referenced Jira issue has a status that's not in the allowed list (when **Check issue status** is selected):
 
   ```plaintext
-  Jira issue PROJECT-123 has status 'Done', which is not in the list of allowed statuses: Ready, In Progress, Review.
+  Jira issue PROJECT-123 has status 'Done', which is not in the list of allowed statuses: Ready, In Progress, Review
   ```
 
 ### Use case for verification checks

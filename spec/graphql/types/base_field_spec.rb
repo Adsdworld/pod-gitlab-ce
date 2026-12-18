@@ -165,6 +165,26 @@ RSpec.describe Types::BaseField, feature_category: :api do
         end
       end
 
+      context 'when the resolver charges for the selection' do
+        let(:lookahead) { instance_double(GraphQL::Execution::Lookahead) }
+        let(:field) { described_class.new(name: 'test', type: GraphQL::Types::String, resolver_class: selection_resolver, null: true) }
+        let(:selection_resolver) do
+          Class.new(Resolvers::BaseResolver) do
+            def self.selection_complexity(_args, lookahead)
+              lookahead.selects?(:count) ? 10 : 0
+            end
+          end
+        end
+
+        let(:free_lookahead) { instance_double(GraphQL::Execution::Lookahead, selects?: false) }
+
+        it 'adds the selection complexity for the field lookahead' do
+          allow(lookahead).to receive(:selects?).with(:count).and_return(true)
+
+          expect(field.complexity.call({}, {}, 2, lookahead)).to eq(field.complexity.call({}, {}, 2, free_lookahead) + 10)
+        end
+      end
+
       context 'and is not a connection' do
         it 'sets complexity as normal' do
           field = described_class.new(name: 'test', type: GraphQL::Types::String, resolver_class: resolver, max_page_size: 100, null: true)
@@ -224,6 +244,111 @@ RSpec.describe Types::BaseField, feature_category: :api do
         field = described_class.new(name: 'test', type: GraphQL::Types::String.connection_type, null: true, late_extensions: [extension_class])
 
         expect(field.extensions.last.class).to be(extension_class)
+      end
+    end
+  end
+
+  describe '#feature_category' do
+    let(:resolver) do
+      Class.new(Resolvers::BaseResolver) do
+        type GraphQL::Types::String, null: true
+      end
+    end
+
+    let(:owner) do
+      Class.new(Types::BaseObject) do
+        graphql_name 'FeatureCategoryTestType'
+      end
+    end
+
+    def define_field(owner, name, **kwargs)
+      kwargs[:type] = GraphQL::Types::String unless kwargs.key?(:resolver) || kwargs.key?(:mutation)
+
+      owner.field(name, null: true, description: 'Test.', **kwargs)
+    end
+
+    it 'returns nil when nothing declares a category' do
+      expect(define_field(owner, :foo).feature_category).to be_nil
+    end
+
+    it 'falls back to the owner type' do
+      owner.feature_category :team_planning
+
+      expect(define_field(owner, :foo).feature_category).to eq('team_planning')
+    end
+
+    it 'prefers the field over the owner type' do
+      owner.feature_category :team_planning
+
+      field = define_field(owner, :bar, feature_category: :source_code_management)
+
+      expect(field.feature_category).to eq('source_code_management')
+    end
+
+    it 'prefers the resolver over the owner type' do
+      owner.feature_category :team_planning
+      resolver.feature_category :code_review_workflow
+
+      expect(define_field(owner, :baz, resolver: resolver).feature_category).to eq('code_review_workflow')
+    end
+
+    it 'prefers the field over the resolver' do
+      resolver.feature_category :code_review_workflow
+
+      field = define_field(owner, :qux, resolver: resolver, feature_category: :source_code_management)
+
+      expect(field.feature_category).to eq('source_code_management')
+    end
+
+    it 'falls back to the owner type when the resolver has no category' do
+      owner.feature_category :team_planning
+
+      expect(define_field(owner, :baz, resolver: resolver).feature_category).to eq('team_planning')
+    end
+
+    it 'uses the category of a mounted mutation' do
+      mutation = Class.new(Mutations::BaseMutation) do
+        graphql_name 'FeatureCategoryTestMutation'
+        feature_category :code_review_workflow
+      end
+
+      expect(define_field(owner, :test_mutation, mutation: mutation).feature_category).to eq('code_review_workflow')
+    end
+
+    it 'falls back to the interface that defines the field' do
+      interface = Module.new do
+        include Types::BaseInterface
+
+        graphql_name 'FeatureCategoryTestInterface'
+        feature_category :team_planning
+
+        field :foo, GraphQL::Types::String, null: true, description: 'Test.'
+      end
+
+      expect(interface.fields['foo'].feature_category).to eq('team_planning')
+    end
+  end
+
+  describe '#if_unauthorized' do
+    it 'is nil when not given' do
+      field = described_class.new(name: 'test', type: GraphQL::Types::String, null: true)
+
+      expect(field.if_unauthorized).to be_nil
+    end
+
+    where(:type, :value) do
+      [
+        [[GraphQL::Types::String], []],
+        [GraphQL::Types::Boolean, false],
+        [GraphQL::Types::String, 'Unauthorized']
+      ]
+    end
+
+    with_them do
+      it 'returns the given value' do
+        field = described_class.new(name: 'test', type: type, null: false, if_unauthorized: value)
+
+        expect(field.if_unauthorized).to eq(value)
       end
     end
   end

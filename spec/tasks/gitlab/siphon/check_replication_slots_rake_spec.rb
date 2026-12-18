@@ -198,3 +198,11 @@ RSpec.describe 'gitlab:siphon:check_replication_slots', :silence_stdout, feature
     end
   end
 end
+
+RSpec.describe Tasks::Gitlab::Siphon::CheckReplicationSlotsTask, feature_category: :database do
+  it 'aborts when discovery finds no slots' do
+    task = described_class.new
+
+    expect { task.send(:report) }.to raise_error(SystemExit)
+  end
+end

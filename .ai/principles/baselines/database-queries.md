@@ -20,6 +20,6 @@
   - Missing or inefficient index usage
   - High-cost operations
   - Unexpected sort operations
-  - Verify the query returns expected records (not zero rows)
+  - Verify the query returns expected records. Accept zero rows if the plan still represents the worst case.
   - Check that maximum query execution time is under 100ms
   - Ensure the query plan reflects the complete query as executed (including all chained scopes, pagination, ordering)

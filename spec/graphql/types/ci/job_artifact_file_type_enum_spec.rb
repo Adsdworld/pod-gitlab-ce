@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['JobArtifactFileType'] do
+RSpec.describe GitlabSchema.types['JobArtifactFileType'], feature_category: :job_artifacts do
   it 'exposes all job artifact file types' do
     expect(described_class.values.keys).to match_array(
       ::Enums::Ci::JobArtifact.type_and_format_pairs.keys.map(&:to_s).map(&:upcase)

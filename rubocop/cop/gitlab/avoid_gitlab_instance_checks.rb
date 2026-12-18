@@ -5,7 +5,7 @@ require 'rubocop-rspec'
 module RuboCop
   module Cop
     module Gitlab
-      # This cop checks for use of gitlab instance specific checks.
+      # Checks for use of gitlab instance specific checks.
       #
       # @example
       #

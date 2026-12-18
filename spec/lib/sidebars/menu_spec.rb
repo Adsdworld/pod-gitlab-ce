@@ -104,6 +104,26 @@ RSpec.describe Sidebars::Menu, feature_category: :navigation do
           items: []
         })
     end
+
+    it 'returns the badge if defined' do
+      allow(menu).to receive(:badge).and_return({ label: 'Beta' })
+
+      expect(menu.serialize_for_super_sidebar).to include(badge: { label: 'Beta' })
+    end
+
+    it 'omits the badge by default' do
+      expect(menu.serialize_for_super_sidebar).not_to have_key(:badge)
+    end
+
+    it 'omits disclosure_title when it matches the title' do
+      expect(menu.serialize_for_super_sidebar).not_to have_key(:disclosure_title)
+    end
+
+    it 'returns disclosure_title when it differs from the title' do
+      allow(menu).to receive(:disclosure_title).and_return('Qualified settings')
+
+      expect(menu.serialize_for_super_sidebar[:disclosure_title]).to eq('Qualified settings')
+    end
   end
 
   describe '#serialize_as_menu_item_args' do

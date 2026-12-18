@@ -26,9 +26,7 @@ module Banzai
         load_uri_types
 
         linkable_attributes.each do |attr|
-          if linkable_files? && repo_visible_to_user?
-            process_link_to_repository_attr(attr)
-          end
+          process_link_to_repository_attr(attr) if linkable_files? && repo_visible_to_user?
         end
 
         doc

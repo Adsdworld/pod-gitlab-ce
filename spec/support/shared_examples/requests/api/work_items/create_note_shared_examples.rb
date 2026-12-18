@@ -43,15 +43,13 @@ RSpec.shared_examples 'a work item endpoint creating a note' do
   end
 
   it 'returns 404 when the work item does not exist' do
-    path = api_request_path.sub("/-/work_items/#{work_item.iid}/", "/-/work_items/#{non_existing_record_iid}/")
-
-    post api(path, user), params: params
+    post api(work_item_path_with_iid(api_request_path, from: work_item.iid), user), params: params
 
     expect(response).to have_gitlab_http_status(:not_found)
   end
 
   it 'returns 400 when work_item_iid is not an integer', :aggregate_failures do
-    path = api_request_path.sub("/-/work_items/#{work_item.iid}/", "/-/work_items/#{work_item.iid}abc/")
+    path = work_item_path_with_iid(api_request_path, from: work_item.iid, to: "#{work_item.iid}abc")
 
     expect { post api(path, user), params: params }.not_to change { work_item.notes.count }
 

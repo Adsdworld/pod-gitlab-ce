@@ -677,7 +677,7 @@ RSpec.describe 'project routing', feature_category: :groups_and_projects do
     it_behaves_like 'redirecting a legacy path', "/gitlab/gitlabhq/files/master", "/gitlab/gitlabhq/-/files/master"
   end
 
-  describe Projects::BlobController, 'routing' do
+  describe Projects::BlobController, 'routing for edit' do
     specify 'to #edit' do
       expect(get('/gitlab/gitlabhq/-/edit/master/app/models/project.rb')).to(
         route_to('projects/blob#edit', namespace_id: 'gitlab', project_id: 'gitlabhq', id: 'master/app/models/project.rb')
@@ -888,9 +888,41 @@ RSpec.describe 'project routing', feature_category: :groups_and_projects do
     it_behaves_like 'redirecting a legacy path', '/gitlab/gitlabhq/pipelines', '/gitlab/gitlabhq/-/pipelines'
   end
 
+  describe Projects::Pipelines::StagesController, 'routing' do
+    where(:stage_name) { [*Gitlab::Ci::Config::Stages::EDGES, 'deploy.staging', 'deploy'] }
+
+    with_them do
+      it 'routes to #play_manual' do
+        expect(post("/gitlab/gitlabhq/-/pipelines/12/stages/#{stage_name}/play_manual.json")).to route_to(
+          'projects/pipelines/stages#play_manual',
+          **base_params, pipeline_id: '12', stage_name: stage_name, format: 'json'
+        )
+      end
+    end
+
+    it 'generates and routes the #play_manual path for a stage name with a newline' do
+      path = namespace_project_pipeline_stage_play_manual_path(
+        **base_params, pipeline_id: 12, stage_name: "build\ntest", format: :json
+      )
+
+      expect(post(path)).to route_to(
+        'projects/pipelines/stages#play_manual',
+        **base_params, pipeline_id: '12', stage_name: "build\ntest", format: 'json'
+      )
+    end
+  end
+
   describe Projects::PipelineSchedulesController, 'routing' do
     specify 'to #index' do
       expect(get('/gitlab/gitlabhq/-/pipeline_schedules')).to route_to('projects/pipeline_schedules#index', namespace_id: 'gitlab', project_id: 'gitlabhq')
+    end
+
+    specify 'does not route to #play' do
+      expect(post('/gitlab/gitlabhq/-/pipeline_schedules/1/play')).to route_to_route_not_found
+    end
+
+    specify 'does not route to #take_ownership' do
+      expect(post('/gitlab/gitlabhq/-/pipeline_schedules/1/take_ownership')).to route_to_route_not_found
     end
 
     it_behaves_like 'redirecting a legacy path', '/gitlab/gitlabhq/pipeline_schedules', '/gitlab/gitlabhq/-/pipeline_schedules'
@@ -1002,17 +1034,177 @@ RSpec.describe 'project routing', feature_category: :groups_and_projects do
     describe 'legacy routing' do
       it_behaves_like 'redirecting a legacy path', "/gitlab/gitlabhq/environments", "/gitlab/gitlabhq/-/environments"
     end
+
+    # `folder` is covered in spec/routing/environments_spec.rb
+    it 'to #index' do
+      expect(get('/gitlab/gitlabhq/-/environments')).to route_to('projects/environments#index', **base_params)
+    end
+
+    it 'to #new' do
+      expect(get('/gitlab/gitlabhq/-/environments/new')).to route_to('projects/environments#new', **base_params)
+    end
+
+    it 'to #create' do
+      expect(post('/gitlab/gitlabhq/-/environments')).to route_to('projects/environments#create', **base_params)
+    end
+
+    it 'to #show' do
+      expect(get('/gitlab/gitlabhq/-/environments/1'))
+        .to route_to('projects/environments#show', **base_params, id: '1')
+    end
+
+    it 'to #edit' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/edit'))
+        .to route_to('projects/environments#edit', **base_params, id: '1')
+    end
+
+    it 'to #update', :aggregate_failures do
+      expect(put('/gitlab/gitlabhq/-/environments/1'))
+        .to route_to('projects/environments#update', **base_params, id: '1')
+      expect(patch('/gitlab/gitlabhq/-/environments/1'))
+        .to route_to('projects/environments#update', **base_params, id: '1')
+    end
+
+    it 'does not route #destroy' do
+      expect(delete('/gitlab/gitlabhq/-/environments/1'))
+        .to route_to('application#route_not_found', **base_params, all: '-/environments/1')
+    end
+
+    it 'to #stop' do
+      expect(post('/gitlab/gitlabhq/-/environments/1/stop'))
+        .to route_to('projects/environments#stop', **base_params, id: '1')
+    end
+
+    it 'to #cancel_auto_stop' do
+      expect(post('/gitlab/gitlabhq/-/environments/1/cancel_auto_stop'))
+        .to route_to('projects/environments#cancel_auto_stop', **base_params, id: '1')
+    end
+
+    it 'to #terminal' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/terminal'))
+        .to route_to('projects/environments#terminal', **base_params, id: '1')
+    end
+
+    it 'to #terminal_websocket_authorize' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/terminal.ws/authorize'))
+        .to route_to('projects/environments#terminal_websocket_authorize', **base_params, id: '1')
+    end
+
+    it 'to #k8s' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/k8s'))
+        .to route_to('projects/environments#k8s', **base_params, id: '1')
+      expect(get('/gitlab/gitlabhq/-/environments/1/k8s/clusters/agent-1'))
+        .to route_to('projects/environments#k8s', **base_params, id: '1', vueroute: 'clusters/agent-1')
+    end
+
+    it 'to #search' do
+      expect(get('/gitlab/gitlabhq/-/environments/search'))
+        .to route_to('projects/environments#search', **base_params)
+    end
+  end
+
+  describe Projects::DeploymentsController, 'routing' do
+    it 'to #index' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/deployments'))
+        .to route_to('projects/deployments#index', **base_params, environment_id: '1')
+    end
+
+    it 'to #show' do
+      expect(get('/gitlab/gitlabhq/-/environments/1/deployments/2'))
+        .to route_to('projects/deployments#show', **base_params, environment_id: '1', id: '2')
+    end
   end
 
   describe Projects::ClustersController, 'routing' do
+    let(:base_path) { '/gitlab/gitlabhq/-/clusters' }
+
     describe 'legacy routing' do
       it_behaves_like 'redirecting a legacy path', "/gitlab/gitlabhq/clusters", "/gitlab/gitlabhq/-/clusters"
+    end
+
+    describe 'collection routes' do
+      specify 'to #index' do
+        expect(get(base_path)).to route_to('projects/clusters#index', **base_params)
+      end
+
+      specify 'to #connect' do
+        expect(get("#{base_path}/connect")).to route_to('projects/clusters#connect', **base_params)
+      end
+
+      specify 'to #new_cluster_docs' do
+        expect(get("#{base_path}/new_cluster_docs")).to route_to('projects/clusters#new_cluster_docs', **base_params)
+      end
+
+      specify 'to #create_user' do
+        expect(post("#{base_path}/create_user")).to route_to('projects/clusters#create_user', **base_params)
+      end
+
+      it 'does not route a POST to the collection' do
+        expect(post(base_path)).to route_to_route_not_found
+      end
+    end
+
+    describe 'member routes' do
+      let(:member_params) { base_params.merge(id: '1') }
+
+      specify 'to #show' do
+        expect(get("#{base_path}/1")).to route_to('projects/clusters#show', **member_params)
+      end
+
+      specify 'to #update' do
+        expect(put("#{base_path}/1")).to route_to('projects/clusters#update', **member_params)
+        expect(patch("#{base_path}/1")).to route_to('projects/clusters#update', **member_params)
+      end
+
+      specify 'to #destroy' do
+        expect(delete("#{base_path}/1")).to route_to('projects/clusters#destroy', **member_params)
+      end
+
+      specify 'to #cluster_status' do
+        expect(get("#{base_path}/1/cluster_status")).to route_to('projects/clusters#cluster_status', **member_params)
+      end
+
+      specify 'to #clear_cache' do
+        expect(delete("#{base_path}/1/clear_cache")).to route_to('projects/clusters#clear_cache', **member_params)
+      end
+
+      specify 'to #migrate' do
+        expect(post("#{base_path}/1/migrate")).to route_to('projects/clusters#migrate', **member_params)
+      end
+
+      specify 'to #update_migration' do
+        expect(put("#{base_path}/1/update_migration")).to route_to('projects/clusters#update_migration', **member_params)
+      end
     end
   end
 
   describe Projects::ErrorTrackingController, 'routing' do
+    it 'to #index' do
+      expect(get('/gitlab/gitlabhq/-/error_tracking')).to route_to('projects/error_tracking#index', namespace_id: 'gitlab', project_id: 'gitlabhq')
+    end
+
+    it 'to #details' do
+      expect(get('/gitlab/gitlabhq/-/error_tracking/1/details')).to route_to('projects/error_tracking#details', namespace_id: 'gitlab', project_id: 'gitlabhq', issue_id: '1')
+    end
+
+    it 'to #update' do
+      expect(put('/gitlab/gitlabhq/-/error_tracking/1')).to route_to('projects/error_tracking#update', namespace_id: 'gitlab', project_id: 'gitlabhq', issue_id: '1')
+    end
+
     describe 'legacy routing' do
       it_behaves_like 'redirecting a legacy path', "/gitlab/gitlabhq/error_tracking", "/gitlab/gitlabhq/-/error_tracking"
+    end
+  end
+
+  describe Projects::ErrorTracking::StackTracesController, 'routing' do
+    it 'to #index' do
+      expect(get('/gitlab/gitlabhq/-/error_tracking/1/stack_trace')).to route_to('projects/error_tracking/stack_traces#index', namespace_id: 'gitlab', project_id: 'gitlabhq', issue_id: '1')
+    end
+  end
+
+  describe Projects::ErrorTracking::ProjectsController, 'routing' do
+    it 'to #index' do
+      expect(get('/gitlab/gitlabhq/-/error_tracking/projects')).to route_to('projects/error_tracking/projects#index', namespace_id: 'gitlab', project_id: 'gitlabhq')
     end
   end
 

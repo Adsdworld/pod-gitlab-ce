@@ -61,7 +61,7 @@ RSpec.describe AppearancesHelper, feature_category: :navigation do
 
       expect(helper.appearance_apple_touch_icon).to match(
         "<link rel=\"apple-touch-icon\" type=\"image/x-icon\" " \
-        "href=\"/assets/apple-touch-icon-b049d4bc0dd9626f31db825d61880737befc7835982586d015bded10b4435460.png\" />"
+        "href=\"/assets/apple-touch-icon-f4963823b1a4f535d86f82a0376518e9018035335de1a094fb51d29c0d7732f6.png\" />"
       )
     end
 

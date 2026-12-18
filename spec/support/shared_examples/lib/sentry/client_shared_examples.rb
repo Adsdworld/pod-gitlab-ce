@@ -51,7 +51,7 @@ RSpec.shared_examples 'maps Sentry exceptions' do |http_method|
         ).to_raise(exception)
       end
 
-      it do
+      it 'raises a SentryClient error' do
         expect { subject }
           .to raise_exception(ErrorTracking::SentryClient::Error, message)
       end

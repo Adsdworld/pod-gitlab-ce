@@ -30,7 +30,9 @@ module Packages
           )
 
           if params[:build].present?
-            package_file.package_file_build_infos << package_file.package_file_build_infos.build(pipeline: params[:build].pipeline)
+            package_file.package_file_build_infos.append(
+              package_file.package_file_build_infos.build(pipeline: params[:build].pipeline)
+            )
           end
 
           package_file.save!
@@ -59,7 +61,11 @@ module Packages
       def package_reference_id
         return unless params[:conan_package_reference].present?
 
-        package_reference_result = ::Packages::Conan::UpsertPackageReferenceService.new(package, params[:conan_package_reference], recipe_revision_id).execute!
+        package_reference_result = ::Packages::Conan::UpsertPackageReferenceService.new(
+          package,
+          params[:conan_package_reference],
+          recipe_revision_id
+        ).execute!
         package_reference_result[:package_reference_id]
       end
       strong_memoize_attr :package_reference_id
@@ -69,7 +75,11 @@ module Packages
           return
         end
 
-        recipe_reference_result = ::Packages::Conan::UpsertRecipeRevisionService.new(package, params[:recipe_revision], recipe_revision_status).execute!
+        recipe_reference_result = ::Packages::Conan::UpsertRecipeRevisionService.new(
+          package,
+          params[:recipe_revision],
+          recipe_revision_status
+        ).execute!
         recipe_reference_result[:recipe_revision_id]
       end
       strong_memoize_attr :recipe_revision_id
@@ -81,7 +91,11 @@ module Packages
 
         return unless package_reference_id.present?
 
-        package_revision_result = ::Packages::Conan::UpsertPackageRevisionService.new(package, package_reference_id, params[:package_revision]).execute!
+        package_revision_result = ::Packages::Conan::UpsertPackageRevisionService.new(
+          package,
+          package_reference_id,
+          params[:package_revision]
+        ).execute!
         package_revision_result[:package_revision_id]
       end
       strong_memoize_attr :package_revision_id

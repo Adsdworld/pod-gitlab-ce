@@ -30,12 +30,12 @@ module API
           desc: 'Scope of the runner.'
         given runner_type: ->(runner_type) { runner_type == 'group_type' } do
           requires :group_id, type: Integer,
-            desc: 'ID of the group to create the runner in. Required if `runner_type` is `group_type`.',
+            desc: 'ID of the group to create the runner in, for a `group_type` runner.',
             documentation: { example: 1 }
         end
         given runner_type: ->(runner_type) { runner_type == 'project_type' } do
           requires :project_id, type: Integer,
-            desc: 'ID of the project to create the runner in. Required if `runner_type` is `project_type`.',
+            desc: 'ID of the project to create the runner in, for a `project_type` runner.',
             documentation: { example: 1 }
         end
         optional :description, type: String, desc: 'Description of the runner.'

@@ -18,6 +18,7 @@ module Cells
     end.freeze
 
     MissingPrimaryKeyError = Class.new(RuntimeError)
+    MissingOrganizationError = Class.new(StandardError)
 
     BULK_CLAIMS_BATCH_SIZE = 500
 
@@ -27,15 +28,17 @@ module Cells
 
       class_attribute :cells_claims_subject_type, instance_accessor: false
       class_attribute :cells_claims_subject_key, instance_accessor: false
+      class_attribute :_cells_claims_organization_key, instance_accessor: false
       class_attribute :cells_claims_source_type, instance_accessor: false
       class_attribute :cells_claims_attributes, instance_accessor: false, default: {}.freeze
       class_attribute :_cells_claims_scope_block, instance_accessor: false
     end
 
     class_methods do
-      def cells_claims_metadata(subject_type:, subject_key:, source_type: nil)
+      def cells_claims_metadata(subject_type:, subject_key:, source_type: nil, organization_key: nil)
         self.cells_claims_subject_type = subject_type
         self.cells_claims_subject_key = subject_key
+        self._cells_claims_organization_key = organization_key
         self.cells_claims_source_type = source_type ||
           Gitlab::Cells::TopologyService::Claims::V1::Source::Type
             .const_get("RAILS_TABLE_#{table_name.upcase}", false)
@@ -48,25 +51,45 @@ module Cells
         end
 
         base = _cells_claims_scope_block ? instance_exec(&_cells_claims_scope_block) : all
+        preload = cells_claims_organization_preload
+        base = base.includes(preload) if preload && cells_claims_organization_id_enabled?
 
         # Narrowing the SELECT avoids instantiating wide AR rows like users. We skip it when
-        # cells_claims_subject_key is a Proc because the columns the Proc accesses cannot be
-        # statically introspected, so a narrowed SELECT could raise MissingAttributeError at
-        # runtime for something like `-> { namespace_id }`. Symbol subject_keys are safe since
-        # the accessed column is known and added to the select list.
+        # cells_claims_subject_key or cells_claims_organization_key is a Proc because the columns
+        # the Proc accesses cannot be statically introspected, so a narrowed SELECT could raise
+        # MissingAttributeError at runtime for something like `-> { namespace_id }`. Symbol keys
+        # are safe since the accessed column is known and added to the select list. A Proc
+        # organization_key only runs while the flag is on, so it keeps the narrowing otherwise.
         return base if cells_claims_subject_key.is_a?(Proc)
+        return base if cells_claims_organization_key.is_a?(Proc) && cells_claims_organization_id_enabled?
 
         base.select(*cells_claims_default_select_columns)
       end
 
-      def cells_claims_attribute(name, type:, feature_flag: nil, **options)
+      # Falls back to a key derived from the table's sharding key when the model declares none.
+      def cells_claims_organization_key
+        _cells_claims_organization_key || cells_claims_derived_organization[:organization_key]
+      end
+
+      def cells_claims_organization_id_enabled?
+        Feature.enabled?(:cells_claims_organization_id_in_begin_update, :current_request)
+      end
+
+      # @note `value:` receives the column value, not the record, so that it also applies to
+      #   a previous value from dirty tracking. `if:` still receives the record.
+      def cells_claims_attribute(name, type:, feature_flag: nil, value: nil, **options)
         if options.key?(:if) && !options[:if].nil? && !options[:if].is_a?(Proc)
           raise ArgumentError,
             "cells_claims_attribute :#{name} `if:` must be a Proc/lambda or nil, got: #{options[:if].class}"
         end
 
+        if !value.nil? && !value.is_a?(Proc)
+          raise ArgumentError,
+            "cells_claims_attribute :#{name} `value:` must be a Proc/lambda or nil, got: #{value.class}"
+        end
+
         self.cells_claims_attributes = cells_claims_attributes
-          .merge(name => { type: type, feature_flag: feature_flag, if: options[:if] })
+          .merge(name => { type: type, feature_flag: feature_flag, if: options[:if], value: value })
           .freeze
 
         register_as_model_with_claims
@@ -109,7 +132,7 @@ module Cells
       # Sidekiq jobs; they now feed Claim construction. config[:type] is a ClaimType int.
       {
         'bucket_type' => config[:type],
-        'bucket_value' => self[attribute_name].to_s,
+        'bucket_value' => cells_claims_value_for(attribute_name, self[attribute_name]).to_s,
         'subject_type' => self.class.cells_claims_subject_type,
         'subject_id' => cells_claims_subject_key,
         'source_type' => self.class.cells_claims_source_type,
@@ -142,7 +165,7 @@ module Cells
         next unless self.class.cells_claims_enabled_for_attribute?(attribute)
         next unless cells_claims_attribute_claimable?(attribute, config)
 
-        cells_claims_metadata_for(config[:type], self[attribute])
+        cells_claims_metadata_for(config[:type], cells_claims_value_for(attribute, self[attribute]))
       end
     end
 
@@ -152,7 +175,7 @@ module Cells
       return unless config
       return unless cells_claims_attribute_claimable?(attr_name, config)
 
-      cells_claims_metadata_for(config[:type], self[attr_name])
+      cells_claims_metadata_for(config[:type], cells_claims_value_for(attr_name, self[attr_name]))
     end
 
     private
@@ -171,13 +194,57 @@ module Cells
         Claimable.models_with_claims.add(self)
       end
 
-      # Called only for Symbol subject_keys; cells_claims_scope short-circuits earlier for Procs.
+      def cells_claims_organization_preload
+        cells_claims_derived_organization[:preload] unless _cells_claims_organization_key
+      end
+
+      def cells_claims_derived_organization
+        return @cells_claims_derived_organization if defined?(@cells_claims_derived_organization)
+
+        @cells_claims_derived_organization = cells_claims_derive_organization_from_sharding_key
+      end
+
+      # Only a single sharding key is derived: a key on organizations is the organization_id, and
+      # a key on another table resolves through its belongs_to parent, if that parent is itself
+      # sharded by organization_id. Anything else must declare organization_key explicitly.
+      def cells_claims_derive_organization_from_sharding_key
+        sharding_keys = cells_claims_sharding_keys(table_name)
+        return {} unless sharding_keys.one?
+
+        column, table = sharding_keys.first
+        return { organization_key: column.to_sym } if table == 'organizations'
+        return {} unless cells_claims_sharding_keys(table) == { 'organization_id' => 'organizations' }
+
+        parent = reflect_on_all_associations(:belongs_to).find do |reflection|
+          !reflection.polymorphic? && reflection.foreign_key.to_s == column && reflection.klass.table_name == table
+        end
+        return {} unless parent
+
+        association_name = parent.name
+
+        { organization_key: -> { association(association_name).reader&.organization_id }, preload: association_name }
+      end
+
+      # Reads the dictionary directly, since not every claimable model is an ApplicationRecord
+      # with Organizations::Sharding (for example, Authn::OauthApplication).
+      def cells_claims_sharding_keys(table)
+        Gitlab::Database::Dictionary.entry(table).sharding_key || {}
+      end
+
+      # Called only when subject_key is a Symbol. organization_key may still be a Proc while
+      # the flag is off, so it is only selected when it is a Symbol.
       def cells_claims_default_select_columns
         columns = Set.new([primary_key, cells_claims_subject_key.to_s])
+        columns << cells_claims_organization_key.to_s if cells_claims_organization_key.is_a?(Symbol)
         columns << 'updated_at' if column_names.include?('updated_at')
         columns.merge(cells_claims_attributes.keys.map(&:to_s))
         columns.to_a
       end
+    end
+
+    def cells_claims_value_for(attribute, value)
+      transform = self.class.cells_claims_attributes.dig(attribute, :value)
+      transform && !value.nil? ? transform.call(value) : value
     end
 
     def cells_claims_attribute_claimable?(attribute, config)
@@ -196,16 +263,22 @@ module Cells
         next unless saved_change_to_attribute?(attribute)
 
         was, is = saved_change_to_attribute(attribute)
+        was_claim = cells_claims_value_for(attribute, was)
 
-        if was.present? && was != is
+        # A `value:` transform can map a changed column onto an unchanged claim. Releasing and
+        # re-claiming one value in one lease conflicts with the cell's own pending claim.
+        next if was_claim == cells_claims_value_for(attribute, is)
+
+        if was_claim.present?
           transaction_record.destroy_record(
-            cells_claims_metadata_for(config[:type], was))
+            cells_claims_destroy_metadata_for(config[:type], was_claim))
         end
 
-        if is.present? && cells_claims_attribute_claimable?(attribute, config)
-          transaction_record.create_record(
-            cells_claims_metadata_for(config[:type], public_send(attribute))) # rubocop:disable GitlabSecurity/PublicSend -- developer hard coded
-        end
+        next unless is.present? && cells_claims_attribute_claimable?(attribute, config)
+
+        transaction_record.create_record(
+          cells_claims_metadata_for(config[:type],
+            cells_claims_value_for(attribute, public_send(attribute)))) # rubocop:disable GitlabSecurity/PublicSend -- developer hard coded
       end
     end
 
@@ -217,14 +290,19 @@ module Cells
         next unless self.class.cells_claims_enabled_for_attribute?(attribute)
         next unless cells_claims_attribute_claimable?(attribute, config)
 
-        value = public_send(attribute) # rubocop:disable GitlabSecurity/PublicSend -- developer hard coded
+        value = cells_claims_value_for(attribute, public_send(attribute)) # rubocop:disable GitlabSecurity/PublicSend -- developer hard coded
 
         transaction_record.destroy_record(
-          cells_claims_metadata_for(config[:type], value))
+          cells_claims_destroy_metadata_for(config[:type], value))
       end
     end
 
     def cells_claims_metadata_for(type, value)
+      cells_claims_destroy_metadata_for(type, value).merge(organization_id: cells_claims_organization_id)
+    end
+
+    # @note Destroys carry no organization_id, so they never resolve a parent that may already be deleted.
+    def cells_claims_destroy_metadata_for(type, value)
       cells_claims_default_metadata.merge(claim: self.class.cells_claims_claim_hash(type, value))
     end
 
@@ -259,5 +337,35 @@ module Cells
         raise ArgumentError, "subject_key must be a Symbol or a Proc, but got: #{subject_key.class}"
       end
     end
+
+    # Returns nil when the flag is off, the model has no organization_key, or the key
+    # resolves to nil. A nil value keeps the legacy claim path.
+    def cells_claims_organization_id
+      return unless self.class.cells_claims_organization_id_enabled?
+
+      organization_key = self.class.cells_claims_organization_key
+      return unless organization_key
+
+      organization_id =
+        case organization_key
+        when Symbol
+          read_attribute(organization_key)
+        when Proc
+          instance_exec(&organization_key)
+        else
+          raise ArgumentError, "organization_key must be a Symbol or a Proc, but got: #{organization_key.class}"
+        end
+
+      # The schema keeps every resolved organization non-null, so nil means the parent is missing,
+      # for example when a destroy races with deleting the parent.
+      if organization_id.nil? && Feature.enabled?(:cells_claims_report_missing_organization, :instance, type: :ops)
+        Gitlab::ErrorTracking.track_and_raise_for_dev_exception(
+          MissingOrganizationError.new('organization_key resolved to nil'),
+          model: self.class.name, record_id: id, feature_category: :cell)
+      end
+
+      organization_id
+    end
+    strong_memoize_attr :cells_claims_organization_id
   end
 end

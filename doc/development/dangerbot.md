@@ -38,10 +38,10 @@ from the start of the merge request.
 
 ## Run Danger locally
 
-A subset of the current checks can be run locally with the following Rake task:
+A subset of the current checks can be run locally with the following command:
 
 ```shell
-bin/rake danger_local
+bundle exec danger dry_run
 ```
 
 ## Operation

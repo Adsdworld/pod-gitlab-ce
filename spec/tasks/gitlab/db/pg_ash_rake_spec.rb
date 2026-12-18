@@ -103,4 +103,35 @@ RSpec.describe 'gitlab:db:pg_ash namespace rake tasks', feature_category: :datab
       expect { run_rake_task('gitlab:db:pg_ash:status') }.to output("pg_ash is not installed.\n").to_stdout
     end
   end
+
+  describe 'report' do
+    let(:report_task) { instance_double(Gitlab::Database::PgAsh::ReportTask, run: true) }
+
+    before do
+      allow(Gitlab::Database::PgAsh::ReportTask).to receive(:new).with(ENV, $stdout).and_return(report_task)
+    end
+
+    it 'runs the report task on the environment and stdout, and exits 0 for a complete report' do
+      expect { run_rake_task('gitlab:db:pg_ash:report') }.not_to output.to_stderr
+
+      expect(report_task).to have_received(:run)
+    end
+
+    it 'exits 1 after a report that has sections it could not read' do
+      allow(report_task).to receive(:run).and_return(false)
+
+      expect { run_rake_task('gitlab:db:pg_ash:report') }
+        .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        .and output("Some sections of the report could not be read. See the errors in the report.\n").to_stderr
+    end
+
+    it 'exits 1 with the message of an invalid parameter' do
+      allow(report_task).to receive(:run).and_raise(
+        Gitlab::Database::PgAsh::ReportTask::InvalidParameterError, 'TO must be at least a minute after FROM')
+
+      expect { run_rake_task('gitlab:db:pg_ash:report') }
+        .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        .and output("TO must be at least a minute after FROM\n").to_stderr
+    end
+  end
 end

@@ -1,7 +1,11 @@
 import MockAdapter from 'axios-mock-adapter';
-import { getOfflineExports } from '~/api/offline_transfer_api';
+import {
+  getOfflineExports,
+  getOfflineImports,
+  createOfflineImport,
+} from '~/api/offline_transfer_api';
 import axios from '~/lib/utils/axios_utils';
-import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
+import { HTTP_STATUS_OK, HTTP_STATUS_CREATED } from '~/lib/utils/http_status';
 
 describe('~/api/offline_transfer_api', () => {
   let mock;
@@ -30,6 +34,38 @@ describe('~/api/offline_transfer_api', () => {
         params: {},
       });
       expect(data).toEqual(exports);
+    });
+  });
+
+  describe('getOfflineImports', () => {
+    const expectedUrl = '/api/v4/offline_imports';
+    const imports = [{ id: 1 }, { id: 2 }];
+
+    it('retrieves offline imports from the correct URL', async () => {
+      mock.onGet(expectedUrl).reply(HTTP_STATUS_OK, imports);
+
+      const { data } = await getOfflineImports({ page: 2, per_page: 20 });
+
+      expect(mock.history.get[0]).toMatchObject({
+        url: expectedUrl,
+        params: { page: 2, per_page: 20 },
+      });
+      expect(data).toEqual(imports);
+    });
+  });
+
+  describe('createOfflineImport', () => {
+    const expectedUrl = '/api/v4/offline_imports';
+    const payload = { bucket: 'my-bucket', import_all: { destination_namespace: '' } };
+
+    it('POSTs the payload to the correct URL', async () => {
+      mock.onPost(expectedUrl).reply(HTTP_STATUS_CREATED, { id: 1 });
+
+      const { data } = await createOfflineImport(payload);
+
+      expect(mock.history.post[0].url).toBe(expectedUrl);
+      expect(JSON.parse(mock.history.post[0].data)).toEqual(payload);
+      expect(data).toEqual({ id: 1 });
     });
   });
 });

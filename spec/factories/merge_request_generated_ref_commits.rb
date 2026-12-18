@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :merge_request_generated_ref_commit, class: 'MergeRequests::GeneratedRefCommit' do
     commit_sha { Digest::SHA1.hexdigest(SecureRandom.hex) } # rubocop:disable Fips/SHA1 -- test data
-    association :project
+    project { merge_request.target_project }
     association :merge_request
   end
 end

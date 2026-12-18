@@ -7,7 +7,7 @@ require_relative '../../support/shared_examples/events/merge_request_base_cloud_
 
 RSpec.describe MergeRequests::AfterCreateCloudEvent, feature_category: :code_suggestions do
   let_it_be(:user) { create(:user) }
-  let_it_be(:merge_request) { create(:merge_request) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation) }
 
   describe '.build' do
     let(:event) do

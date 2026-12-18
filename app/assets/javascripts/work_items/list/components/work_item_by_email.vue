@@ -18,17 +18,6 @@ export default {
   i18n: {
     sendEmail: s__('WorkItem|Send email'),
     emailNewWorkItem: { text: s__('WorkItem|Email work item to this project') },
-    createNewWorkItemByEmail: s__('WorkItem|Create new work item by email'),
-    failedToRegenerateEmail: s__('WorkItem|There was an error when resetting email token.'),
-    workItemCreationInstruction: s__(
-      'WorkItem|You can create a new work item inside this project by sending an email to the following email address:',
-    ),
-    emailSubjectDescription: s__(
-      'WorkItem|The subject is used as the title of the new work item, and the message is the description. %{quickActionsLinkStart}Quick actions%{quickActionsLinkEnd} and styling with %{markdownLinkStart}Markdown%{markdownLinkEnd} are supported.',
-    ),
-    privateEmailWarning: s__(
-      'WorkItem|This is a %{emailsHelpLinkStart}private email address%{emailsHelpLinkEnd} generated just for you. Anyone who has it can create work items and merge requests as if they were you. If that happens, %{resetLinkStart}reset this token%{resetLinkEnd}.',
-    ),
   },
   name: 'WorkItemByEmail',
   components: {
@@ -100,7 +89,7 @@ export default {
           this.email = newEmail;
         }
       } catch {
-        this.$toast.show(this.$options.i18n.failedToRegenerateEmail);
+        this.$toast.show(s__('WorkItem|There was an error when resetting email token.'));
       } finally {
         this.isRegenerating = false;
       }
@@ -122,10 +111,14 @@ export default {
 
     <gl-modal ref="modal" :modal-id="$options.modalId">
       <template #modal-title>
-        {{ $options.i18n.createNewWorkItemByEmail }}
+        {{ s__('WorkItem|Create new work item by email') }}
       </template>
       <p>
-        {{ $options.i18n.workItemCreationInstruction }}
+        {{
+          s__(
+            'WorkItem|You can create a new work item inside this project by sending an email to the following email address:',
+          )
+        }}
       </p>
       <gl-form-input-group :value="email" readonly select-on-click class="gl-mb-4">
         <template #append>
@@ -140,7 +133,13 @@ export default {
         </template>
       </gl-form-input-group>
       <p>
-        <gl-sprintf :message="$options.i18n.emailSubjectDescription">
+        <gl-sprintf
+          :message="
+            s__(
+              'WorkItem|The subject is used as the title of the new work item, and the message is the description. %{quickActionsLinkStart}Quick actions%{quickActionsLinkEnd} and styling with %{markdownLinkStart}Markdown%{markdownLinkEnd} are supported.',
+            )
+          "
+        >
           <template #quickActionsLink="{ content }">
             <gl-link :href="quickActionsHelpPath" target="_blank">{{ content }}</gl-link>
           </template>
@@ -150,7 +149,13 @@ export default {
         </gl-sprintf>
       </p>
       <p>
-        <gl-sprintf :message="$options.i18n.privateEmailWarning">
+        <gl-sprintf
+          :message="
+            s__(
+              'WorkItem|This is a %{emailsHelpLinkStart}private email address%{emailsHelpLinkEnd} generated just for you. Anyone who has it can create work items and merge requests as if they were you. If that happens, %{resetLinkStart}reset this token%{resetLinkEnd}.',
+            )
+          "
+        >
           <template #emailsHelpLink="{ content }">
             <gl-link :href="emailsHelpPagePath" target="_blank">{{ content }}</gl-link>
           </template>

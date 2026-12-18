@@ -30,6 +30,7 @@ RSpec.describe Import::Offline::Projects::Pipelines::ProjectPipeline, feature_ca
         'created_at' => '2016-08-12T09:41:03',
         'description' => 'description',
         'build_timeout' => 3600,
+        'default_branch' => 'develop',
         'request_access_enabled' => true
       }
     end
@@ -55,7 +56,7 @@ RSpec.describe Import::Offline::Projects::Pipelines::ProjectPipeline, feature_ca
         .to change { Project.count }.by(1)
         .and change { entity.reload.organization }.to(nil)
 
-      project_path = 'my-destination-project'
+      project_path = 'My-Destination-Project'
       imported_project = Project.find_by_path(project_path)
 
       expect(imported_project).not_to be_nil
@@ -64,13 +65,24 @@ RSpec.describe Import::Offline::Projects::Pipelines::ProjectPipeline, feature_ca
       expect(imported_project.created_at).to eq(project_data['created_at'])
       expect(imported_project.description).to eq(project_data['description'])
       expect(imported_project.build_timeout).to eq(project_data['build_timeout'])
+      expect(imported_project.import_data.data).to include('default_branch' => 'develop')
       expect(imported_project.request_access_enabled).to eq(project_data['request_access_enabled'])
     end
 
     it 'sets the entity project association', :aggregate_failures do
       pipeline.run
 
-      expect(entity.reload.project).to eq(Project.find_by_path('my-destination-project'))
+      expect(entity.reload.project).to eq(Project.find_by_path('My-Destination-Project'))
+    end
+
+    context 'when the export has no default branch' do
+      let(:project_data) { super().except('default_branch') }
+
+      it 'creates the project without import metadata' do
+        expect { pipeline.run }.to change { Project.count }.by(1)
+
+        expect(entity.reload.project.import_data).to be_nil
+      end
     end
 
     it 'skips duplicates on pipeline rerun' do
@@ -140,7 +152,7 @@ RSpec.describe Import::Offline::Projects::Pipelines::ProjectPipeline, feature_ca
         allow(service).to receive(:execute).and_return(project)
       end
 
-      expect(project).to receive(:default_branch=).with('develop')
+      expect(project).not_to receive(:default_branch=)
       expect(project).to receive(:reconcile_shared_runners_setting!)
       expect(project).to receive(:save!)
 

@@ -8,6 +8,9 @@ module Types
     class JobTokenScopeType < BaseObject
       graphql_name 'CiJobTokenScopeType'
 
+      authorize_granular_token permissions: :read_job_token_scope_allowlist, boundary: :current_project,
+        boundary_type: :project
+
       field :projects,
         Types::ProjectType.connection_type,
         null: false,
@@ -31,14 +34,20 @@ module Types
         null: false,
         description: "Allowlist of projects that can access the current project " \
           "by authenticating with a CI/CD job token.",
-        method: :inbound_projects
+        method: :inbound_projects,
+        directives: granular_scope_directive(
+          permissions: :read_job_token_scope_allowlist, boundary: :current_project, boundary_type: :project
+        )
 
       field :groups_allowlist,
         Types::Ci::JobTokenAccessibleGroupType.connection_type,
         null: false,
         description: "Allowlist of groups that can access the current project " \
           "by authenticating with a CI/CD job token.",
-        method: :groups
+        method: :groups,
+        directives: granular_scope_directive(
+          permissions: :read_job_token_scope_allowlist, boundary: :current_project, boundary_type: :project
+        )
 
       field :inbound_allowlist_count,
         GraphQL::Types::Int,

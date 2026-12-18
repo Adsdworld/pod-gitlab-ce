@@ -52,8 +52,21 @@ describe('CodeDropdownCloneItem', () => {
       expect(wrapper.findComponent(GlFormInputGroup).props('value')).toBe(link);
     });
 
-    it('sets the copy tooltip text', () => {
+    it('renders a list item that is not itself a tab stop', () => {
+      expect(wrapper.element.tagName).toBe('LI');
+      expect(wrapper.attributes('tabindex')).toBeUndefined();
+    });
+
+    it('names the copy button "Copy URL" by default', () => {
       expect(findCopyButton().attributes('title')).toBe('Copy URL');
+      expect(findCopyButton().attributes('aria-label')).toBe('Copy URL');
+    });
+
+    it('names the copy button with copyButtonLabel when passed', () => {
+      createComponent({ ...defaultPropsData, copyButtonLabel: 'Copy SSH clone URL' });
+
+      expect(findCopyButton().attributes('title')).toBe('Copy SSH clone URL');
+      expect(findCopyButton().attributes('aria-label')).toBe('Copy SSH clone URL');
     });
 
     it('sets the copy tooltip link', () => {

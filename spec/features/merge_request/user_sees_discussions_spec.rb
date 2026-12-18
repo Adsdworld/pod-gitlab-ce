@@ -34,7 +34,8 @@ RSpec.describe 'Merge request > User sees threads', :js, feature_category: :code
     context 'active threads' do
       it 'shows a link to the diff' do
         within(".discussion[data-discussion-id='#{active_discussion.id}']") do
-          path = diffs_project_merge_request_path(project, merge_request, anchor: active_discussion.line_code)
+          path = diffs_project_merge_request_path(project, merge_request,
+            file_path: active_discussion.position.new_path, anchor: "note_#{active_discussion.first_note.id}")
           expect(page).to have_link('the diff', href: path)
         end
       end
@@ -43,7 +44,8 @@ RSpec.describe 'Merge request > User sees threads', :js, feature_category: :code
     context 'outdated threads' do
       it 'shows a link to the outdated diff' do
         within(".discussion[data-discussion-id='#{outdated_discussion.id}']") do
-          path = diffs_project_merge_request_path(project, merge_request, diff_id: old_merge_request_diff.id, anchor: outdated_discussion.line_code)
+          path = diffs_project_merge_request_path(project, merge_request, diff_id: old_merge_request_diff.id,
+            file_path: outdated_discussion.position.new_path, anchor: "note_#{outdated_discussion.first_note.id}")
           expect(page).to have_link('an old version of the diff', href: path)
         end
       end

@@ -5,6 +5,8 @@ import DraftNote from '~/batch_comments/components/draft_note.vue';
 import { createAlert } from '~/alert';
 import { clearDraft, getDraft, getAutoSaveKeyFromDiscussion } from '~/lib/utils/autosave';
 import { isLoggedIn } from '~/lib/utils/common_utils';
+import { projectBlobPath } from '~/lib/utils/path_helpers/repository';
+import { joinPaths } from '~/lib/utils/url_utility';
 import { confirmAction } from '~/lib/utils/confirm_via_gl_modal/confirm_via_gl_modal';
 import { ignoreWhilePending } from '~/lib/utils/ignore_while_pending';
 import { suppressShortcutsUntilInputFocus } from '~/lib/mousetrap';
@@ -98,15 +100,16 @@ export default {
       'userCanReply',
       'showJumpToNextDiscussion',
     ]),
+    ...mapState(useLegacyDiffs, ['projectPath']),
     diffFile() {
       const diffFile = this.discussion.diff_file;
       if (!diffFile) return null;
 
       return {
         ...diffFile,
-        view_path: window.location.href.replace(
-          /\/-\/merge_requests.*/,
-          `/-/blob/${diffFile.content_sha}/${diffFile.new_path}`,
+        view_path: projectBlobPath(
+          this.projectPath,
+          joinPaths(diffFile.content_sha, diffFile.new_path),
         ),
       };
     },
@@ -211,7 +214,7 @@ export default {
       this.showReplyForm();
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('start-replying', this.onStartReplying);
   },
   methods: {
@@ -351,8 +354,8 @@ export default {
     <div class="timeline-content">
       <div
         :data-discussion-id="discussion.id"
-        :data-discussion-resolvable="discussion.resolvable"
-        :data-discussion-resolved="discussion.resolved"
+        :data-discussion-resolvable="String(Boolean(discussion.resolvable))"
+        :data-discussion-resolved="String(Boolean(discussion.resolved))"
         class="discussion js-discussion-container"
         data-testid="discussion-content"
         @quoteReply="onQuoteReply"
@@ -375,7 +378,7 @@ export default {
               @start-replying="showReplyForm"
             >
               <template v-if="glSlots()['avatar-badge']" #avatar-badge>
-                <slot name="avatar-badge"></slot>
+                <slot name="avatar-badge" />
               </template>
               <template #footer="{ showReplies }">
                 <draft-note

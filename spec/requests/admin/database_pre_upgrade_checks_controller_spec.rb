@@ -67,9 +67,7 @@ RSpec.describe 'Admin::DatabasePreUpgradeChecks', feature_category: :database do
 
         expect(response.body).to include(
           'data-run-schema-check-url="/admin/database_diagnostics/run_schema_check.json"',
-          'data-schema-check-results-url="/admin/database_diagnostics/schema_check_results.json"',
-          'data-run-lfk-backlog-check-url="/admin/database_diagnostics/run_lfk_backlog_check.json"',
-          'data-lfk-backlog-check-results-url="/admin/database_diagnostics/lfk_backlog_check_results.json"'
+          'data-schema-check-results-url="/admin/database_diagnostics/schema_check_results.json"'
         )
       end
 

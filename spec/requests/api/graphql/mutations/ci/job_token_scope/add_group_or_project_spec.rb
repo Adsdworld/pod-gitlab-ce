@@ -141,6 +141,19 @@ RSpec.describe 'CiJobTokenScopeAddGroupOrProject', feature_category: :continuous
         let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
       end
 
+      it 'returns the allowlist entry to a token that can also read the allowlist' do
+        pat = create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+          permissions: %w[create_job_token_scope_allowlist read_job_token_scope_allowlist])
+        entry_mutation = graphql_mutation(:ci_job_token_scope_add_group_or_project,
+          { project_path: project.full_path, target_path: target_project.full_path },
+          'errors ciJobTokenScopeAllowlistEntry { direction }')
+
+        post_graphql_mutation(entry_mutation, token: { personal_access_token: pat })
+
+        expect(graphql_errors).to be_nil
+        expect(mutation_response.dig('ciJobTokenScopeAllowlistEntry', 'direction')).to eq('inbound')
+      end
+
       it 'adds the target project to the job token scope', :aggregate_failures do
         expect do
           post_graphql_mutation(mutation, current_user: current_user)

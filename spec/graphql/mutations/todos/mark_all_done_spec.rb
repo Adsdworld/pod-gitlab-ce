@@ -52,6 +52,29 @@ RSpec.describe Mutations::Todos::MarkAllDone, feature_category: :notifications d
       expect(todos).to contain_exactly(todo3)
     end
 
+    context 'with organization isolation' do
+      include_context 'with to-dos in two organizations'
+
+      let(:all_todos) { organization_a_todos + organization_b_todos }
+
+      it 'marks only the to-dos of an isolated current Organization as done' do
+        allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(organization_a)
+
+        todos = mutation_for(todos_user, organization: organization_a).resolve[:todos]
+
+        expect(todos).to match_array(organization_a_todos)
+        expect(Todo.id_in(organization_b_todos).map(&:state)).to all(eq('pending'))
+      end
+
+      it 'marks the to-dos from all Organizations as done when the current Organization is not isolated' do
+        allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
+
+        todos = mutation_for(todos_user, organization: organization_a).resolve[:todos]
+
+        expect(todos).to match_array(all_todos)
+      end
+    end
+
     context 'when user is not logged in' do
       it 'fails with the expected error' do
         expect { mutation_for(nil).resolve }.to raise_error(Gitlab::Graphql::Errors::ResourceNotAvailable)
@@ -59,9 +82,7 @@ RSpec.describe Mutations::Todos::MarkAllDone, feature_category: :notifications d
     end
   end
 
-  def mutation_for(user)
-    query = GraphQL::Query.new(empty_schema, document: nil, context: {}, variables: {})
-    query_context = GraphQL::Query::Context.new(query: query, values: { current_user: user })
-    described_class.new(object: nil, context: query_context, field: nil)
+  def mutation_for(user, organization: nil)
+    described_class.new(object: nil, context: query_context(user: user, organization: organization), field: nil)
   end
 end

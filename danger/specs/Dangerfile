@@ -36,8 +36,9 @@ See https://gitlab.com/groups/gitlab-org/-/epics/5076 for information.
 MSG
 
 all_changed_files = helper.all_changed_files
-has_app_changes = all_changed_files.grep(%r{\A(app|lib|db/(geo/)?(post_)?migrate)/}).any?
-has_ee_app_changes = all_changed_files.grep(%r{\Aee/(app|lib|db/(geo/)?(post_)?migrate)/}).any?
+domain_prefix = ::Tooling::Danger::ProjectHelper::DOMAIN_PREFIX
+has_app_changes = all_changed_files.grep(%r{\A(#{domain_prefix}(app|lib)|db/(geo/)?(post_)?migrate)/}).any?
+has_ee_app_changes = all_changed_files.grep(%r{\A(#{domain_prefix}ee/(app|lib)|ee/db/(geo/)?(post_)?migrate)/}).any?
 spec_changes = specs.changed_specs_files(ee: :exclude)
 has_spec_changes = spec_changes.any?
 has_ee_spec_changes = specs.changed_specs_files(ee: :only).any?
@@ -53,7 +54,9 @@ if has_ee_app_changes && has_spec_changes && !(has_app_changes || has_ee_spec_ch
 end
 
 # Forbidding a new file addition under `/spec/controllers` or `/ee/spec/controllers`
-warn CONTROLLER_SPEC_DEPRECATION_MESSAGE if helper.changes.added.files.grep(%r{^(ee/)?spec/controllers/}).any?
+if helper.changes.added.files.grep(%r{^#{domain_prefix}(ee/)?spec/controllers/}).any?
+  warn CONTROLLER_SPEC_DEPRECATION_MESSAGE
+end
 
 specs.changed_specs_files.each do |filename|
   specs.add_suggestions_for(filename)

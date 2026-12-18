@@ -26,7 +26,7 @@ module Tooling
             when Array
               rules[:keywords].flat_map do |keyword|
                 rules[:patterns].map do |pattern|
-                  pattern % { keyword: keyword }
+                  format(pattern, keyword: keyword)
                 end
               end
             else
@@ -68,13 +68,9 @@ module Tooling
 
       return '/**/*' if pattern == '*'
 
-      unless pattern.start_with?('/')
-        pattern = "/**/#{pattern}"
-      end
+      pattern = "/**/#{pattern}" unless pattern.start_with?('/')
 
-      if pattern.end_with?('/')
-        pattern = "#{pattern}**/*"
-      end
+      pattern = "#{pattern}**/*" if pattern.end_with?('/')
 
       pattern
     end

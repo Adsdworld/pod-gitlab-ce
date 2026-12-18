@@ -1,6 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { TEST_HOST } from 'helpers/test_constants';
+import { useFakeDate } from 'helpers/fake_date';
+import { makeMockUserCalloutDismisser } from 'helpers/mock_user_callout_dismisser';
+import DuoCodeReviewLevelDropdown from '~/sidebar/components/reviewers/duo_code_review_level_dropdown.vue';
 import ReviewerAvatarLink from '~/sidebar/components/reviewers/reviewer_avatar_link.vue';
 import UncollapsedReviewerList from '~/sidebar/components/reviewers/uncollapsed_reviewer_list.vue';
 import { createAlert } from '~/alert';
@@ -38,8 +41,7 @@ describe('UncollapsedReviewerList component', () => {
 
   const findAllRerequestButtons = () =>
     wrapper.findAllComponents('[data-testid="re-request-button"]');
-  const findDepthDropdown = () =>
-    wrapper.findComponent('[data-testid="re-request-depth-dropdown"]');
+  const findLevelDropdown = () => wrapper.findComponent(DuoCodeReviewLevelDropdown);
   const findAllReviewerApprovalIcons = () => wrapper.findAll('[name="check-circle"]');
   const findAllReviewerAvatarLinks = () => wrapper.findAllComponents(ReviewerAvatarLink);
   const findMoreButton = () => wrapper.findComponent('[data-testid="user-list-more-button"]');
@@ -50,7 +52,7 @@ describe('UncollapsedReviewerList component', () => {
       .at(0)
       .classes('merge-request-approved-icon');
 
-  function createComponent(props = {}, provide = {}) {
+  function createComponent(props = {}, provide = {}, callout = {}) {
     const propsData = {
       users: [],
       rootPath: TEST_HOST,
@@ -61,6 +63,7 @@ describe('UncollapsedReviewerList component', () => {
     wrapper = shallowMount(UncollapsedReviewerList, {
       propsData,
       provide,
+      stubs: { UserCalloutDismisser: makeMockUserCalloutDismisser(callout) },
     });
   }
 
@@ -349,42 +352,157 @@ describe('UncollapsedReviewerList component', () => {
     });
   });
 
-  // The depth choice is EE-only, so FOSS never shows it.
-  (IS_EE ? describe : describe.skip)('when the standard Duo Code Review flow is enabled', () => {
-    const duoBot = {
-      ...userDataMock({ reviewState: 'REVIEWED', approved: false }),
-      type: 'DUO_CODE_REVIEW_BOT',
+  describe('with the Duo Code Review bot', () => {
+    const createDuoBot = ({ lastLevel = null, reviewState = 'REVIEWED' } = {}) => {
+      const user = userDataMock({ reviewState, approved: false });
+
+      return {
+        ...user,
+        type: 'DUO_CODE_REVIEW_BOT',
+        mergeRequestInteraction: {
+          ...user.mergeRequestInteraction,
+          duoCodeReviewLastLevel: lastLevel,
+        },
+      };
     };
 
-    const createWithStandardFlow = (users) =>
-      createComponent({ users }, { glFeatures: { duoCodeReviewStandardFlow: true } });
+    const createWithStandardFlow = (users, callout) =>
+      createComponent(
+        { users, duoCodeReviewDefaultLevel: 'LITE' },
+        { glFeatures: { duoCodeReviewStandardFlow: true } },
+        callout,
+      );
 
-    it('offers a depth choice instead of the re-request button for the Duo Code Review bot', () => {
-      createWithStandardFlow([duoBot]);
+    it('re-requests a review without a level when the standard flow is disabled', () => {
+      const duoBot = createDuoBot({ lastLevel: 'STANDARD' });
+      createComponent({ users: [duoBot] });
 
-      expect(findDepthDropdown().exists()).toBe(true);
-      expect(findAllRerequestButtons().exists()).toBe(false);
+      const button = findAllRerequestButtons().at(0);
+      button.vm.$emit('click');
+
+      expect(findLevelDropdown().exists()).toBe(false);
+      expect(button.attributes('aria-label')).toBe('Re-request review');
+      expect(wrapper.emitted('request-review')[0][0]).toMatchObject({
+        userId: duoBot.id,
+        level: null,
+      });
     });
 
-    it.each`
-      index | depth
-      ${0}  | ${'LITE'}
-      ${1}  | ${'STANDARD'}
-    `('re-requests a review with depth $depth', async ({ index, depth }) => {
-      createWithStandardFlow([duoBot]);
+    // The level choice is EE-only, so FOSS never shows it.
+    (IS_EE ? describe : describe.skip)('when the standard flow is enabled', () => {
+      it('shows the level dropdown next to the re-request button', () => {
+        createWithStandardFlow([createDuoBot({ lastLevel: 'STANDARD' })]);
 
-      findDepthDropdown().props('items')[index].action();
-      await nextTick();
+        expect(findLevelDropdown().props()).toMatchObject({
+          lastLevel: 'STANDARD',
+          defaultLevel: 'LITE',
+        });
+        expect(findAllRerequestButtons()).toHaveLength(1);
+      });
 
-      expect(wrapper.emitted('request-review')[0][0]).toMatchObject({ userId: duoBot.id, depth });
-      expect(findDepthDropdown().props('loading')).toBe(true);
-    });
+      it('requests a review at the selected level', async () => {
+        const duoBot = createDuoBot({ lastLevel: 'STANDARD' });
+        createWithStandardFlow([duoBot]);
 
-    it('keeps the re-request button for other reviewers', () => {
-      createWithStandardFlow([userDataMock({ reviewState: 'REVIEWED', approved: false })]);
+        findLevelDropdown().vm.$emit('select', 'LITE');
+        await nextTick();
 
-      expect(findDepthDropdown().exists()).toBe(false);
-      expect(findAllRerequestButtons().exists()).toBe(true);
+        expect(wrapper.emitted('request-review')[0][0]).toMatchObject({
+          userId: duoBot.id,
+          level: 'LITE',
+        });
+        expect(findLevelDropdown().props('disabled')).toBe(true);
+      });
+
+      it.each`
+        lastLevel     | title
+        ${'STANDARD'} | ${'Re-request Standard review'}
+        ${null}       | ${'Re-request review'}
+      `(
+        're-requests a review at the last level when the last level is $lastLevel',
+        ({ lastLevel, title }) => {
+          const duoBot = createDuoBot({ lastLevel });
+          createWithStandardFlow([duoBot]);
+
+          const button = findAllRerequestButtons().at(0);
+          button.vm.$emit('click');
+
+          expect(button.attributes('aria-label')).toBe(title);
+          expect(wrapper.emitted('request-review')[0][0]).toMatchObject({
+            userId: duoBot.id,
+            level: lastLevel,
+          });
+        },
+      );
+
+      it('hides the level dropdown until the default level loads', () => {
+        createComponent(
+          { users: [createDuoBot()] },
+          { glFeatures: { duoCodeReviewStandardFlow: true } },
+        );
+
+        expect(findLevelDropdown().exists()).toBe(false);
+      });
+
+      it('hides the level dropdown while a review is in progress', () => {
+        createWithStandardFlow([createDuoBot({ reviewState: 'REVIEW_STARTED' })]);
+
+        expect(findLevelDropdown().exists()).toBe(false);
+      });
+
+      it('keeps the re-request button without a level choice for other reviewers', () => {
+        createWithStandardFlow([userDataMock({ reviewState: 'REVIEWED', approved: false })]);
+
+        expect(findLevelDropdown().exists()).toBe(false);
+        expect(findAllRerequestButtons().at(0).attributes('aria-label')).toBe('Re-request review');
+      });
+
+      describe('Standard review hotspot', () => {
+        it.each`
+          lastLevel     | shown
+          ${null}       | ${true}
+          ${'LITE'}     | ${true}
+          ${'STANDARD'} | ${false}
+        `('is shown $shown when the last level is $lastLevel', ({ lastLevel, shown }) => {
+          createWithStandardFlow([createDuoBot({ lastLevel })]);
+
+          expect(findLevelDropdown().props('showStandardPromo')).toBe(shown);
+        });
+
+        it('is hidden once the user has dismissed it', () => {
+          createWithStandardFlow([createDuoBot()], { shouldShowCallout: false });
+
+          expect(findLevelDropdown().props('showStandardPromo')).toBe(false);
+        });
+
+        it('is dismissed when the level menu opens', () => {
+          const dismiss = jest.fn();
+          createWithStandardFlow([createDuoBot()], { dismiss });
+
+          findLevelDropdown().vm.$emit('shown');
+
+          expect(dismiss).toHaveBeenCalledTimes(1);
+        });
+
+        it('is not dismissed when the menu opens without the hotspot', () => {
+          const dismiss = jest.fn();
+          createWithStandardFlow([createDuoBot({ lastLevel: 'STANDARD' })], { dismiss });
+
+          findLevelDropdown().vm.$emit('shown');
+
+          expect(dismiss).not.toHaveBeenCalled();
+        });
+
+        describe('after the end date', () => {
+          useFakeDate(2027, 3, 1);
+
+          it('is hidden', () => {
+            createWithStandardFlow([createDuoBot()]);
+
+            expect(findLevelDropdown().props('showStandardPromo')).toBe(false);
+          });
+        });
+      });
     });
   });
 

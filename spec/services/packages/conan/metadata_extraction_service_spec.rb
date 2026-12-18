@@ -15,7 +15,9 @@ RSpec.describe Packages::Conan::MetadataExtractionService, feature_category: :pa
 
     describe 'parsing conaninfo files' do
       let(:expected_metadata) do
-        Gitlab::Json.parse(fixture_file_upload("spec/fixtures/packages/conan/parsed_conaninfo/#{expected_json}").read)
+        Gitlab::Json::SafeParser.parse(
+          fixture_file_upload("spec/fixtures/packages/conan/parsed_conaninfo/#{expected_json}").read
+        )
       end
 
       where(:conaninfo_fixture, :expected_json) do

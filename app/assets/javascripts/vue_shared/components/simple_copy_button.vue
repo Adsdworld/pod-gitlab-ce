@@ -1,7 +1,6 @@
 <script>
-import { GlButton, GlTooltipDirective } from '@gitlab/ui';
+import { GlButton, GlTooltipDirective, hideGlTooltip } from '@gitlab/ui';
 import { uniqueId } from 'lodash-es';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { __ } from '~/locale';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 import { I18N_ERROR_MESSAGE, FEEDBACK_DURATION_MS } from '~/behaviors/copy_to_clipboard';
@@ -41,7 +40,6 @@ import * as Sentry from '~/sentry/sentry_browser_wrapper';
 export default {
   name: 'SimpleCopyButton',
   i18n: {
-    copied: __('Copied to clipboard.'),
     error: I18N_ERROR_MESSAGE,
   },
   FEEDBACK_DURATION_MS,
@@ -70,11 +68,6 @@ export default {
       type: String,
       required: false,
       default: 'top',
-    },
-    tooltipContainer: {
-      type: String,
-      required: false,
-      default: null,
     },
     category: {
       type: String,
@@ -109,7 +102,7 @@ export default {
       return this.feedbackIcon || this.icon;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.feedbackTimeout);
   },
   methods: {
@@ -117,7 +110,7 @@ export default {
       try {
         await copyToClipboard(this.text, this.$el);
 
-        this.showFeedback('check', this.$options.i18n.copied);
+        this.showFeedback('check', __('Copied to clipboard.'));
         this.$emit('copied');
       } catch (e) {
         this.showFeedback('error', this.$options.i18n.error);
@@ -136,7 +129,7 @@ export default {
     },
     onMouseleave() {
       // Tooltip still appears after clicking focusing on the button, ensure it's hidden
-      hideGlTooltip(this, this.id);
+      hideGlTooltip(this.id);
     },
   },
 };
@@ -147,7 +140,6 @@ export default {
     v-gl-tooltip="{
       title,
       placement: tooltipPlacement,
-      container: tooltipContainer,
     }"
     :aria-label="$attrs.ariaLabel || title"
     :category="category"

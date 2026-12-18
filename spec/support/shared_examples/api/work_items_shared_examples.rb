@@ -90,6 +90,15 @@ RSpec.shared_examples 'work item pagination' do
     let(:api_request_path) { "#{super()}?order_by=popularity&sort=asc" }
 
     it_behaves_like 'a work item endpoint paginated by cursor'
+
+    it 'returns 400 when the cursor is past the paging limit' do
+      cursor = Base64.urlsafe_encode64({ offset: 10_001 }.to_json)
+
+      get api(api_request_path, user), params: { cursor: cursor }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+      expect(json_response['error']).to eq('cursor is past the paging limit')
+    end
   end
 end
 

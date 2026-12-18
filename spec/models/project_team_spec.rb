@@ -701,22 +701,11 @@ RSpec.describe ProjectTeam, feature_category: :groups_and_projects do
       expect(project.team.max_member_access(nil)).to eq(Gitlab::Access::NO_ACCESS)
     end
 
-    context 'when resolve_project_access_from_memberships is disabled' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it 'reads project_authorizations' do
-        expect(project.team.max_member_access(user.id)).to eq(Gitlab::Access::NO_ACCESS)
-      end
-    end
-
     context 'with a request store', :request_store do
       it 'reuses levels preloaded for many users without querying' do
         project.team.max_member_access_for_user_ids([user.id, create(:user).id])
 
         expect { project.team.max_member_access(user.id) }.not_to exceed_query_limit(0)
-        expect(Gitlab::SafeRequestStore[:authz_project_access_source]).to eq('memberships')
       end
     end
   end
@@ -737,14 +726,6 @@ RSpec.describe ProjectTeam, feature_category: :groups_and_projects do
 
     it_behaves_like 'resolves the highest role from memberships'
 
-    context 'when resolve_project_access_from_memberships is disabled' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it_behaves_like 'resolves the highest role from memberships'
-    end
-
     context 'when project_authorizations has not been refreshed yet' do
       let_it_be(:group) { create(:group) }
       let_it_be(:lagging_project) { create(:project, group: group) }
@@ -756,16 +737,6 @@ RSpec.describe ProjectTeam, feature_category: :groups_and_projects do
 
       it 'sees the membership' do
         expect(lagging_project.team.max_member_access_for_user(user)).to eq(Gitlab::Access::DEVELOPER)
-      end
-
-      context 'when resolve_project_access_from_memberships is disabled' do
-        before do
-          stub_feature_flags(resolve_project_access_from_memberships: false)
-        end
-
-        it 'only sees project_authorizations' do
-          expect(lagging_project.team.max_member_access_for_user(user)).to eq(Gitlab::Access::NO_ACCESS)
-        end
       end
     end
 
@@ -784,6 +755,8 @@ RSpec.describe ProjectTeam, feature_category: :groups_and_projects do
 
       it 'reuses a level written to the request cache without querying' do
         cached_project.team.write_member_access_for_user_id(user.id, Gitlab::Access::REPORTER)
+        # The owners lookup is cached per request; this example only checks the access level cache.
+        Organizations::OrganizationUser.owner_user_ids(cached_project.organization)
 
         expect { cached_project.team.max_member_access_for_user(user) }.not_to exceed_query_limit(0)
         expect(cached_project.team.max_member_access_for_user(user)).to eq(Gitlab::Access::REPORTER)

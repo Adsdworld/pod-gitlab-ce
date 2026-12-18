@@ -14,13 +14,11 @@ fragment IssueNode on Issue {
   closedAt
   dueDate
   timeEstimate
-  totalTimeSpent
   emailsDisabled
   confidential
   hidden
   webPath
   webUrl
-  relativePosition
   type
   workItemType {
     id

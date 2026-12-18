@@ -7,10 +7,16 @@ title: Linked epics API (deprecated)
 
 {{< details >}}
 
-- Tier: Ultimate
+- Tier: Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
+
+{{< history >}}
+
+- [Moved](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/171877) from GitLab Ultimate to GitLab Premium in GitLab 17.7.
+
+{{< /history >}}
 
 > [!warning]
 > The Epics REST API was [deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/460668) in GitLab 17.0

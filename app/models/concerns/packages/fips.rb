@@ -1,4 +1,4 @@
-# rubocop:disable Naming/FileName
+# rubocop:disable Naming/FileName -- The file name is kept lowercase while the module is named FIPS
 # frozen_string_literal: true
 
 module Packages

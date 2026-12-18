@@ -88,7 +88,14 @@ RSpec.describe 'Projects::ReleasesController', feature_category: :release_orches
   context 'invalid filepath' do
     let(:invalid_filepath) { 'bin/darwin-amd64' }
 
-    let(:subject) { create(:release_link, name: 'linux-amd64 binaries', filepath: invalid_filepath, url: 'https://aws.example.com/s3/project/bin/hello-darwin-amd64') }
+    subject do
+      create(
+        :release_link,
+        name: 'linux-amd64 binaries',
+        filepath: invalid_filepath,
+        url: 'https://aws.example.com/s3/project/bin/hello-darwin-amd64'
+      )
+    end
 
     it 'cannot create an invalid filepath' do
       expect { subject }.to raise_error(ActiveRecord::RecordInvalid)

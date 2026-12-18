@@ -64,7 +64,7 @@ describe('Filtered Search Visual Tokens', () => {
       expect(createAlert).toHaveBeenCalledTimes(0);
     });
 
-    it('does nothing if user cannot be found', async () => {
+    it('does not change the token value if user cannot be found', async () => {
       const { subject, tokenValueContainer, tokenValueElement } = findElements(authorToken);
       const tokenValue = tokenValueElement.innerText;
       usersCacheSpy = (username) => {
@@ -97,7 +97,7 @@ describe('Filtered Search Visual Tokens', () => {
       expect(avatar.getAttribute('alt')).toBe('');
     });
 
-    it('escapes user name when creating token', async () => {
+    it('escapes the user name in the created token #security', async () => {
       const dummyUser = {
         name: '<script>',
         avatar_url: `${TEST_HOST}/mypics/avatar.png`,
@@ -222,7 +222,7 @@ describe('Filtered Search Visual Tokens', () => {
     });
   });
 
-  describe('render', () => {
+  describe('rendering tokens', () => {
     const setupSpies = (subject) => {
       jest.spyOn(subject, 'updateLabelTokenColor').mockImplementation(() => {});
       const updateLabelTokenColorSpy = subject.updateLabelTokenColor;

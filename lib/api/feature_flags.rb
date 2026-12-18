@@ -97,7 +97,9 @@ module API
 
       resource :feature_flags_settings do
         desc 'Retrieve feature flag settings' do
-          detail 'Retrieves the feature flag settings of a specified project.'
+          detail 'Retrieves the feature flag settings of a specified project. Enforcement of `minimum_role` is behind ' \
+            'a feature flag named `feature_flag_management_permissions`, disabled by default. This feature was ' \
+            'introduced in GitLab 19.4.'
           success ::API::Entities::FeatureFlag::Settings
           failure [
             { code: 401, message: 'Unauthorized' },
@@ -111,7 +113,10 @@ module API
         end
 
         desc 'Update feature flag settings' do
-          detail 'Updates the feature flag settings of a specified project.'
+          detail 'Updates the feature flag settings of a specified project. You must have the Maintainer or Owner role ' \
+            'for the project. To change `minimum_role` from `owner` or `no_one_allowed`, you must have the Owner ' \
+            'role. Enforcement of `minimum_role` is behind a feature flag named `feature_flag_management_permissions`, ' \
+            'disabled by default. This feature was introduced in GitLab 19.4.'
           success ::API::Entities::FeatureFlag::Settings
           failure [
             { code: 400, message: 'Bad request' },
@@ -197,7 +202,10 @@ module API
         put do
           authorize_update_feature_flag!
           exclude_legacy_flags_check!
-          render_api_error!('PUT operations are not supported for legacy feature flags', :unprocessable_entity) unless feature_flag.new_version_flag?
+
+          unless feature_flag.new_version_flag?
+            render_api_error!('PUT operations are not supported for legacy feature flags', :unprocessable_entity)
+          end
 
           attrs = declared_params(include_missing: false)
 
@@ -262,7 +270,7 @@ module API
       end
 
       def authorize_destroy_feature_flag!
-        authorize! :destroy_feature_flag, feature_flag
+        authorize! :delete_feature_flag, feature_flag
       end
 
       def present_entity(result)
@@ -298,9 +306,7 @@ module API
       end
 
       def exclude_legacy_flags_check!
-        unless feature_flag.new_version_flag?
-          not_found!
-        end
+        not_found! unless feature_flag.new_version_flag?
       end
     end
   end

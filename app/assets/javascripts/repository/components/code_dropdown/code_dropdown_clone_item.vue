@@ -1,7 +1,6 @@
 <script>
 import {
   GlButton,
-  GlDisclosureDropdownItem,
   GlFormGroup,
   GlFormInputGroup,
   GlTooltipDirective,
@@ -13,7 +12,6 @@ import { InternalEvents } from '~/tracking';
 export default {
   name: 'CodeDropdownCloneItem',
   components: {
-    GlDisclosureDropdownItem,
     GlFormGroup,
     GlFormInputGroup,
     GlButton,
@@ -45,6 +43,11 @@ export default {
       type: String,
       required: true,
     },
+    copyButtonLabel: {
+      type: String,
+      required: false,
+      default: __('Copy URL'),
+    },
     tracking: {
       type: Object,
       required: false,
@@ -65,11 +68,10 @@ export default {
       }
     },
   },
-  copyURLTooltip: __('Copy URL'),
 };
 </script>
 <template>
-  <gl-disclosure-dropdown-item>
+  <li class="gl-my-1 gl-px-2 first:gl-mt-0 last:gl-mb-0">
     <gl-form-group
       :label="label"
       label-class="!gl-text-sm !gl-pt-2"
@@ -89,8 +91,8 @@ export default {
         <template #append>
           <gl-button
             v-gl-tooltip.hover
-            :title="$options.copyURLTooltip"
-            :aria-label="$options.copyURLTooltip"
+            :title="copyButtonLabel"
+            :aria-label="copyButtonLabel"
             :data-clipboard-text="link"
             :data-testid="testId"
             icon="copy-to-clipboard"
@@ -100,5 +102,5 @@ export default {
         </template>
       </gl-form-input-group>
     </gl-form-group>
-  </gl-disclosure-dropdown-item>
+  </li>
 </template>

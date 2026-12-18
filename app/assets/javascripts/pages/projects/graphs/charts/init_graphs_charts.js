@@ -1,5 +1,6 @@
 import { GlColumnChart } from '@gitlab/ui/src/charts';
 import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { visitUrl } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
 import RefSelector from '~/vue_shared/components/ref/components/ref_selector.vue';
@@ -78,19 +79,16 @@ export function initCodeCoverageChart() {
 
   const { graphEndpoint, graphEndDate, graphStartDate, graphRef, graphCsvPath } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'CodeCoverageRoot',
-    render(h) {
-      return h(CodeCoverage, {
-        props: {
-          graphEndpoint,
-          graphEndDate,
-          graphStartDate,
-          graphRef,
-          graphCsvPath,
-        },
-      });
+    component: CodeCoverage,
+    props: {
+      graphEndpoint,
+      graphEndDate,
+      graphStartDate,
+      graphRef,
+      graphCsvPath,
     },
   });
 }
@@ -231,8 +229,8 @@ export function initRefSwitcher() {
             searchPlaceholder: __('Search branches and tags'),
           },
           projectId,
+          wrapperClass: 'gl-w-20',
         },
-        class: 'gl-w-20',
         on: {
           input(selected) {
             visitUrl(chartsProjectGraphPath(projectFullPath, selected));

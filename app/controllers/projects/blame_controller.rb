@@ -26,7 +26,7 @@ class Projects::BlameController < Projects::ApplicationController
 
     return if @blob
 
-    redirect_to_tree_root_for_missing_path(@project, @ref, @path)
+    redirect_to_tree_root_for_missing_path(@project, @ref, @path, ref_type: @ref_type)
   end
 
   def require_non_binary_blob

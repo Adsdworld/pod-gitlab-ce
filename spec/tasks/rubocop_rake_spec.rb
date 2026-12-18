@@ -67,12 +67,17 @@ RSpec.describe 'rubocop rake tasks', :silence_stdout, feature_category: :tooling
 
     around do |example|
       Dir.chdir(tmp_dir) do
+        # RuboCop caches Dir.pwd for the whole process, so reset it after each chdir.
+        ::RuboCop::PathUtil.reset_pwd
+
         ::RuboCop::Formatter::TodoFormatter.with_base_directory(rubocop_todo_dir) do
           with_inflections do
             example.run
           end
         end
       end
+    ensure
+      ::RuboCop::PathUtil.reset_pwd
     end
 
     before do
@@ -93,6 +98,8 @@ RSpec.describe 'rubocop rake tasks', :silence_stdout, feature_category: :tooling
 
         AllCops:
           NewCops: enable # Avoiding RuboCop warnings
+          # Other specs can load RuboCop plugins, which add their cops to the defaults for the whole process.
+          DisabledByDefault: true
 
         Layout/SpaceAroundOperators:
           Enabled: true
@@ -118,7 +125,7 @@ RSpec.describe 'rubocop rake tasks', :silence_stdout, feature_category: :tooling
     context 'without arguments' do
       let(:run_task) { run_rake_task('rubocop:todo:generate') }
 
-      it 'generates TODOs for all RuboCop rules', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/437144' do
+      it 'generates TODOs for all RuboCop rules' do
         expect { run_task }.to output(<<~OUTPUT).to_stdout
           Generating RuboCop TODOs with:
             rubocop --parallel --format RuboCop::Formatter::TodoFormatter

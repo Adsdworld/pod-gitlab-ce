@@ -9,8 +9,8 @@ class RepositoryCleanupWorker # rubocop:disable Scalability/IdempotentWorker
 
   data_consistency :always
 
-  sidekiq_options retry: 3
-  feature_category :source_code_management
+  sidekiq_options retry: 3, max_retries_after_interruption: 10
+  feature_category :repository_services
 
   sidekiq_retries_exhausted do |msg, _err|
     new.perform_failure(*msg['args'], msg['error_message'])

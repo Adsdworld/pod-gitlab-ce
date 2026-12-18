@@ -141,8 +141,9 @@ RSpec.describe Admin::RunnersController, feature_category: :fleet_visibility do
           expect(service).to receive(:execute).with(anything).and_return(ServiceResponse.error(message: 'failure'))
         end
 
-        expect { request }.not_to change { runner.ensure_runner_queue_value }
-        expect { request }.not_to change { runner.reload.description }
+        expect { request }
+          .to not_change { runner.ensure_runner_queue_value }
+          .and not_change { runner.reload.description }
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(response).to render_template(:show)

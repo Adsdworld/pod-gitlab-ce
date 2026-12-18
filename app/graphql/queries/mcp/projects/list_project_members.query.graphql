@@ -3,12 +3,19 @@ query listProjectMembers(
   $fullPath: ID!
   $search: String
   $relations: [ProjectMemberRelation!]
+  $accessLevels: [AccessLevelEnum!]
   $first: Int
   $after: String
 ) {
   project(fullPath: $fullPath) {
     id
-    projectMembers(search: $search, relations: $relations, first: $first, after: $after) {
+    projectMembers(
+      search: $search
+      relations: $relations
+      accessLevels: $accessLevels
+      first: $first
+      after: $after
+    ) {
       pageInfo {
         hasNextPage
         endCursor
@@ -24,6 +31,7 @@ query listProjectMembers(
           id
           username
           name
+          state
         }
       }
     }

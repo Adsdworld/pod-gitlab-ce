@@ -4,17 +4,16 @@ require 'fast_spec_helper'
 
 RSpec.describe 'memory watchdog', feature_category: :durability_metrics do
   shared_examples 'starts configured watchdog' do |configure_monitor_method|
-    shared_examples 'configures and starts watchdog' do
-      it "correctly configures and starts watchdog", :aggregate_failures do
-        expect(Gitlab::Memory::Watchdog::Configurator).to receive(configure_monitor_method)
+    it "correctly configures and starts watchdog", :aggregate_failures do
+      expect(Gitlab::Memory::Watchdog::Configurator).to receive(configure_monitor_method)
 
-        expect(Gitlab::Memory::Watchdog).to receive(:new).and_return(watchdog)
-        expect(Gitlab::BackgroundTask).to receive(:new).with(watchdog).and_return(background_task)
-        expect(background_task).to receive(:start)
-        expect(Gitlab::Cluster::LifecycleEvents).to receive(:on_worker_start).and_yield
+      expect(Gitlab::Memory::Watchdog).to receive(:new).and_return(watchdog)
+      expect(watchdog).to receive(:configure)
+      expect(Gitlab::BackgroundTask).to receive(:new).with(watchdog).and_return(background_task)
+      expect(background_task).to receive(:start)
+      expect(Gitlab::Cluster::LifecycleEvents).to receive(:on_worker_start).and_yield
 
-        run_initializer
-      end
+      run_initializer
     end
   end
 
@@ -53,7 +52,7 @@ RSpec.describe 'memory watchdog', feature_category: :durability_metrics do
 
       context 'when sidekiq' do
         before do
-          allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
+          allow(Gitlab::Runtime).to receive_messages(puma?: false, sidekiq?: true)
         end
 
         it_behaves_like 'starts configured watchdog', :configure_for_sidekiq
@@ -61,7 +60,12 @@ RSpec.describe 'memory watchdog', feature_category: :durability_metrics do
     end
 
     context 'when runtime is unsupported' do
-      it 'does not register life-cycle hook', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/468232' do
+      before do
+        # Other specs can load Puma, which makes `Gitlab::Runtime.puma?` true for the whole process.
+        allow(Gitlab::Runtime).to receive(:application?).and_return(false)
+      end
+
+      it 'does not register life-cycle hook' do
         expect(Gitlab::Cluster::LifecycleEvents).not_to receive(:on_worker_start)
 
         run_initializer
@@ -87,6 +91,7 @@ RSpec.describe 'memory watchdog', feature_category: :durability_metrics do
 
   context 'when GITLAB_MEMORY_WATCHDOG_ENABLED is not set' do
     before do
+      stub_env('GITLAB_MEMORY_WATCHDOG_ENABLED', nil)
       # To rule out we return early due to this being false.
       allow(Gitlab::Runtime).to receive(:application?).and_return(true)
     end
@@ -101,7 +106,7 @@ RSpec.describe 'memory watchdog', feature_category: :durability_metrics do
 
     context 'when sidekiq' do
       before do
-        allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
+        allow(Gitlab::Runtime).to receive_messages(puma?: false, sidekiq?: true)
       end
 
       it_behaves_like 'starts configured watchdog', :configure_for_sidekiq

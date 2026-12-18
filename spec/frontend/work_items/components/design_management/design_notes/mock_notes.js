@@ -2,6 +2,7 @@ export const mockAuthor = {
   id: 'gid://gitlab/User/1',
   name: 'John',
   webUrl: 'link-to-john-profile',
+  webPath: '/john.doe',
   avatarUrl: 'https://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=80&d=identicon',
   username: 'john.doe',
 };
@@ -59,6 +60,7 @@ export const DISCUSSION_1 = {
         id: 'gid://gitlab/User/2',
         name: 'Mary',
         webUrl: 'link-to-mary-profile',
+        webPath: '/mary',
       },
       awardEmoji: mockAwardEmoji,
       createdAt: '2020-05-08T07:10:45Z',
@@ -88,6 +90,7 @@ const DISCUSSION_2 = {
         author: {
           name: 'Mary',
           webUrl: 'link-to-mary-profile',
+          webPath: '/mary',
         },
         awardEmoji: mockAwardEmoji,
         createdAt: '2020-05-08T07:10:45Z',
@@ -118,6 +121,7 @@ export const DISCUSSION_3 = {
         author: {
           name: 'Smith',
           webUrl: 'link-to-smith-profile',
+          webPath: '/smith',
         },
         awardEmoji: mockAwardEmoji,
         createdAt: '2020-05-09T07:10:45Z',

@@ -311,6 +311,10 @@ RSpec.describe BulkImports::ProcessService, feature_category: :importers do
         entity.trackers.find_by(relation: Import::Offline::Projects::Pipelines::SnippetsRepositoryPipeline.to_s)
       end
 
+      let(:wiki_tracker) do
+        entity.trackers.find_by(relation: Import::Offline::Common::Pipelines::WikiPipeline.to_s)
+      end
+
       before do
         bulk_import.update!(source_type: :offline_export, source_version: source_version)
       end
@@ -334,6 +338,26 @@ RSpec.describe BulkImports::ProcessService, feature_category: :importers do
 
           expect(snippets_tracker.status_name).to eq(:created)
           expect(snippets_repository_tracker.status_name).to eq(:created)
+        end
+      end
+
+      context 'when the source version is older than 19.7' do
+        let(:source_version) { '19.6.0' }
+
+        it 'skips the wiki pipeline' do
+          subject.execute
+
+          expect(wiki_tracker.status_name).to eq(:skipped)
+        end
+      end
+
+      context 'when the source version is 19.7 or later' do
+        let(:source_version) { '19.7.0' }
+
+        it 'creates the wiki pipeline' do
+          subject.execute
+
+          expect(wiki_tracker.status_name).to eq(:created)
         end
       end
     end

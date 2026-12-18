@@ -29,6 +29,14 @@ RSpec.describe CrossDatabaseModification, feature_category: 'database' do
 
       expect(ApplicationRecord.gitlab_transactions_stack).to be_empty
 
+      PmApplicationRecord.transaction do
+        expect(ApplicationRecord.gitlab_transactions_stack).to contain_exactly(:gitlab_pm)
+
+        Project.first
+      end
+
+      expect(ApplicationRecord.gitlab_transactions_stack).to be_empty
+
       Project.transaction do
         expect(ApplicationRecord.gitlab_transactions_stack).to contain_exactly(:gitlab_main_org)
 

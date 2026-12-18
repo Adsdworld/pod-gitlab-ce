@@ -66,6 +66,7 @@ class Profiles::PreferencesController < Profiles::ApplicationController
       :markdown_surround_selection,
       :markdown_automatic_lists,
       :markdown_maintain_indentation,
+      :markdown_shift_enter_line_break,
       :use_new_navigation,
       :enabled_following,
       :text_editor

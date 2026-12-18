@@ -26,6 +26,19 @@ RSpec.describe Discussions::UnresolveService, feature_category: :code_review_wor
       expect(discussion).not_to be_resolved
     end
 
+    it "sends a merge request webhook" do
+      expect_next_instance_of(
+        MergeRequests::UnresolvedDiscussionNotificationService,
+        project: project,
+        current_user: user
+      ) do |notification_service|
+        expect(notification_service).to receive(:execute)
+          .with(merge_request, all_discussions_resolved_before: true)
+      end
+
+      service.execute
+    end
+
     context "when the user is throttled" do
       before do
         allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
@@ -49,12 +62,28 @@ RSpec.describe Discussions::UnresolveService, feature_category: :code_review_wor
 
         service.execute
       end
+
+      it "reports that the threads were not all resolved beforehand" do
+        expect_next_instance_of(MergeRequests::UnresolvedDiscussionNotificationService) do |notification_service|
+          expect(notification_service).to receive(:execute)
+            .with(merge_request, all_discussions_resolved_before: false)
+        end
+
+        service.execute
+      end
     end
 
     context "when the noteable is not a merge request" do
       it "does not send a GraphQL triggers" do
         expect(discussion).to receive(:for_merge_request?).and_return(false)
         expect(GraphqlTriggers).not_to receive(:merge_request_merge_status_updated)
+
+        service.execute
+      end
+
+      it "does not send a merge request webhook" do
+        expect(discussion).to receive(:for_merge_request?).and_return(false)
+        expect(MergeRequests::UnresolvedDiscussionNotificationService).not_to receive(:new)
 
         service.execute
       end

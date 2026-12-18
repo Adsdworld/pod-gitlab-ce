@@ -1,6 +1,6 @@
 ---
-source_checksum: fb99a3370d1401f9
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 1a510d154738775f
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -55,6 +55,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Define event classes and publish events within the same bounded context (top-level Ruby namespace) where the triggering feature lives
 - Place FOSS event subscriptions in `lib/gitlab/bounded_contexts/subscriptions/[context]_subscriptions.rb`; for domains that exist in both FOSS and EE, place EE code in `ee/lib/ee/gitlab/event_store/subscriptions/[context]_subscriptions.rb`; EE-only domains in `ee/lib/gitlab/event_store/subscriptions/[context]_subscriptions.rb`
 - Add newly created subscription groups to the `SUBSCRIPTION_GROUPS` constant in `lib/gitlab/event_store.rb` (or `EE_SUBSCRIPTION_GROUPS` in `ee/lib/ee/gitlab/event_store.rb` for EE)
+- DO NOT add new generic (infrastructure-level, non-domain) code to `lib/`; put it in a gem under `gems/`
 
 ### Omniscient Classes
 
@@ -68,6 +69,11 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 
 - DO NOT reuse a single service class for radically different use cases with different permissions, preconditions, or side-effects; create separate service classes per use case
 - Ensure each service class enforces a single, cohesive set of permissions and parameters
+
+### Extracting Classes
+
+- Ensure an extracted class owns a decision: pass its inputs in `initialize`, move the decision into it, and let the caller ask once (e.g., `Renderer.new(format).render(data)`); DO NOT extract a class that only holds a table or mapping while the caller still decides what to do with it, such as a method whose return value the caller only passes back into the same class, or a public method with one caller that only forwards the result
+- Keep a decision that maps or compares another class's constants in the class that owns them when that class or another caller already makes the same decision. Have every caller reuse that implementation.
 
 ### EventStore
 
@@ -106,13 +112,16 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Cover all GitLab.com plans (`default`, `free`, `premium`, `premium_trial`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `opensource`) in limit migrations; omitting a plan causes those customers to receive the default (possibly `0`/unlimited)
 - Expose every new plan limit column through the admin Plan Limits API by adding it as an `optional` parameter on `PUT /application/plan_limits` and to the response entity in `lib/api/entities/plan_limit.rb`; `plan_limits` is cell-scoped configuration, so this API is the only way administrators can tune limits per cell
 - Use `PlanLimits#exceeded?` or the `Limitable` concern to enforce limits; DO NOT implement ad-hoc count checks
-- Use a LabKit request rate limit (`Gitlab::Middleware::LabkitRackRateLimit`) for limits that protect a group of routes by IP or requester, and `Gitlab::ApplicationRateLimiter` for limits on a single action, resource-based or distinct-resource counts, or work outside a web request; use `Gitlab::ApplicationRateLimiter` when either would work. DO NOT expect `Rack::Attack` to throttle requests — it remains in the middleware stack but LabKit enforces limits
+- Use a LabKit request rate limit (`Gitlab::Middleware::LabkitRackRateLimit`) for limits that protect a group of routes by IP or requester, and `Gitlab::ApplicationRateLimiter` for limits on a single action, resource-based or distinct-resource counts, or work outside a web request; use `Gitlab::ApplicationRateLimiter` when either would work. Account for `Rack::Attack` continuing to throttle requests LabKit does not block until every rollout cohort has both shadow and enforcement flags enabled.
 - Add a request rate limit by: adding fields to `ApplicationSetting`'s `rate_limits` JSONB column, updating the JSON schema validator, adding a throttle definition (`Gitlab::RackAttack.throttle_definitions` with a predicate in `Gitlab::RackAttack::Request`, or one `Gitlab::Throttle::REGULAR_THROTTLES` entry for an authenticated/unauthenticated pair), registering it in `ThrottleRegistry` (a spec fails otherwise), adding the Admin area form settings, and documenting the new settings
 - Make every new rate limit configurable through an application setting; if it must be non-configurable, explain why in the MR and document that exception. Add defaults to `ApplicationSetting.rate_limits_definition` (or its EE override), expose the fields through `ApplicationSettingsHelper#visible_attributes`, and declare typed, described `optional` API parameters in `lib/api/settings.rb` (or `ee/lib/ee/api/helpers/settings_helpers.rb` for EE-only limits). Document the attributes in the settings API.
 - Validate an application rate limiter setting with `greater_than_or_equal_to: 0` and JSON schema `minimum: 0` (zero disables it); validate LabKit request counts and periods with `greater_than: 0` and `minimum: 1`, and declare the enabled field as boolean. Read the setting in the application limiter's `limit` lambda or through `Gitlab::Throttle.settings` for a request throttle.
 - In `ThrottleRegistry` entries, use `ThrottleRegistry::GENERAL` as the `limiter` unless the throttle counts requests another general rule also counts; use an existing `cohort`; declare `claims` on every entry; in `match`, gate nullable characteristics on presence (e.g., `requester_id: /./`), include the throttle's `setting_*` fact, and put the `path:` regular expression last
+- Define shadow and enforcement flags when adding a rollout cohort.
+- When changing registry exclusions, update the matching `throttle_*?` predicate in `lib/gitlab/rack_attack/request.rb`; use `should_be_skipped?` for `skip_matches` and `runner_jobs_request?` for `runner_jobs`. Update `doc/rate_limits/precedence.md` when changing rule order, a `match` exclusion, or a path regex.
 - Register a `Gitlab::ApplicationRateLimiter` key in `SupportedRateLimits` with a `limit_`-prefixed name and `action: :limit`; for a new key in log-mode rollout, use `staged_rule` instead, which supplies the action.
 - Check a key with `check_rate_limit!` from `CheckRateLimit` in Rails controllers or `API::Helpers::RateLimiter` in Grape endpoints; use `rate_limit` from `RateLimitedService` in services. In GraphQL mutations, call `Gitlab::ApplicationRateLimiter.throttled?` and raise `RateLimitedService::RateLimitedError` when throttled; in workers, models, and library code, call `throttled?` and handle the result. Call `throttled_request?` directly only when a request cannot use a helper.
+- Use `Gitlab::Graphql::Limit::FieldCallRateLimit` with `key:` and `threshold:` for expensive GraphQL fields. Register both `user` and `ip` for the key, and use the same threshold across fields sharing it. The extension raises `RateLimitedService::RateLimitedError` when the caller exceeds the rate limit.
 - Pass `scope:` keyed by the rule's characteristic names, which are bare nouns without an `_id` suffix (e.g., `:user`, `:project`); DO NOT pass unregistered scope keys, which raise in development and test; for global limits, use `scope: { scope: :global }` (the repeated name is intentional); DO NOT rename an existing characteristic, since it starts a new Redis counter
 - In `RateLimitedService`, map the rule's characteristic names to the service methods that provide their values (e.g., `rate_limit key: :issues_create, opts: { scope: { project: :project, user: :current_user } }`)
 - Choose rate-limit rollout by key type: use `staged_rule` only for a new `Gitlab::ApplicationRateLimiter` key, with a literal flag name and `default_enabled: false`. Gate enforcement on a characteristic every caller supplies in `scope:`; a `nil` actor prevents actor-list and percentage-of-actors rollout for that call. An instance-wide `enforce` lambda must accept exactly one argument (`->(_scope) { Feature.enabled?(:flag, :instance) }`), or `staged_rule` raises `ArgumentError`. After rollout, replace `staged_rule` with `Labkit::RateLimit::Rule.new`, set `action: :limit`, and remove the flag.
@@ -123,6 +132,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Follow the expand-and-contract pattern for breaking changes: expand (backward-compatible addition) → migrate (update consumers) → contract (remove old code) across separate milestones
 - DO NOT bundle expand and migrate phases into the same milestone for Sidekiq worker parameter changes (Puma may restart before Sidekiq, causing job failures)
 - Ensure new GraphQL fields or REST API fields added in release N are not used by frontend code until release N+1 (or are behind a default-disabled feature flag, or degrade gracefully)
+- DO NOT remove a feature flag or flip its default to enabled in the same release where the dependent frontend and API code was merged; customers doing zero-downtime updates would run the new frontend against the previous release's API
 - DO NOT add a `NOT NULL` column constraint without a default value when old application nodes are still inserting rows without that column
 - Ensure route changes follow expand-and-contract: add new route first, then generate new-format links, then remove old route
 

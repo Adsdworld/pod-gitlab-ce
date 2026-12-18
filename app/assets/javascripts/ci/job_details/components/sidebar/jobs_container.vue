@@ -62,7 +62,7 @@ export default {
     // A retry or a bulk transition can fire one event per job in the stage
     this.debouncedRefetch = debounce(() => this.$emit('refetch-jobs'), REFETCH_DEBOUNCE_MS);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedRefetch.cancel();
   },
   methods: {

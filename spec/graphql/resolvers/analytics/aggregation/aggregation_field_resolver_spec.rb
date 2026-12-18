@@ -13,7 +13,7 @@ RSpec.describe Resolvers::Analytics::Aggregation::AggregationFieldResolver, feat
     subject(:resolver) { described_class.build(engine, response_type) }
 
     context 'with a ClickHouse engine' do
-      let(:engine) { Class.new(Gitlab::Database::Aggregation::ClickHouse::Engine) }
+      let(:engine) { Class.new(Gitlab::Analytics::Aggregation::ClickHouse::Engine) }
 
       it 'raises the page size cap' do
         expect(resolver.max_page_size).to eq(500)
@@ -21,7 +21,7 @@ RSpec.describe Resolvers::Analytics::Aggregation::AggregationFieldResolver, feat
     end
 
     context 'with an engine without its own cap' do
-      let(:engine) { Class.new(Gitlab::Database::Aggregation::ActiveRecord::Engine) }
+      let(:engine) { Class.new(Gitlab::Analytics::Aggregation::ActiveRecord::Engine) }
 
       it 'keeps the schema default cap' do
         expect(resolver.max_page_size).to be_nil

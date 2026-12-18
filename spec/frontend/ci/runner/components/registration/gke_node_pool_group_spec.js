@@ -42,28 +42,36 @@ describe('GKE Node Pool Group', () => {
     expect(findNodePoolMachineTypeInput().exists()).toBe(true);
   });
 
-  it('emits a remove-node-pool event when the remove button is available', async () => {
-    createComponent({
-      props: {
-        uniqueIdentifier: 1,
-        showRemoveButton: true,
-      },
+  describe('when the remove button is available', () => {
+    beforeEach(() => {
+      createComponent({
+        props: {
+          uniqueIdentifier: 1,
+          showRemoveButton: true,
+        },
+      });
     });
 
-    await findRemoveNodePoolButton().vm.$emit('click');
+    it('emits a remove-node-pool event', async () => {
+      await findRemoveNodePoolButton().vm.$emit('click');
 
-    expect(wrapper.emitted('remove-node-pool')).toEqual([[{ uniqueIdentifier: 1 }]]);
+      expect(wrapper.emitted('remove-node-pool')).toEqual([[{ uniqueIdentifier: 1 }]]);
+    });
   });
 
-  it('shows the remove node pool button when the showRemoveButton prop is set', () => {
-    createComponent({
-      props: {
-        showRemoveButton: true,
-      },
+  describe('when the showRemoveButton prop is set', () => {
+    beforeEach(() => {
+      createComponent({
+        props: {
+          showRemoveButton: true,
+        },
+      });
     });
 
-    expect(findRemoveNodePoolButton().exists()).toBe(true);
-    expect(findRemoveNodePoolButton().classes('btn-danger')).toBe(true);
+    it('shows the remove node pool button', () => {
+      expect(findRemoveNodePoolButton().exists()).toBe(true);
+      expect(findRemoveNodePoolButton().classes('btn-danger')).toBe(true);
+    });
   });
 
   describe('Field validations', () => {
@@ -173,7 +181,7 @@ describe('GKE Node Pool Group', () => {
       expect(findValueInputs().at(1).exists()).toBe(true);
     });
 
-    it('displays the remove icon when more than one set of labels is on display', () => {
+    it('displays the remove icon for the first row', () => {
       expect(findRemoveIcons().at(0).props('category')).toBe('tertiary');
       expect(findRemoveIcons().at(0).props('variant')).toBe('default');
       expect(findRemoveIcons().at(0).findComponent(GlIcon).props('name')).toBe('remove');

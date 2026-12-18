@@ -4,7 +4,7 @@ FactoryBot.define do
   factory :cluster_agent_migration, class: 'Clusters::AgentMigration' do
     association :cluster, :instance
     association :agent, factory: :cluster_agent
-    project
+    project { agent.project }
 
     before(:create) do |migration|
       migration.project = migration.agent.project

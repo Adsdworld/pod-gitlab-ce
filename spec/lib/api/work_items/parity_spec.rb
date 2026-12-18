@@ -16,8 +16,8 @@ RSpec.describe 'Work item API parity', feature_category: :team_planning, unless:
   it_behaves_like 'work item API create parity' do
     # development_widget is exposed only on the GraphQL create mutation (links MRs to
     # the new work item); the REST create endpoint has no development feature param.
-    # severity_widget is exposed only on the GraphQL create mutation; the REST create
-    # endpoint has no severity feature param.
-    let(:widget_exceptions) { Set.new(%w[development_widget severity_widget]) }
+    # escalation_status_widget and severity_widget are exposed only on the GraphQL create
+    # mutation; the REST create endpoint has no escalation status or severity feature param.
+    let(:widget_exceptions) { Set.new(%w[development_widget escalation_status_widget severity_widget]) }
   end
 end

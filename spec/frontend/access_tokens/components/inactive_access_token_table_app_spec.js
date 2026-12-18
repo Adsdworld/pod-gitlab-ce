@@ -141,15 +141,17 @@ describe('~/access_tokens/components/inactive_access_token_table_app', () => {
     expect(cells.at(7).text()).toBe('b');
   });
 
-  it('shows Revoked in expiry column when revoked', async () => {
-    createComponent();
-    await axios.waitForAll();
+  describe('when revoked', () => {
+    it('shows Revoked in expiry column', async () => {
+      createComponent();
+      await axios.waitForAll();
 
-    const cells = findCells();
+      const cells = findCells();
 
-    // First and second rows
-    expect(cells.at(5).text()).toBe('Revoked');
-    expect(cells.at(12).text()).toBe('Expired just now');
+      // First and second rows
+      expect(cells.at(5).text()).toBe('Revoked');
+      expect(cells.at(12).text()).toBe('Expired just now');
+    });
   });
 
   describe('pagination', () => {

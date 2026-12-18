@@ -101,7 +101,7 @@ func (h *Handler) reportHTTPOutcome(w http.ResponseWriter, r *http.Request, tran
 		return
 	}
 
-	fail.Request(w, r, errors.New(message), fail.WithStatus(status))
+	fail.Request(w, r, errors.New(message), fail.WithStatus(status), fail.WithFields(log.Fields{"error_type": errorType}))
 }
 
 // invalidRequestRecorder is a transport that records why Duo Workflow Service
@@ -128,6 +128,8 @@ func classifyHTTPOutcome(transport invalidRequestRecorder, execErr error) (error
 		return errorTypeOther, http.StatusServiceUnavailable, "workflow lock is unavailable"
 	case errors.Is(execErr, errUsageQuotaExceededError):
 		return errorTypeQuotaExceeded, http.StatusForbidden, "insufficient credits: quota exceeded"
+	case errors.Is(execErr, errPermissionDenied):
+		return errorTypePermissionDenied, http.StatusForbidden, "permission denied"
 	case execErr != nil:
 		return errorTypeOther, http.StatusInternalServerError, "failed to execute workflow"
 	}
@@ -192,6 +194,10 @@ func decodeStartEvent(r *http.Request, workflowID string) (*pb.ClientEvent, int,
 	// returned, which runner appends. A caller cannot add to them.
 	startReq.McpTools = nil
 	startReq.PreapprovedTools = nil
+
+	// No user is present on this path, so the caller cannot run the flow in
+	// auto mode or any other agent mode.
+	startReq.AgentMode = nil
 
 	return &pb.ClientEvent{
 		Response: &pb.ClientEvent_StartRequest{StartRequest: startReq},

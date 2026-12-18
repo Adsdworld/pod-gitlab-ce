@@ -178,7 +178,7 @@ RSpec.describe Ci::CreatePipelineService, '#execute',
     end
   end
 
-  describe 'child pipeline triggers' do
+  describe 'child pipeline triggers with trigger:include' do
     before do
       stub_ci_pipeline_yaml_file(config)
     end
@@ -465,6 +465,64 @@ RSpec.describe Ci::CreatePipelineService, '#execute',
       )
       expect(Ci::BuildDependencies.new(build).all).to be_empty
       expect(build).to have_valid_build_dependencies
+    end
+  end
+
+  describe 'needs:pipeline:job with an environment name that needs variable expansion' do
+    let!(:project) { create(:project, :small_repo, developers: user) }
+
+    let(:child_config) do
+      <<~YAML
+      deploy:
+        script: echo
+        environment: review/$CI_COMMIT_REF_SLUG
+        needs:
+          - pipeline: $PARENT_PIPELINE_ID
+            job: build-artifact
+      YAML
+    end
+
+    let(:config) do
+      <<~YAML
+      build-artifact:
+        stage: build
+        script: echo
+
+      child-pipeline:
+        stage: test
+        variables:
+          PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+        trigger:
+          include: path/to/child.yml
+      YAML
+    end
+
+    before do
+      project.repository.create_file(user, '.gitlab-ci.yml', config, branch_name: 'master', message: 'ok')
+      project.repository.create_file(user, 'path/to/child.yml', child_config, branch_name: 'master', message: 'ok')
+    end
+
+    shared_examples 'creating the child pipeline with its environment' do
+      it 'creates the child pipeline' do
+        pipeline = create_pipeline!
+        bridge = pipeline.statuses.find_by(name: 'child-pipeline')
+        bridge.update_column(:status, 'pending')
+
+        response = Ci::CreateDownstreamPipelineService.new(project, user).execute(bridge)
+
+        expect(response).to be_success
+        expect(response.payload.builds.find_by(name: 'deploy').expanded_environment_name).to eq('review/master')
+      end
+    end
+
+    it_behaves_like 'creating the child pipeline with its environment'
+
+    context 'when ci_cross_pipeline_deps_partition_pruning is disabled' do
+      before do
+        stub_feature_flags(ci_cross_pipeline_deps_partition_pruning: false)
+      end
+
+      it_behaves_like 'creating the child pipeline with its environment'
     end
   end
 

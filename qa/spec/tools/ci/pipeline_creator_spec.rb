@@ -73,6 +73,14 @@ module QA
         expect(File).to have_received(:write).with(cng_pipeline_file, noop_pipeline)
         expect(File).to have_received(:write).with(performance_pipeline_file, noop_pipeline)
       end
+
+      it "only replaces the given pipeline types" do
+        pipeline_creator.create_noop(reason: noop_reason, pipeline_types: [:test_on_cng])
+
+        expect(File).to have_received(:write).with(cng_pipeline_file, noop_pipeline)
+        expect(File).not_to have_received(:write).with(performance_pipeline_file, anything)
+        expect(File).not_to have_received(:write).with(/test-on-omnibus-pipeline.yml/, anything)
+      end
     end
 
     describe "#create_non_functional" do
@@ -432,7 +440,7 @@ module QA
 
             expect(generated_cng_yaml).to include(cng_pipeline_definition.deep_merge({
               "cng-instance" => {
-                "parallel" => 3
+                "parallel" => 2
               }
             }))
           end

@@ -2,6 +2,10 @@
 
 module Organizations
   # Published when an organization transitions from `unconfirmed` to `confirmed`.
+  #
+  # TODO: Remove once Organizations::ConfirmedCloudEvent has replaced it and
+  # in-flight legacy events have drained.
+  # See https://gitlab.com/gitlab-org/gitlab/-/work_items/605304
   class ConfirmedEvent < Gitlab::EventStore::Event
     def schema
       {

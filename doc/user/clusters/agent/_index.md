@@ -46,9 +46,9 @@ GitLab in a Kubernetes cluster, you might need a different version of Kubernetes
 You can upgrade your
 Kubernetes version to a supported version at any time:
 
+- 1.37 (support ends when GitLab version 20.6 is released or when 1.40 becomes supported)
 - 1.36 (support ends when GitLab version 20.2 is released or when 1.39 becomes supported)
 - 1.35 (support ends when GitLab version 19.10 is released or when 1.38 becomes supported)
-- 1.34 (support ends when GitLab version 19.7 is released or when 1.37 becomes supported)
 
 GitLab aims to support a new minor Kubernetes version three months after its initial release. GitLab supports at least three production-ready Kubernetes minor
 versions at any given time.
@@ -86,8 +86,6 @@ Use this workflow:
 
 - When you have pipeline-driven processes.
 - When you need to migrate to the agent, but the GitOps workflow doesn't support your use case.
-
-This workflow has a weaker security model. You should not use a CI/CD workflow for production deployments.
 
 ## Agent connection technical details
 

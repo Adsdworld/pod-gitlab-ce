@@ -21,7 +21,7 @@ RSpec.describe Resolvers::Ci::PipelineStagesResolver, feature_category: :continu
   end
 
   describe 'N+1 prevention' do
-    it 'does not issue additional queries per stage when accessing detailed_status' do
+    it 'does not issue additional queries per stage when accessing detailed_status', :request_store do
       pipeline_1 = create(:ci_pipeline, project: project)
       create(:ci_stage, pipeline: pipeline_1, name: 'build')
 

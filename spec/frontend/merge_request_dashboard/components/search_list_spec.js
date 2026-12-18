@@ -1,5 +1,6 @@
-import Vue from 'vue';
+import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
+import { GlLink, GlSprintf } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { createMockClient } from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
@@ -27,8 +28,12 @@ import {
 import IssuableList from '~/vue_shared/issuable/list/components/issuable_list_root.vue';
 import SearchList from '~/merge_request_dashboard/components/search_list.vue';
 import getMergeRequestsQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests.query.graphql';
-import getMergeRequestsApprovalsQuery from '~/merge_request_dashboard/queries/search/get_merge_requests_approvals.query.graphql';
-import getMergeRequestsCountQuery from '~/merge_request_dashboard/queries/search/get_merge_requests_count.query.graphql';
+import getMergeRequestsApprovalsQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests_approvals.query.graphql';
+import getMergeRequestsCountQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests_count.query.graphql';
+
+jest.mock('ee_else_ce/merge_request_dashboard/search_filters', () => ({
+  HAS_APPROVER_FILTER: false,
+}));
 
 Vue.use(VueApollo);
 
@@ -82,7 +87,11 @@ describe('Merge request dashboard search list', () => {
   let push;
 
   const findIssuableList = () => wrapper.findComponent(IssuableList);
-  const findNoFilterEmptyState = () => wrapper.findByTestId('no-filter-empty-state');
+  const findNoFilterEmptyState = () => wrapper.findComponentByTestId('no-filter-empty-state');
+  const findTextSearchAlert = () =>
+    wrapper.findComponentByTestId('text-search-not-supported-alert');
+  const findUnselectiveFiltersAlert = () =>
+    wrapper.findComponentByTestId('unselective-filters-alert');
   const lastVariables = () =>
     mergeRequestsQueryHandler.mock.calls[mergeRequestsQueryHandler.mock.calls.length - 1][0];
   const assigneeToken = (data) => ({
@@ -126,6 +135,7 @@ describe('Merge request dashboard search list', () => {
         isSignedIn,
       },
       mocks: { $router: { push }, $route: { query, fullPath: '/search' } },
+      stubs: { GlSprintf },
     });
   }
 
@@ -176,8 +186,10 @@ describe('Merge request dashboard search list', () => {
       });
     });
 
-    it('drops typed free text but keeps querying the real filter', async () => {
+    it('drops typed free text from the query, and keeps it in the URL and the warning until it is removed', async () => {
       const calls = mergeRequestsQueryHandler.mock.calls.length;
+
+      expect(findTextSearchAlert().exists()).toBe(false);
 
       await filterBy([
         assigneeToken('jane'),
@@ -187,6 +199,29 @@ describe('Merge request dashboard search list', () => {
       expect(mergeRequestsQueryHandler.mock.calls.length).toBeGreaterThan(calls);
       expect(lastVariables()).toMatchObject({ assigneeUsernames: 'jane' });
       expect(lastVariables()).not.toHaveProperty('search');
+      expect(findTextSearchAlert().text()).toContain('the results ignore some text.');
+      expect(findTextSearchAlert().findComponent(GlLink).attributes('href')).toBe(
+        '/search?scope=merge_requests&search=some%20text',
+      );
+      expect(push).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ search: 'some text' }),
+      });
+
+      await filterBy([assigneeToken('jane')]);
+
+      expect(findTextSearchAlert().exists()).toBe(false);
+      expect(push.mock.lastCall[0].query.search).toBeUndefined();
+    });
+
+    it('hides the free text warning when it is dismissed', async () => {
+      await filterBy([
+        assigneeToken('jane'),
+        { type: FILTERED_SEARCH_TERM, value: { data: 'some text' } },
+      ]);
+      findTextSearchAlert().vm.$emit('dismiss');
+      await waitForPromises();
+
+      expect(findTextSearchAlert().exists()).toBe(false);
     });
 
     it('clears the results when the last real filter is removed', async () => {
@@ -208,17 +243,18 @@ describe('Merge request dashboard search list', () => {
   });
 
   describe.each`
-    scenario                  | search
-    ${'no filters at all'}    | ${'?'}
-    ${'state only'}           | ${'?state=merged'}
-    ${'an empty value'}       | ${'?assignee_username='}
-    ${'a bare negation'}      | ${'?not[assignee_username]=root'}
-    ${'an Any wildcard'}      | ${'?assignee_username[]=Any'}
-    ${'a None wildcard'}      | ${'?assignee_username[]=None'}
-    ${'draft only'}           | ${'?draft=no'}
-    ${'an unsupported param'} | ${'?target_branch=main'}
-    ${'a stale text search'}  | ${'?in=title&search=foo'}
-  `('with $scenario', ({ search }) => {
+    scenario                  | search                            | showsAlert
+    ${'no filters at all'}    | ${'?'}                            | ${false}
+    ${'state only'}           | ${'?state=merged'}                | ${false}
+    ${'an empty value'}       | ${'?assignee_username='}          | ${false}
+    ${'a bare negation'}      | ${'?not[assignee_username]=root'} | ${true}
+    ${'an Any wildcard'}      | ${'?assignee_username[]=Any'}     | ${true}
+    ${'a None wildcard'}      | ${'?assignee_username[]=None'}    | ${true}
+    ${'draft only'}           | ${'?draft=no'}                    | ${true}
+    ${'an unsupported param'} | ${'?target_branch=main'}          | ${false}
+    ${'an approver in CE'}    | ${'?approver[]=root'}             | ${false}
+    ${'a stale text search'}  | ${'?in=title&search=foo'}         | ${false}
+  `('with $scenario', ({ search, showsAlert }) => {
     beforeEach(async () => {
       setWindowLocation(search);
       createComponent();
@@ -230,7 +266,49 @@ describe('Merge request dashboard search list', () => {
       expect(approvalsQueryHandler).not.toHaveBeenCalled();
       expect(countQueryHandler).not.toHaveBeenCalled();
       expect(findNoFilterEmptyState().exists()).toBe(true);
+      expect(findUnselectiveFiltersAlert().exists()).toBe(showsAlert);
+      expect(Boolean(findNoFilterEmptyState().props('description'))).toBe(showsAlert);
     });
+  });
+
+  describe('when the unselective filters alert is dismissed', () => {
+    const notAssigneeToken = (data) => ({
+      type: TOKEN_TYPE_ASSIGNEE,
+      value: { data, operator: OPERATOR_NOT },
+    });
+
+    beforeEach(async () => {
+      setWindowLocation('?not[assignee_username][]=root&not[assignee_username][]=jane');
+      createComponent();
+      await waitForPromises();
+
+      findUnselectiveFiltersAlert().vm.$emit('dismiss');
+      await nextTick();
+    });
+
+    it('keeps the explanation in the empty state', () => {
+      expect(findNoFilterEmptyState().props('description')).toContain('too broad on their own');
+    });
+
+    it('keeps the alert hidden when the filter bar submits the same filters', async () => {
+      await filterBy([{ ...notAssigneeToken(['jane', 'root']), id: 'token-1' }]);
+
+      expect(findUnselectiveFiltersAlert().exists()).toBe(false);
+    });
+
+    it('shows the alert again for different filters', async () => {
+      await filterBy([notAssigneeToken(['jane'])]);
+
+      expect(findUnselectiveFiltersAlert().exists()).toBe(true);
+    });
+  });
+
+  it('warns about free text from a deep link', async () => {
+    setWindowLocation('?assignee_username[]=root&search=foo');
+    createComponent();
+    await waitForPromises();
+
+    expect(findTextSearchAlert().text()).toContain('the results ignore foo.');
   });
 
   describe.each`

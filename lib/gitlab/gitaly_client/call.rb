@@ -31,7 +31,7 @@ module Gitlab
         error = nil
         operation = nil
         # Resolved once and reused for the stub and for the error metadata, including errors raised while a stream
-        # is consumed. Resolving may evaluate the `route_gitaly_through_gitway` flag, and under a percentage-of-time
+        # is consumed. Resolving may evaluate the `route_gitaly_through_gitway*` flags, and under a percentage-of-time
         # rollout a second evaluation could name an address this call never dialled. It sits outside
         # `recording_request` because a flag lookup is not time spent waiting on Gitaly.
         @address = GitalyClient.address(@storage)

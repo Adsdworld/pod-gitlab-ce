@@ -14,7 +14,7 @@ describe('SidebarService', () => {
   });
 
   describe('requestReview', () => {
-    it('sends no depth when none is chosen', () => {
+    it('sends no level when none is chosen', () => {
       service.requestReview(5);
 
       expect(gqClient.mutate).toHaveBeenCalledWith({
@@ -23,12 +23,12 @@ describe('SidebarService', () => {
           userId: 'gid://gitlab/User/5',
           projectPath: 'group/project',
           iid: '1',
-          duoCodeReviewDepth: undefined,
+          duoCodeReviewLevel: undefined,
         },
       });
     });
 
-    it('sends the chosen depth', () => {
+    it('sends the chosen level', () => {
       service.requestReview(5, 'STANDARD');
 
       expect(gqClient.mutate).toHaveBeenCalledWith({
@@ -37,7 +37,7 @@ describe('SidebarService', () => {
           userId: 'gid://gitlab/User/5',
           projectPath: 'group/project',
           iid: '1',
-          duoCodeReviewDepth: 'STANDARD',
+          duoCodeReviewLevel: 'STANDARD',
         },
       });
     });

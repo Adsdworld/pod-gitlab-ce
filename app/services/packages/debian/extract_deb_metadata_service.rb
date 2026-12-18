@@ -12,7 +12,8 @@ module Packages
 
       def execute
         unless success?
-          raise CommandFailedError, "The `#{cmd}` command failed (status: #{result.status}) with the following error:\n#{result.stderr}"
+          raise CommandFailedError,
+            "The `#{cmd}` command failed (status: #{result.status}) with the following error:\n#{result.stderr}"
         end
 
         sections = ParseDebian822Service.new(result.stdout).execute

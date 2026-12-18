@@ -61,7 +61,9 @@ module QA
       def has_tag?(tag_name)
         response = get Runtime::API::Request.new(api_client, api_get_tags_path).url
 
-        raise ResourceNotFoundError, "Request returned (#{response.code}): `#{response}`." if response.code == HTTP_STATUS_NOT_FOUND
+        if response.code == HTTP_STATUS_NOT_FOUND
+          raise ResourceNotFoundError, "Request returned (#{response.code}): `#{response}`."
+        end
 
         tag_list = parse_body(response)
         tag_list.any? { |tag| tag[:name] == tag_name }
@@ -70,7 +72,9 @@ module QA
       def has_no_tag?(tag_name)
         response = get Runtime::API::Request.new(api_client, api_get_tags_path).url
 
-        raise ResourceNotFoundError, "Request returned (#{response.code}): `#{response}`." if response.code == HTTP_STATUS_NOT_FOUND
+        if response.code == HTTP_STATUS_NOT_FOUND
+          raise ResourceNotFoundError, "Request returned (#{response.code}): `#{response}`."
+        end
 
         tag_list = parse_body(response)
         tag_list.none? { |tag| tag[:name] == tag_name }
@@ -83,7 +87,8 @@ module QA
         response = delete(request.url)
 
         unless [HTTP_STATUS_NO_CONTENT, HTTP_STATUS_ACCEPTED, HTTP_STATUS_OK].include? response.code
-          raise ResourceNotDeletedError, "Resource at #{request.mask_url} could not be deleted (#{response.code}): `#{response}`."
+          raise ResourceNotDeletedError,
+            "Resource at #{request.mask_url} could not be deleted (#{response.code}): `#{response}`."
         end
       end
     end

@@ -8,6 +8,7 @@ import waitForPromises from 'helpers/wait_for_promises';
 import { createAlert } from '~/alert';
 import { TYPE_MERGE_REQUEST } from '~/issues/constants';
 import SidebarAssigneesRealtime from '~/sidebar/components/assignees/assignees_realtime.vue';
+import CollapsedAssigneeList from '~/sidebar/components/assignees/collapsed_assignee_list.vue';
 import IssuableAssignees from '~/sidebar/components/assignees/issuable_assignees.vue';
 import SidebarAssigneesWidget from '~/sidebar/components/assignees/sidebar_assignees_widget.vue';
 import SidebarInviteMembers from '~/sidebar/components/assignees/sidebar_invite_members.vue';
@@ -42,6 +43,7 @@ describe('Sidebar assignees widget', () => {
   let fakeApollo;
 
   const findAssignees = () => wrapper.findComponent(IssuableAssignees);
+  const findCollapsedAssigneeList = () => wrapper.findComponent(CollapsedAssigneeList);
   const findRealtimeAssignees = () => wrapper.findComponent(SidebarAssigneesRealtime);
   const findEditableItem = () => wrapper.findComponent(SidebarEditableItem);
   const findInviteMembersLink = () => wrapper.findComponent(SidebarInviteMembers);
@@ -124,6 +126,19 @@ describe('Sidebar assignees widget', () => {
       });
 
       expect(findAssignees().props('users')).toEqual(initialAssignees);
+    });
+
+    it('renders the collapsed assignee list with the initial assignees', () => {
+      createComponent({
+        props: {
+          initialAssignees,
+        },
+      });
+
+      expect(findCollapsedAssigneeList().props()).toMatchObject({
+        users: initialAssignees,
+        issuableType: 'issue',
+      });
     });
 
     it('renders a collapsible item title calculated with initial assignees length', () => {
@@ -367,6 +382,35 @@ describe('Sidebar assignees widget', () => {
         issuableQueryResponse.data.namespace.issuable.assignees.nodes,
       );
     });
+
+    it('shows multiple mutation errors as an escaped list', async () => {
+      const handler = jest.fn().mockResolvedValue({
+        data: {
+          issuableSetAssignees: {
+            ...updateIssueAssigneesMutationErrorResponse.data.issuableSetAssignees,
+            errors: [
+              'You can assign only one service account at a time.',
+              'Error with <b>HTML</b>.',
+            ],
+          },
+        },
+      });
+      createComponent({ updateIssueAssigneesMutationHandler: handler });
+      await waitForPromises();
+      expandDropdown();
+
+      findUserSelect().vm.$emit('input', []);
+      findEditableItem().vm.$emit('close');
+
+      await waitForPromises();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message:
+          '<ul class="gl-m-0"><li>You can assign only one service account at a time.</li><li>Error with &lt;b&gt;HTML&lt;/b&gt;.</li></ul>',
+        renderMessageHTML: true,
+      });
+      expect(wrapper.emitted('assignees-updated')).toBe(undefined);
+    });
   });
 
   describe('when user is not signed in', () => {
@@ -455,6 +499,16 @@ describe('Sidebar assignees widget', () => {
 
       expect(findAssigneeDropdown().exists()).toBe(false);
       expect(findAssignees().exists()).toBe(true);
+    });
+
+    it('renders the collapsed assignee list when the issuable is not editable', async () => {
+      createComponent({ props: { issuableType: TYPE_MERGE_REQUEST, editable: false } });
+      await waitForPromises();
+
+      expect(findCollapsedAssigneeList().props()).toMatchObject({
+        users: [mrAssignee],
+        issuableType: TYPE_MERGE_REQUEST,
+      });
     });
   });
 

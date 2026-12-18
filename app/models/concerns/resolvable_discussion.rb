@@ -105,8 +105,7 @@ module ResolvableDiscussion
   private
 
   def update
-    # Do not select `Note.resolvable`, so that system notes remain in the collection
-    notes_relation = Note.where(id: notes.map(&:id))
+    notes_relation = notes_to_update
 
     yield(notes_relation)
 
@@ -116,5 +115,15 @@ module ResolvableDiscussion
     noteable.broadcast_notes_changed
 
     clear_memoized_values
+  end
+
+  # @note Doesn't select `Note.resolvable`, so system notes stay in the collection.
+  def notes_to_update
+    return Note.where(id: notes.map(&:id)) unless Feature.enabled?(:resolve_thread_by_discussion_id, resource_parent)
+
+    # The whole thread, so a reply saved after `notes` was loaded gets the same state.
+    # `discussion_id` is only unique within a noteable. Not `noteable.notes`: on EE `Issue#notes` is a UNION,
+    # and `update_all` drops it.
+    Note.where(noteable: noteable).with_discussion_ids(first_note.discussion_id)
   end
 end

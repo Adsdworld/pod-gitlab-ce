@@ -10,12 +10,6 @@ export default {
   name: 'MoveIssueButton',
   components: { ProjectSelect },
   inject: ['projectsAutocompleteEndpoint', 'projectFullPath', 'issueIid', 'issueType'],
-
-  i18n: {
-    title: __('Move issue'),
-    titleInProgress: __('Moving issue'),
-    moveErrorMessage: __('An error occurred while moving the issue.'),
-  },
   data() {
     return {
       moveInProgress: false,
@@ -24,7 +18,7 @@ export default {
   computed: {
     dropdownButtonTitle() {
       const title = this.issueType === TYPE_TICKET ? __('Move ticket') : __('Move issue');
-      return this.moveInProgress ? this.$options.i18n.titleInProgress : title;
+      return this.moveInProgress ? __('Moving issue') : title;
     },
   },
   methods: {
@@ -50,10 +44,10 @@ export default {
           throw new Error(`Error moving the issue. Error message: ${errors[0].message}`);
         }
 
-        visitUrl(data.issueMove?.issue.webUrl);
+        visitUrl(data.issueMove?.issue.webPath);
       } catch (error) {
         createAlert({
-          message: this.$options.i18n.moveErrorMessage,
+          message: __('An error occurred while moving the issue.'),
           captureError: true,
           error,
         });
@@ -68,7 +62,7 @@ export default {
   <project-select
     :projects-fetch-path="projectsAutocompleteEndpoint"
     :dropdown-button-title="dropdownButtonTitle"
-    :dropdown-header-title="$options.i18n.title"
+    :dropdown-header-title="__('Move issue')"
     :move-in-progress="moveInProgress"
     @move-issuable="moveIssue"
   />

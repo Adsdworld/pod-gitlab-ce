@@ -161,9 +161,7 @@ RSpec.describe Gitlab::Conflict::File do
         previous_line_number = 0
         current_line_number = section[:lines].map(&:old_line).compact.min
 
-        if i > 0
-          previous_line_number = conflict_file.sections[i - 1][:lines].map(&:old_line).compact.last
-        end
+        previous_line_number = conflict_file.sections[i - 1][:lines].map(&:old_line).compact.last if i > 0
 
         if current_line_number == previous_line_number + 1
           expect(section[:lines].first.type).not_to eq('match')

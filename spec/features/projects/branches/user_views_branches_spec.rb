@@ -17,7 +17,7 @@ RSpec.describe "User views branches", :js, feature_category: :source_code_manage
 
     it 'renders the breadcrumbs' do
       within_testid('breadcrumb-links') do
-        expect(page).to have_content("#{project.creator.name} #{project.name} Branches")
+        expect(page).to have_text("#{project.creator.name} #{project.name} Branches")
 
         expect(page).to have_link(project.creator.name, href: user_path(project.creator))
         expect(page).to have_link(project.name, href: project_path(project))
@@ -37,13 +37,13 @@ RSpec.describe "User views branches", :js, feature_category: :source_code_manage
       end
 
       it "shows the default branch" do
-        expect(page).to have_content("Branches").and have_content("master")
+        expect(page).to have_text("Branches").and have_text("master")
 
-        expect(page.all(".graph-side")).to all(have_content(/\d+/))
+        expect(page.all(".graph-side")).to all(have_text(/\d+/))
       end
 
       it "does not show the \"More actions\" dropdown" do
-        expect(page).not_to have_selector('[data-testid="branch-more-actions"]')
+        expect(page).to have_no_testid('branch-more-actions')
       end
 
       it "passes axe automated accessibility testing",
@@ -58,9 +58,9 @@ RSpec.describe "User views branches", :js, feature_category: :source_code_manage
       end
 
       it "shows the branches" do
-        expect(page).to have_content("Branches").and have_content("feature")
+        expect(page).to have_text("Branches").and have_text("feature")
 
-        expect(page.all(".graph-side")).to all(have_content(/\d+/))
+        expect(page.all(".graph-side")).to all(have_text(/\d+/))
       end
 
       it "shows the \"More actions\" dropdown" do
@@ -82,7 +82,7 @@ RSpec.describe "User views branches", :js, feature_category: :source_code_manage
 
     it "shows branches" do
       page.within(".protected-branches-list") do
-        expect(page).to have_content(protected_branch.name).and have_no_content("master")
+        expect(page).to have_text(protected_branch.name).and have_no_text("master")
       end
     end
   end

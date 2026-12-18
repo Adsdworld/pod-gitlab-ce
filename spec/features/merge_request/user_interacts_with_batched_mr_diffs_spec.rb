@@ -86,7 +86,7 @@ RSpec.describe 'Batch diffs', :js, feature_category: :code_review_workflow do
   end
 
   def get_first_diff
-    all('diff-file').first
+    first('diff-file')
   end
 
   def get_second_diff

@@ -223,18 +223,18 @@ Selecting an individual job shows you its [job log](job_logs.md), and allows you
 
 To view jobs that ran in a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Build** > **Jobs**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Navigation|Build" >}} > {{< ui text="Jobs" >}}.
 
 You can filter the list by job status, source, name, and kind.
 
 > [!note]
 > The filter by name returns jobs created in the last 30 days. This retention period applies to both UI and API filtering.
 
-By default, the filter shows only build jobs. To view trigger jobs, clear the filter, then select **Kind** > **Trigger**.
+By default, the filter shows only build jobs. To view trigger jobs, clear the filter, then select {{< ui text="Job|Kind" >}} > {{< ui text="Job|Trigger" >}}.
 
 > [!note]
-> The **Kind** filter is available only for project jobs. It is not available in the **Admin** area.
+> The {{< ui text="Job|Kind" >}} filter is available only for project jobs. It is not available in the {{< ui text="Navigation|Admin" >}} area.
 
 ### Available job statuses
 
@@ -368,32 +368,32 @@ Prerequisites:
 
 To retry a job from a merge request:
 
-1. In the top bar, select **Search or go to** and find your project.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
 1. From your merge request, do one of the following:
-   - In the pipeline widget, next to the job you want to retry, select **Run again** ({{< icon name="retry" >}}).
-   - Select the **Pipelines** tab, next to the job you want to retry, select **Run again** ({{< icon name="retry" >}}).
+   - In the pipeline widget, next to the job you want to retry, select {{< ui text="Job|Run again" >}} ({{< icon name="retry" >}}).
+   - Select the {{< ui text="Pipelines" >}} tab, next to the job you want to retry, select {{< ui text="Job|Run again" >}} ({{< icon name="retry" >}}).
 
 To retry a job from the job log:
 
 1. Go to the job's log page.
-1. In the upper-right corner, select **Run again** ({{< icon name="retry" >}}).
+1. In the upper-right corner, select {{< ui text="Job|Retry" >}} or {{< ui text="Job|Run again" >}}.
 
 To retry a job from a pipeline:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Build** > **Pipelines**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}.
 1. Find the pipeline that contains the job you want to retry.
-1. From the pipeline graph, next to the job you want to retry, select **Run again** ({{< icon name="retry" >}}).
+1. From the pipeline graph, next to the job you want to retry, select {{< ui text="Job|Run again" >}} ({{< icon name="retry" >}}).
 
 ### Retry all failed or canceled jobs in a pipeline
 
 If a pipeline has multiple failed or canceled jobs, you can retry all of them at once:
 
-1. In the top bar, select **Search or go to** and find your project.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
 1. Do one of the following:
-   - Select **Build** > **Pipelines**.
-   - Go to a merge request and select the **Pipelines** tab.
-1. For the pipeline with failed or canceled jobs, select **Retry all failed or canceled jobs** ({{< icon name="retry" >}}).
+   - Select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}.
+   - Go to a merge request and select the {{< ui text="Pipelines" >}} tab.
+1. For the pipeline with failed or canceled jobs, select {{< ui text="Retry all failed or cancelled jobs" >}} ({{< icon name="retry" >}}).
 
 ## Cancel jobs
 
@@ -419,32 +419,32 @@ Prerequisites:
 
 To cancel a job from a merge request:
 
-1. In the top bar, select **Search or go to** and find your project.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
 1. From your merge request, do one of the following:
-   - In the pipeline widget, next to the job you want to cancel, select **Cancel** ({{< icon name="cancel" >}}).
-   - Select the **Pipelines** tab, next to the job you want to cancel, select **Cancel** ({{< icon name="cancel" >}}).
+   - In the pipeline widget, next to the job you want to cancel, select {{< ui text="Cancel" >}} ({{< icon name="cancel" >}}).
+   - Select the {{< ui text="Pipelines" >}} tab, next to the job you want to cancel, select {{< ui text="Cancel" >}} ({{< icon name="cancel" >}}).
 
 To cancel a job from the job log:
 
 1. Go to the job's log page.
-1. In the upper-right corner, select **Cancel** ({{< icon name="cancel" >}}).
+1. In the upper-right corner, select {{< ui text="Job|Cancel" >}}.
 
 To cancel a job from a pipeline:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Build** > **Pipelines**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}.
 1. Find the pipeline that contains the job you want to cancel.
-1. From the pipeline graph, next to the job you want to cancel, select **Cancel** ({{< icon name="cancel" >}}).
+1. From the pipeline graph, next to the job you want to cancel, select {{< ui text="Cancel" >}} ({{< icon name="cancel" >}}).
 
 ### Cancel all running jobs in a pipeline
 
 You can cancel all jobs in a running pipeline at once.
 
-1. In the top bar, select **Search or go to** and find your project.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
 1. Do one of the following:
-   - Select **Build** > **Pipelines**.
-   - Go to a merge request and select the **Pipelines** tab.
-1. For the pipeline you want to cancel, select **Cancel the running pipeline** ({{< icon name="cancel" >}}).
+   - Select {{< ui text="Navigation|Build" >}} > {{< ui text="Pipelines" >}}.
+   - Go to a merge request and select the {{< ui text="Pipelines" >}} tab.
+1. For the pipeline you want to cancel, select {{< ui text="Cancel the running pipeline" >}} ({{< icon name="cancel" >}}).
 
 ### Force cancel a job
 
@@ -472,7 +472,7 @@ Prerequisites:
 To force cancel a job:
 
 1. Go to the job's log page.
-1. In the upper-right corner, select **Force cancel**.
+1. In the upper-right corner, select {{< ui text="Job|Force cancel" >}}.
 
 ## Troubleshoot a failed job
 

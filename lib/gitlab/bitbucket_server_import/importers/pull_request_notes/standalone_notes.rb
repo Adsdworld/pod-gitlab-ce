@@ -45,7 +45,7 @@ module Gitlab
           end
 
           def pull_request_comment_attributes(comment)
-            super(comment).merge(imported_from: ::Import::SOURCE_BITBUCKET_SERVER)
+            super.merge(imported_from: ::Import::SOURCE_BITBUCKET_SERVER)
           end
         end
       end

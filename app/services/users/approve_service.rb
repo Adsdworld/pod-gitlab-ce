@@ -8,7 +8,10 @@ module Users
 
     def execute(user)
       return error(_('You are not allowed to approve a user'), :forbidden) unless allowed?
-      return error(_('The user you are trying to approve is not pending approval'), :conflict) unless user.blocked_pending_approval?
+
+      unless user.blocked_pending_approval?
+        return error(_('The user you are trying to approve is not pending approval'), :conflict)
+      end
 
       if user.activate
         # Resends confirmation email if the user isn't confirmed yet.
@@ -39,7 +42,7 @@ module Users
     end
 
     def allowed?
-      can?(current_user, :approve_user)
+      Ability.allowed?(current_user, :approve_user)
     end
 
     def log_event(user)

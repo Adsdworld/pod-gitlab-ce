@@ -9,12 +9,17 @@ module Gitlab
           FeatureDisabledError = Class.new(Gitlab::Ci::Parsers::ParserError)
           InvalidLineInformationError = Class.new(Gitlab::Ci::Parsers::ParserError)
 
-          def parse!(xml_data, coverage_report, merge_request_paths:, **_kwargs)
+          def parse!(xml_data, coverage_report, merge_request_paths:, worktree_paths:, **_kwargs)
             # Nokogiri's SAX parser raises a bare RuntimeError on empty input
             return if xml_data.blank?
 
-            Nokogiri::XML::SAX::Parser.new(Documents::JacocoDocument.new(coverage_report,
-              merge_request_paths)).parse(xml_data)
+            document = Documents::JacocoDocument.new(
+              coverage_report,
+              merge_request_paths,
+              worktree_paths: worktree_paths
+            )
+
+            Nokogiri::XML::SAX::Parser.new(document).parse(xml_data)
           end
         end
       end

@@ -12,9 +12,7 @@ module CloudSeed
         create_branch_response = ::Branches::CreateService.new(project, current_user)
                                                           .execute(commit_attributes[:branch_name], project.default_branch)
 
-        if create_branch_response[:status] == :error
-          return create_branch_response
-        end
+        return create_branch_response if create_branch_response[:status] == :error
 
         branch = create_branch_response[:branch]
 
@@ -22,9 +20,7 @@ module CloudSeed
 
         commit_response = service.new(project, current_user, commit_attributes).execute
 
-        if commit_response[:status] == :error
-          return commit_response
-        end
+        return commit_response if commit_response[:status] == :error
 
         success({ branch_name: branch.name, commit: commit_response })
       end

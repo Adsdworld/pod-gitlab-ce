@@ -36,7 +36,8 @@ module Types
         description: 'Count of candidates in the model.'
 
       field :_links, ::Types::Ml::ModelLinksType, null: false, method: :itself,
-        description: 'Map of links to perform actions on the model.'
+        description: 'Map of links to perform actions on the model.',
+        directives: granular_scope_directive(permissions: :read_ml_model, boundary: :project, boundary_type: :project)
 
       field :versions, ::Types::Ml::ModelVersionType.connection_type, null: true,
         description: 'Versions of the model.',

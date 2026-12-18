@@ -8,6 +8,10 @@ module API
 
     helpers ::API::Helpers::EventsHelpers
 
+    DATE_FILTER_DETAILS = 'The `before` and `after` parameters use dates in `YYYY-MM-DD` format. ' \
+      'If given a timestamp, GitLab ignores the time and UTC offset. ' \
+      'Day boundaries use the instance time zone, which defaults to UTC.'
+
     allow_access_with_scope :read_user, if: ->(request) { request.get? || request.head? }
     allow_access_with_scope :ai_workflows, if: ->(request) { request_current_user_events?(request) }
     allow_mcp_access_read
@@ -24,7 +28,8 @@ module API
         detail 'Lists all events for the authenticated user. Does not return events associated with epics or merge ' \
           'requests. Returns bulk push events with limited commit details. Events about a wiki page include a ' \
           '`wiki_page` object. To return only those events, set `target_type` to `wiki`. ' \
-          'Requires a token with the `read_user` or `api` scope.'
+          "Requires a token with the `read_user` or `api` scope.\n\n" \
+          "#{DATE_FILTER_DETAILS}\n\n#{::API::Helpers::EventsHelpers::PAGINATION_DETAILS}"
         success Entities::Event
         is_array true
         tags %w[events]
@@ -58,7 +63,13 @@ module API
       desc 'Retrieve contribution events for a user' do
         detail 'Retrieves the contribution events for a specified user. Does not return events associated with epics ' \
           'or merge requests. Returns bulk push events with limited commit details. ' \
-          'A token used to authenticate must have the `read_user` or `api` scope.'
+          "A token used to authenticate must have the `read_user` or `api` scope.\n\n" \
+          "#{DATE_FILTER_DETAILS}\n\n" \
+          "The contributions calendar groups events by the user's profile time zone. " \
+          'To retrieve events for a calendar day, find the dates it overlaps in the instance time zone. ' \
+          'Set `after` to the day before the first date and `before` to the day after the last date. ' \
+          'Keep events with a `created_at` timestamp at or after the start of the calendar day and before the ' \
+          "start of the next calendar day.\n\n#{::API::Helpers::EventsHelpers::PAGINATION_DETAILS}"
         success Entities::Event
         tags %w[events]
         is_array true

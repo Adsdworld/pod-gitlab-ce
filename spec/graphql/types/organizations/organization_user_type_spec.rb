@@ -16,5 +16,10 @@ RSpec.describe GitlabSchema.types['OrganizationUser'], feature_category: :organi
           .to contain_exactly(:read_user_access_level)
       end
     end
+
+    it 'requires read_admin_users for badges' do
+      expect(described_class.fields['badges'].instance_variable_get(:@authorize))
+        .to contain_exactly(:read_admin_users)
+    end
   end
 end

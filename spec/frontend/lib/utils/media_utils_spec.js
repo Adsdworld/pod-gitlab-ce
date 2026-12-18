@@ -170,13 +170,22 @@ describe('media utils', () => {
           });
         });
 
-        it('returns null when video metadata loading times out', async () => {
-          const file = new File([new Uint8Array([0x00, 0x00])], 'video.mp4', { type: 'video/mp4' });
-          const resultPromise = getMediaDimensions(file);
-          jest.runAllTimers();
-          const result = await resultPromise;
-          expect(result).toBeNull();
-          expect(revokeObjectURLSpy).toHaveBeenCalled();
+        describe('when video metadata loading times out', () => {
+          let result;
+
+          beforeEach(async () => {
+            const file = new File([new Uint8Array([0x00, 0x00])], 'video.mp4', {
+              type: 'video/mp4',
+            });
+            const resultPromise = getMediaDimensions(file);
+            jest.runAllTimers();
+            result = await resultPromise;
+          });
+
+          it('returns null and revokes the object URL', () => {
+            expect(result).toBeNull();
+            expect(revokeObjectURLSpy).toHaveBeenCalled();
+          });
         });
       });
     });
@@ -206,52 +215,72 @@ describe('media utils', () => {
       expect(result).toBeNull();
     });
 
-    it('returns original dimensions when image is within limits', async () => {
-      jest.spyOn(window, 'Image').mockImplementation(() => {
-        const img = new FakeValidImage();
-        img.width = 800;
-        img.height = 500;
-        return img;
+    describe('when the image is within the limits', () => {
+      beforeEach(() => {
+        jest.spyOn(window, 'Image').mockImplementation(() => {
+          const img = new FakeValidImage();
+          img.width = 800;
+          img.height = 500;
+          return img;
+        });
       });
-      const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
-      const result = await getLimitedMediaDimensions(file);
-      expect(result).toEqual({ width: 800, height: 500 });
+
+      it('returns the original dimensions', async () => {
+        const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
+        const result = await getLimitedMediaDimensions(file);
+        expect(result).toEqual({ width: 800, height: 500 });
+      });
     });
 
-    it('scales down width when it exceeds the limit', async () => {
-      jest.spyOn(window, 'Image').mockImplementation(() => {
-        const img = new FakeValidImage();
-        img.width = 1800;
-        img.height = 400;
-        return img;
+    describe('when the image width exceeds the limit', () => {
+      beforeEach(() => {
+        jest.spyOn(window, 'Image').mockImplementation(() => {
+          const img = new FakeValidImage();
+          img.width = 1800;
+          img.height = 400;
+          return img;
+        });
       });
-      const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
-      const result = await getLimitedMediaDimensions(file);
-      expect(result).toEqual({ width: 900, height: 200 });
+
+      it('scales down the width', async () => {
+        const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
+        const result = await getLimitedMediaDimensions(file);
+        expect(result).toEqual({ width: 900, height: 200 });
+      });
     });
 
-    it('scales down height when it exceeds the limit', async () => {
-      jest.spyOn(window, 'Image').mockImplementation(() => {
-        const img = new FakeValidImage();
-        img.width = 600;
-        img.height = 1200;
-        return img;
+    describe('when the image height exceeds the limit', () => {
+      beforeEach(() => {
+        jest.spyOn(window, 'Image').mockImplementation(() => {
+          const img = new FakeValidImage();
+          img.width = 600;
+          img.height = 1200;
+          return img;
+        });
       });
-      const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
-      const result = await getLimitedMediaDimensions(file);
-      expect(result).toEqual({ width: 300, height: 600 });
+
+      it('scales down the height', async () => {
+        const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
+        const result = await getLimitedMediaDimensions(file);
+        expect(result).toEqual({ width: 300, height: 600 });
+      });
     });
 
-    it('scales down both dimensions when both exceed limits', async () => {
-      jest.spyOn(window, 'Image').mockImplementation(() => {
-        const img = new FakeValidImage();
-        img.width = 1800;
-        img.height = 1200;
-        return img;
+    describe('when the image width and height both exceed the limits', () => {
+      beforeEach(() => {
+        jest.spyOn(window, 'Image').mockImplementation(() => {
+          const img = new FakeValidImage();
+          img.width = 1800;
+          img.height = 1200;
+          return img;
+        });
       });
-      const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
-      const result = await getLimitedMediaDimensions(file);
-      expect(result).toEqual({ width: 900, height: 600 });
+
+      it('scales down both dimensions', async () => {
+        const file = new File([nonRetinaImage], 'image.png', { type: 'image/png' });
+        const result = await getLimitedMediaDimensions(file);
+        expect(result).toEqual({ width: 900, height: 600 });
+      });
     });
 
     it('accepts custom limits', async () => {

@@ -3,7 +3,8 @@ import { GlSingleStat } from '@gitlab/ui/src/charts';
 import { GlSkeletonLoader } from '@gitlab/ui';
 import { badgeVariantOptions } from '@gitlab/ui/src/utils/constants';
 import iconSpriteInfo from '@gitlab/svgs/dist/icons.json';
-import { __, sprintf } from '~/locale';
+import { __, formatNumber, sprintf } from '~/locale';
+import { CHART_STYLER_INJECT } from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 import { dimensionsOf, metricsOf } from '../../utils/chart_data';
 import { bucketDateOf } from '../../utils/date_bucket';
 import { compactValueFormatterFor, valueFormatterFor } from '../../utils/value_format';
@@ -30,6 +31,9 @@ export default {
   components: {
     GlSingleStat,
     GlSkeletonLoader,
+  },
+  inject: {
+    styler: CHART_STYLER_INJECT,
   },
   props: {
     data: {
@@ -178,6 +182,16 @@ export default {
       }
       return valueFormatterFor(this.metric)(this.value);
     },
+    // Only a whole number shown as a plain number counts up. A decimal is rounded for display,
+    // and a duration or a compact 1.2k is formatted, so those render as they are and the
+    // animation never ends on a different number than the stat shows.
+    countsUp() {
+      return (
+        this.styler.singleStat.countUp &&
+        Number.isInteger(this.value) &&
+        formatNumber(this.value) === this.displayValue
+      );
+    },
   },
   watch: {
     validationError: {
@@ -196,7 +210,9 @@ export default {
     <gl-single-stat
       v-else-if="!validationError && metric"
       class="!gl-p-0"
-      :value="displayValue"
+      :value="countsUp ? value : displayValue"
+      :should-animate="countsUp"
+      :use-delimiters="countsUp"
       :title="statConfig.title"
       :unit="statConfig.unit"
       :description="description"

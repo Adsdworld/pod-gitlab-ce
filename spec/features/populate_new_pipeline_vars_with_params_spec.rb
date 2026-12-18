@@ -17,7 +17,7 @@ RSpec.describe "Populate new pipeline CI variables with url params", :js, featur
   end
 
   it "var[key1]=value1 populates env_var variable correctly" do
-    page.within(all("[data-testid='ci-variable-row-container']")[0]) do
+    page.within(first("[data-testid='ci-variable-row-container']")) do
       expect(find_by_testid('pipeline-form-ci-variable-key-field').value).to eq('key1')
       expect(find_by_testid('pipeline-form-ci-variable-value-field').value).to eq('value1')
     end

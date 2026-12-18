@@ -5,7 +5,8 @@ module Types
     class CiCdSettingType < BaseObject
       graphql_name 'ProjectCiCdSetting'
 
-      authorize :manage_merge_request_settings
+      authorize :update_merge_request_setting
+      authorize_granular_token permissions: :read_ci_cd_setting, boundary: :project, boundary_type: :project
 
       field :cross_project_push_for_job_token_allowed,
         GraphQL::Types::Boolean,

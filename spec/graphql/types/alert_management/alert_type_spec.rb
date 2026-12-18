@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe GitlabSchema.types['AlertManagementAlert'], feature_category: :incident_management do
   specify { expect(described_class.graphql_name).to eq('AlertManagementAlert') }
 
-  specify { expect(described_class).to require_graphql_authorizations(:read_alert_management_alert) }
+  specify { expect(described_class).to require_graphql_authorizations(:read_alert) }
 
   specify { expect(described_class.interfaces).to include(Types::TodoableInterface) }
 

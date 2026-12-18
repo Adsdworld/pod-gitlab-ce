@@ -14,6 +14,7 @@ import { buildGlEmojiTag } from '~/emoji/gl_emoji_tag';
 import { createAlert } from '~/alert';
 import { followUser, unfollowUser } from '~/rest_api';
 import { isUserBusy } from '~/set_status_modal/utils';
+import { stripHtml } from '~/lib/utils/text_utility';
 import Tracking from '~/tracking';
 import HelpIcon from '~/vue_shared/components/help_icon/help_icon.vue';
 import UserStatusBubble from '~/vue_shared/components/user_status_bubble.vue';
@@ -25,7 +26,9 @@ import {
   I18N_USER_LEARN,
   I18N_USER_FOLLOW,
   I18N_USER_UNFOLLOW,
+  LONG_STATUS_MESSAGE_LENGTH,
   USER_POPOVER_DELAY,
+  WIDE_CHARACTERS_REGEX,
 } from './constants';
 
 const MAX_SKELETON_LINES = 4;
@@ -90,6 +93,12 @@ export default {
     },
     statusEmojiHtml() {
       return this.user.status?.emoji ? buildGlEmojiTag(this.user.status.emoji) : '';
+    },
+    hasLongStatus() {
+      const message = stripHtml(this.user.status?.message_html) || '';
+      const width = message.replace(WIDE_CHARACTERS_REGEX, '..').length;
+
+      return width > LONG_STATUS_MESSAGE_LENGTH;
     },
     hasDetails() {
       const { email, bioHtml, workInformation, location, localTime, bot, websiteUrl } = this.user;
@@ -279,7 +288,11 @@ export default {
             <span class="gl-mt-4 gl-italic">{{ $options.I18N_USER_BLOCKED }}</span>
           </template>
           <template v-else>
-            <user-status-bubble v-if="hasStatus" class="gl-mt-3" data-testid="user-popover-status">
+            <user-status-bubble
+              v-if="hasStatus && !hasLongStatus"
+              class="gl-mt-3"
+              data-testid="user-popover-status"
+            >
               <span
                 v-if="statusEmojiHtml"
                 v-safe-html:[$options.safeHtmlConfig]="statusEmojiHtml"
@@ -312,6 +325,20 @@ export default {
             {{ $options.I18N_USER_BUSY }}
           </gl-badge>
         </div>
+      </div>
+      <div
+        v-if="!userIsLoading && !isBlocked && hasLongStatus"
+        class="gl-flex gl-break-anywhere"
+        :class="{ 'gl-pt-2': isBusy }"
+      >
+        <user-status-bubble data-testid="user-popover-status">
+          <span
+            v-if="statusEmojiHtml"
+            v-safe-html:[$options.safeHtmlConfig]="statusEmojiHtml"
+            class="gl-tracking-normal"
+          ></span>
+          <span v-safe-html="user.status.message_html"></span>
+        </user-status-bubble>
       </div>
     </div>
     <div class="gl-mt-2 gl-w-full gl-break-anywhere">

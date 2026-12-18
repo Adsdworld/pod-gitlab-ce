@@ -5,7 +5,7 @@ require 'rubocop-rspec'
 module RuboCop
   module Cop
     module Gitlab
-      # This cop checks for use Current.organization at banned layers of the application
+      # Checks for use Current.organization at banned layers of the application
       #
       # @example
       #

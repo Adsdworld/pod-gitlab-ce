@@ -51,20 +51,21 @@ describe('Job Sidebar Retry Button', () => {
     });
   };
 
-  it.each([
+  describe.each([
     [null, false, true],
     ['unmet_prerequisites', false, true],
     [forwardDeploymentFailure, true, false],
-  ])(
-    'when error is: %s, should render button: %s | should render link: %s',
-    async (failureReason, buttonExists, linkExists) => {
+  ])('when the failure reason is %s', (failureReason, buttonExists, linkExists) => {
+    beforeEach(async () => {
       createWrapper();
       await store.dispatch('receiveJobSuccess', { ...job, failure_reason: failureReason });
+    });
 
+    it(`renders the retry button: ${buttonExists}, renders the retry link: ${linkExists}`, () => {
       expect(findRetryButton().exists()).toBe(buttonExists);
       expect(findRetryLink().exists()).toBe(linkExists);
-    },
-  );
+    });
+  });
 
   describe('variant', () => {
     const findRetryLinkComponent = () => wrapper.findComponentByTestId('retry-job-link');
@@ -151,11 +152,16 @@ describe('Job Sidebar Retry Button', () => {
       );
     });
 
-    it('emit `update-variables-clicked` when update button is clicked', async () => {
-      createWrapperWithConfirmation();
+    describe('when update button is clicked', () => {
+      beforeEach(async () => {
+        createWrapperWithConfirmation();
 
-      await findManualRunEditButton().vm.$emit('action');
-      expect(wrapper.emitted('update-variables-clicked')).toEqual([[]]);
+        await findManualRunEditButton().vm.$emit('action');
+      });
+
+      it('emits `update-variables-clicked`', () => {
+        expect(wrapper.emitted('update-variables-clicked')).toEqual([[]]);
+      });
     });
 
     it('should retry job if click on confirm', async () => {

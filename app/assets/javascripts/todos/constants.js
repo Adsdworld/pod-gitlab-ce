@@ -45,6 +45,16 @@ export const DUO_ACCESS_GRANTED_ACTIONS = [
   TODO_ACTION_TYPE_DUO_CORE_ACCESS_GRANTED,
 ];
 
+// Keys are the actions of the system note that aborted the automatic merge.
+export const TODO_UNMERGEABLE_REASONS = {
+  auto_merge_aborted_target_branch_updated: s__(
+    'Todos|The automatic merge was canceled because the target branch was updated',
+  ),
+  auto_merge_aborted_target_branch_merged: s__(
+    'Todos|The automatic merge was canceled because the target branch was merged',
+  ),
+};
+
 export const ACCESS_GRANTED_ACTIONS = [
   ...DUO_ACCESS_GRANTED_ACTIONS,
   TODO_ACTION_TYPE_ORBIT_ACCESS_GRANTED,

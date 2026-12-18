@@ -5,6 +5,11 @@ module Terraform
     include FileStoreMounter
     include ObjectStorable
 
+    ignore_columns %i[
+      verification_state verification_started_at verification_retry_at verified_at
+      verification_retry_count verification_checksum verification_failure
+    ], remove_with: '19.9', remove_after: '2027-01-21'
+
     STORE_COLUMN = :file_store
 
     belongs_to :terraform_state, class_name: 'Terraform::State', optional: false, touch: true

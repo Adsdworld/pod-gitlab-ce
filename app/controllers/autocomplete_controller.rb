@@ -8,6 +8,8 @@ class AutocompleteController < ApplicationController
   ]
   before_action :check_search_rate_limit!, only: :projects
   before_action :check_autocomplete_users_rate_limit!, only: :users
+  before_action :check_merge_request_branches_rate_limit!,
+    only: [:merge_request_target_branches, :merge_request_source_branches]
 
   feature_category :user_profile, [:users, :user]
   feature_category :groups_and_projects, [:projects]
@@ -139,7 +141,10 @@ class AutocompleteController < ApplicationController
 
   def merge_request_branches(source: false, target: false)
     if branch_params.present?
-      merge_requests = MergeRequestsFinder.new(current_user, branch_params).execute
+      # Without a readable group, the finder falls back to every project the caller can see.
+      return render json: [] unless merge_requests_finder.params.parent # rubocop:disable Rails/StrongParams -- the finder's resolved params, not request params
+
+      merge_requests = merge_requests_finder.execute
 
       branches = []
 
@@ -149,6 +154,18 @@ class AutocompleteController < ApplicationController
       render json: branches.map { |branch| { title: branch } }
     else
       render json: { error: _('At least one of group_id or project_id must be specified') }, status: :bad_request
+    end
+  end
+
+  def merge_requests_finder
+    @merge_requests_finder ||= MergeRequestsFinder.new(current_user, branch_params)
+  end
+
+  def check_merge_request_branches_rate_limit!
+    if current_user
+      check_rate_limit!(:merge_request_branches_autocomplete, scope: { user: current_user })
+    else
+      check_rate_limit!(:merge_request_branches_autocomplete_unauthenticated, scope: { ip: request.ip })
     end
   end
 

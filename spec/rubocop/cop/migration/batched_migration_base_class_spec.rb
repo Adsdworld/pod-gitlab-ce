@@ -4,6 +4,8 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/migration/batched_migration_base_class'
 
 RSpec.describe RuboCop::Cop::Migration::BatchedMigrationBaseClass, feature_category: :database do
+  let(:msg) { 'Batched background migration jobs should inherit from either Gitlab::BackgroundMigration::BatchedMigrationJob or one of its subclasses.' }
+
   shared_examples_for 'inheritance from the right base class does not register an offense' do |base_class|
     context "when the migration class inherits from #{base_class}" do
       it 'does not register any offenses' do
@@ -85,7 +87,7 @@ RSpec.describe RuboCop::Cop::Migration::BatchedMigrationBaseClass, feature_categ
         module Gitlab
           module BackgroundMigration
             class MyJob < SomeOtherClass
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
             end
           end
         end
@@ -99,7 +101,7 @@ RSpec.describe RuboCop::Cop::Migration::BatchedMigrationBaseClass, feature_categ
         module Gitlab
           module BackgroundMigration
             class MyJob
-            ^^^^^^^^^^^ #{described_class::MSG}
+            ^^^^^^^^^^^ #{msg}
             end
           end
         end

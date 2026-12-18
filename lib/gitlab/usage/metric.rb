@@ -12,7 +12,7 @@ module Gitlab
       class << self
         def all
           @all ||= Gitlab::Usage::MetricDefinition.with_instrumentation_class.map do |definition|
-            self.new(definition)
+            new(definition)
           end
         end
       end

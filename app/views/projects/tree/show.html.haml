@@ -23,4 +23,6 @@
   = render 'shared/web_ide_path'
 
   -# https://gitlab.com/gitlab-org/gitlab/-/issues/408388#note_1578533983
-  #js-ambiguous-ref-modal{ data: { ambiguous: @is_ambiguous_ref.to_s, ref: current_ref } }
+  -# The single repository app renders this modal itself.
+  - unless repository_single_vue_app_enabled?
+    #js-ambiguous-ref-modal{ data: { ambiguous: @is_ambiguous_ref.to_s, ref: current_ref } }

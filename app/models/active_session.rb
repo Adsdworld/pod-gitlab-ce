@@ -294,7 +294,7 @@ class ActiveSession
     raw_active_session_entries(redis, session_ids, user_id)
       .values
       .compact
-      .map { load_raw_session(_1) }
+      .map { |raw_session| load_raw_session(raw_session) }
   end
 
   private_class_method def self.clean_up_old_sessions(redis, user)

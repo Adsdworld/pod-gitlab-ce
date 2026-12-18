@@ -102,7 +102,7 @@ export default {
       }
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
     this.$apollo.queries.failedJobsCount.stopPolling();
   },

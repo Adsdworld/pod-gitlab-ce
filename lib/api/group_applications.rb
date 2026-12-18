@@ -23,6 +23,7 @@ module API
     resource :groups, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Create a group application' do
         detail 'Creates an OAuth application owned by the specified group. ' \
+          'The `secret` value is returned only when the application is created. ' \
           'This feature was introduced in GitLab 19.6'
         success code: 201, model: Entities::ApplicationWithSecret
         failure [
@@ -99,7 +100,8 @@ module API
       end
       params do
         requires :application_id, type: Integer,
-          desc: 'ID of the application. Differs from the `application_id` in the response.'
+          desc: 'ID of the application. Differs from the `application_id` field in the response, which is the ' \
+            'OAuth client ID.'
       end
       route_setting :authorization, permissions: :read_oauth_application, boundary_type: :group
       get ':id/applications/:application_id' do
@@ -125,7 +127,8 @@ module API
       end
       params do
         requires :application_id, type: Integer,
-          desc: 'ID of the application. Differs from the `application_id` in the response.'
+          desc: 'ID of the application. Differs from the `application_id` field in the response, which is the ' \
+            'OAuth client ID.'
         optional :name, type: String, desc: 'Name of the application.'
         optional :scopes, type: String,
           desc: 'Scopes available to the application. Separate multiple scopes with a space.',
@@ -141,7 +144,6 @@ module API
 
         application = ::Authn::Applications::UpdateService.new(
           current_user,
-          request,
           application,
           update_params
         ).execute
@@ -165,7 +167,8 @@ module API
       end
       params do
         requires :application_id, type: Integer,
-          desc: 'ID of the application. Differs from the `application_id` in the response.'
+          desc: 'ID of the application. Differs from the `application_id` field in the response, which is the ' \
+            'OAuth client ID.'
       end
       route_setting :authorization, permissions: :delete_oauth_application, boundary_type: :group
       delete ':id/applications/:application_id' do

@@ -6,7 +6,7 @@ module Banzai
       self.reference_type = :label
 
       def references_relation
-        Label
+        reference_resolver.records(Label)
       end
 
       private

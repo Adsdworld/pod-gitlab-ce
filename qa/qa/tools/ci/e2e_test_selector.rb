@@ -6,19 +6,19 @@ module QA
       class E2eTestSelector
         include Helpers
 
+        MappingUnavailableError = Class.new(StandardError)
+
         # @param changed_files [Array<String>] paths relative to the repository root
         def initialize(changed_files)
           @changed_files = changed_files
         end
 
         # @return [Array<String>] spec paths relative to the qa directory
+        # @raise [MappingUnavailableError] when a mapping it needs can't be downloaded
         def execute
           logger.info("Fetching tests to execute based on backend code paths mapping")
 
-          unless code_paths_map
-            logger.warn("Failed to obtain code mappings for test selection!")
-            return []
-          end
+          raise MappingUnavailableError, "Failed to obtain code mappings for test selection!" unless code_paths_map
 
           tests_from_frontend_mapping = []
           tests_from_backend_mapping = matching_specs(code_paths_map)
@@ -38,8 +38,7 @@ module QA
           logger.info("Fetching tests from frontend code paths mapping")
 
           unless frontend_code_paths_map
-            logger.warn("Failed to obtain code mappings for test selection!")
-            return []
+            raise MappingUnavailableError, "Failed to obtain frontend code mappings for test selection!"
           end
 
           matching_specs(frontend_code_paths_map) { |path| path.sub(%r{^.*/gitlab/}, '') }

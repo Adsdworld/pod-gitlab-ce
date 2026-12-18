@@ -42,7 +42,12 @@ export default {
       return this.relations.some((relation) => this.unrecordedAnalyze(relation));
     },
     cappedNote() {
-      return sprintf(this.$options.i18n.capped, { count: this.rows.length });
+      return sprintf(
+        s__(
+          'DatabaseDiagnostics|Only the first %{count} relations are listed. The findings above count every table.',
+        ),
+        { count: this.rows.length },
+      );
     },
     // Relations arrive with problems first, then by size, so no ordering is applied here.
     rows() {
@@ -105,41 +110,38 @@ export default {
     { key: 'status', label: s__('DatabaseDiagnostics|Status') },
   ],
   plannerStatisticsDocsUrl: PLANNER_STATISTICS_DOCS_URL,
-  i18n: {
-    title: s__('DatabaseDiagnostics|Planner statistics'),
-    description: s__(
-      'DatabaseDiagnostics|Large tables with no planner statistics on record, and large partitioned tables, which autovacuum never analyzes. Problems are listed first.',
-    ),
-    statsReset: s__(
-      'DatabaseDiagnostics|PostgreSQL reset its statistics counters %{timeAgo}. A table last analyzed before then shows no analyze time.',
-    ),
-    empty: s__('DatabaseDiagnostics|No table or partitioned table is large enough to report.'),
-    capped: s__(
-      'DatabaseDiagnostics|Only the first %{count} relations are listed. The findings above count every table.',
-    ),
-    learnMore: s__('DatabaseDiagnostics|Learn more about planner statistics findings.'),
-    ok: s__('DatabaseDiagnostics|OK'),
-  },
 };
 </script>
 
 <template>
   <section>
     <diagnostics-section
-      :title="$options.i18n.title"
+      :title="s__('DatabaseDiagnostics|Planner statistics')"
       :severity="plannerStatistics.severity"
       :findings="findings"
       :foldable="hasRelations"
       testid-prefix="planner-statistics"
     >
-      <p class="gl-text-sm gl-text-subtle">{{ $options.i18n.description }}</p>
+      <p class="gl-text-sm gl-text-subtle">
+        {{
+          s__(
+            'DatabaseDiagnostics|Large tables with no planner statistics on record, and large partitioned tables, which autovacuum never analyzes. Problems are listed first.',
+          )
+        }}
+      </p>
 
       <p
         v-if="plannerStatistics.stats_reset && hasUnrecordedAnalyze"
         class="gl-text-sm gl-text-subtle"
         data-testid="planner-statistics-stats-reset"
       >
-        <gl-sprintf :message="$options.i18n.statsReset">
+        <gl-sprintf
+          :message="
+            s__(
+              'DatabaseDiagnostics|PostgreSQL reset its statistics counters %{timeAgo}. A table last analyzed before then shows no analyze time.',
+            )
+          "
+        >
           <template #timeAgo>
             <time-ago-tooltip :time="plannerStatistics.stats_reset" />
           </template>
@@ -165,7 +167,7 @@ export default {
             {{ statusLabel(item.status) }}
           </gl-badge>
           <gl-badge v-else variant="success" data-testid="planner-statistics-status-ok">
-            {{ $options.i18n.ok }}
+            {{ s__('DatabaseDiagnostics|OK') }}
           </gl-badge>
         </template>
       </gl-table-lite>
@@ -180,7 +182,7 @@ export default {
 
       <p class="gl-mt-3 gl-text-sm">
         <gl-link :href="$options.plannerStatisticsDocsUrl" target="_blank">{{
-          $options.i18n.learnMore
+          s__('DatabaseDiagnostics|Learn more about planner statistics findings.')
         }}</gl-link>
       </p>
     </diagnostics-section>
@@ -190,7 +192,7 @@ export default {
       class="gl-mt-3 gl-text-sm gl-text-subtle"
       data-testid="planner-statistics-empty"
     >
-      {{ $options.i18n.empty }}
+      {{ s__('DatabaseDiagnostics|No table or partitioned table is large enough to report.') }}
     </p>
   </section>
 </template>

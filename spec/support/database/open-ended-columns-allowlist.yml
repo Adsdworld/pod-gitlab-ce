@@ -50,12 +50,19 @@
 - ai_conversation_messages.extras
 - ai_flow_triggers.filter
 - ai_flow_triggers.goals
+- ai_model_boundaries.blocked_families
+- ai_model_boundaries.blocked_providers
+- ai_model_boundaries.excluded_developer_countries
+- ai_model_instance_boundaries.blocked_families
+- ai_model_instance_boundaries.blocked_providers
+- ai_model_instance_boundaries.excluded_developer_countries
 - ai_namespace_feature_settings.model_allowlist_gitlab_model_refs
 - ai_self_hosted_models.encrypted_api_token
 - ai_self_hosted_models.encrypted_api_token_iv
 - ai_settings.allowed_domains
 - ai_settings.denied_domains
 - ai_settings.feature_settings
+- ai_settings.web_search_denied_domains
 - ai_tool_rules.tool_arguments
 - ai_usage_events.extras
 - ai_vectorizable_file_upload_states.verification_checksum
@@ -763,6 +770,7 @@
 - namespace_ai_settings.configured_at
 - namespace_ai_settings.denied_domains
 - namespace_ai_settings.feature_settings
+- namespace_ai_settings.web_search_denied_domains
 - namespace_details.description
 - namespace_details.description_html
 - namespace_details.state_metadata

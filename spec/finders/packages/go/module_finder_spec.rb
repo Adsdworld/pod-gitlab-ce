@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Packages::Go::ModuleFinder do
+RSpec.describe Packages::Go::ModuleFinder, feature_category: :package_registry do
   let_it_be(:project) { create :project }
   let_it_be(:other_project) { create :project }
 
@@ -34,7 +34,7 @@ RSpec.describe Packages::Go::ModuleFinder do
     end
 
     context 'with module name starting with project name and slash' do
-      let(:module_name) { base_url(project) + '/mod' }
+      let(:module_name) { "#{base_url(project)}/mod" }
 
       it 'returns a module with non-empty path' do
         mod = finder.execute
@@ -54,15 +54,15 @@ RSpec.describe Packages::Go::ModuleFinder do
 
   context 'with relative path component' do
     it_behaves_like 'an invalid path' do
-      let(:module_name) { base_url(project) + '/../xyz' }
-      let(:expected_name) { base_url(project.namespace) + '/xyz' }
+      let(:module_name) { "#{base_url(project)}/../xyz" }
+      let(:expected_name) { "#{base_url(project.namespace)}/xyz" }
     end
   end
 
   context 'with many relative path components' do
     it_behaves_like 'an invalid path' do
-      let(:module_name) { base_url(project) + ('/..' * 10) + '/xyz' }
-      let(:expected_name) { ('../' * 7) + 'xyz' }
+      let(:module_name) { "#{base_url(project)}#{'/..' * 10}/xyz" }
+      let(:expected_name) { "#{'../' * 7}xyz" }
     end
   end
 

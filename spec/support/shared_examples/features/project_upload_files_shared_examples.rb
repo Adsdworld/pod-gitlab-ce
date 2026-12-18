@@ -113,7 +113,8 @@ RSpec.shared_examples 'it uploads and commits a new file to a forked project' do
 
   it 'uploads and commits a new file to a forked project', :js, :sidekiq_might_not_need_inline do
     find('.add-to-tree').click
-    click_link('Upload file')
+    click_button('Upload file')
+    within_modal { click_link('Fork') }
 
     expect(page).to have_content(fork_message)
 

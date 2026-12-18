@@ -55,7 +55,7 @@ describe('Main container store', () => {
       expect(mockAddResizeListener).toHaveBeenCalledWith(expect.any(Function));
     });
 
-    it('updates values when resize listener is triggered', () => {
+    it('updates values after the resize listener is triggered', () => {
       mockGetBreakpointSize.mockReturnValue('xs');
 
       const mainContainer = useMainContainer();

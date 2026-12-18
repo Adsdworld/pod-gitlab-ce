@@ -6,7 +6,6 @@ module Resolvers
   module Users
     class SnippetsResolver < BaseResolver
       include ResolvesSnippets
-      include Gitlab::Allowable
 
       alias_method :user, :object
 

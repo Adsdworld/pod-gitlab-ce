@@ -51,9 +51,7 @@ module Mattermost
     def json_response(response)
       json_response = response.parsed_response
 
-      unless response.success?
-        raise ::Mattermost::ClientError, json_response['message'] || 'Undefined error'
-      end
+      raise ::Mattermost::ClientError, json_response['message'] || 'Undefined error' unless response.success?
 
       json_response
     rescue JSON::JSONError

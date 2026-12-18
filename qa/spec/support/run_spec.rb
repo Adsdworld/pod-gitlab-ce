@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe QA::Support::Run do
-  let(:class_instance) { (Class.new { include QA::Support::Run }).new }
+  let(:class_instance) { Class.new { include QA::Support::Run }.new }
   let(:response) { 'successful response' }
   let(:command) { 'some command' }
   let(:expected_result) { described_class::Result.new("#{command} 2>&1", 0, response) }

@@ -27,7 +27,7 @@ RSpec.describe 'MCP granular token authorization', feature_category: :mcp_server
 
   subject(:tool_result) do
     post api('/mcp', personal_access_token: pat),
-      params: { jsonrpc: '2.0', method: 'tools/call', id: '1', params: tool_params }
+      params: { jsonrpc: '2.0', method: 'tools/call', id: '1', params: tool_params }, as: :json
 
     json_response['result']
   end
@@ -105,6 +105,70 @@ RSpec.describe 'MCP granular token authorization', feature_category: :mcp_server
     end
   end
 
+  context 'with a write-only granular token on a private project' do
+    let_it_be(:private_project) { create(:project, :private, :repository, maintainers: [user]) }
+    let_it_be(:merge_request) { create(:merge_request, source_project: private_project) }
+
+    where(:tool_name, :reference_key) do
+      [
+        %w[save_work_item id],
+        %w[save_merge_request_review note_id]
+      ]
+    end
+
+    with_them do
+      let(:project_permissions) { [:create_work_item] }
+      let(:project_scopes) do
+        [{ boundary: ::Authz::Boundary.for(private_project), permissions: project_permissions }]
+      end
+
+      let(:arguments) do
+        if tool_name == 'save_work_item'
+          { title: 'Created via MCP', type_name: 'Issue' }
+        else
+          { method: 'create_note', merge_request_iid: merge_request.iid, body: 'Written via MCP' }
+        end
+      end
+
+      let(:records) { tool_name == 'save_work_item' ? private_project.work_items : merge_request.notes }
+      let(:tool_params) { { name: tool_name, arguments: arguments.merge(project_id: private_project.full_path) } }
+
+      it 'reports success after one write without exposing the result', :aggregate_failures do
+        expect { tool_result }.to change { records.count }.by(1)
+
+        expect(tool_result['isError']).to be(false)
+        expect(tool_result['structuredContent']).to be_empty
+        expect(tool_result.dig('content', 0, 'text')).to eq(
+          'Operation completed successfully. ' \
+            'The token needs these permissions to read the result: [Work Item: Read]. ' \
+            'Do not repeat this operation: it has already succeeded.'
+        )
+      end
+
+      context 'when the token lacks the write permission' do
+        let(:project_permissions) { [:read_work_item] }
+
+        it 'returns an error without creating a record', :aggregate_failures do
+          expect { tool_result }.not_to change { records.count }
+
+          expect(tool_result['isError']).to be(true)
+        end
+      end
+
+      context 'when the token can also read the result' do
+        let(:project_permissions) { %i[create_work_item read_work_item] }
+
+        it 'returns the created record reference', :aggregate_failures do
+          expect { tool_result }.to change { records.count }.by(1)
+
+          expect(tool_result['isError']).to be(false)
+          expect(tool_result['structuredContent'][reference_key]).to be_present
+          expect(tool_result.dig('content', 0, 'text')).not_to include('Operation completed successfully.')
+        end
+      end
+    end
+  end
+
   context 'with a GraphQL mutation tool' do
     let(:branch_name) { "mcp-branch-#{SecureRandom.hex(4)}" }
     let(:tool_params) do
@@ -122,6 +186,57 @@ RSpec.describe 'MCP granular token authorization', feature_category: :mcp_server
     it 'reports the missing project permissions' do
       expect(tool_result['content'].first['text'])
         .to include('Access denied: This operation requires', 'with the following project permissions')
+    end
+  end
+
+  context 'with the get_wiki_page tool' do
+    let_it_be(:wiki_page_meta) { create(:wiki_page_meta, :for_wiki_page, container: project) }
+    let(:tool_params) do
+      { name: 'get_wiki_page', arguments: { slug: wiki_page_meta.canonical_slug, project_id: project.full_path } }
+    end
+
+    it_behaves_like 'a tool enforcing granular token permissions', %i[read_wiki]
+  end
+
+  context 'with the validate_ci_file tool' do
+    let(:tool_params) do
+      {
+        name: 'validate_ci_file',
+        arguments: { project_id: project.full_path, content: YAML.dump(test: { script: 'echo test' }) }
+      }
+    end
+
+    it_behaves_like 'a tool enforcing granular token permissions', %i[validate_ci_config]
+
+    it 'reports the missing permission' do
+      expect(tool_result['content'].first['text']).to include('Access denied: This operation requires')
+    end
+  end
+
+  context 'with the save_work_item_saved_view tool' do
+    let(:tool_params) do
+      { name: 'save_work_item_saved_view', arguments: { project_id: project.full_path, name: 'Granular view' } }
+    end
+
+    it_behaves_like 'a tool enforcing granular token permissions',
+      %i[create_work_item_saved_view read_work_item_saved_view]
+
+    it 'does not create the saved view' do
+      expect { tool_result }.not_to change { WorkItems::SavedViews::SavedView.count }
+    end
+
+    context 'when the token can create saved views but not read them' do
+      let(:project_permissions) { %i[create_work_item_saved_view] }
+
+      it 'creates the saved view and reports success without its details', :aggregate_failures do
+        expect { tool_result }.to change { WorkItems::SavedViews::SavedView.count }.by(1)
+
+        expect(tool_result['isError']).to be(false)
+        expect(tool_result.dig('content', 0, 'text')).to include(
+          'Operation completed successfully.',
+          'Do not repeat this operation: it has already succeeded.'
+        )
+      end
     end
   end
 
@@ -205,5 +320,69 @@ RSpec.describe 'MCP granular token authorization', feature_category: :mcp_server
     end
 
     it_behaves_like 'a tool enforcing granular token permissions', %i[use_global_search]
+  end
+
+  context 'with the save_pipeline_job tool' do
+    let_it_be(:pipeline) { create(:ci_pipeline, project: project, sha: project.commit.sha) }
+    let(:job) { create(:ci_build, :playable, pipeline: pipeline) }
+    let(:tool_params) { { name: 'save_pipeline_job', arguments: { project_id: project.full_path, job_id: job.id } } }
+
+    it_behaves_like 'a tool enforcing granular token permissions', %i[run_job read_job read_pipeline]
+
+    it 'does not play the job' do
+      tool_result
+
+      expect(job.reload).to be_manual
+    end
+  end
+
+  context 'with the save_todo tool' do
+    let(:todo) { create(:todo, :mentioned, user: user, project: project, target: issue) }
+    let(:tool_params) { { name: 'save_todo', arguments: { todo_id: todo.id, action: 'mark_done' } } }
+
+    it 'denies a token that only has execute_mcp_tool', :aggregate_failures do
+      expect(tool_result['isError']).to be(true)
+      expect(todo.reload).to be_pending
+    end
+
+    context 'when the token has the to-do permissions' do
+      let(:pat) do
+        create(:granular_pat,
+          user: user,
+          boundary: ::Authz::Boundary.for(:user),
+          permissions: %i[execute_mcp_tool read_todo update_todo]
+        )
+      end
+
+      it 'marks the to-do item done', :aggregate_failures do
+        expect(tool_result['isError']).to be(false)
+        expect(todo.reload).to be_done
+      end
+    end
+
+    context 'when the token can update but not read to-do items' do
+      let(:pat) do
+        create(:granular_pat,
+          user: user,
+          boundary: ::Authz::Boundary.for(:user),
+          permissions: %i[execute_mcp_tool update_todo]
+        )
+      end
+
+      it 'marks the to-do item done and names the missing read permission', :aggregate_failures do
+        expect(tool_result['isError']).to be(false)
+        expect(tool_result.dig('content', 0, 'text')).to include('Todo: Read')
+        expect(todo.reload).to be_done
+      end
+
+      context 'when the to-do item belongs to another user' do
+        let(:todo) { create(:todo, :mentioned, project: project, target: issue) }
+
+        it 'returns an error and leaves it pending', :aggregate_failures do
+          expect(tool_result['isError']).to be(true)
+          expect(todo.reload).to be_pending
+        end
+      end
+    end
   end
 end

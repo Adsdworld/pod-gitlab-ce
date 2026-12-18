@@ -3,11 +3,13 @@ import { GlProgressBar } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import { shallowMountExtended, mountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking } from 'helpers/tracking_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import PipelineWizardWrapper, { i18n } from '~/pipeline_wizard/components/wrapper.vue';
 import WizardStep from '~/pipeline_wizard/components/step.vue';
 import CommitStep from '~/pipeline_wizard/components/commit.vue';
 import YamlEditor from '~/pipeline_wizard/components/editor.vue';
 import { sprintf } from '~/locale';
+import pagesTemplate from '~/pipeline_wizard/templates/pages.yml?raw';
 import {
   steps as stepsYaml,
   compiledScenario1,
@@ -302,6 +304,20 @@ describe('Pipeline Wizard - wrapper.vue', () => {
 
         expect(getEditorContent()).toBe(compiledScenario3);
       });
+    });
+
+    it('passes list widget input from later steps to the commit step', async () => {
+      createComponent({ steps: parseDocument(pagesTemplate).get('steps') }, mountExtended);
+
+      await findFirstInputFieldForTarget('$BUILD_IMAGE').setValue('node:lts');
+      findFirstVisibleStep().vm.$emit('next');
+      await nextTick();
+      await findFirstInputFieldForTarget('$INSTALLATION_STEPS').setValue('npm ci');
+      await waitForPromises();
+
+      expect(wrapper.findComponent(CommitStep).props('fileContent')).toContain(
+        'before_script:\n    - npm ci',
+      );
     });
   });
 

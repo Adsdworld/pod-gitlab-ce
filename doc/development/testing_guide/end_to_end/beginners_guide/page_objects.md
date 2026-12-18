@@ -146,10 +146,10 @@ In our case, `data-testid="login-field"`, `data-testid="password-field"`, and `d
 
 `app/views/my/view.html.haml`
 
-```ruby
-= f.text_field :login, class: "form-control top", autofocus: "autofocus", autocapitalize: "off", autocorrect: "off", required: true, title: "This field is required.", data: { testid: 'login_field' }
-= f.password_field :password, class: "form-control bottom", required: true, title: "This field is required.", data: { testid: 'password_field' }
-= f.submit "Sign in", class: "btn btn-confirm", data: { testid: 'sign_in_button' }
+```haml
+= f.text_field :login, class: "form-control top", autofocus: "autofocus", autocapitalize: "off", autocorrect: "off", required: true, title: "This field is required.", data: { testid: 'login-field' }
+= f.password_field :password, class: "form-control bottom", required: true, title: "This field is required.", data: { testid: 'password-field' }
+= f.submit "Sign in", class: "btn btn-confirm", data: { testid: 'sign-in-button' }
 ```
 
 Things to note:
@@ -181,10 +181,10 @@ We got around this by adding the `data-qa-*` extensible selection mechanism.
 
 Given the following Rails view (using GitLab Issues as an example):
 
-```ruby
+```haml
 %ul.issues-list
- - @issues.each do |issue|
-   %li.issue{data: { testid: 'issue', qa_issue_title: issue.title } }= link_to issue
+  - @issues.each do |issue|
+    %li.issue{data: { testid: 'issue', qa_issue_title: issue.title } }= link_to issue
 ```
 
 We can select on that specific issue by matching on the Rails model.
@@ -213,7 +213,7 @@ end
 
 _By an index..._
 
-```ruby
+```haml
 %ol
   - @some_model.each_with_index do |model, idx|
     %li.model{ data: { testid: 'model', qa_index: idx } }

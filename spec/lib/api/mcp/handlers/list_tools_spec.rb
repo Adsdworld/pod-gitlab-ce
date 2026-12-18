@@ -18,7 +18,7 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
     it 'tracks the list tools event' do
       expect { handler.invoke(current_user) }
         .to trigger_internal_events('list_mcp_tools')
-        .with(user: current_user)
+        .with(user: current_user, additional_properties: { read_only: 'false' })
         .and increment_usage_metrics(
           'counts.count_total_list_mcp_tools_weekly',
           'counts.count_total_list_mcp_tools_monthly',
@@ -34,7 +34,8 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
         message: 'MCP tools list',
         event_name: 'tools_list',
         ai_component: 'mcp_server',
-        tool_count: 0
+        tool_count: 0,
+        read_only: 'false'
       )
     end
 
@@ -42,7 +43,8 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
       let(:allowed_tools) { nil }
       let(:selection) { { source: 'explicit', names: %w[code_security wikis] } }
       let(:properties) do
-        { toolset_source: 'explicit', requested_toolsets: 'code_security,wikis', tools_header_present: 'false' }
+        { toolset_source: 'explicit', requested_toolsets: 'code_security,wikis', tools_header_present: 'false',
+          read_only: 'false' }
       end
 
       subject(:invoke) do
@@ -67,7 +69,7 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
           expect { invoke }
             .to trigger_internal_events('list_mcp_tools')
             .with(user: current_user,
-              additional_properties: { toolset_source: 'default', tools_header_present: 'false' })
+              additional_properties: { toolset_source: 'default', tools_header_present: 'false', read_only: 'false' })
         end
       end
 
@@ -77,7 +79,8 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
         it 'omits requested_toolsets' do
           expect { invoke }
             .to trigger_internal_events('list_mcp_tools')
-            .with(user: current_user, additional_properties: { toolset_source: 'all', tools_header_present: 'false' })
+            .with(user: current_user, additional_properties: { toolset_source: 'all', tools_header_present: 'false',
+                                                               read_only: 'false' })
         end
       end
 
@@ -92,12 +95,91 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
 
           expect { invoke }
             .to trigger_internal_events('list_mcp_tools')
-            .with(user: current_user, additional_properties: properties.merge(tools_header_present: 'true'))
+            .with(user: current_user, additional_properties: properties.merge(tools_header_present: 'true',
+              read_only: 'false'))
 
           expect(logger).to have_received(:conditional_info) do |_user, **log|
             expect(log.values.join(',')).not_to include('get_work_item', 'secret_tool', 'resolved_name')
           end
         end
+      end
+    end
+
+    it 'tracks and logs read-only selection' do
+      expect { handler.invoke(current_user, read_only: true) }
+        .to trigger_internal_events('list_mcp_tools')
+        .with(user: current_user, additional_properties: { read_only: 'true' })
+
+      expect(logger).to have_received(:conditional_info).with(
+        current_user, hash_including(read_only: 'true'))
+    end
+
+    context 'when read_only is true with mixed tool annotations' do
+      let(:read_only_tool) do
+        instance_double(
+          Mcp::Tools::Base::ApiTool,
+          description: 'Read tool',
+          input_schema: { type: 'object', properties: {} },
+          icons: [],
+          annotations: { readOnlyHint: true },
+          toolset: :core,
+          version: '0.1.0',
+          available?: true,
+          unlisted?: false
+        )
+      end
+
+      let(:write_tool) do
+        instance_double(
+          Mcp::Tools::Base::ApiTool,
+          annotations: { readOnlyHint: false },
+          available?: true,
+          unlisted?: false
+        )
+      end
+
+      let(:destructive_tool) do
+        instance_double(
+          Mcp::Tools::Base::ApiTool,
+          annotations: { readOnlyHint: true, destructiveHint: true },
+          available?: true,
+          unlisted?: false
+        )
+      end
+
+      let(:string_hint_tool) do
+        instance_double(Mcp::Tools::Base::ApiTool, annotations: { readOnlyHint: 'true' })
+      end
+
+      let(:missing_hint_tool) do
+        instance_double(
+          Mcp::Tools::Base::ApiTool,
+          annotations: {},
+          available?: true,
+          unlisted?: false
+        )
+      end
+
+      let(:manager) do
+        instance_double(
+          Mcp::Tools::Manager,
+          list_tools: {
+            'read_tool' => read_only_tool,
+            'write_tool' => write_tool,
+            'destructive_tool' => destructive_tool,
+            'string_hint_tool' => string_hint_tool,
+            'missing_hint_tool' => missing_hint_tool
+          }
+        )
+      end
+
+      it 'returns only tools with readOnlyHint set to true and no destructiveHint: true', :aggregate_failures do
+        result = handler.invoke(current_user, read_only: true)
+
+        expect(result[:tools].pluck(:name)).to eq(['read_tool'])
+        expect(logger).to have_received(:conditional_info).with(
+          current_user, hash_including(tool_count: 1, read_only: 'true')
+        )
       end
     end
 

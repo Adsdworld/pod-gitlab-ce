@@ -9,7 +9,7 @@ module ApplicationCable
     periodically :validate_user_authorization, every: 10.minutes
 
     class << self
-      # See https://gitlab.com/gitlab-org/gitlab/-/work_items/588959
+      # @see https://gitlab.com/gitlab-org/gitlab/-/work_items/588959
       def action_methods
         @action_methods ||=
           super - ApplicationCable::Channel.public_instance_methods(true).map(&:to_s)

@@ -14,14 +14,14 @@ module Discussions
         if outdated
           note.change_position = position
 
-          if project.resolve_outdated_diff_discussions?
-            note.resolve_without_save(current_user, resolved_by_push: true)
-          end
+          note.resolve_without_save(current_user, resolved_by_push: true) if project.resolve_outdated_diff_discussions?
         else
           note.position = position
           note.change_position = nil
         end
       end
+
+      load_outdated_note_line_code(discussion, position) if outdated && current_user
 
       Note.transaction do
         discussion.notes.each do |note|
@@ -35,6 +35,20 @@ module Discussions
     end
 
     private
+
+    # @note The outdated system note links to the line, and its line code comes from Gitaly. Loading it
+    #   here keeps those calls out of the transaction. The checks match
+    #   SystemNotes::MergeRequestsService#diff_discussion_outdated, which reuses the memoized line code.
+    # @param discussion [Discussion]
+    # @param position [Gitlab::Diff::Position, nil]
+    # @return [void]
+    def load_outdated_note_line_code(discussion, position)
+      return unless position&.on_text?
+      return unless position.diff_refs && discussion.noteable.version_params_for(position.diff_refs)
+
+      position.line_code(project.repository)
+      nil
+    end
 
     def tracer
       @tracer ||= Gitlab::Diff::PositionTracer.new(

@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Merge request analytics
 ---
@@ -20,6 +20,9 @@ title: Merge request analytics
 - `createdByDuo` filter and dimension, and `acceptanceRate` metric [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/518) in GitLab 19.5.
 - `!=` and `not in` operators on the `state` and `targetBranch` filters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
 - `authorHuman` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/569) in GitLab 19.6.
+- `author` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/588) in GitLab 19.7.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -34,9 +37,9 @@ To query individual merge request records, use [Merge requests](merge_requests.m
 | --------- | -------------------------------------------------------------------------- |
 | `project` | Query merge requests in a specific project.                               |
 | `group`   | Query merge requests across all projects in a group, including subgroups. |
+| `organization` | Query merge requests across an [organization](_index.md#organization). |
 
-To aggregate merge requests across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate merge requests across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -44,14 +47,31 @@ Use these fields in the `query` parameter to filter your results.
 
 | Field                               | Name           | Operators                 |
 | ----------------------------------- | -------------- | ------------------------- |
+| [Author](#author)                   | `author`       | `=`, `!=`, `in`, `not in` |
 | [Author is human](#author-is-human) | `authorHuman`  | `=`, `!=`                 |
 | [Created at](#created-at)           | `created`      | `=`, `>`, `<`, `>=`, `<=` |
 | [Created by Duo](#created-by-duo)   | `createdByDuo` | `=`, `!=`                 |
 | [Merged at](#merged-at)             | `merged`       | `=`, `>`, `<`, `>=`, `<=` |
 | [State](#state)                     | `state`        | `=`, `!=`, `in`, `not in` |
 | [Target branch](#target-branch)     | `targetBranch` | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit)   | `workforceUnit` | `=`, `in`                 |
 
-### Author is human {#author-is-human}
+### Author
+
+**Description**: Filter merge requests by their author.
+
+**Allowed value types**:
+
+- `Number` (a user ID)
+- `List` (use `in` or `not in` operator for multiple values)
+
+**Additional details**:
+
+- Unlike in standard mode, analytics mode takes numeric user IDs, not usernames.
+  Username support is proposed in [issue 143](https://gitlab.com/gitlab-org/glql/-/work_items/143).
+- `!=` and `not in` return only merge requests that have an author. Merge requests with no author are left out.
+
+### Author is human
 
 **Description**: Filter merge requests by whether their author is a human user.
 
@@ -59,7 +79,7 @@ Use these fields in the `query` parameter to filter your results.
 
 - `Boolean` (`true` or `false`)
 
-**Notes**:
+**Additional details**:
 
 - Bots, service accounts, and every other non-human user type count as not human.
   For example, merge requests opened with a project access token or by a GitLab Duo service account count as not human.
@@ -67,7 +87,7 @@ Use these fields in the `query` parameter to filter your results.
 - Merge requests with no author count as not human.
 - Changes to a user's type can take up to an hour to apply.
 
-### Created at {#created-at}
+### Created at
 
 **Description**: Filter merge requests by their creation date.
 
@@ -77,11 +97,11 @@ Use these fields in the `query` parameter to filter your results.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
-### Created by Duo {#created-by-duo}
+### Created by Duo
 
 **Description**: Filter merge requests by whether a GitLab Duo Agent Platform session created them.
 
@@ -89,14 +109,14 @@ Use these fields in the `query` parameter to filter your results.
 
 - `Boolean` (`true` or `false`)
 
-**Notes**:
+**Additional details**:
 
 - A merge request counts as created by Duo when an Agent Platform session records that it opened the merge request.
   A merge request that a session was started from, for example to review it, does not count.
 - The author does not affect this filter. Sessions that run in GitLab CI/CD open merge requests as a service account,
   so to compare against a human baseline, use `authorHuman = true` only with `createdByDuo = false`.
 
-### Merged at {#merged-at}
+### Merged at
 
 **Description**: Filter merge requests by their merge date.
 
@@ -106,11 +126,11 @@ Use these fields in the `query` parameter to filter your results.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-**Notes**:
+**Additional details**:
 
 - For the `=` operator, the time range is considered from 00:00 to 23:59 in the user's time zone.
 
-### State {#state}
+### State
 
 **Description**: Filter merge requests by their state.
 
@@ -119,11 +139,11 @@ Use these fields in the `query` parameter to filter your results.
 - `Enum`, one of `opened`, `closed`, `merged`, or `locked`
 - `List` (use `in` or `not in` operator for multiple values)
 
-**Notes**:
+**Additional details**:
 
 - The `all` value is not supported. To include merge requests in all states, omit the filter.
 
-### Target branch {#target-branch}
+### Target branch
 
 **Description**: Filter merge requests by their target branch.
 
@@ -131,6 +151,37 @@ Use these fields in the `query` parameter to filter your results.
 
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -171,7 +222,7 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = MergeRequest and project = "gitlab-org/gitlab" and merged > -30d
   dimensions: merged(weekly) as "Week"
-  metrics: totalCount as "Total", throughputCount as "Merged", timeToMergeQuantile(0.5) as "Median time to merge"
+  metrics: totalCount as "Total", throughputCount as "Throughput", timeToMergeQuantile(0.5) as "Median time to merge"
   sort: merged desc
   ```
   ````
@@ -241,5 +292,19 @@ information, see [analytics mode sorting](../_index.md#sorting).
   mode: analytics
   query: type = MergeRequest and group = "gitlab-org" and created > -7d
   metrics: totalCount as "Total"
+  ```
+  ````
+
+- Weekly merge request throughput across an organization:
+
+  ````yaml
+  ```glql
+  title: "Weekly merge request throughput across an organization (last 30 days)"
+  display: table
+  mode: analytics
+  query: type = MergeRequest and organization = "gid://gitlab/Organizations::Organization/1" and merged > -30d
+  dimensions: merged(weekly) as "Week"
+  metrics: totalCount as "Total", throughputCount as "Throughput"
+  sort: merged desc
   ```
   ````

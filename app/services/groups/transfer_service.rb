@@ -85,7 +85,7 @@ module Groups
     rescue ActiveRecord::RecordInvalid, Gitlab::UpdatePathError => e
       # Unlike TransferError, these carry raw fragments ("namespace directory cannot be moved"),
       # so they need framing to read as a message.
-      handle_transfer_failure(e, s_("TransferGroup|Transfer failed: %{error_message}") % { error_message: e.message })
+      handle_transfer_failure(e, format(s_("TransferGroup|Transfer failed: %{error_message}"), error_message: e.message))
     end
 
     private
@@ -312,12 +312,12 @@ module Groups
     end
 
     def valid_policies?
-      return false unless can?(current_user, :change_group, @group)
+      return false unless Ability.allowed?(current_user, :change_group, @group)
 
       if @new_parent_group
-        can?(current_user, :create_subgroup, @new_parent_group)
+        Ability.allowed?(current_user, :create_subgroup, @new_parent_group)
       else
-        can?(current_user, :create_group)
+        Ability.allowed?(current_user, :create_group)
       end
     end
 

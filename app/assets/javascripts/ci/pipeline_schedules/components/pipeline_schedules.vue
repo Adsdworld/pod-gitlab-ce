@@ -21,6 +21,7 @@ import { scrollToElement } from '~/lib/utils/scroll_utils';
 import { reportToSentry } from '~/ci/utils';
 import Tracking from '~/tracking';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import deletePipelineScheduleMutation from '../graphql/mutations/delete_pipeline_schedule.mutation.graphql';
 import playPipelineScheduleMutation from '../graphql/mutations/play_pipeline_schedule.mutation.graphql';
 import takeOwnershipMutation from '../graphql/mutations/take_ownership.mutation.graphql';
@@ -32,7 +33,6 @@ import {
   DEFAULT_SORT_VALUE,
   TABLE_SORT_STORAGE_KEY,
 } from '../constants';
-import { updateScheduleNodes } from '../utils';
 import PipelineSchedulesTable from './table/pipeline_schedules_table.vue';
 import TakeOwnershipModal from './take_ownership_modal.vue';
 import DeletePipelineScheduleModal from './delete_pipeline_schedule_modal.vue';
@@ -56,6 +56,7 @@ export default {
     GlSprintf,
     GlLink,
     LocalStorageSync,
+    PageHeading,
     PipelineSchedulesTable,
     TakeOwnershipModal,
     PipelineScheduleEmptyState,
@@ -134,29 +135,6 @@ export default {
             document: pipelineScheduleStatusUpdatedSubscription,
             variables: {
               projectId: convertToGraphQLId(TYPENAME_PROJECT, this.projectId),
-            },
-            updateQuery(
-              previousData,
-              {
-                subscriptionData: {
-                  data: { ciPipelineScheduleStatusUpdated },
-                },
-              },
-            ) {
-              const schedules = previousData?.project?.pipelineSchedules?.nodes || [];
-
-              const updatedNodes = updateScheduleNodes(schedules, ciPipelineScheduleStatusUpdated);
-
-              return {
-                ...previousData,
-                project: {
-                  ...previousData.project,
-                  pipelineSchedules: {
-                    ...previousData.project.pipelineSchedules,
-                    nodes: updatedNodes,
-                  },
-                },
-              };
             },
           });
         }
@@ -449,6 +427,19 @@ export default {
 
 <template>
   <div>
+    <page-heading v-if="!showEmptyState" :heading="s__('PipelineSchedules|Pipeline schedules')">
+      <template #actions>
+        <gl-button
+          :href="newSchedulePath"
+          variant="confirm"
+          :disabled="isLoading || shouldDisableNewScheduleBtn"
+          data-testid="new-schedule-button"
+        >
+          {{ s__('PipelineSchedules|New schedule') }}
+        </gl-button>
+      </template>
+    </page-heading>
+
     <gl-alert v-if="hasError" class="gl-my-3" variant="danger" @dismiss="hasError = false">
       {{ errorMessage }}
     </gl-alert>
@@ -491,12 +482,7 @@ export default {
 
     <pipeline-schedule-empty-state v-if="showEmptyState" />
 
-    <gl-tabs
-      v-else
-      sync-active-tab-with-query-params
-      query-param-name="scope"
-      nav-class="gl-grow gl-items-center gl-mt-2"
-    >
+    <gl-tabs v-else sync-active-tab-with-query-params query-param-name="scope">
       <gl-tab
         v-for="tab in tabs"
         :key="tab.text"
@@ -540,19 +526,6 @@ export default {
           </div>
         </template>
       </gl-tab>
-
-      <template #tabs-end>
-        <gl-button
-          v-if="!isLoading"
-          :href="newSchedulePath"
-          class="gl-ml-auto"
-          variant="confirm"
-          :disabled="shouldDisableNewScheduleBtn"
-          data-testid="new-schedule-button"
-        >
-          {{ s__('PipelineSchedules|New schedule') }}
-        </gl-button>
-      </template>
     </gl-tabs>
 
     <take-ownership-modal

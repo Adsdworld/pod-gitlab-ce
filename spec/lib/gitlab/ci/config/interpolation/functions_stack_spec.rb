@@ -67,12 +67,6 @@ RSpec.describe Gitlab::Ci::Config::Interpolation::FunctionsStack, feature_catego
 
     subject { described_class.new(functions, ctx).evaluate(input_value) }
 
-    before do
-      allow(Gitlab::Ci::Config::FeatureFlags).to receive(:enabled?)
-        .with(:ci_interpolation_default_function)
-        .and_return(true)
-    end
-
     context 'when chained with another default' do
       let(:functions) { ['default(component.version)', "default('latest')"] }
 
@@ -150,24 +144,6 @@ RSpec.describe Gitlab::Ci::Config::Interpolation::FunctionsStack, feature_catego
         expect(subject.errors).to contain_exactly(
           'error in `default` function: invalid argument: ' \
             'unknown interpolation provided: `unknown` in `component.unknown`'
-        )
-      end
-    end
-
-    context 'when ci_interpolation_default_function feature flag is disabled' do
-      let(:functions) { ['default(component.sha)'] }
-
-      before do
-        allow(Gitlab::Ci::Config::FeatureFlags).to receive(:enabled?)
-          .with(:ci_interpolation_default_function)
-          .and_return(false)
-      end
-
-      it 'returns an error' do
-        expect(subject).not_to be_success
-        expect(subject.errors).to contain_exactly(
-          'no function matching `default(component.sha)`: ' \
-            'check that the function name, arguments, and types are correct'
         )
       end
     end

@@ -179,14 +179,24 @@ describe('~/environments/components/namespace_selector.vue', () => {
       expect(findSelectButton().exists()).toBe(false);
     });
 
-    it("doesn't render custom select button when the search is found in the namespaces list", async () => {
-      await searchNamespace('test-agent');
-      expect(findSelectButton().exists()).toBe(false);
+    describe('when the search is found in the namespaces list', () => {
+      beforeEach(async () => {
+        await searchNamespace('test-agent');
+      });
+
+      it("doesn't render custom select button", () => {
+        expect(findSelectButton().exists()).toBe(false);
+      });
     });
 
-    it('renders custom select button when the namespace searched for is not found in the namespaces list', async () => {
-      await searchNamespace();
-      expect(findSelectButton().exists()).toBe(true);
+    describe('when the namespace searched for is not found in the namespaces list', () => {
+      beforeEach(async () => {
+        await searchNamespace();
+      });
+
+      it('renders custom select button', () => {
+        expect(findSelectButton().exists()).toBe(true);
+      });
     });
 
     it('emits custom filled namespace name to the `change` event', async () => {
@@ -234,10 +244,14 @@ describe('~/environments/components/namespace_selector.vue', () => {
       expect(findNamespaceSelector().props('items')).toMatchObject([]);
     });
 
-    it('renders custom select button when the user performs search', async () => {
-      await searchNamespace();
+    describe('when the user performs search', () => {
+      beforeEach(async () => {
+        await searchNamespace();
+      });
 
-      expect(findSelectButton().exists()).toBe(true);
+      it('renders custom select button', () => {
+        expect(findSelectButton().exists()).toBe(true);
+      });
     });
 
     it('emits custom filled namespace name to the `change` event', async () => {

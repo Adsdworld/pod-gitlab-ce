@@ -4,6 +4,8 @@ variables:
   GIT_DEPTH: "20"
   GIT_STRATEGY: "clone"  # 'GIT_STRATEGY: clone' optimizes the pack-objects cache hit ratio
   GIT_SUBMODULE_STRATEGY: "none"
+  # The e2e trigger jobs pass on only a few parent variables, so set the parent's clone retry here too
+  GET_SOURCES_ATTEMPTS: "3"
   REGISTRY_HOST: "registry.gitlab.com"
   REGISTRY_GROUP: "gitlab-org"
   ALLURE_JOB_NAME: $CI_PROJECT_NAME
@@ -17,7 +19,7 @@ variables:
   # Helm chart ref used by test-on-cng pipeline
   GITLAB_HELM_CHART_REF: "0e3f8af51b8b15cef5790352139c7c0714531524"
   # Specific ref for cng-mirror project to trigger builds for
-  GITLAB_CNG_MIRROR_REF: "ac78b9c0b43795bcbb0d3ce85131e63c64d51443"
+  GITLAB_CNG_MIRROR_REF: "eab7baeacc1a67558f5bc549ebd5fe3f37f9142c"
   CAPRONI_VERSION: "4.37.1"
   K3D_VERSION: "v5.9.0"
   # Makes sure some of the common scripts from pipeline-common use bundler to execute commands

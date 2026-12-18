@@ -20,7 +20,7 @@ module Gitlab
 
     # Returns true if we should use the Admin area protected paths throttle
     def self.protected_paths_enabled?
-      self.settings.throttle_protected_paths_enabled?
+      settings.throttle_protected_paths_enabled?
     end
 
     def self.omnibus_protected_paths_present?

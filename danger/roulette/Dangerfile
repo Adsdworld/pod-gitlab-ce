@@ -30,6 +30,19 @@ to find other available reviewers.
 
 MARKDOWN
 
+TRAINTAINER_MESSAGE = <<MARKDOWN
+### Trainee maintainer suggestions
+
+The roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,
+or when the risk is not known yet. This gives trainee maintainers more review practice
+([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).
+A trainee maintainer cannot approve as a maintainer.
+
+If you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.
+Use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.
+
+MARKDOWN
+
 NO_SUGGESTIONS = <<MARKDOWN
 
 There are no reviewer and maintainer suggestions for the changes in this MR.
@@ -64,16 +77,23 @@ def note_for_spin_role(spin, role, category)
 
   note =
     if spin.optional_role == role
-      OPTIONAL_REVIEW_TEMPLATE % { role: role.capitalize, category: helper.label_for_category(spin.category) }
+      format(OPTIONAL_REVIEW_TEMPLATE, role: role.capitalize, category: helper.label_for_category(spin.category))
     else
       spin.public_send(role)&.markdown_name(author: roulette.team_mr_author) # rubocop:disable GitlabSecurity/PublicSend
     end
 
-  note || (template % { role: role })
+  note || format(template, role: role)
 end
 
-def markdown_row_for_spin(category, spin, hide_reviewer:)
+def traintainer_maintainer?(spin)
+  return false if spin.optional_role == :maintainer
+
+  spin.maintainer&.traintainer?(helper.config.project_name.downcase, spin.category, helper.mr_labels)
+end
+
+def markdown_row_for_spin(category, spin, hide_reviewer:, traintainer:)
   maintainer_note = note_for_spin_role(spin, :maintainer, category)
+  maintainer_note += ' (trainee maintainer)' if traintainer
 
   return "| #{helper.label_for_category(category)} | #{maintainer_note} |" if hide_reviewer
 
@@ -107,20 +127,30 @@ categories.subtract([:ux, :analytics_instrumentation]) if stable_branch.valid_st
 required_approvals = roulette.required_approvals
 
 if changes.any? || required_approvals.any?
-  random_roulette_spins = roulette.spin(nil, categories)
-  spins = random_roulette_spins + required_approvals.map(&:spin)
-  spin_categories = random_roulette_spins.map(&:category) + required_approvals.map(&:category)
-
   # Deterministic per MR so the table doesn't flicker on re-runs; disabled locally
   # so `danger dry_run` always shows the full table.
   hide_reviewer = helper.ci? && ::Tooling::Danger::RouletteExperiment.hide_reviewer_column?(helper.mr_iid)
+
+  # Without a reviewer column, the MR risk tier decides how often trainee maintainers take the
+  # maintainer slot. They review first and then assign a maintainer to merge.
+  spin_options = { maintainer_pool: :maintainers }
+  if hide_reviewer
+    risk_tier = ::Tooling::Danger::RouletteExperiment.risk_tier(helper.mr_labels)
+    spin_options = ::Tooling::Danger::RouletteExperiment.maintainer_pool_options(risk_tier)
+  end
+
+  random_roulette_spins = roulette.spin(nil, categories, **spin_options)
+  spins = random_roulette_spins + required_approvals.map(&:spin)
+  spin_categories = random_roulette_spins.map(&:category) + required_approvals.map(&:category)
 
   if spins.any?
     helper.labels_to_add << (hide_reviewer ? REVIEWER_COLUMN_HIDDEN_LABEL : REVIEWER_COLUMN_SHOWN_LABEL)
   end
 
+  # Approval rows list eligible approvers, so only roulette picks can be trainee maintainers.
+  traintainer_spins = random_roulette_spins.select { |spin| traintainer_maintainer?(spin) }
   rows = spin_categories.zip(spins).map do |category, spin|
-    markdown_row_for_spin(category, spin, hide_reviewer: hide_reviewer)
+    markdown_row_for_spin(category, spin, hide_reviewer: hide_reviewer, traintainer: traintainer_spins.include?(spin))
   end
 
   markdown(REVIEW_ROULETTE_SECTION)
@@ -130,6 +160,7 @@ if changes.any? || required_approvals.any?
   else
     table = hide_reviewer ? CATEGORY_TABLE_WITHOUT_REVIEWER : CATEGORY_TABLE
     markdown(table + rows.join("\n"))
+    markdown(TRAINTAINER_MESSAGE) if traintainer_spins.any?
     markdown(POST_TABLE_MESSAGE)
   end
 

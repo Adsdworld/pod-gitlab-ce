@@ -46,8 +46,7 @@ module Admin
       redirect_to root_path, notice: _("Initial setup complete!")
     end
 
-    # the initial email generated randomly by fixtures, or from the GITLAB_ROOT_EMAIL env var
-    # should be cleaned up if different than the assigned-via-UI initial account email
+    # @note The email change keeps the seeded root email (random fixture or `GITLAB_ROOT_EMAIL`) as a secondary email.
     def clean_up_non_primary_emails(user)
       user.emails.each do |email|
         email.destroy unless email.user_primary_email?

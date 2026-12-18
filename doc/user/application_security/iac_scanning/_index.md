@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Infrastructure as Code scanning
 description: Vulnerability detection, configuration analysis, and pipeline integration.
@@ -133,6 +133,11 @@ For more details, see [Pipeline security report](../detect/security_scanning_res
 > [!note]
 > Findings are generated on feature branches. When they are merged into the default branch, they
 > become vulnerabilities. This distinction is important when evaluating your security posture.
+
+GitLab tracks IaC scanning findings by file path and line number.
+When a finding moves to a different line, GitLab reports a new finding and no longer detects
+the original, so a dismissal does not carry over.
+For more information, see [advanced vulnerability tracking](../sast/_index.md#advanced-vulnerability-tracking).
 
 Additional ways to see IaC scanning results:
 
@@ -330,7 +335,7 @@ However, if no network connectivity is available, you must change the default Gi
 `pull_policy` variable.
 
 Configure the GitLab Runner CI/CD variable `pull_policy` to
-[`if-not-present`](https://docs.gitlab.com/runner/executors/docker/#using-the-if-not-present-pull-policy).
+[`if-not-present`](https://docs.gitlab.com/runner/executors/docker/#set-the-if-not-present-pull-policy).
 
 ### Use local IaC analyzer image
 
@@ -458,7 +463,7 @@ For more information see [Downloading artifacts](../../../ci/jobs/job_artifacts.
 
 After validating the IaC scanning results for one project, you can implement the same approach across additional projects.
 
-- Use [enforced scan execution](../detect/security_configuration.md#create-a-shared-configuration) to apply IaC scanning settings across groups.
+- Use a [shared configuration](../detect/security_configuration.md#create-a-shared-configuration) to apply IaC scanning settings across groups.
 - Share and reuse a central ruleset by [specifying a remote configuration file](../sast/customize_rulesets.md#use-a-remote-ruleset-file).
 
 ## Troubleshooting

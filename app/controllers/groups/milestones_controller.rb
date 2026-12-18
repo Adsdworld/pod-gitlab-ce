@@ -4,7 +4,9 @@ class Groups::MilestonesController < Groups::ApplicationController
   include MilestoneActions
 
   before_action :milestone, only: [:edit, :show, :update, :issues, :merge_requests, :participants, :labels, :destroy]
-  before_action :authorize_admin_milestones!, only: [:edit, :new, :create, :update, :destroy]
+  before_action :authorize_create_milestone!, only: [:new, :create]
+  before_action :authorize_update_milestone!, only: [:edit, :update]
+  before_action :authorize_delete_milestone!, only: :destroy
 
   feature_category :team_planning
   urgency :low
@@ -12,7 +14,7 @@ class Groups::MilestonesController < Groups::ApplicationController
   def index
     respond_to do |format|
       format.html do
-        @milestone_states = Milestone.states_count(group_projects_with_access.without_order, [group])
+        @milestone_states = Milestone.states_count(group_projects_with_access, [group])
         @milestones = milestones.page(milestones_finder_params[:page])
       end
       format.json do
@@ -93,8 +95,16 @@ class Groups::MilestonesController < Groups::ApplicationController
 
   private
 
-  def authorize_admin_milestones!
-    render_404 unless can?(current_user, :admin_milestone, group)
+  def authorize_create_milestone!
+    render_404 unless can?(current_user, :create_milestone, group)
+  end
+
+  def authorize_update_milestone!
+    render_404 unless can?(current_user, :update_milestone, group)
+  end
+
+  def authorize_delete_milestone!
+    render_404 unless can?(current_user, :delete_milestone, group)
   end
 
   def milestone_params
@@ -130,8 +140,23 @@ class Groups::MilestonesController < Groups::ApplicationController
     params.permit(:id, :page, :sort)
   end
 
+  # @note One relation per source instead of GroupProjectsFinder's UNION, which PostgreSQL can't
+  #   flatten inside `project_id IN (...)`. Projects in the group's tree are left out of the shared
+  #   relation so none is listed twice. See Milestone.for_projects_and_groups.
+  # @return [Array<ActiveRecord::Relation>]
   def group_projects_with_access
-    group_projects_with_subgroups.with_issues_or_mrs_available_for_user(current_user)
+    own = projects_finder(exclude_shared: true)
+    shared = projects_finder(only_shared: true).outside_group_and_its_subgroups(group)
+
+    [own, shared].map { |projects| projects.with_issues_or_mrs_available_for_user(current_user).without_order }
+  end
+
+  def projects_finder(source)
+    GroupProjectsFinder.new(
+      group: group,
+      current_user: current_user,
+      options: source.merge(include_subgroups: true)
+    ).execute
   end
 
   def group_ids(include_ancestors: false)

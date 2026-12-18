@@ -28,6 +28,7 @@ export default function initVueMRPage() {
   mrDiscussionsEl.dataset.notesData = JSON.stringify(notesDataMock);
   mrDiscussionsEl.dataset.noteableType = 'merge-request';
   mrDiscussionsEl.dataset.isLocked = 'false';
+  mrDiscussionsEl.dataset.suggestionCommitMessageValues = JSON.stringify({});
   mrTestEl.appendChild(mrDiscussionsEl);
 
   const discussionCounterEl = document.createElement('div');

@@ -46,8 +46,11 @@ export const shouldRender = (data, index) => {
   const currBlame = data[index];
   const identicalSha = currBlame.commit.sha === prevBlame?.commit?.sha;
   const lineNumberSmaller = currBlame.lineno < prevBlame?.lineno;
+  // Ranges can load with gaps between them, so the same commit after a gap starts a new block.
+  const isAfterGap =
+    Boolean(prevBlame?.span) && currBlame.lineno > prevBlame.lineno + prevBlame.span;
 
-  return !identicalSha || lineNumberSmaller;
+  return !identicalSha || lineNumberSmaller || isAfterGap;
 };
 
 export const toggleBlameLineBorders = (blameData, isVisible) => {
@@ -56,7 +59,8 @@ export const toggleBlameLineBorders = (blameData, isVisible) => {
    */
   const method = isVisible ? 'add' : 'remove';
   blameData.forEach(({ lineno }, index) => {
-    if (!shouldRender(blameData, index)) return;
+    // Removal clears every group: one that rendered may since have merged into an earlier group.
+    if (isVisible && !shouldRender(blameData, index)) return;
 
     const lineNumberEl = findLineNumberElement(lineno)?.parentElement;
     const lineContentEl = findLineContentElement(lineno);

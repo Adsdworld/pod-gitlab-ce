@@ -41,6 +41,11 @@ To check your GitLab version:
   or visit `https://your-instance-url/help` directly.
 - In Switchboard: See [tenant overview](tenant_overview.md).
 
+Your instance does not show version check upgrade notices, such as the
+{{< ui text="VersionCheck|Update ASAP" >}} badge or the
+{{< ui text="VersionCheck|Important notice - Critical patch release" >}} dialog,
+because GitLab manages upgrades for your instance.
+
 ## Release rollout schedule
 
 {{< tabs >}}

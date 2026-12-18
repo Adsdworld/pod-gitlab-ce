@@ -20,7 +20,7 @@ Replace any key longer than 8192 bits with a shorter key.
 
 ## Password prompt with `git clone`
 
-When you run `git clone`, you may be prompted for a password, like `git@gitlab.example.com's password:`.
+When you run `git clone`, you might be prompted for a password, like `git@gitlab.example.com's password:`.
 This indicates that something is wrong with your SSH setup.
 
 - Ensure that you generated your SSH key pair correctly and added the public SSH
@@ -99,7 +99,10 @@ SSH host keys are not available on this system. Please use ssh-keyscan command o
 To resolve this error:
 
 - On Helm chart (Kubernetes) deployments, update the `values.yaml` to set [`sshHostKeys.mount`](https://docs.gitlab.com/charts/charts/gitlab/webservice/) to `true` under the `webservice` section.
-- On GitLab Self-Managed instances, check the `/etc/ssh` directory for the host keys.
+- On GitLab Self-Managed instances, check that the host keys exist in the directory GitLab
+  reads them from.
+  This directory is `/etc/ssh` by default, or the directory set in
+  [`gitlab_shell.ssh_host_keys_dir`](../administration/operations/gitlab_sshd.md#display-ssh-host-key-fingerprints).
 
 ## General SSH troubleshooting
 

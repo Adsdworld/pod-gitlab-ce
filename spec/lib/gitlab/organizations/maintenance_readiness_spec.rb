@@ -41,24 +41,47 @@ RSpec.describe Gitlab::Organizations::MaintenanceReadiness, feature_category: :o
     end
 
     context 'with pending migrations' do
-      def stub_pending_migration(filename)
-        proxy = instance_double(ActiveRecord::MigrationProxy, version: 99999999999999, filename: filename)
+      def stub_migrations(*filenames, applied_versions: [])
+        proxies = filenames.map do |filename|
+          instance_double(ActiveRecord::MigrationProxy, version: File.basename(filename).to_i, filename: filename)
+        end
 
         allow_next_instances_of(ActiveRecord::MigrationContext, nil) do |context|
-          allow(context).to receive_messages(migrations: [proxy], get_all_versions: [])
+          allow(context).to receive_messages(migrations: proxies, get_all_versions: applied_versions)
         end
       end
 
       it 'reports a pending regular migration' do
-        stub_pending_migration('db/migrate/99999999999999_pending_probe.rb')
+        stub_migrations('db/migrate/99999999999999_pending_probe.rb')
 
         expect(readiness.blocking_reason).to eq('pending migrations')
       end
 
-      it 'reports a pending post-deploy migration' do
-        stub_pending_migration('db/post_migrate/99999999999999_pending_probe.rb')
+      it 'reports a pending regular migration next to a pending post-deploy migration' do
+        stub_migrations(
+          'db/post_migrate/99999999999999_pending_probe.rb',
+          'db/migrate/99999999999998_pending_probe.rb'
+        )
 
         expect(readiness.blocking_reason).to eq('pending migrations')
+      end
+
+      it 'ignores a pending post-deploy migration' do
+        stub_migrations('db/post_migrate/99999999999999_pending_probe.rb')
+
+        expect(readiness.blocking_reason).to be_nil
+      end
+
+      it 'ignores a pending post-deploy migration in an EE database directory' do
+        stub_migrations('ee/db/geo/post_migrate/99999999999999_pending_probe.rb')
+
+        expect(readiness.blocking_reason).to be_nil
+      end
+
+      it 'ignores a regular migration that has already run' do
+        stub_migrations('db/migrate/99999999999999_pending_probe.rb', applied_versions: [99999999999999])
+
+        expect(readiness.blocking_reason).to be_nil
       end
     end
 

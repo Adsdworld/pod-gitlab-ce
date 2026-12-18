@@ -40,7 +40,10 @@ class ContextCommitsFinder
   end
 
   def filter_existing_commits(commits)
-    commits.select! { |commit| already_included_ids.exclude?(commit.id) }
+    return commits if commits.empty?
+
+    included_ids = already_included_ids
+    commits.select! { |commit| included_ids.exclude?(commit.id) }
     commits
   end
 
@@ -71,6 +74,6 @@ class ContextCommitsFinder
     mr_existing_commits_ids = merge_request.commits.map(&:id)
     mr_context_commits_ids = merge_request.context_commits.map(&:id)
 
-    mr_existing_commits_ids + mr_context_commits_ids
+    Set.new(mr_existing_commits_ids + mr_context_commits_ids)
   end
 end

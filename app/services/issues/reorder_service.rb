@@ -5,7 +5,7 @@ module Issues
     include Gitlab::Utils::StrongMemoize
 
     def execute(issue)
-      return false unless can?(current_user, :update_issue, issue)
+      return false unless Ability.allowed?(current_user, :update_issue, issue)
       return false unless move_between_ids
 
       update(issue, { move_between_ids: move_between_ids })

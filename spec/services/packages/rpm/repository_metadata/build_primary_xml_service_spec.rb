@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Packages::Rpm::RepositoryMetadata::BuildPrimaryXmlService, feature_category: :package_registry do
   describe '#execute' do
-    subject { described_class.new(data).execute }
+    subject(:build_xml) { described_class.new(data).execute }
 
     include_context 'with rpm package data'
 
@@ -12,7 +12,7 @@ RSpec.describe Packages::Rpm::RepositoryMetadata::BuildPrimaryXmlService, featur
     let(:required_text_only_attributes) { %i[description summary arch name] }
 
     it 'adds node with required_text_only_attributes' do
-      result = subject
+      result = build_xml
 
       required_text_only_attributes.each do |attribute|
         expect(

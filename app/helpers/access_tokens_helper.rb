@@ -73,6 +73,23 @@ module AccessTokensHelper
     }
   end
 
+  def impersonation_access_token_data(user)
+    sources = scope_description(:personal_access_token)
+    scopes = ::Gitlab::Auth.available_scopes_for(current_user)
+    impersonation_tokens_path = expose_path(api_v4_users_impersonation_tokens_path(user_id: user.id))
+    {
+      access_token: {
+        **expires_at_field_data,
+        available_scopes: filter_sort_scopes(scopes, sources).to_json,
+        create: impersonation_tokens_path,
+        revoke: impersonation_tokens_path,
+        # The impersonation API has no rotate endpoint. Admins can rotate any user's token through this one.
+        rotate: expose_path(api_v4_personal_access_tokens_path),
+        show: impersonation_tokens_path
+      }
+    }
+  end
+
   def expires_at_field_data
     {
       min_date: 1.day.from_now.iso8601,

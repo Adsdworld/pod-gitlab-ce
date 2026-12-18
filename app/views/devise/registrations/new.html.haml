@@ -28,7 +28,7 @@
                 href: omniauth_authorize_path(:user, provider, onboarding_status_presenter.registration_omniauth_params),
                 provider: provider,
                 classes: 'js-track-omni-auth',
-                data: { provider: provider, track_action: "#{provider}_sso", track_label: preregistration_tracking_label }
+                data: { provider: normalize_provider(provider), track_action: "#{normalize_provider(provider)}_sso", track_label: preregistration_tracking_label }
 
     = render 'devise/shared/sign_in_link',
       tracking_action: 'click_sign_in_from_registration_page',

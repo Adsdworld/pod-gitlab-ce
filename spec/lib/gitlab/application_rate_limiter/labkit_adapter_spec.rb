@@ -759,6 +759,62 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter,
     end
   end
 
+  describe '.run_count!' do
+    let_it_be(:namespace) { create(:namespace) }
+
+    let(:scope) { { namespace: namespace } }
+    let(:context) { { threshold: 10 } }
+
+    it 'returns the count after each charge' do
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 4)).to eq(4)
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 3)).to eq(7)
+    end
+
+    it 'keeps counting past the threshold' do
+      described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 8)
+
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 5)).to eq(13)
+    end
+
+    it 'shares the counter that .run! charges' do
+      described_class.run!(:web_hook_calls, scope: scope, context: context, cost: 2)
+
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 1)).to eq(3)
+    end
+
+    it 'returns nil without calling labkit when the cost is zero' do
+      limiter = instance_double(Labkit::RateLimit::Limiter)
+      allow(supported_rate_limits).to receive(:limiter_for).with(:web_hook_calls).and_return(limiter)
+      expect(limiter).not_to receive(:check)
+
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 0)).to be_nil
+    end
+
+    context 'when the labkit check errors' do
+      let(:limiter) { instance_double(Labkit::RateLimit::Limiter, check: Labkit::RateLimit::Result.error) }
+
+      before do
+        allow(supported_rate_limits).to receive(:limiter_for).with(:web_hook_calls).and_return(limiter)
+      end
+
+      it 'returns nil and fails open' do
+        expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 1)).to be_nil
+      end
+    end
+
+    context 'when the result has no info' do
+      let(:limiter) { instance_double(Labkit::RateLimit::Limiter, check: Labkit::RateLimit::Result.new) }
+
+      before do
+        allow(supported_rate_limits).to receive(:limiter_for).with(:web_hook_calls).and_return(limiter)
+      end
+
+      it 'returns nil' do
+        expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 1)).to be_nil
+      end
+    end
+  end
+
   describe '.run_peek!' do
     it 'does not increment the labkit counter on a fresh key' do
       expect(described_class.run_peek!(:glql, scope: { query_sha: 'sha-abc123' })).to be(false)
@@ -862,6 +918,53 @@ RSpec.describe Gitlab::ApplicationRateLimiter::LabkitAdapter,
 
       expect(supported_rate_limits).to have_received(:limiter_for).with(:glql).twice
       expect(limiter).to have_received(:peek).twice
+    end
+  end
+
+  describe '.peek_count!' do
+    let_it_be(:namespace) { create(:namespace) }
+
+    let(:scope) { { namespace: namespace } }
+    let(:context) { { threshold: 10 } }
+
+    it 'returns zero for a namespace with no charges' do
+      expect(described_class.peek_count!(:web_hook_calls, scope: scope, context: context)).to eq(0)
+    end
+
+    it 'returns the count charged by .run_count!' do
+      described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 4)
+
+      expect(described_class.peek_count!(:web_hook_calls, scope: scope, context: context)).to eq(4)
+    end
+
+    it 'does not charge the counter' do
+      2.times { described_class.peek_count!(:web_hook_calls, scope: scope, context: context) }
+
+      expect(described_class.run_count!(:web_hook_calls, scope: scope, context: context, cost: 1)).to eq(1)
+    end
+
+    context 'when the labkit peek errors' do
+      let(:limiter) { instance_double(Labkit::RateLimit::Limiter, peek: Labkit::RateLimit::Result.error) }
+
+      before do
+        allow(supported_rate_limits).to receive(:limiter_for).with(:web_hook_calls).and_return(limiter)
+      end
+
+      it 'returns nil and fails open' do
+        expect(described_class.peek_count!(:web_hook_calls, scope: scope, context: context)).to be_nil
+      end
+    end
+
+    context 'when the result has no info' do
+      let(:limiter) { instance_double(Labkit::RateLimit::Limiter, peek: Labkit::RateLimit::Result.new) }
+
+      before do
+        allow(supported_rate_limits).to receive(:limiter_for).with(:web_hook_calls).and_return(limiter)
+      end
+
+      it 'returns nil' do
+        expect(described_class.peek_count!(:web_hook_calls, scope: scope, context: context)).to be_nil
+      end
     end
   end
 end

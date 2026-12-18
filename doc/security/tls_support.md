@@ -97,7 +97,7 @@ to identify and assess the compatibility of your external integrations.
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181759) in GitLab 17.10 and backported to GitLab 17.9.1, 17.8.4, and 17.7.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181759) in GitLab 17.7.6, 17.8.4, 17.9.1, and 17.10.
 
 {{< /history >}}
 

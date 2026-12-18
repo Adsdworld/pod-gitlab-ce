@@ -73,7 +73,7 @@ RSpec.describe Groups::Registry::RepositoriesController, feature_category: :cont
     context 'when user has access to registry' do
       let_it_be(:test_group) { group }
 
-      context 'html format' do
+      context 'when requesting html format' do
         let(:format) { :html }
 
         it 'show index page', :snowplow do
@@ -96,7 +96,7 @@ RSpec.describe Groups::Registry::RepositoriesController, feature_category: :cont
         end
       end
 
-      context 'json format' do
+      context 'when requesting json format' do
         let(:format) { :json }
         let(:namespace) { group }
         let(:snowplow_gitlab_standard_context) { { user: user, namespace: group } }
@@ -138,19 +138,19 @@ RSpec.describe Groups::Registry::RepositoriesController, feature_category: :cont
       end
     end
 
-    context 'user does not have access to container registry' do
+    context 'when user does not have access to container registry' do
       before do
         sign_out(user)
         sign_in(guest)
       end
 
-      context 'json format' do
+      context 'when requesting json format' do
         let(:format) { :json }
 
         it_behaves_like 'returning response status', :not_found
       end
 
-      context 'html format' do
+      context 'when requesting html format' do
         let(:format) { :html }
 
         it_behaves_like 'returning response status', :not_found
@@ -158,11 +158,11 @@ RSpec.describe Groups::Registry::RepositoriesController, feature_category: :cont
     end
   end
 
-  context 'GET #index' do
+  context 'for GET #index' do
     it_behaves_like 'renders correctly'
   end
 
-  context 'GET #show' do
+  context 'for GET #show' do
     it 'renders the index page, for frontend routing on page refresh', :snowplow do
       get :show, params: { group_id: group, id: 'any-repository', format: :html }
 
@@ -172,7 +172,7 @@ RSpec.describe Groups::Registry::RepositoriesController, feature_category: :cont
   end
 
   def create_project_with_repo(group)
-    project = create(:project, group: test_group)
+    project = create(:project, group: group)
     create(:container_repository, project: project)
   end
 end

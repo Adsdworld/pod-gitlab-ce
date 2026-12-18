@@ -52,7 +52,9 @@ RSpec.describe Mutations::Releases::Update do
       expect(updated_release.name).to eq(name) unless except_for == :name
       expect(updated_release.description).to eq(description) unless except_for == :description
       expect(updated_release.released_at).to eq(released_at) unless except_for == :released_at
-      expect(updated_release.milestones.order_by_dates_and_title).to eq([milestone_12_3, milestone_12_4]) unless except_for == :milestones
+      unless except_for == :milestones
+        expect(updated_release.milestones.order_by_dates_and_title).to eq([milestone_12_3, milestone_12_4])
+      end
     end
   end
 

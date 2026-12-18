@@ -67,9 +67,9 @@ class EmailsOnPushWorker # rubocop:disable Scalability/IdempotentWorker
     # control (it can only suppress sooner, never later); exact accounting
     # is a non-goal of a rate limit, so no idempotency key is used.
     #
-    return if rate_limited?(project, valid_recipients.size)
+    allowed_recipients = rate_limiter(project).allowed_recipients!(valid_recipients)
 
-    valid_recipients.each do |recipient|
+    allowed_recipients.each do |recipient|
       send_email(
         recipient,
         project_id,
@@ -95,15 +95,13 @@ class EmailsOnPushWorker # rubocop:disable Scalability/IdempotentWorker
 
   private
 
-  def rate_limited?(project, recipient_count)
-    ::Gitlab::Email::NamespaceRateLimiter.rate_limit_batch_for_project!(
+  def rate_limiter(project)
+    ::Gitlab::Email::NamespaceRateLimiter.for_project(
       project: project,
       class_name: self.class.name,
       hourly_bucket: :emails_on_push_outbound_emails_per_hour,
       daily_bucket: :emails_on_push_outbound_emails_per_day,
-      log_message: 'Email on Push outbound email rate limit exceeded',
-      count: recipient_count,
-      overshoot: :soft_cap
+      log_message: 'Email on Push outbound email rate limit exceeded'
     )
   end
 

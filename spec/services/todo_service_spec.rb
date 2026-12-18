@@ -29,7 +29,7 @@ RSpec.describe TodoService, feature_category: :notifications do
       target_unassigned.assignees = [john_doe]
       service.send(described_method, target_unassigned, author)
 
-      should_create_todo(
+      expect_todo_created(
         user: john_doe,
         target: target_unassigned,
         action: Todo::ASSIGNED,
@@ -40,42 +40,42 @@ RSpec.describe TodoService, feature_category: :notifications do
     it 'does not create a todo if unassigned' do
       target_assigned.assignees = []
 
-      should_not_create_any_todo { service.send(described_method, target_assigned, author) }
+      expect_no_todo_created { service.send(described_method, target_assigned, author) }
     end
 
     it 'does not create a todo if new assignee is the current user' do
       target_assigned.assignees = [john_doe]
 
-      should_not_create_any_todo { service.send(described_method, target_assigned, john_doe) }
+      expect_no_todo_created { service.send(described_method, target_assigned, john_doe) }
     end
 
     it 'creates a todo only for other new assignees when the current user also assigns themselves' do
       target_unassigned.assignees = [john_doe, assignee]
       service.send(described_method, target_unassigned, john_doe)
 
-      should_create_todo(
+      expect_todo_created(
         user: assignee,
         target: target_unassigned,
         author: john_doe,
         action: Todo::ASSIGNED,
         **additional_todo_attributes
       )
-      should_not_create_todo(user: john_doe, target: target_unassigned, action: Todo::ASSIGNED)
+      expect_todo_not_created(user: john_doe, target: target_unassigned, action: Todo::ASSIGNED)
     end
 
     it 'does not create a todo for guests' do
       service.send(described_method, target_assigned, author)
-      should_not_create_todo(user: guest, target: target_assigned, action: Todo::MENTIONED)
+      expect_todo_not_created(user: guest, target: target_assigned, action: Todo::MENTIONED)
     end
 
     it 'does not create a directly addressed todo for guests' do
       service.send(described_method, addressed_target_assigned, author)
 
-      should_not_create_todo(user: guest, target: addressed_target_assigned, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_not_created(user: guest, target: addressed_target_assigned, action: Todo::DIRECTLY_ADDRESSED)
     end
 
     it 'does not create a todo if already assigned' do
-      should_not_create_any_todo { service.send(described_method, target_assigned, author, [john_doe]) }
+      expect_no_todo_created { service.send(described_method, target_assigned, author, [john_doe]) }
     end
   end
 
@@ -87,7 +87,7 @@ RSpec.describe TodoService, feature_category: :notifications do
         target.reviewers = [john_doe]
         service.send(described_method, target, author)
 
-        should_create_todo(user: john_doe, target: target, action: Todo::REVIEW_REQUESTED)
+        expect_todo_created(user: john_doe, target: target, action: Todo::REVIEW_REQUESTED)
       end
     end
 
@@ -97,17 +97,17 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'does not create a todo if unassigned' do
         target.reviewers = []
 
-        should_not_create_any_todo { service.send(described_method, target, author) }
+        expect_no_todo_created { service.send(described_method, target, author) }
       end
 
       it 'does not create a todo if new reviewer is the current user' do
         target.reviewers = [john_doe]
 
-        should_not_create_any_todo { service.send(described_method, target, john_doe) }
+        expect_no_todo_created { service.send(described_method, target, john_doe) }
       end
 
       it 'does not create a todo if already assigned' do
-        should_not_create_any_todo { service.send(described_method, target, author, [john_doe]) }
+        expect_no_todo_created { service.send(described_method, target, author, [john_doe]) }
       end
     end
   end
@@ -124,37 +124,37 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo if assigned' do
         service.new_issue(assigned_issue, author)
 
-        should_create_todo(user: john_doe, target: assigned_issue, action: Todo::ASSIGNED)
+        expect_todo_created(user: john_doe, target: assigned_issue, action: Todo::ASSIGNED)
       end
 
       it 'does not create a todo if unassigned' do
-        should_not_create_any_todo { service.new_issue(unassigned_issue, author) }
+        expect_no_todo_created { service.new_issue(unassigned_issue, author) }
       end
 
       it 'does not create a todo if assignee is the current user' do
         unassigned_issue.assignees = [john_doe]
 
-        should_not_create_any_todo { service.new_issue(unassigned_issue, john_doe) }
+        expect_no_todo_created { service.new_issue(unassigned_issue, john_doe) }
       end
 
       it 'creates a todo for each valid mentioned user' do
         service.new_issue(issue, author)
 
-        should_create_todo(user: member, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: guest, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: author, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: issue, action: Todo::MENTIONED)
-        should_not_create_todo(user: non_member, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: guest, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: author, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: issue, action: Todo::MENTIONED)
+        expect_todo_not_created(user: non_member, target: issue, action: Todo::MENTIONED)
       end
 
       it 'creates a directly addressed todo for each valid addressed user' do
         service.new_issue(addressed_issue, author)
 
-        should_create_todo(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: guest, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: guest, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
       end
 
       it 'creates correct todos for each valid user based on the type of mention' do
@@ -162,31 +162,31 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.new_issue(issue, author)
 
-        should_create_todo(user: member, target: issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: admin, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: guest, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: admin, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: guest, target: issue, action: Todo::MENTIONED)
       end
 
       it 'does not create todo if user can not see the issue when issue is confidential' do
         service.new_issue(confidential_issue, john_doe)
 
-        should_create_todo(user: assignee, target: confidential_issue, author: john_doe, action: Todo::ASSIGNED)
-        should_create_todo(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_create_todo(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_not_create_todo(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_not_create_todo(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: assignee, target: confidential_issue, author: john_doe, action: Todo::ASSIGNED)
+        expect_todo_created(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_not_created(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_not_created(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
       end
 
       it 'does not create directly addressed todo if user cannot see the issue when issue is confidential' do
         service.new_issue(addressed_confident_issue, john_doe)
 
-        should_create_todo(user: assignee, target: addressed_confident_issue, author: john_doe, action: Todo::ASSIGNED)
-        should_create_todo(user: author, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: member, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: admin, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: guest, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: assignee, target: addressed_confident_issue, author: john_doe, action: Todo::ASSIGNED)
+        expect_todo_created(user: author, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: admin, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: guest, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
       end
 
       context 'when a private group is mentioned' do
@@ -203,8 +203,8 @@ RSpec.describe TodoService, feature_category: :notifications do
         end
 
         it 'creates a todo for group members' do
-          should_create_todo(user: member, target: issue)
-          should_create_todo(user: john_doe, target: issue)
+          expect_todo_created(user: member, target: issue)
+          expect_todo_created(user: john_doe, target: issue)
         end
       end
 
@@ -213,7 +213,7 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         subject do
           service.new_issue(issue, author)
-          should_create_todo(user: john_doe, target: issue, action: Todo::ASSIGNED)
+          expect_todo_created(user: john_doe, target: issue, action: Todo::ASSIGNED)
         end
 
         it_behaves_like 'an incident management tracked event', :incident_management_incident_todo do
@@ -234,12 +234,12 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo for each valid mentioned user not included in skip_users' do
         service.update_issue(issue, author, skip_users)
 
-        should_create_todo(user: member, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: guest, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: issue, action: Todo::MENTIONED)
-        should_create_todo(user: author, target: issue, action: Todo::MENTIONED)
-        should_not_create_todo(user: non_member, target: issue, action: Todo::MENTIONED)
-        should_not_create_todo(user: skipped, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: guest, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: issue, action: Todo::MENTIONED)
+        expect_todo_created(user: author, target: issue, action: Todo::MENTIONED)
+        expect_todo_not_created(user: non_member, target: issue, action: Todo::MENTIONED)
+        expect_todo_not_created(user: skipped, target: issue, action: Todo::MENTIONED)
       end
 
       it 'creates a todo for each valid user not included in skip_users based on the type of mention' do
@@ -247,43 +247,43 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.update_issue(issue, author, skip_users)
 
-        should_create_todo(user: member, target: issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: guest, target: issue, action: Todo::MENTIONED)
-        should_not_create_todo(user: admin, target: issue, action: Todo::MENTIONED)
-        should_not_create_todo(user: skipped, target: issue)
+        expect_todo_created(user: member, target: issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: guest, target: issue, action: Todo::MENTIONED)
+        expect_todo_not_created(user: admin, target: issue, action: Todo::MENTIONED)
+        expect_todo_not_created(user: skipped, target: issue)
       end
 
       it 'creates a directly addressed todo for each valid addressed user not included in skip_users' do
         service.update_issue(addressed_issue, author, skip_users)
 
-        should_create_todo(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: guest, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: skipped, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: guest, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: skipped, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
       end
 
       it 'does not create todo if user can not see the issue when issue is confidential' do
         service.update_issue(confidential_issue, john_doe)
 
-        should_create_todo(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_create_todo(user: assignee, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_create_todo(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_not_create_todo(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_not_create_todo(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: assignee, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_not_created(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_not_created(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED)
       end
 
       it 'does not create a directly addressed todo if user can not see the issue when issue is confidential' do
         service.update_issue(addressed_confident_issue, john_doe)
 
-        should_create_todo(user: author, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: assignee, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: member, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: admin, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: guest, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: author, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: assignee, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: admin, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: guest, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_confident_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED)
       end
 
       context 'issues with a task list' do
@@ -292,12 +292,12 @@ RSpec.describe TodoService, feature_category: :notifications do
 
           service.update_issue(issue, author)
 
-          should_not_create_todo(user: admin, target: issue, action: Todo::MENTIONED)
-          should_not_create_todo(user: assignee, target: issue, action: Todo::MENTIONED)
-          should_not_create_todo(user: author, target: issue, action: Todo::MENTIONED)
-          should_not_create_todo(user: john_doe, target: issue, action: Todo::MENTIONED)
-          should_not_create_todo(user: member, target: issue, action: Todo::MENTIONED)
-          should_not_create_todo(user: non_member, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: admin, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: assignee, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: author, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: john_doe, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: member, target: issue, action: Todo::MENTIONED)
+          expect_todo_not_created(user: non_member, target: issue, action: Todo::MENTIONED)
         end
 
         it 'does not create directly addressed todo when tasks are marked as completed' do
@@ -305,12 +305,12 @@ RSpec.describe TodoService, feature_category: :notifications do
 
           service.update_issue(addressed_issue, author)
 
-          should_not_create_todo(user: admin, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: assignee, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: admin, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: assignee, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: author, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: john_doe, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: non_member, target: addressed_issue, action: Todo::DIRECTLY_ADDRESSED)
         end
 
         it 'does not raise an error when description not change' do
@@ -421,6 +421,17 @@ RSpec.describe TodoService, feature_category: :notifications do
         expect(second_discussion_todo.reload).not_to be_done
       end
 
+      it 'does not look for to-dos to resolve when the note starts a thread' do
+        thread_note = create(:discussion_note_on_issue, noteable: issue, project: project, author: john_doe, note: mentions)
+
+        expect(PendingTodosFinder).not_to receive(:new)
+        expect(GraphqlTriggers).not_to receive(:issuable_todo_updated)
+
+        service.new_note(thread_note, john_doe)
+
+        expect_todo_created(user: member, target: issue, author: john_doe, action: Todo::MENTIONED, note: thread_note)
+      end
+
       it 'does not mark related pending todos it is a system note' do
         service.new_note(system_note, john_doe)
 
@@ -431,11 +442,11 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo for each valid mentioned user' do
         service.new_note(note, john_doe)
 
-        should_create_todo(user: member, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
-        should_create_todo(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
-        should_create_todo(user: author, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
-        should_create_todo(user: john_doe, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
-        should_not_create_todo(user: non_member, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: member, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: author, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: john_doe, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_not_created(user: non_member, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
       end
 
       it 'creates a todo for each valid user based on the type of mention' do
@@ -443,52 +454,52 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.new_note(note, john_doe)
 
-        should_create_todo(user: member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: note)
-        should_not_create_todo(user: admin, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
-        should_create_todo(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: note)
+        expect_todo_not_created(user: admin, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
+        expect_todo_created(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: note)
       end
 
       it 'creates a directly addressed todo for each valid addressed user' do
         service.new_note(addressed_note, john_doe)
 
-        should_create_todo(user: member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
-        should_create_todo(user: guest, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
-        should_create_todo(user: author, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
-        should_create_todo(user: john_doe, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
-        should_not_create_todo(user: non_member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
+        expect_todo_created(user: member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
+        expect_todo_created(user: guest, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
+        expect_todo_created(user: author, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
+        expect_todo_created(user: john_doe, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
+        expect_todo_not_created(user: non_member, target: issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note)
       end
 
       it 'does not create todo if user can not see the issue when leaving a note on a confidential issue' do
         service.new_note(note_on_confidential_issue, john_doe)
 
-        should_create_todo(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
-        should_create_todo(user: assignee, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
-        should_create_todo(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
-        should_not_create_todo(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
-        should_not_create_todo(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
-        should_create_todo(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_created(user: author, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_created(user: assignee, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_created(user: member, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_not_created(user: admin, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_not_created(user: guest, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
+        expect_todo_created(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::MENTIONED, note: note_on_confidential_issue)
       end
 
       it 'does not create a directly addressed todo if user can not see the issue when leaving a note on a confidential issue' do
         service.new_note(addressed_note_on_confidential_issue, john_doe)
 
-        should_create_todo(user: author, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
-        should_create_todo(user: assignee, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
-        should_create_todo(user: member, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
-        should_not_create_todo(user: admin, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
-        should_not_create_todo(user: guest, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
-        should_create_todo(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_created(user: author, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_created(user: assignee, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_created(user: member, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_not_created(user: admin, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_not_created(user: guest, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
+        expect_todo_created(user: john_doe, target: confidential_issue, author: john_doe, action: Todo::DIRECTLY_ADDRESSED, note: addressed_note_on_confidential_issue)
       end
 
       it 'does not create todo if user can not read confidential note' do
         service.new_note(confidential_note, john_doe)
 
-        should_not_create_todo(user: non_member, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
-        should_not_create_todo(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
-        should_create_todo(user: member, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
-        should_create_todo(user: author, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
-        should_create_todo(user: assignee, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
-        should_create_todo(user: john_doe, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_not_created(user: non_member, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_not_created(user: guest, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_created(user: member, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_created(user: author, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_created(user: assignee, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
+        expect_todo_created(user: john_doe, target: issue, author: john_doe, action: Todo::MENTIONED, note: confidential_note)
       end
 
       context 'commits' do
@@ -506,11 +517,11 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_create_todo(expected_todo.merge(user: guest))
-            should_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_created(expected_todo.merge(user: guest))
+            expect_todo_created(expected_todo.merge(user: non_member))
           end
 
           it 'creates a directly addressed todo for each valid mentioned user' do
@@ -522,11 +533,11 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(addressed_note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_create_todo(expected_todo.merge(user: guest))
-            should_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_created(expected_todo.merge(user: guest))
+            expect_todo_created(expected_todo.merge(user: non_member))
           end
         end
 
@@ -542,11 +553,11 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_create_todo(expected_todo.merge(user: guest))
-            should_not_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_created(expected_todo.merge(user: guest))
+            expect_todo_not_created(expected_todo.merge(user: non_member))
           end
 
           it 'creates a directly addressed todo for each valid mentioned user' do
@@ -558,11 +569,11 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(addressed_note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_create_todo(expected_todo.merge(user: guest))
-            should_not_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_created(expected_todo.merge(user: guest))
+            expect_todo_not_created(expected_todo.merge(user: non_member))
           end
         end
 
@@ -578,11 +589,11 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_not_create_todo(expected_todo.merge(user: guest))
-            should_not_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_not_created(expected_todo.merge(user: guest))
+            expect_todo_not_created(expected_todo.merge(user: non_member))
           end
 
           it 'creates a directly addressed todo for each valid mentioned user' do
@@ -594,17 +605,17 @@ RSpec.describe TodoService, feature_category: :notifications do
 
             service.new_note(addressed_note_on_commit, john_doe)
 
-            should_create_todo(expected_todo.merge(user: member))
-            should_create_todo(expected_todo.merge(user: author))
-            should_create_todo(expected_todo.merge(user: john_doe))
-            should_not_create_todo(expected_todo.merge(user: guest))
-            should_not_create_todo(expected_todo.merge(user: non_member))
+            expect_todo_created(expected_todo.merge(user: member))
+            expect_todo_created(expected_todo.merge(user: author))
+            expect_todo_created(expected_todo.merge(user: john_doe))
+            expect_todo_not_created(expected_todo.merge(user: guest))
+            expect_todo_not_created(expected_todo.merge(user: non_member))
           end
         end
       end
 
       it 'does not create todo when leaving a note on snippet' do
-        should_not_create_any_todo { service.new_note(note_on_project_snippet, john_doe) }
+        expect_no_todo_created { service.new_note(note_on_project_snippet, john_doe) }
       end
     end
 
@@ -612,7 +623,7 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo from an issue' do
         service.mark_todo(unassigned_issue, author)
 
-        should_create_todo(user: author, target: unassigned_issue, action: Todo::MARKED)
+        expect_todo_created(user: author, target: unassigned_issue, action: Todo::MARKED)
         expect(Gitlab::UsageDataCounters::WorkItemActivityUniqueCounter)
         .not_to receive(:track_work_item_todo_marked_action)
       end
@@ -622,7 +633,7 @@ RSpec.describe TodoService, feature_category: :notifications do
           group_issue = create(:issue, :group_level, namespace: group)
           service.mark_todo(group_issue, group_issue.author)
 
-          should_create_todo(
+          expect_todo_created(
             user: group_issue.author,
             author: group_issue.author,
             target: group_issue,
@@ -641,7 +652,7 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a todo targeting the noteable and referencing the note' do
           service.mark_todo(unassigned_issue, author, note: note)
 
-          should_create_todo(user: author, target: unassigned_issue, action: Todo::MARKED, note: note)
+          expect_todo_created(user: author, target: unassigned_issue, action: Todo::MARKED, note: note)
         end
 
         it 'creates the todo even when a pending todo without a note exists' do
@@ -717,8 +728,8 @@ RSpec.describe TodoService, feature_category: :notifications do
       assigned_issue.description = mentions
       service.new_issue(assigned_issue, author)
 
-      should_create_todo(user: john_doe, target: assigned_issue, action: Todo::ASSIGNED)
-      should_create_todo(user: john_doe, target: assigned_issue, action: Todo::MENTIONED)
+      expect_todo_created(user: john_doe, target: assigned_issue, action: Todo::ASSIGNED)
+      expect_todo_created(user: john_doe, target: assigned_issue, action: Todo::MENTIONED)
     end
   end
 
@@ -732,7 +743,7 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.mark_todo(work_item, author)
 
-        should_create_todo(user: author, target: work_item, action: Todo::MARKED)
+        expect_todo_created(user: author, target: work_item, action: Todo::MARKED)
       end
 
       context 'when work item belongs to a group' do
@@ -743,7 +754,7 @@ RSpec.describe TodoService, feature_category: :notifications do
 
           service.mark_todo(group_work_item, group_work_item.author)
 
-          should_create_todo(
+          expect_todo_created(
             user: group_work_item.author,
             author: group_work_item.author,
             target: group_work_item,
@@ -869,31 +880,31 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a pending todo if assigned' do
         service.new_merge_request(assigned_mr, author)
 
-        should_create_todo(user: john_doe, target: assigned_mr, action: Todo::ASSIGNED)
+        expect_todo_created(user: john_doe, target: assigned_mr, action: Todo::ASSIGNED)
       end
 
       it 'does not create a todo if unassigned' do
-        should_not_create_any_todo { service.new_merge_request(unassigned_mr, author) }
+        expect_no_todo_created { service.new_merge_request(unassigned_mr, author) }
       end
 
       it 'does not create a todo if assignee is the current user' do
-        should_not_create_any_todo { service.new_merge_request(assigned_mr, john_doe) }
+        expect_no_todo_created { service.new_merge_request(assigned_mr, john_doe) }
       end
 
       it 'does not create a todo if reviewer is the current user' do
         unassigned_mr.reviewers = [john_doe]
 
-        should_not_create_any_todo { service.new_merge_request(unassigned_mr, john_doe) }
+        expect_no_todo_created { service.new_merge_request(unassigned_mr, john_doe) }
       end
 
       it 'creates a todo for each valid mentioned user' do
         service.new_merge_request(mentioned_mr, author)
 
-        should_create_todo(user: member, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
-        should_create_todo(user: author, target: mentioned_mr, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: author, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
       end
 
       it 'creates a todo for each valid user based on the type of mention' do
@@ -901,18 +912,18 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.new_merge_request(mentioned_mr, author)
 
-        should_create_todo(user: member, target: mentioned_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: mentioned_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
       end
 
       it 'creates a directly addressed todo for each valid addressed user' do
         service.new_merge_request(addressed_mr, author)
 
-        should_create_todo(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
       end
     end
 
@@ -920,12 +931,12 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo for each valid mentioned user not included in skip_users' do
         service.update_merge_request(mentioned_mr, author, skip_users)
 
-        should_create_todo(user: member, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
-        should_create_todo(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
-        should_create_todo(user: author, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: skipped, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: member, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_created(user: author, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: skipped, target: mentioned_mr, action: Todo::MENTIONED)
       end
 
       it 'creates a todo for each valid user not included in skip_users based on the type of mention' do
@@ -933,20 +944,20 @@ RSpec.describe TodoService, feature_category: :notifications do
 
         service.update_merge_request(mentioned_mr, author, skip_users)
 
-        should_create_todo(user: member, target: mentioned_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
-        should_not_create_todo(user: skipped, target: mentioned_mr)
+        expect_todo_created(user: member, target: mentioned_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: skipped, target: mentioned_mr)
       end
 
       it 'creates a directly addressed todo for each valid addressed user not included in skip_users' do
         service.update_merge_request(addressed_mr, author, skip_users)
 
-        should_create_todo(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_create_todo(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-        should_not_create_todo(user: skipped, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_created(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+        expect_todo_not_created(user: skipped, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
       end
 
       context 'with a task list' do
@@ -955,13 +966,13 @@ RSpec.describe TodoService, feature_category: :notifications do
 
           service.update_merge_request(mentioned_mr, author)
 
-          should_not_create_todo(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: assignee, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: author, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: member, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
-          should_not_create_todo(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: admin, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: assignee, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: author, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: john_doe, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: member, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: non_member, target: mentioned_mr, action: Todo::MENTIONED)
+          expect_todo_not_created(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
         end
 
         it 'does not create directly addressed todo when tasks are marked as completed' do
@@ -969,13 +980,13 @@ RSpec.describe TodoService, feature_category: :notifications do
 
           service.update_merge_request(addressed_mr, author)
 
-          should_not_create_todo(user: admin, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: assignee, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
-          should_not_create_todo(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: admin, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: assignee, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: author, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: john_doe, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: non_member, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
+          expect_todo_not_created(user: guest, target: addressed_mr, action: Todo::DIRECTLY_ADDRESSED)
         end
 
         it 'does not raise an error when description not change' do
@@ -1147,7 +1158,7 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a pending todo for the user' do
           service.ssh_key_expiring_soon(ssh_key)
 
-          should_create_todo(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
+          expect_todo_created(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
         end
       end
 
@@ -1158,9 +1169,9 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a pending todo for each key with the correct user' do
           service.ssh_key_expiring_soon([ssh_key, ssh_key_of_member, ssh_key_of_guest])
 
-          should_create_todo(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
-          should_create_todo(user: member, author: member, target: ssh_key_of_member, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
-          should_create_todo(user: guest, author: guest, target: ssh_key_of_guest, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
+          expect_todo_created(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
+          expect_todo_created(user: member, author: member, target: ssh_key_of_member, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
+          expect_todo_created(user: guest, author: guest, target: ssh_key_of_guest, project: nil, action: Todo::SSH_KEY_EXPIRING_SOON)
         end
       end
     end
@@ -1172,7 +1183,7 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a pending todo for the user' do
           service.ssh_key_expired(ssh_key)
 
-          should_create_todo(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRED)
+          expect_todo_created(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRED)
         end
       end
 
@@ -1183,9 +1194,9 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a pending todo for each key with the correct user' do
           service.ssh_key_expired([ssh_key, ssh_key_of_member, ssh_key_of_guest])
 
-          should_create_todo(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRED)
-          should_create_todo(user: member, author: member, target: ssh_key_of_member, project: nil, action: Todo::SSH_KEY_EXPIRED)
-          should_create_todo(user: guest, author: guest, target: ssh_key_of_guest, project: nil, action: Todo::SSH_KEY_EXPIRED)
+          expect_todo_created(user: author, author: author, target: ssh_key, project: nil, action: Todo::SSH_KEY_EXPIRED)
+          expect_todo_created(user: member, author: member, target: ssh_key_of_member, project: nil, action: Todo::SSH_KEY_EXPIRED)
+          expect_todo_created(user: guest, author: guest, target: ssh_key_of_guest, project: nil, action: Todo::SSH_KEY_EXPIRED)
         end
       end
 
@@ -1210,16 +1221,41 @@ RSpec.describe TodoService, feature_category: :notifications do
 
     describe '#merge_request_build_failed' do
       let(:merge_participants) { [unassigned_mr.author, admin] }
+      let(:pipeline) { create(:ci_pipeline, project: project, ref: unassigned_mr.source_branch) }
 
       before do
         allow(unassigned_mr).to receive(:merge_participants).and_return(merge_participants)
       end
 
       it 'creates a pending todo for each merge_participant' do
-        service.merge_request_build_failed(unassigned_mr)
+        service.merge_request_build_failed(unassigned_mr, pipeline: pipeline)
 
         merge_participants.each do |participant|
-          should_create_todo(user: participant, author: participant, target: unassigned_mr, action: Todo::BUILD_FAILED)
+          expect_todo_created(user: participant, author: participant, target: unassigned_mr, action: Todo::BUILD_FAILED)
+        end
+      end
+
+      context 'when recording the pipeline on the new todos' do
+        it 'links every new todo to the pipeline that raised it' do
+          service.merge_request_build_failed(unassigned_mr, pipeline: pipeline)
+
+          todos = Todo.where(target: unassigned_mr, action: Todo::BUILD_FAILED)
+          expect(todos.map(&:user)).to match_array(merge_participants)
+          expect(todos.map { |todo| todo.pipeline_link.attributes.symbolize_keys }).to all(
+            include(project_id: project.id, pipeline_id: pipeline.id)
+          )
+          expect(todos.map(&:pipeline_id)).to all(eq(pipeline.id))
+        end
+
+        it 'keeps the first pipeline when a later one fails while the todo is still pending' do
+          later_pipeline = create(:ci_pipeline, project: project, ref: unassigned_mr.source_branch)
+          service.merge_request_build_failed(unassigned_mr, pipeline: pipeline)
+
+          expect { service.merge_request_build_failed(unassigned_mr, pipeline: later_pipeline) }
+            .not_to change { Todo.count }
+
+          todos = Todo.where(target: unassigned_mr, action: Todo::BUILD_FAILED)
+          expect(todos.map(&:pipeline_id)).to all(eq(pipeline.id))
         end
       end
     end
@@ -1247,7 +1283,36 @@ RSpec.describe TodoService, feature_category: :notifications do
         service.merge_request_became_unmergeable(unassigned_mr)
 
         merge_participants.each do |participant|
-          should_create_todo(user: participant, author: participant, target: unassigned_mr, action: Todo::UNMERGEABLE)
+          expect_todo_created(user: participant, author: participant, target: unassigned_mr, action: Todo::UNMERGEABLE)
+        end
+      end
+
+      context 'with a note explaining why the automatic merge was aborted' do
+        let(:note) { create(:note, :system, noteable: unassigned_mr, project: project) }
+
+        it 'creates a pending todo linked to the note for each merge_participant' do
+          service.merge_request_became_unmergeable(unassigned_mr, note: note)
+
+          merge_participants.each do |participant|
+            expect_todo_created(
+              user: participant, author: participant, target: unassigned_mr, action: Todo::UNMERGEABLE, note: note
+            )
+          end
+        end
+
+        it 'keeps a pending todo without a note next to the new one', :aggregate_failures do
+          todos_without_note = merge_participants.map do |participant|
+            create(:todo, :unmergeable, user: participant, author: participant, project: project, target: unassigned_mr)
+          end
+
+          service.merge_request_became_unmergeable(unassigned_mr, note: note)
+
+          expect(todos_without_note.map(&:reload)).to all(be_pending)
+          merge_participants.each do |participant|
+            expect_todo_created(
+              user: participant, author: participant, target: unassigned_mr, action: Todo::UNMERGEABLE, note: note
+            )
+          end
         end
       end
     end
@@ -1256,7 +1321,7 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo from a merge request' do
         service.mark_todo(unassigned_mr, author)
 
-        should_create_todo(user: author, target: unassigned_mr, action: Todo::MARKED)
+        expect_todo_created(user: author, target: unassigned_mr, action: Todo::MARKED)
         expect(Gitlab::UsageDataCounters::WorkItemActivityUniqueCounter)
         .not_to receive(:track_work_item_todo_marked_action)
       end
@@ -1272,30 +1337,32 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a todo for mentioned user on new diff note' do
         service.new_note(diff_note_on_merge_request, author)
 
-        should_create_todo(user: john_doe, target: unassigned_mr, author: author, action: Todo::MENTIONED, note: diff_note_on_merge_request)
+        expect_todo_created(user: john_doe, target: unassigned_mr, author: author, action: Todo::MENTIONED, note: diff_note_on_merge_request)
       end
 
       it 'creates a directly addressed todo for addressed user on new diff note' do
         service.new_note(addressed_diff_note_on_merge_request, author)
 
-        should_create_todo(user: john_doe, target: unassigned_mr, author: author, action: Todo::DIRECTLY_ADDRESSED, note: addressed_diff_note_on_merge_request)
+        expect_todo_created(user: john_doe, target: unassigned_mr, author: author, action: Todo::DIRECTLY_ADDRESSED, note: addressed_diff_note_on_merge_request)
       end
 
       it 'creates a todo for mentioned user on legacy diff note' do
         service.new_note(legacy_diff_note_on_merge_request, author)
 
-        should_create_todo(user: john_doe, target: unassigned_mr, author: author, action: Todo::MENTIONED, note: legacy_diff_note_on_merge_request)
+        expect_todo_created(user: john_doe, target: unassigned_mr, author: author, action: Todo::MENTIONED, note: legacy_diff_note_on_merge_request)
       end
 
       it 'does not create todo for guests' do
         note_on_merge_request = create :note_on_merge_request, project: project, noteable: mentioned_mr, note: mentions
         service.new_note(note_on_merge_request, author)
 
-        should_not_create_todo(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
+        expect_todo_not_created(user: guest, target: mentioned_mr, action: Todo::MENTIONED)
       end
     end
 
     describe '#new_review' do
+      let(:review) { create(:review, merge_request: assigned_mr, project: project, author: member) }
+
       it 'marks related pending todos to the target MR for the user as done' do
         first_todo = create(:todo, :pending, :assigned, user: john_doe, project: project, target: mentioned_mr, author: author)
         second_todo = create(:todo, :pending, :review_requested, user: john_doe, project: project, target: mentioned_mr, author: author)
@@ -1311,8 +1378,8 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a pending todo for reviewed merge request author and assignees' do
         service.new_review(assigned_mr, member)
 
-        should_create_todo(user: john_doe, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
-        should_create_todo(user: assigned_mr.author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+        expect_todo_created(user: john_doe, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+        expect_todo_created(user: assigned_mr.author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
       end
 
       describe 'the review decision' do
@@ -1351,33 +1418,25 @@ RSpec.describe TodoService, feature_category: :notifications do
           expect(review_todos.pluck(:action).uniq).to eq([Todo::REVIEW_SUBMITTED])
         end
 
-        it 'supersedes the pending to-do item of an earlier decision' do
+        it 'supersedes the pending to-do item of an earlier decision on a submitted review' do
           earlier = create(:todo, :pending, :review_changes_requested, user: author, project: project,
-            target: assigned_mr, author: member, created_at: 11.minutes.ago)
+            target: assigned_mr, author: member)
 
-          service.new_review(assigned_mr, member, review_state: 'approved')
+          service.new_review(assigned_mr, member, review: review, review_state: 'approved')
 
           expect(earlier.reload).to be_done
-          should_create_todo(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_APPROVED)
+          expect_todo_created(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_APPROVED)
         end
 
-        it 'supersedes a younger pending to-do item that names another decision' do
-          earlier = create(:todo, :pending, :review_changes_requested, user: author, project: project,
-            target: assigned_mr, author: member, created_at: 1.minute.ago)
-
-          service.new_review(assigned_mr, member, review_state: 'approved')
-
-          expect(earlier.reload).to be_done
-          should_create_todo(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_APPROVED)
-        end
-
-        it 'lets a younger pending to-do item with the same decision stand' do
-          create(:todo, :pending, :review_approved, user: author, project: project, target: assigned_mr,
-            author: member, created_at: 1.minute.ago)
+        it 'lets the pending to-do item of an earlier decision stand without a review' do
+          earlier = create(:todo, :pending, :review_approved, user: author, project: project, target: assigned_mr,
+            author: member)
           create(:todo, :pending, :review_approved, user: john_doe, project: project, target: assigned_mr,
-            author: member, created_at: 1.minute.ago)
+            author: member)
 
-          should_not_create_any_todo { service.new_review(assigned_mr, member, review_state: 'approved') }
+          expect_no_todo_created { service.new_review(assigned_mr, member) }
+
+          expect(earlier.reload).to be_pending
         end
 
         context 'when the review_decision_todo_actions flag is disabled' do
@@ -1397,8 +1456,20 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'does not create a pending todo for reviewed merge request author' do
           service.new_review(assigned_mr, assigned_mr.author)
 
-          should_create_todo(user: john_doe, author: assigned_mr.author, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
-          should_not_create_todo(user: assigned_mr.author, author: assigned_mr.author, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_created(user: john_doe, author: assigned_mr.author, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_not_created(user: assigned_mr.author, author: assigned_mr.author, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+        end
+
+        context 'when the merge request has no assignees' do
+          it 'raises nothing and leaves the review to-do items of other users pending' do
+            review = create(:review, merge_request: unassigned_mr, project: project, author: author)
+            other = create(:todo, :pending, :review_submitted, user: john_doe, project: project,
+              target: unassigned_mr, author: author)
+
+            expect_no_todo_created { service.new_review(unassigned_mr, author, review: review) }
+
+            expect(other.reload).to be_pending
+          end
         end
       end
 
@@ -1408,8 +1479,8 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'creates a pending todo only for the recipients who can read it' do
           service.new_review(mr_by_non_member, member)
 
-          should_create_todo(user: john_doe, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
-          should_not_create_todo(user: non_member, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_created(user: john_doe, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_not_created(user: non_member, author: member, target: mr_by_non_member, action: Todo::REVIEW_SUBMITTED)
         end
 
         context 'when no recipient can read it' do
@@ -1418,9 +1489,9 @@ RSpec.describe TodoService, feature_category: :notifications do
           it 'raises nothing and leaves the review to-do items of other users pending' do
             review = create(:review, merge_request: mr_by_non_member, project: project, author: member)
             other = create(:todo, :pending, :review_submitted, user: john_doe, project: project,
-              target: mr_by_non_member, author: member, created_at: 11.minutes.ago)
+              target: mr_by_non_member, author: member)
 
-            should_not_create_any_todo { service.new_review(mr_by_non_member, member, review: review) }
+            expect_no_todo_created { service.new_review(mr_by_non_member, member, review: review) }
 
             expect(other.reload).to be_pending
           end
@@ -1431,79 +1502,79 @@ RSpec.describe TodoService, feature_category: :notifications do
         it 'does not create a pending todo for reviewed merge request author' do
           service.new_review(assigned_mr, john_doe)
 
-          should_not_create_todo(user: john_doe, author: john_doe, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
-          should_create_todo(user: assigned_mr.author, author: john_doe, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_not_created(user: john_doe, author: john_doe, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_created(user: assigned_mr.author, author: john_doe, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
         end
       end
 
       context 'when a review by the same reviewer already raised a pending todo' do
-        def pending_review_todo(reviewer, created_at:, user: author)
-          create(
-            :todo, :pending, :review_submitted,
-            user: user, project: project, target: assigned_mr, author: reviewer, created_at: created_at
-          )
+        def pending_review_todo(reviewer, user: author)
+          create(:todo, :pending, :review_submitted, user: user, project: project, target: assigned_mr, author: reviewer)
         end
 
-        it 'supersedes it: the earlier todo is done by the system and a fresh one is pending' do
-          earlier = pending_review_todo(member, created_at: 11.minutes.ago)
+        it 'supersedes it on a submitted review: the earlier todo is done by the system and a fresh one is pending' do
+          earlier = pending_review_todo(member)
 
-          service.new_review(assigned_mr, member)
+          service.new_review(assigned_mr, member, review: review)
 
           expect(earlier.reload).to be_done
           expect(earlier.resolved_by_action).to eq('system_done')
-          should_create_todo(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
-          expect(Todo.pending.where(user: author, author: member, target: assigned_mr).first).not_to eq(earlier)
+          expect_todo_created(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect(Todo.pending.where(user: author, author: member, target: assigned_mr)).not_to include(earlier)
         end
 
-        it 'folds a review within the same-review window into the pending todo (a batched publish)' do
-          # Both recipients, the author and the assignee, already have the
-          # first batch's to-do.
-          earlier = pending_review_todo(member, created_at: 1.minute.ago)
-          pending_review_todo(member, created_at: 1.minute.ago, user: john_doe)
+        it 'leaves it pending and raises nothing new without a review (a comment published on its own)' do
+          # Both recipients, the author and the assignee, already hold the reviewer's to-do.
+          earlier = pending_review_todo(member)
+          pending_review_todo(member, user: john_doe)
 
           expect(Todo).not_to receive(:transaction)
-          should_not_create_any_todo { service.new_review(assigned_mr, member) }
+          expect_no_todo_created { service.new_review(assigned_mr, member) }
 
           expect(earlier.reload).to be_pending
         end
 
-        it 'keeps the first review on a todo that folds a later review of the same window' do
-          first_review = create(:review, merge_request: assigned_mr, project: project, author: member)
-          earlier = pending_review_todo(member, created_at: 1.minute.ago)
-          create(:todo_review_link, todo: earlier, review: first_review)
-          pending_review_todo(member, created_at: 1.minute.ago, user: john_doe)
-          later_review = create(:review, merge_request: assigned_mr, project: project, author: member)
-
-          should_not_create_any_todo { service.new_review(assigned_mr, member, review: later_review) }
-
-          expect(earlier.reload.review).to eq(first_review)
-          expect(Todos::ReviewLink.where(review_id: later_review.id)).to be_empty
-        end
-
-        it 'refreshes the pending count cache of a recipient whose younger todo deduplicates the new one' do
-          pending_review_todo(member, created_at: 11.minutes.ago)
-          pending_review_todo(member, created_at: 1.minute.ago)
-          pending_review_todo(member, created_at: 1.minute.ago, user: john_doe)
-
-          allow(Users::UpdateTodoCountCacheService).to receive(:new).and_call_original
-          expect(Users::UpdateTodoCountCacheService).to receive(:new).with([author.id]).and_call_original
-
-          should_not_create_any_todo { service.new_review(assigned_mr, member) }
-        end
-
         it 'raises a todo of its own for another reviewer and leaves the first one pending' do
-          other = pending_review_todo(skipped, created_at: 11.minutes.ago)
+          other = pending_review_todo(skipped)
 
-          service.new_review(assigned_mr, member)
+          service.new_review(assigned_mr, member, review: review)
 
           expect(other.reload).to be_pending
-          should_create_todo(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+          expect_todo_created(user: author, author: member, target: assigned_mr, action: Todo::REVIEW_SUBMITTED)
+        end
+      end
+
+      context 'when the same review is handled again (a retried job)' do
+        it 'leaves the todos it raised pending and raises no more' do
+          todos = service.new_review(assigned_mr, member, review: review)
+
+          expect_no_todo_created { service.new_review(assigned_mr, member, review: review) }
+
+          expect(todos.each(&:reload)).to all(be_pending)
+          expect(Todos::ReviewLink.for_review(review).count).to eq(todos.size)
+        end
+
+        it 'supersedes them once when it names a decision they did not, as a re-submit after a failed approval does' do
+          todos = service.new_review(assigned_mr, member, review: review)
+
+          approved = service.new_review(assigned_mr, member, review: review, review_state: 'approved')
+
+          expect(todos.each(&:reload)).to all(be_done)
+          expect(approved.map(&:action)).to all(eq(Todo::REVIEW_APPROVED))
+          expect { service.new_review(assigned_mr, member, review: review, review_state: 'approved') }
+            .not_to change { Todo.count }
+        end
+
+        it 'leaves the decision in place when the plain review is handled after it, as a delayed retry is' do
+          approved = service.new_review(assigned_mr, member, review: review, review_state: 'approved')
+
+          expect_no_todo_created { service.new_review(assigned_mr, member, review: review) }
+
+          expect(approved.each(&:reload)).to all(be_pending)
         end
       end
 
       context 'when recording the review on the new todos' do
-        let(:review) { create(:review, merge_request: assigned_mr, project: project, author: member) }
-
         it 'links every new todo to the review that raised it' do
           todos = service.new_review(assigned_mr, member, review: review)
 
@@ -1565,7 +1636,7 @@ RSpec.describe TodoService, feature_category: :notifications do
     it 'creates a todo for mentioned user on new diff note' do
       service.new_note(note, author)
 
-      should_create_todo(
+      expect_todo_created(
         user: john_doe,
         target: design,
         action: Todo::MENTIONED,
@@ -1583,12 +1654,12 @@ RSpec.describe TodoService, feature_category: :notifications do
     it 'creates a todo for each valid mentioned user not included in skip_users' do
       service.update_note(note, author, skip_users)
 
-      should_create_todo(user: member, target: noteable, action: Todo::MENTIONED)
-      should_create_todo(user: guest, target: noteable, action: Todo::MENTIONED)
-      should_create_todo(user: john_doe, target: noteable, action: Todo::MENTIONED)
-      should_create_todo(user: author, target: noteable, action: Todo::MENTIONED)
-      should_not_create_todo(user: non_member, target: noteable, action: Todo::MENTIONED)
-      should_not_create_todo(user: skipped, target: noteable, action: Todo::MENTIONED)
+      expect_todo_created(user: member, target: noteable, action: Todo::MENTIONED)
+      expect_todo_created(user: guest, target: noteable, action: Todo::MENTIONED)
+      expect_todo_created(user: john_doe, target: noteable, action: Todo::MENTIONED)
+      expect_todo_created(user: author, target: noteable, action: Todo::MENTIONED)
+      expect_todo_not_created(user: non_member, target: noteable, action: Todo::MENTIONED)
+      expect_todo_not_created(user: skipped, target: noteable, action: Todo::MENTIONED)
     end
 
     it 'creates a todo for each valid user not included in skip_users based on the type of mention' do
@@ -1596,28 +1667,38 @@ RSpec.describe TodoService, feature_category: :notifications do
 
       service.update_note(note, author, skip_users)
 
-      should_create_todo(user: member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_create_todo(user: guest, target: noteable, action: Todo::MENTIONED)
-      should_not_create_todo(user: admin, target: noteable, action: Todo::MENTIONED)
-      should_not_create_todo(user: skipped, target: noteable)
+      expect_todo_created(user: member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_created(user: guest, target: noteable, action: Todo::MENTIONED)
+      expect_todo_not_created(user: admin, target: noteable, action: Todo::MENTIONED)
+      expect_todo_not_created(user: skipped, target: noteable)
     end
 
     it 'creates a directly addressed todo for each valid addressed user not included in skip_users' do
       service.update_note(addressed_note, author, skip_users)
 
-      should_create_todo(user: member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_create_todo(user: guest, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_create_todo(user: john_doe, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_create_todo(user: author, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_not_create_todo(user: non_member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
-      should_not_create_todo(user: skipped, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_created(user: member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_created(user: guest, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_created(user: john_doe, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_created(user: author, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_not_created(user: non_member, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+      expect_todo_not_created(user: skipped, target: noteable, action: Todo::DIRECTLY_ADDRESSED)
+    end
+
+    it "marks the author's pending to-dos on the thread as done when they edit the note that started it" do
+      thread_note = create(:discussion_note_on_issue, noteable: noteable, project: project, author: author)
+      todo = create(:todo, :mentioned,
+        user: author, project: project, target: noteable, author: author, note: thread_note)
+
+      service.update_note(thread_note, author)
+
+      expect(todo.reload).to be_done
     end
   end
 
   it 'updates cached counts when a todo is created' do
     issue = create(:issue, project: project, assignees: [john_doe], author: author)
 
-    expect_next(Users::UpdateTodoCountCacheService, [john_doe.id]).to receive(:execute)
+    expect_next(Users::UpdateTodoCountCacheService, [john_doe]).to receive(:execute)
 
     service.new_issue(issue, author)
   end
@@ -1633,12 +1714,10 @@ RSpec.describe TodoService, feature_category: :notifications do
       expect(collection.all? { |todo| todo.reload.state?(new_state) }).to be_truthy
     end
 
-    if new_resolved_by
-      it 'updates resolution mechanism' do
-        method_call
+    it 'updates resolution mechanism', if: new_resolved_by do
+      method_call
 
-        expect(collection.all? { |todo| todo.reload.resolved_by_action == new_resolved_by }).to be_truthy
-      end
+      expect(collection.all? { |todo| todo.reload.resolved_by_action == new_resolved_by }).to be_truthy
     end
 
     it 'returns the updated ids' do
@@ -1898,15 +1977,15 @@ RSpec.describe TodoService, feature_category: :notifications do
     it 'creates a todo for reviewer' do
       service.create_request_review_todo(target, author, reviewer)
 
-      should_create_todo(user: reviewer, target: target, action: Todo::REVIEW_REQUESTED)
+      expect_todo_created(user: reviewer, target: target, action: Todo::REVIEW_REQUESTED)
     end
 
     it 'does not create a todo if reviewer is the current user' do
-      should_not_create_any_todo { service.create_request_review_todo(target, reviewer, reviewer) }
+      expect_no_todo_created { service.create_request_review_todo(target, reviewer, reviewer) }
     end
 
     it 'does not create a todo if the reviewer cannot read the merge request' do
-      should_not_create_any_todo { service.create_request_review_todo(target, author, non_member) }
+      expect_no_todo_created { service.create_request_review_todo(target, author, non_member) }
     end
   end
 
@@ -2002,7 +2081,7 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a transfer_failed todo scoped to the project' do
         service.transfer_failed(project, author)
 
-        should_create_todo(
+        expect_todo_created(
           user: author,
           target: project,
           action: Todo::TRANSFER_FAILED,
@@ -2016,7 +2095,7 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'creates a transfer_failed todo scoped to the group' do
         service.transfer_failed(group, author)
 
-        should_create_todo(
+        expect_todo_created(
           user: author,
           target: group,
           action: Todo::TRANSFER_FAILED,
@@ -2080,7 +2159,154 @@ RSpec.describe TodoService, feature_category: :notifications do
       it 'does not create an assignment todo when the human assigns themselves' do
         issue.assignees = [human]
 
-        should_not_create_any_todo { service.reassigned_assignable(issue, human) }
+        expect_no_todo_created { service.reassigned_assignable(issue, human) }
+      end
+    end
+
+    describe 'resolving to-dos' do
+      let_it_be_with_reload(:merge_request) { create(:merge_request, source_project: project, author: author) }
+      let_it_be_with_reload(:other_user) { create(:user, developer_of: project) }
+
+      let!(:human_todo) do
+        create(:todo, :pending, :mentioned, user: human, project: project, target: merge_request, author: author)
+      end
+
+      let!(:service_account_todo) do
+        create(:todo, :pending, :mentioned, user: service_account, project: project, target: merge_request, author: author)
+      end
+
+      let!(:other_user_todo) do
+        create(:todo, :pending, :mentioned, user: other_user, project: project, target: merge_request, author: author)
+      end
+
+      context 'when the service account acts via OAuth token (authentication context)' do
+        before do
+          ::Gitlab::Auth::Identity.link_from_scoped_user(service_account, human, context: :authentication)
+        end
+
+        it 'resolves the service account todos and leaves the human todos pending', :aggregate_failures do
+          service.resolve_todos_for_target(merge_request, human)
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'leaves the human todos pending when a review is published', :aggregate_failures do
+          service.new_review(merge_request, human)
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'leaves the human todos pending when a note is created', :aggregate_failures do
+          note = create(:note, project: project, noteable: merge_request, author: service_account)
+
+          service.new_note(note, human)
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'keys on the identity link, not the note author, when the note author is the human', :aggregate_failures do
+          note = create(:note, project: project, noteable: merge_request, author: human)
+
+          service.new_note(note, human)
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'leaves the human todos pending when an emoji is awarded', :aggregate_failures do
+          service.new_award_emoji(merge_request, human)
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'leaves the human todos pending when the merge request todos are resolved', :aggregate_failures do
+          MergeRequests::ResolveTodosService.new(merge_request, human).execute
+
+          expect(human_todo.reload).to be_pending
+          expect(service_account_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'resolves the service account thread todo and leaves the human one pending when it replies to a thread', :aggregate_failures do
+          discussion_note = create(:discussion_note_on_merge_request, noteable: merge_request, project: project, author: author)
+          human_thread_todo = create(:todo, :pending, :mentioned, user: human, project: project, target: merge_request, author: author, note: discussion_note)
+          service_account_thread_todo = create(:todo, :pending, :mentioned, user: service_account, project: project, target: merge_request, author: author, note: discussion_note)
+          reply = create(:discussion_note_on_merge_request, noteable: merge_request, project: project, author: service_account, in_reply_to: discussion_note)
+
+          service.new_note(reply, human)
+
+          expect(human_thread_todo.reload).to be_pending
+          expect(service_account_thread_todo.reload).to be_done
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        it 'resolves the todos of a merge participant and leaves the service account todos pending', :aggregate_failures do
+          merge_request.update!(author: human)
+
+          service.merge_request_build_retried(merge_request)
+
+          expect(human_todo.reload).to be_done
+          expect(service_account_todo.reload).to be_pending
+          expect(other_user_todo.reload).to be_pending
+        end
+
+        context 'when the feature flag is disabled' do
+          before do
+            stub_feature_flags(todo_resolve_composite_identity_actor: false)
+          end
+
+          it 'resolves the human todos', :aggregate_failures do
+            service.resolve_todos_for_target(merge_request, human)
+
+            expect(human_todo.reload).to be_done
+            expect(service_account_todo.reload).to be_pending
+          end
+        end
+
+        context 'when the human acts without the composite identity link' do
+          before do
+            ::Gitlab::SafeRequestStore.clear!
+          end
+
+          it 'resolves the human todos', :aggregate_failures do
+            service.resolve_todos_for_target(merge_request, human)
+
+            expect(human_todo.reload).to be_done
+            expect(service_account_todo.reload).to be_pending
+          end
+
+          it 'resolves the human todos when the human creates a note', :aggregate_failures do
+            note = create(:note, project: project, noteable: merge_request, author: human)
+
+            service.new_note(note, human)
+
+            expect(human_todo.reload).to be_done
+            expect(service_account_todo.reload).to be_pending
+            expect(other_user_todo.reload).to be_pending
+          end
+        end
+      end
+
+      context 'when a human assigns a service account (permission_check context)' do
+        before do
+          ::Gitlab::Auth::Identity.link_from_scoped_user(service_account, human, context: :permission_check)
+        end
+
+        it 'resolves the human todos', :aggregate_failures do
+          service.resolve_todos_for_target(merge_request, human)
+
+          expect(human_todo.reload).to be_done
+          expect(service_account_todo.reload).to be_pending
+        end
       end
     end
   end
@@ -2286,7 +2512,7 @@ RSpec.describe TodoService, feature_category: :notifications do
     end
   end
 
-  def should_create_todo(attributes = {})
+  def expect_todo_created(attributes = {})
     attributes.reverse_merge!(
       project: project,
       author: author,
@@ -2296,7 +2522,7 @@ RSpec.describe TodoService, feature_category: :notifications do
     expect(Todo.where(attributes).count).to eq 1
   end
 
-  def should_not_create_todo(attributes = {})
+  def expect_todo_not_created(attributes = {})
     attributes.reverse_merge!(
       project: project,
       author: author,
@@ -2306,7 +2532,7 @@ RSpec.describe TodoService, feature_category: :notifications do
     expect(Todo.where(attributes).count).to eq 0
   end
 
-  def should_not_create_any_todo
+  def expect_no_todo_created
     expect { yield }.not_to change { Todo.count }
   end
 end

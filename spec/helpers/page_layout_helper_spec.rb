@@ -311,6 +311,37 @@ RSpec.describe PageLayoutHelper do
     end
   end
 
+  describe '#panel_sidebar' do
+    it 'sets the panel sidebar options' do
+      helper.panel_sidebar(label: 'Docs', storage_key: 'docs_sidebar')
+
+      expect(helper.instance_variable_get(:@panel_sidebar_options))
+        .to eq(label: 'Docs', title: nil, storage_key: 'docs_sidebar', min_width: nil)
+    end
+
+    it 'passes a minimum width' do
+      helper.panel_sidebar(label: 'Docs', storage_key: 'docs_sidebar', min_width: 256)
+
+      expect(helper.instance_variable_get(:@panel_sidebar_options)).to include(min_width: 256)
+    end
+
+    it 'stores the block as the panel sidebar content' do
+      helper.panel_sidebar(label: 'Docs', storage_key: 'docs_sidebar') { 'Sidebar content' }
+
+      expect(helper.content_for(:static_panel_sidebar)).to eq('Sidebar content')
+    end
+
+    it 'leaves the content empty without a block, for Vue pages to fill' do
+      helper.panel_sidebar(label: 'Docs', storage_key: 'docs_sidebar')
+
+      expect(helper.content_for?(:static_panel_sidebar)).to be(false)
+    end
+
+    it 'requires a storage key' do
+      expect { helper.panel_sidebar(label: 'Docs') }.to raise_error(ArgumentError, /storage_key/)
+    end
+  end
+
   describe '#user_status_properties' do
     let(:user) { build(:user) }
 

@@ -7,8 +7,10 @@ Rails.application.configure do
 
   config.action_cable.url = Gitlab::Utils.append_path(Gitlab.config.gitlab.relative_url_root, '/-/cable')
   config.action_cable.worker_pool_size = Gitlab::ActionCable::Config.worker_pool_size
+  # Behind a proxy that rewrites Host (for example the Cells HTTP router), the browser's
+  # Origin is the external URL, which fails ActionCable's same-origin-as-host check.
+  config.action_cable.allowed_request_origins = [Gitlab.config.gitlab.base_url]
   if Rails.env.development? || Rails.env.test?
-    config.action_cable.allowed_request_origins = [Gitlab.config.gitlab.url]
     config.action_cable.disable_request_forgery_protection = Gitlab::Utils.to_boolean(
       ENV.fetch('ACTION_CABLE_DISABLE_REQUEST_FORGERY_PROTECTION', false)
     )

@@ -551,6 +551,80 @@ RSpec.shared_examples 'web-hook API endpoints' do |prefix|
     end
   end
 
+  describe "delivery logging settings of #{prefix} hooks", :aggregate_failures do
+    let(:logging_keys) { %w[log_successful_deliveries log_failed_deliveries] }
+    let(:logging_params) { { log_successful_deliveries: true, log_failed_deliveries: false } }
+
+    def stored_logging_values(record)
+      logging_keys.map { |key| record.read_attribute(key) }
+    end
+
+    it 'stores the values given on create' do
+      post api(collection_uri, user), params: hook_params.merge(logging_params)
+
+      expect(response).to have_gitlab_http_status(:created)
+      expect(response).to match_hook_schema
+      expect(json_response).to include('log_successful_deliveries' => true, 'log_failed_deliveries' => false)
+      expect(stored_logging_values(scope.find(json_response['id']))).to eq([true, false])
+    end
+
+    it 'applies the new-hook defaults when the params are omitted on create' do
+      post api(collection_uri, user), params: hook_params
+
+      expect(response).to have_gitlab_http_status(:created)
+      expect(json_response).to include('log_successful_deliveries' => false, 'log_failed_deliveries' => true)
+
+      created_hook = scope.find(json_response['id'])
+      expect(created_hook.read_attribute(:log_successful_deliveries)).to be(false)
+      expect(created_hook.read_attribute(:log_failed_deliveries)).to be_nil
+    end
+
+    it 'rejects null values on create' do
+      logging_keys.each do |key|
+        expect do
+          post api(collection_uri, user),
+            params: hook_params.merge(key => nil).to_json,
+            headers: { 'Content-Type' => 'application/json' }
+        end.not_to change { scope.count }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['error']).to eq("#{key} is empty")
+      end
+    end
+
+    it 'rejects null values on update' do
+      hook.update_columns(log_successful_deliveries: false, log_failed_deliveries: false)
+
+      logging_keys.each do |key|
+        put api(hook_uri, user), params: { key => nil }.to_json, headers: { 'Content-Type' => 'application/json' }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['error']).to eq("#{key} is empty")
+        expect(hook.reload.read_attribute(key)).to be(false)
+      end
+    end
+
+    it 'changes each value on update' do
+      logging_keys.each do |key|
+        put api(hook_uri, user), params: { key => false }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(response).to match_hook_schema
+        expect(json_response[key]).to be(false)
+        expect(hook.reload.read_attribute(key)).to be(false)
+      end
+    end
+
+    it 'returns the default for NULL columns when reading a hook' do
+      hook.update_columns(log_successful_deliveries: nil, log_failed_deliveries: nil)
+
+      get api(hook_uri, user)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response).to include('log_successful_deliveries' => true, 'log_failed_deliveries' => true)
+    end
+  end
+
   describe "DELETE #{prefix}/hooks/:hook_id", :aggregate_failures do
     it "deletes hook from project" do
       expect do
@@ -1175,6 +1249,14 @@ RSpec.shared_examples 'resend web-hook event endpoint' do
 
   it "returns a 404 error when web hook log not found" do
     post api("#{hook_uri}/events/#{non_existing_record_id}/resend", user), params: {}
+
+    expect(response).to have_gitlab_http_status(:not_found)
+  end
+
+  it "returns a 404 error when web hook log is older than the recent window" do
+    travel_to((WebHookLog::MAX_RECENT_DAYS + 1).days.from_now) do
+      post api("#{hook_uri}/events/#{log.id}/resend", user), params: {}
+    end
 
     expect(response).to have_gitlab_http_status(:not_found)
   end

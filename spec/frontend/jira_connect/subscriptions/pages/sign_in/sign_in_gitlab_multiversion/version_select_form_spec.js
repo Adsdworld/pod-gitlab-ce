@@ -77,7 +77,7 @@ describe('VersionSelectForm', () => {
     });
 
     it('renders submit button as "Next"', () => {
-      expect(findSubmitButton().text()).toBe(VersionSelectForm.i18n.buttonNext);
+      expect(findSubmitButton().text()).toBe('Next');
     });
 
     expectSelfManagedFlowAtStep(1);
@@ -117,7 +117,7 @@ describe('VersionSelectForm', () => {
         });
 
         describe('scheme hint in the form group description', () => {
-          const defaultDescription = VersionSelectForm.i18n.instanceURLInputDescription;
+          const defaultDescription = 'For example: https://gitlab.example.com';
 
           it.each`
             inputValue                      | expectedDescription

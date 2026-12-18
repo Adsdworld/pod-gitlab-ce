@@ -58,15 +58,26 @@ echo "Assembling a flat proto tree for generation"
 # Carry resolved dependency protos through unchanged (buf.validate lives here, so
 # protoc can parse the (buf.validate.*) options instead of us stripping them).
 cp -R "$export_dir"/. "$gen_dir"/
-rm -rf "$gen_dir/proto"
+rm -rf "$gen_dir/proto" "$gen_dir/gitlab"
 
-# Flatten the repo-root-relative `proto/` import prefix to match the vendored
-# flat layout. Literal substring replace on import lines -- no option parsing.
+# Flatten each service's protos to <svc>/ to match the vendored flat layout, so
+# the generated requires stay `<svc>/<file>_pb`. IAM refs from
+# gitlab-org/auth/iam!1008 on export them at gitlab/iam/<svc>/v1/; older refs
+# export them at proto/<svc>/. Literal substring replace on import lines -- no
+# option parsing.
 for svc in "${services[@]}"; do
+    src="$export_dir/gitlab/iam/$svc/v1"
+    [ -d "$src" ] || src="$export_dir/proto/$svc"
+    files=("$src"/*.proto)
+    if [ ! -f "${files[0]}" ]; then
+        echo "Error: no $svc protos in the buf export of ${ref}. Has the IAM proto layout changed?"
+        exit 1
+    fi
     mkdir -p "$gen_dir/$svc"
-    for file in "$export_dir"/proto/"$svc"/*.proto; do
-        [ -f "$file" ] || continue
-        sed 's#import "proto/#import "#' "$file" > "$gen_dir/$svc/$(basename "$file")"
+    for file in "${files[@]}"; do
+        sed -e 's#import "proto/#import "#' \
+            -e 's#import "gitlab/iam/\([a-z_]*\)/v1/#import "\1/#' \
+            "$file" > "$gen_dir/$svc/$(basename "$file")"
     done
 done
 

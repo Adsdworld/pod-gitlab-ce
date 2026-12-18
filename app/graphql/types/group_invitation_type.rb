@@ -6,7 +6,7 @@ module Types
     description 'Represents a Group Invitation'
 
     expose_permissions Types::PermissionTypes::Members::GroupMember
-    authorize :admin_group
+    authorize :read_group_member_invite
 
     implements InvitationInterface
 

@@ -21,14 +21,17 @@ module Projects
 
       ## Trigger root namespace statistics refresh, to add project_statistics of
       ## projects restored from deletion
-      Namespaces::ScheduleAggregationWorker.perform_async(resource.namespace_id)
+      Namespaces::ScheduleAggregationWorker.schedule_for(resource.namespace)
     end
 
     def rename_resource
+      response = nil
+
       Project.transaction do
-        transition_success = resource.cancel_deletion(transition_user: current_user)
+        transition_success = cancel_deletion
         unless transition_success
-          next ServiceResponse.error(message: resource.project_namespace.errors.full_messages.to_sentence)
+          response = ServiceResponse.error(message: resource.project_namespace.errors.full_messages.to_sentence)
+          next
         end
 
         update_service_response = ::Projects::UpdateService.new(
@@ -43,8 +46,16 @@ module Projects
           }
         ).execute
 
-        ServiceResponse.from_legacy_hash(update_service_response)
+        response = ServiceResponse.from_legacy_hash(update_service_response)
+
+        # Otherwise cancel_deletion commits on its own and leaves a half-restored project.
+        raise ActiveRecord::Rollback if response.error?
       end
+
+      # A rollback does not reset in-memory attributes, so callers would see the restored state.
+      resource.reset if response.error?
+
+      response
     end
   end
 end

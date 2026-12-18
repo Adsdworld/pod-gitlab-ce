@@ -45,8 +45,7 @@ module Gitlab
         # and other callers from failing, use any loaded settings and return
         # defaults for missing columns.
         if Gitlab::Runtime.rake? && needs_migration?
-          db_attributes = current_settings&.attributes || {}
-          fake_application_settings(db_attributes)
+          fake_application_settings(loaded_attributes(current_settings))
         elsif current_settings.present?
           current_settings
         else
@@ -60,8 +59,17 @@ module Gitlab
         @in_memory_application_settings ||= ::ApplicationSetting.build_from_defaults
       end
 
+      # @note In a database cloned onto unrelated secrets, encrypted columns can't be decrypted, so they're
+      #   left out and get their default value.
+      def loaded_attributes(settings)
+        settings&.attributes || {}
+      rescue ActiveRecord::Encryption::Errors::Decryption
+        encrypted_attributes = settings.class.encrypted_attributes.map(&:to_s)
+        settings.attribute_names.excluding(encrypted_attributes).index_with { |name| settings.read_attribute(name) }
+      end
+
       def fake_application_settings(attributes = {})
-        Gitlab::FakeApplicationSettings.new(::ApplicationSetting.defaults.merge(attributes || {}))
+        Gitlab::FakeApplicationSettings.new(::ApplicationSetting.defaults.merge((attributes || {}).symbolize_keys))
       end
 
       def connect_to_db?

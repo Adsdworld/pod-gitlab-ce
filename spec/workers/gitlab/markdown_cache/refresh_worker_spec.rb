@@ -49,6 +49,16 @@ RSpec.describe Gitlab::MarkdownCache::RefreshWorker, feature_category: :markdown
         .to all(eq(cache_version))
     end
 
+    it 'keeps reading from replicas after writing' do
+      ::Gitlab::Database::LoadBalancing::SessionMap.clear_session
+
+      perform
+
+      session = ::Gitlab::Database::LoadBalancing::SessionMap.current(Note.load_balancer)
+      expect(session).to be_performed_write
+      expect(session).not_to be_using_primary
+    end
+
     context 'when one of them fails to refresh' do
       before do
         allow(Banzai::Renderer).to receive(:cacheless_render_field).and_call_original

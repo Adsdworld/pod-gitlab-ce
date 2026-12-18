@@ -7,7 +7,6 @@ RSpec.describe Keeps::GenerateRubocopTodos, feature_category: :tooling do
   let(:roulette) { instance_double(Keeps::Helpers::ReviewerRoulette) }
   let(:todo_generator) { instance_double(Keeps::Helpers::RubocopTodoGenerator, generate: nil) }
   let(:grace_period_remover) { instance_double(Keeps::Helpers::RubocopGracePeriodRemover, remove_overdue: nil) }
-  let(:backend_reviewer) { 'john_doe' }
   let(:backend_maintainer) { 'raymond_smith' }
 
   subject(:keep) { described_class.new }
@@ -38,12 +37,12 @@ RSpec.describe Keeps::GenerateRubocopTodos, feature_category: :tooling do
           .with('git', 'status', '--short', described_class::RUBOCOP_TODO_DIR)
           .and_return('M .rubocop_todo/some_cop.yml')
 
-        allow(roulette).to receive(:random_reviewer_for).with('trainee maintainer::backend').and_return(nil)
-        allow(roulette).to receive(:random_reviewer_for).with('reviewer::backend').and_return(backend_reviewer)
-        allow(roulette).to receive(:random_reviewer_for).with('maintainer::backend').and_return(backend_maintainer)
+        allow(roulette).to receive(:random_reviewer_for)
+          .with('maintainer::backend', identifiers: %w[GenerateRubocopTodos 2026 47])
+          .and_return(backend_maintainer)
       end
 
-      it 'yields a populated Gitlab::Housekeeper::Change', :freeze_time do
+      it 'yields a populated Gitlab::Housekeeper::Change', time_travel_to: '2026-11-18' do
         actual_change = nil
         keep.each_identified_change do |change|
           keep.make_change!(change)
@@ -55,8 +54,9 @@ RSpec.describe Keeps::GenerateRubocopTodos, feature_category: :tooling do
         expect(actual_change.description).to eq(described_class::DESCRIPTION)
         expect(actual_change.identifiers).to eq(keep.send(:change_identifiers))
         expect(actual_change.changed_files).to contain_exactly('.rubocop_todo')
-        expect(actual_change.assignees).to eq([backend_reviewer])
+        expect(actual_change.assignees).to eq([backend_maintainer])
         expect(actual_change.reviewers).to eq([backend_maintainer])
+        expect(actual_change.rotate_assignees_and_reviewers).to be(true)
         expect(actual_change.labels).to eq(keep.send(:labels))
       end
     end
@@ -79,6 +79,29 @@ RSpec.describe Keeps::GenerateRubocopTodos, feature_category: :tooling do
         expect(actual_change.title).to be_nil
         expect(actual_change.description).to be_nil
       end
+    end
+  end
+
+  describe '#each_identified_change' do
+    it 'uses the same branch name on every run' do
+      changes = []
+      keep.each_identified_change { |change| changes << change }
+
+      expect(changes.map { |change| ::Gitlab::Housekeeper::Git.branch_name(change.identifiers) })
+        .to eq(['generate-rubocop-todos'])
+    end
+  end
+
+  describe '#recreate_when_closed?' do
+    it { expect(keep.recreate_when_closed?).to be(true) }
+  end
+
+  describe '#should_push_code?' do
+    it 'pushes even when others added commits or approved the MR' do
+      change = ::Gitlab::Housekeeper::Change.new
+      change.non_housekeeper_changes = [:code, :approvals]
+
+      expect(keep.should_push_code?(change, false, push_when_conflict: false)).to be(true)
     end
   end
 end

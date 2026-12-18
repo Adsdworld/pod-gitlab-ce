@@ -7,7 +7,7 @@ RSpec.describe Gitlab::GitalyClient::RepositoryService, feature_category: :gital
 
   let_it_be(:project) { create(:project, :small_repo) }
   let(:storage_name) { project.repository_storage }
-  let(:relative_path) { project.disk_path + '.git' }
+  let(:relative_path) { "#{project.disk_path}.git" }
   let(:client) { described_class.new(project.repository) }
 
   describe '#exists?' do
@@ -463,6 +463,50 @@ RSpec.describe Gitlab::GitalyClient::RepositoryService, feature_category: :gital
           result
         end
       end
+    end
+  end
+
+  describe '#search_files_by_content' do
+    let(:messages) do
+      [
+        Gitaly::SearchFilesByContentResponse.new(match_data: "master:a.rb\x001\x00foo\n"),
+        Gitaly::SearchFilesByContentResponse.new(match_data: "master:a.rb\x002\x00bar\n", end_of_match: true),
+        Gitaly::SearchFilesByContentResponse.new(match_data: "master:b.rb\x001\x00foo\n", end_of_match: true)
+      ]
+    end
+
+    def expect_request(**fields)
+      expect(client).to receive(:gitaly_client_call).with(
+        storage_name, :repository_service, :search_files_by_content,
+        an_object_having_attributes(ref: 'master', query: 'foo', **fields),
+        timeout: Gitlab::GitalyClient.default_timeout
+      ).and_return(messages)
+    end
+
+    it 'sends no limits by default and joins the chunks of each match' do
+      expect_request(limit: 0, max_match_bytes: 0, pathspecs: [])
+
+      expect(client.search_files_by_content('master', 'foo')).to eq(
+        ["master:a.rb\x001\x00foo\nmaster:a.rb\x002\x00bar\n", "master:b.rb\x001\x00foo\n"]
+      )
+    end
+
+    it 'stops reading at the limit without sending it to Gitaly' do
+      expect_request(limit: 0, max_match_bytes: 0, pathspecs: [])
+
+      expect(client.search_files_by_content('master', 'foo', { limit: 1 })).to eq(
+        ["master:a.rb\x001\x00foo\nmaster:a.rb\x002\x00bar\n"]
+      )
+    end
+
+    it 'sends the Gitaly limits' do
+      expect_request(limit: 1, max_match_bytes: 100, pathspecs: [':(icase)*.rb'])
+
+      result = client.search_files_by_content(
+        'master', 'foo', { limit: 1, gitaly_limit: 1, max_match_bytes: 100, pathspecs: [':(icase)*.rb'] }
+      )
+
+      expect(result).to eq(["master:a.rb\x001\x00foo\nmaster:a.rb\x002\x00bar\n"])
     end
   end
 

@@ -33,7 +33,7 @@ RSpec.describe Issues::PlacementWorker, feature_category: :team_planning do
       end
 
       it 'schedules rebalancing if needed' do
-        issue_a.update!(relative_position: RelativePositioning::MAX_POSITION)
+        issue_a.update!(relative_position: Issue.relative_positioning_max_position)
 
         expect(Issues::RebalancingWorker).to receive(:perform_async).with(nil, nil, project.group.id)
 
@@ -60,7 +60,7 @@ RSpec.describe Issues::PlacementWorker, feature_category: :team_planning do
         end
 
         it 'is eventually correct' do
-          prefix = project.issues.with_non_null_relative_position.order_by_relative_position.to_a
+          prefix = project.issues.where.not(id: project.issues.with_null_relative_position.select(:id)).order_by_relative_position.to_a
           moved = project.issues.where.not(id: prefix.map(&:id))
 
           run_worker
@@ -159,7 +159,7 @@ RSpec.describe Issues::PlacementWorker, feature_category: :team_planning do
         end
 
         it 'schedules rebalancing if needed' do
-          personal_issue_a.update!(relative_position: RelativePositioning::MAX_POSITION)
+          personal_issue_a.update!(relative_position: Issue.relative_positioning_max_position)
 
           expect(Issues::RebalancingWorker).to receive(:perform_async)
             .with(nil, nil, personal_project.project_namespace.id)
@@ -196,7 +196,7 @@ RSpec.describe Issues::PlacementWorker, feature_category: :team_planning do
       end
 
       it 'schedules rebalancing with namespace root_ancestor when issue.project is nil' do
-        group_epic.update!(relative_position: RelativePositioning::MAX_POSITION)
+        group_epic.update!(relative_position: Issue.relative_positioning_max_position)
         allow(Issue).to receive(:move_nulls_to_end) { raise RelativePositioning::NoSpaceLeft }
 
         expect(Issues::RebalancingWorker).to receive(:perform_async).with(nil, nil, group.root_ancestor.id)

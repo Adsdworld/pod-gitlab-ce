@@ -22,7 +22,6 @@ describe('content_editor/extensions/iframe', () => {
   beforeEach(() => {
     window.gon = {
       iframe_rendering_providers: iframeProviders(),
-      features: { allowIframesInMarkdown: true },
     };
 
     tiptapEditor = createTestEditor({ extensions: [Image, Iframe] });
@@ -176,12 +175,6 @@ describe('content_editor/extensions/iframe', () => {
 
     it('does not parse an iframe node when iframe rendering is disabled', () => {
       window.gon.iframe_rendering_providers = null;
-
-      expect(parsedNodeTypes(buildIframeEmbed())).toEqual(['text']);
-    });
-
-    it('does not parse an iframe node when the feature flag is disabled', () => {
-      window.gon.features.allowIframesInMarkdown = false;
 
       expect(parsedNodeTypes(buildIframeEmbed())).toEqual(['text']);
     });

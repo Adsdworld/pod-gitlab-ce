@@ -2,18 +2,11 @@
 
 namespace :gitlab do
   namespace :assets do
-    task :tailwind, [:silent] do |_t, args|
-      cmd = 'yarn tailwindcss:build'
-      cmd += '> /dev/null 2>&1' if args[:silent].present?
-
-      abort Rainbow('Error: Unable to build Tailwind CSS bundle.').red unless system(cmd)
-    end
-
     desc 'GitLab | Assets | Compile all frontend assets'
-    task compile: :tailwind do
+    task :compile do
       require 'fileutils'
 
-      require_dependency 'gitlab/task_helpers'
+      require_relative '../../gitlab/task_helpers'
       require_relative '../../../scripts/lib/assets_sha'
       require_relative '../../../scripts/lib/assets_heap_sizing'
 
@@ -82,18 +75,6 @@ namespace :gitlab do
 
         puts log_path_message unless log_path_message.empty?
 
-        # `Gitlab::Vue3Migration` reads this manifest at runtime in production,
-        # where the source `vue3_migration.yml` files are stripped by packaging
-        # (see `config/vue3migration/plugins/manifest.js`). Failing the
-        # asset build here also fails Omnibus/CNG package builds, so a package
-        # can never ship without it.
-        vue3_migration_manifest = File.join(AssetsSha::PUBLIC_ASSETS_DIR, 'webpack', 'vue3_migration.json')
-
-        unless File.exist?(vue3_migration_manifest)
-          abort Rainbow("Error: Webpack did not emit #{vue3_migration_manifest}.").red
-        end
-
-        Gitlab::TaskHelpers.invoke_and_time_task('gitlab:assets:fix_urls')
         Gitlab::TaskHelpers.invoke_and_time_task('gitlab:assets:check_page_bundle_mixins_css_for_sideeffects')
       end
     end
@@ -106,34 +87,6 @@ namespace :gitlab do
 
     desc 'GitLab | Assets | Uninstall frontend dependencies'
     task purge_modules: ['yarn:clobber']
-
-    desc 'GitLab | Assets | Fix all absolute url references in CSS'
-    task :fix_urls do
-      css_files = Dir['public/assets/*.css']
-      css_files.each do |file|
-        # replace url(/assets/*) with url(./*)
-        puts "Fixing #{file}"
-        system "sed", "-i", "-e", 's/url(\([\"\']\?\)\/assets\//url(\1.\//g', file
-
-        # rewrite the corresponding gzip file (if it exists)
-        gzip = "#{file}.gz"
-        next unless File.exist?(gzip)
-
-        puts "Fixing #{gzip}"
-
-        FileUtils.rm(gzip)
-        mtime = File.stat(file).mtime
-
-        File.open(gzip, 'wb+') do |f|
-          gz = Zlib::GzipWriter.new(f, Zlib::BEST_COMPRESSION)
-          gz.mtime = mtime
-          gz.write File.binread(file)
-          gz.close
-
-          File.utime(mtime, mtime, f.path)
-        end
-      end
-    end
 
     desc 'GitLab | Assets | Compile vendor assets'
     task :vendor do

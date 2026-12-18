@@ -15,5 +15,5 @@ Authentication credentials are transported via unencrypted channel (HTTP). This 
 
 ## Links
 
-- [OWASP](https://owasp.org/Top10/A02_2021-Cryptographic_Failures/)
+- [OWASP](https://top10.owasp.org/A02_2021-Cryptographic_Failures/)
 - [CWE](https://cwe.mitre.org/data/definitions/319.html)

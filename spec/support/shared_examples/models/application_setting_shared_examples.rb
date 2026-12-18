@@ -299,8 +299,8 @@ RSpec.shared_examples 'application settings examples' do
     end
 
     context 'in FIPS mode', :fips_mode do
-      it 'excludes DSA from supported key types' do
-        expect(setting.allowed_key_types).to match_array(Gitlab::SSHPublicKey.supported_types - %i[dsa])
+      it 'excludes DSA and MLDSA44_ED25519 from supported key types' do
+        expect(setting.allowed_key_types).to match_array(Gitlab::SSHPublicKey.supported_types - %i[dsa mldsa44_ed25519])
       end
     end
 
@@ -416,7 +416,7 @@ RSpec.shared_examples 'application settings examples' do
   describe '#archive_builds_older_than' do
     subject { setting.archive_builds_older_than }
 
-    context 'when the archive_builds_in_seconds is set' do
+    context 'when the archive_builds_in_seconds is set to a value' do
       before do
         setting.archive_builds_in_seconds = 3600
       end
@@ -424,7 +424,7 @@ RSpec.shared_examples 'application settings examples' do
       it { is_expected.to be_within(1.minute).of(1.hour.ago) }
     end
 
-    context 'when the archive_builds_in_seconds is set' do
+    context 'when the archive_builds_in_seconds is nil' do
       before do
         setting.archive_builds_in_seconds = nil
       end

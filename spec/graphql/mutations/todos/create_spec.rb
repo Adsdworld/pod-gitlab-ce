@@ -39,7 +39,7 @@ RSpec.describe Mutations::Todos::Create, feature_category: :notifications do
 
     context 'with merge request as target' do
       it_behaves_like 'create todo mutation' do
-        let_it_be(:target) { create(:merge_request) }
+        let_it_be(:target) { create(:merge_request, :skip_diff_creation) }
       end
     end
 

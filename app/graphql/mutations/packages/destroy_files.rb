@@ -10,7 +10,7 @@ module Mutations
 
       MAXIMUM_FILES = 100
 
-      authorize :destroy_package
+      authorize :delete_package
       authorize_granular_token permissions: :delete_package,
         boundary_argument: :project_path, boundary_type: :project
 

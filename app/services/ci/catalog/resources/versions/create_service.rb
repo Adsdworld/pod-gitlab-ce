@@ -75,8 +75,7 @@ module Ci
           end
 
           def collect_bundle?
-            project.catalog_resource.gitlab_maintained? &&
-              ::Feature.enabled?(:ci_collect_bundles_on_publish, project)
+            project.catalog_resource.gitlab_maintained?
           end
 
           def publish(version, bundle)

@@ -403,39 +403,15 @@ RSpec.describe MergeRequestDiffCommit, feature_category: :code_review_workflow d
   describe '#to_hash' do
     subject { merge_request.commits.first }
 
-    context 'when disable_message_attribute_on_mr_diff_commits is false' do
-      # Both these feature flags are can interact to suppress display of the message
-      #   attribute. Without disabling both feature flags, we can not prove the
-      #  isolated case of disable_message_attribute_on_mr_diff_commits.
-      #
-      before do
-        stub_feature_flags(disable_message_attribute_on_mr_diff_commits: false)
-        stub_feature_flags(optimized_commit_storage: false)
-      end
-
-      it 'returns the same results as Commit#to_hash, except for parent_ids' do
-        commit_from_repo = project.repository.commit(subject.sha)
-        commit_from_repo_hash = commit_from_repo.to_hash.merge(parent_ids: [])
-
-        expect(subject.to_hash).to eq(commit_from_repo_hash)
-      end
+    before do
+      stub_feature_flags(optimized_commit_storage: false)
     end
 
-    context 'when disable_message_attribute_on_mr_diff_commits is true' do
-      before do
-        # Strictly speaking, we don't need to set this flag to `true` but let's
-        #   be explicit.
-        #
-        stub_feature_flags(disable_message_attribute_on_mr_diff_commits: true)
-        stub_feature_flags(optimized_commit_storage: false)
-      end
+    it 'returns the same results as Commit#to_hash, except for parent_ids' do
+      commit_from_repo = project.repository.commit(subject.sha)
+      commit_from_repo_hash = commit_from_repo.to_hash.merge(parent_ids: [])
 
-      it 'returns the same results as Commit#to_hash, except for parent_ids and message' do
-        commit_from_repo = project.repository.commit(subject.sha)
-        commit_from_repo_hash = commit_from_repo.to_hash.merge(parent_ids: [], message: "")
-
-        expect(subject.to_hash).to eq(commit_from_repo_hash)
-      end
+      expect(subject.to_hash).to eq(commit_from_repo_hash)
     end
   end
 
@@ -553,14 +529,25 @@ RSpec.describe MergeRequestDiffCommit, feature_category: :code_review_workflow d
       expect(commit_row.committer).to eq(commit_user_row)
     end
 
+    it 'returns the number of rows inserted' do
+      diff = create(:merge_request_diff, merge_request: merge_request)
+
+      expect(described_class.create_bulk(diff.id, commits, project)).to eq(2)
+    end
+
     context 'for merge_request_commits_metadata' do
+      # Without a diff of its own, the merge request hasn't stored metadata for these commits yet
+      let(:merge_request) { create(:merge_request, :skip_diff_creation) }
       let(:merge_request_diff) { create(:merge_request_diff, merge_request: merge_request) }
       let(:merge_request_diff_id) { merge_request_diff.id }
 
       it 'also inserts all commit metadata to merge_request_commits_metadata' do
         create_bulk(merge_request_diff_id)
 
-        merge_request_diff.merge_request_diff_commits.each do |mrdc|
+        diff_commits = merge_request_diff.merge_request_diff_commits.reset
+        expect(diff_commits.size).to eq(commits.size)
+
+        diff_commits.each do |mrdc|
           metadata = mrdc.merge_request_commits_metadata
           commit = commits[mrdc.relative_order]
           row = rows[mrdc.relative_order]
@@ -844,18 +831,7 @@ RSpec.describe MergeRequestDiffCommit, feature_category: :code_review_workflow d
     end
 
     describe '#message' do
-      it 'returns blank string', :aggregate_failures do
-        expect(diff_commit_with_metadata.message).to eq('')
-        expect(diff_commit_without_metadata.message).to eq('')
-      end
-
-      context 'when disable_message_attribute_on_mr_diff_commits is disabled' do
-        before do
-          stub_feature_flags(disable_message_attribute_on_mr_diff_commits: false)
-        end
-
-        it_behaves_like 'delegated method to merge_request_commits_metadata', :message
-      end
+      it_behaves_like 'delegated method to merge_request_commits_metadata', :message
     end
 
     describe '#trailers' do

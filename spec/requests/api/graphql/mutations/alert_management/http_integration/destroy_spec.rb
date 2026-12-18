@@ -32,9 +32,43 @@ RSpec.describe 'Removing an HTTP Integration', feature_category: :incident_manag
 
   let(:mutation_response) { graphql_mutation_response(:http_integration_destroy) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_http_integration do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:delete_http_integration, :read_http_integration] do
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with delete_http_integration and read_http_integration' do
+      let(:permissions) { [:delete_http_integration, :read_http_integration] }
+
+      it 'returns the removed integration', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('integration', 'id')).to eq(GitlabSchema.id_from_object(integration).to_s)
+      end
+    end
+
+    context 'with only delete_http_integration' do
+      let(:permissions) { [:delete_http_integration] }
+
+      it 'removes the integration without returning it', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['integration']).to be_nil
+        expect { integration.reload }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
   end
 
   it 'removes the integration' do

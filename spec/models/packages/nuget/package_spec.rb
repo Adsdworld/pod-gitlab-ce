@@ -89,11 +89,28 @@ RSpec.describe Packages::Nuget::Package, feature_category: :package_registry do
       where(:version, :expected) do
         '2.0.0-alpha'       | [ref(:with_metadata), ref(:prerelease), ref(:longer_label)]
         '2.0.0-ALPHA'       | [ref(:with_metadata), ref(:prerelease), ref(:longer_label)]
-        '2.0.0-alpha+build' | [ref(:with_metadata), ref(:longer_label), ref(:prerelease)]
+        '2.0.0-alpha+build' | [ref(:with_metadata), ref(:prerelease), ref(:longer_label)]
+        '2.0.0-alpha+other' | [ref(:with_metadata), ref(:prerelease), ref(:longer_label)]
+        '+'                 | [ref(:longer_label), ref(:with_metadata), ref(:prerelease)]
       end
 
       with_them do
         it { is_expected.to eq(expected) }
+      end
+    end
+
+    context 'with the CASE branches' do
+      subject(:sql) { described_class.order_exact_version_first(version).to_sql }
+
+      # Without build metadata, a branch for the version without it would repeat the first one.
+      where(:version, :branches) do
+        '3.0'               | 1
+        '2.0.0-alpha'       | 1
+        '2.0.0-alpha+build' | 2
+      end
+
+      with_them do
+        it { expect(sql.scan(/\bWHEN\b/).size).to eq(branches) }
       end
     end
   end
@@ -134,30 +151,40 @@ RSpec.describe Packages::Nuget::Package, feature_category: :package_registry do
     end
   end
 
-  describe '#normalized_nuget_version' do
-    let_it_be(:package) { create(:nuget_package, :with_metadatum, version: '1.0') }
-
-    let(:normalized_version) { '1.0.0' }
-
-    subject { package.normalized_nuget_version }
-
-    it { is_expected.to eq(normalized_version) }
-  end
-
   describe '#nuget_file_name' do
     let(:package) { build(:nuget_package, name: 'MyPackage', version: version) }
 
     subject { package.nuget_file_name(pushed_version, symbol: symbol) }
 
     where(:version, :pushed_version, :symbol, :expected) do
-      '1.0.0'      | '1.0.0'      | false | 'mypackage.1.0.0.nupkg'
-      '1.0.0'      | '1.0.0'      | true  | 'mypackage.1.0.0.snupkg'
-      '1.0.0'      | '1.0.0.0'    | false | 'mypackage.1.0.0.nupkg'
-      '1.0.0.0'    | '1.0'        | true  | 'mypackage.1.0.0.0.snupkg'
-      '1.0.0'      | '1.0.0+Meta' | false | 'mypackage.1.0.0.nupkg'
-      '1.0-RC.1'   | '1.0-rc.1'   | false | 'mypackage.1.0-rc.1.nupkg'
-      '1.0-rc.1.0' | '1.0-rc.1'   | false | 'mypackage.1.0-rc.1.nupkg'
-      '1.0-beta'   | '1.0-beta.0' | true  | 'mypackage.1.0-beta.0.snupkg'
+      '1.0.0'         | '1.0.0'             | false | 'mypackage.1.0.0.nupkg'
+      '1.0.0'         | '1.0.0'             | true  | 'mypackage.1.0.0.snupkg'
+      '1.0.0'         | '1.0.0.0'           | false | 'mypackage.1.0.0.nupkg'
+      '1.0.0.0'       | '1.0'               | true  | 'mypackage.1.0.0.0.snupkg'
+      '1.0.0'         | '1.0.0+Meta'        | false | 'mypackage.1.0.0.nupkg'
+      '1.0-RC.1'      | '1.0-rc.1'          | false | 'mypackage.1.0-rc.1.nupkg'
+      '1.0-rc.1.0'    | '1.0-rc.1'          | false | 'mypackage.1.0-rc.1.nupkg'
+      '1.0-beta'      | '1.0-beta.0'        | true  | 'mypackage.1.0-beta.0.snupkg'
+      '2.0.0-alpha+b' | '2.0.0-alpha'       | false | 'mypackage.2.0.0-alpha+b.nupkg'
+      '2.0.0-alpha'   | '2.0.0-Alpha+Build' | true  | 'mypackage.2.0.0-alpha.snupkg'
+      '2.0.0-alpha+b' | '2.0.0-alpha+c'     | false | 'mypackage.2.0.0-alpha+b.nupkg'
+    end
+
+    with_them do
+      it { is_expected.to eq(expected) }
+    end
+  end
+
+  describe '#same_version_as?' do
+    let(:package) { build(:nuget_package, version: version) }
+
+    subject { package.same_version_as?(other_version) }
+
+    where(:version, :other_version, :expected) do
+      '1.0.0'       | '1.0.0.0+Meta'      | true
+      '2.0.0-alpha' | '2.0.0-ALPHA+build' | true
+      '1.0-rc.1.0'  | '1.0-rc.1'          | false
+      '1.0-beta'    | '1.0-beta.0+build'  | false
     end
 
     with_them do

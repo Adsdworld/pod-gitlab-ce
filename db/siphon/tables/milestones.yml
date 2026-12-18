@@ -7,6 +7,14 @@ ignored_columns:
 replication_targets:
   - name: clickhouse_main
     target: siphon_milestones
+    consistency_checks:
+      - identifier: milestones
+        columns:
+          - group_id
+          - id
+          - iid
+          - project_id
+          - title
     dedup_by:
       - id
     reconcile:

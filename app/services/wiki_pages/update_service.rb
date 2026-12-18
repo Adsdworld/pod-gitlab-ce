@@ -20,6 +20,7 @@ module WikiPages
 
       ServiceResponse.error(
         message: e.message,
+        reason: (:page_changed if e.is_a?(WikiPage::PageChangedError)),
         payload: { page: page }
       )
     end

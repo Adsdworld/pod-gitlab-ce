@@ -8,10 +8,6 @@ import {
 
 export default {
   name: 'ForwardingSettings',
-  i18n: {
-    PACKAGE_FORWARDING_CHECKBOX_LABEL,
-    PACKAGE_FORWARDING_ENFORCE_LABEL,
-  },
   components: {
     GlFormCheckbox,
     GlFormGroup,

@@ -392,6 +392,57 @@ RSpec.describe BulkImports::Entity, feature_category: :importers do
     end
   end
 
+  describe 'import data cleanup on state transitions' do
+    let(:project) do
+      create(:project, import_data: ProjectImportData.new(data: { 'default_branch' => 'main' }))
+    end
+
+    let(:entity) { create(:bulk_import_entity, :project_entity, :started, project: project) }
+
+    context 'when the entity reaches a terminal state' do
+      where(event: %i[finish fail_op cleanup_stale cancel])
+
+      with_them do
+        it 'removes the project import data' do
+          expect { entity.public_send("#{event}!") }
+            .to change { project.reload.import_data }.from(project.import_data).to(nil)
+        end
+
+        context 'when the project has no import data' do
+          let(:project) { create(:project) }
+
+          it 'completes the transition' do
+            expect(entity.public_send(event)).to be(true)
+          end
+        end
+
+        context 'when the project has not been created' do
+          let(:project) { nil }
+
+          it 'completes the transition' do
+            expect(entity.public_send(event)).to be(true)
+          end
+        end
+
+        context 'when the entity belongs to a group' do
+          let(:entity) { create(:bulk_import_entity, :group_entity, :started, group: create(:group)) }
+
+          it 'completes the transition' do
+            expect(entity.public_send(event)).to be(true)
+          end
+        end
+      end
+    end
+
+    context 'when the entity starts' do
+      let(:entity) { create(:bulk_import_entity, :project_entity, :created, project: project) }
+
+      it 'preserves the project import data' do
+        expect { entity.start! }.not_to change { project.reload.import_data }
+      end
+    end
+  end
+
   describe 'internal events on state transitions', :clean_gitlab_redis_shared_state do
     # Seeded so these specs prove terminal events omit request_channel even
     # though BulkImports::CreateService always stores one.
@@ -973,6 +1024,7 @@ RSpec.describe BulkImports::Entity, feature_category: :importers do
             hash_including(pipeline: Import::Offline::Projects::Pipelines::SnippetsRepositoryPipeline, stage: 4),
             hash_including(pipeline: BulkImports::Projects::Pipelines::CiPipelinesPipeline, stage: 5),
             hash_including(pipeline: BulkImports::Projects::Pipelines::CommitNotesPipeline, stage: 5),
+            hash_including(pipeline: Import::Offline::Common::Pipelines::WikiPipeline, stage: 5),
             hash_including(pipeline: BulkImports::Common::Pipelines::UploadsPipeline, stage: 5),
             hash_including(pipeline: BulkImports::Common::Pipelines::LfsObjectsPipeline, stage: 5),
             hash_including(pipeline: BulkImports::Projects::Pipelines::DesignBundlePipeline, stage: 5),
@@ -991,7 +1043,7 @@ RSpec.describe BulkImports::Entity, feature_category: :importers do
         it 'returns group pipelines' do
           entity = build(:bulk_import_entity, :group_entity)
 
-          expect(entity.pipelines.collect { _1[:pipeline] }).to include(BulkImports::Groups::Pipelines::GroupPipeline)
+          expect(entity.pipelines.collect { |pipeline| pipeline[:pipeline] }).to include(BulkImports::Groups::Pipelines::GroupPipeline)
         end
       end
 
@@ -999,7 +1051,7 @@ RSpec.describe BulkImports::Entity, feature_category: :importers do
         it 'returns project pipelines' do
           entity = build(:bulk_import_entity, :project_entity)
 
-          expect(entity.pipelines.collect { _1[:pipeline] }).to include(BulkImports::Projects::Pipelines::ProjectPipeline)
+          expect(entity.pipelines.collect { |pipeline| pipeline[:pipeline] }).to include(BulkImports::Projects::Pipelines::ProjectPipeline)
         end
       end
     end

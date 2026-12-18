@@ -81,7 +81,7 @@ RSpec.describe "renders a `whats new` dropdown item", :js, feature_category: :on
       end
     end
 
-    describe 'with unread articles' do
+    describe 'with unread articles', :clean_gitlab_redis_shared_state do
       before do
         redis_set_key = "whats_new:#{ReleaseHighlight.most_recent_version_digest}:user:#{user.id}:read_articles"
 
@@ -114,6 +114,35 @@ RSpec.describe "renders a `whats new` dropdown item", :js, feature_category: :on
 
         within_testid('user-dropdown') do
           expect(page).to have_button(text: "What's new")
+        end
+      end
+    end
+
+    describe 'mark all as read', :clean_gitlab_redis_shared_state do
+      it 'clears the unread badge', :aggregate_failures do
+        visit root_dashboard_path
+
+        open_user_dropdown
+
+        within_testid('user-dropdown') do
+          expect(page).to have_testid('whats-new-info-badge')
+          click_on "What's new"
+        end
+
+        within '.whats-new-drawer' do
+          click_button 'Mark all as read'
+
+          expect(page).not_to have_button('Mark all as read')
+          expect(page).to have_no_testid('unread-article-icon')
+        end
+
+        visit root_dashboard_path
+
+        open_user_dropdown
+
+        within_testid('user-dropdown') do
+          expect(page).to have_button(text: "What's new")
+          expect(page).to have_no_testid('whats-new-info-badge')
         end
       end
     end

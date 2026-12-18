@@ -10,17 +10,20 @@ module Issuable
 
     MAX_PER_PAGE = 100
 
-    def initialize(current_user, issuable, params = {})
+    def initialize(current_user, issuable, params = {}, preload_duo_associations: false)
       @current_user = current_user
       @issuable = issuable
       @params = params.dup
+      @preload_duo_associations = preload_duo_associations
     end
 
     def execute
       return Note.none unless can_read_issuable_notes?
 
       notes = NotesFinder.new(current_user, params.merge({ target: issuable, project: issuable.project }))
-                .execute.with_web_entity_associations.inc_relations_for_view(issuable).order_created_at_id_asc
+                .execute.with_web_entity_associations.inc_relations_for_view(issuable)
+      notes = notes.inc_duo_relations_for_view(issuable) if @preload_duo_associations
+      notes = notes.order_created_at_id_asc
 
       if paginator
         paginated_discussions_by_type = paginator.records.group_by(&:table_name)

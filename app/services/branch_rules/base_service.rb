@@ -42,8 +42,8 @@
 #
 #       def execute_on_all_branches_rule
 #         ServiceResponse.error(
-#           message: 'All branch rules cannot configure external status checks',
-#           payload: { errors: ['All branch rules not allowed'] },
+#           message: _('All branch rules cannot configure external status checks'),
+#           payload: { errors: [_('All branch rules not allowed')] },
 #           reason: :unprocessable_entity
 #         )
 #       end
@@ -91,13 +91,21 @@
 # require authorization, define `authorized?` to return `true` so the
 # decision to skip authorization is explicit.
 #
+# Each service class that can reach `access_denied` must also define
+# `access_denied_message`, including through the `AccessDeniedError` rescue
+# in `execute`. Return a complete translated sentence, not one built from parts.
+#
 # module BranchRules
 #   module ExternalStatusChecks
 #     class CreateService < BaseService
 #       private
 #
 #       def authorized?
-#         can?(current_user, :create_external_status_check, branch_rule)
+#         Ability.allowed?(current_user, :create_external_status_check, branch_rule)
+#       end
+#
+#       def access_denied_message
+#         _('Failed to create external status check')
 #       end
 #
 #       def execute_on_branch_rule
@@ -113,14 +121,7 @@
 #
 module BranchRules
   class BaseService
-    include Gitlab::Allowable
-
     MISSING_METHOD_ERROR = Class.new(StandardError)
-    ACTION_NAME_MAP = {
-      'CreateService' => 'create',
-      'UpdateService' => 'update',
-      'DestroyService' => 'delete'
-    }.freeze
 
     attr_reader :branch_rule, :current_user, :params
 
@@ -163,7 +164,7 @@ module BranchRules
       return execute_on_all_branches_rule if all_branches_rule?
       return execute_on_branch_rule if branch_rule?
 
-      ServiceResponse.error(message: 'Unknown branch rule type.')
+      ServiceResponse.error(message: _('Unknown branch rule type.'))
     end
 
     def execute_on_branch_rule
@@ -178,33 +179,24 @@ module BranchRules
       missing_method_error('authorized?')
     end
 
+    def access_denied_message
+      missing_method_error('access_denied_message')
+    end
+
     def access_denied
       ServiceResponse.error(
-        message: "Failed to #{action} #{object_name}",
-        payload: { errors: ['Not allowed'] },
+        message: access_denied_message,
+        payload: { errors: [_('Not allowed')] },
         reason: :access_denied
       )
     end
 
     def not_found_error
       ServiceResponse.error(
-        message: 'Record not found',
-        payload: { errors: ['Not found'] },
+        message: _('Record not found'),
+        payload: { errors: [_('Not found')] },
         reason: :not_found
       )
-    end
-
-    def action
-      ACTION_NAME_MAP.fetch(self.class.name.demodulize) do
-        raise KeyError, "#{self.class.name} is not in ACTION_NAME_MAP. " \
-          "Add an entry for #{self.class.name.demodulize}."
-      end
-    end
-
-    # BranchRules::UpdateService -> `branch rule`
-    # BranchRules::ExternalStatusChecks::CreateService -> `external status check`
-    def object_name
-      self.class.name.deconstantize.demodulize.singularize.underscore.tr('_', ' ')
     end
 
     def missing_method_error(method_name)

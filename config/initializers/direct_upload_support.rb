@@ -11,16 +11,20 @@ class DirectUploadsValidator
     return unless object_store.enabled
     return unless object_store.direct_upload
 
-    raise ValidationError, "Object storage is configured for '#{uploader_type}', but the 'connection' section is missing" unless object_store.key?('connection')
+    unless object_store.key?('connection')
+      raise ValidationError, "Object storage is configured for '#{uploader_type}', but the 'connection' section is missing"
+    end
 
     provider = object_store.connection&.provider.to_s
 
-    raise ValidationError, "No provider configured for '#{uploader_type}'. #{supported_provider_text}" if provider.blank?
+    if provider.blank?
+      raise ValidationError, "No provider configured for '#{uploader_type}'. #{supported_provider_text}"
+    end
 
     return if provider_supported?(provider)
 
     raise ValidationError, "Object storage provider '#{provider}' is not supported " \
-                           "when 'direct_upload' is used for '#{uploader_type}'. #{supported_provider_text}"
+      "when 'direct_upload' is used for '#{uploader_type}'. #{supported_provider_text}"
   end
 
   private

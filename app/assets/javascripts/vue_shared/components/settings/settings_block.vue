@@ -39,7 +39,7 @@ export default {
       return this.localExpanded ? 'true' : 'false';
     },
     toggleButtonText() {
-      return this.localExpanded ? this.$options.i18n.collapseText : this.$options.i18n.expandText;
+      return this.localExpanded ? __('Collapse') : __('Expand');
     },
     toggleButtonAriaLabel() {
       return `${this.toggleButtonText} ${this.glSlots().title || this.title}`;
@@ -74,12 +74,6 @@ export default {
       this.localExpanded = !this.localExpanded;
       this.$emit('toggle-expand', this.localExpanded);
     },
-  },
-  i18n: {
-    collapseText: __('Collapse'),
-    expandText: __('Expand'),
-    collapseAriaLabel: __('Collapse settings section'),
-    expandAriaLabel: __('Expand settings section'),
   },
 };
 </script>

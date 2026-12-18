@@ -69,4 +69,10 @@ RSpec.describe Projects::PipelineHelper do
       })
     end
   end
+
+  describe '#identity_verification_required?', unless: Gitlab.ee?, feature_category: :pipeline_composition do
+    it 'returns false' do
+      expect(helper.identity_verification_required?(pipeline)).to be(false)
+    end
+  end
 end

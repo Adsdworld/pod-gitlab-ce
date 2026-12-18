@@ -62,7 +62,7 @@ module Features
         snippet_fill_in_content(content)
         # It takes some time after sending keys for the vue component to
         # update so let Capybara wait for the content before proceeding
-        expect(page).to have_content(content)
+        expect(page).to have_text(content)
       end
 
       snippet_fill_in_title(title) if title

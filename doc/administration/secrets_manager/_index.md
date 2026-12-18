@@ -40,6 +40,8 @@ OpenBao integrates with GitLab as an optional component that runs in parallel to
 
 ```mermaid
 flowchart TB
+    accTitle: GitLab Secrets Manager architecture
+    accDescr: Rails and GitLab Runner use a load balancer to reach OpenBao, which uses a secret store and PostgreSQL and sends audit logs to Rails through Workhorse.
     SecretStore[Secret store]
     PostgreSQL[PostgreSQL]
     LB[Load balancer]
@@ -171,8 +173,19 @@ The OpenBao Helm chart configures these PostgreSQL connection pool defaults:
 |------------------------------------------------------|---------------|
 | `config.storage.postgresql.maxParallel`              | 5             |
 | `config.storage.postgresql.maxIdleConnections`       | 2             |
+| `config.storage.postgresql.transactionMaxParallel`   | 3             |
 
 Do not increase these values unless you observe database connection wait time in your monitoring.
+
+`transactionMaxParallel` limits how many storage transactions OpenBao runs at once.
+It must be lower than `maxParallel`, so that OpenBao can always renew its high availability lock.
+If transactions use every connection, the lock renewal times out and the active node steps down.
+If you set `maxParallel` without setting `transactionMaxParallel`:
+
+- `maxParallel` must be at least 3.
+- `transactionMaxParallel` is set to `maxParallel` minus 2, and at least 2.
+
+If you set `transactionMaxParallel`, it must be at least 2.
 
 #### Database storage
 

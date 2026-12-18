@@ -1,6 +1,5 @@
 <script>
 import { GlIcon, GlTooltipDirective } from '@gitlab/ui';
-import { s__ } from '~/locale';
 
 export default {
   name: 'GroupAvatar',
@@ -8,12 +7,12 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  i18n: {
-    tooltip: s__('Members|Private group information is only accessible to its members.'),
-  },
 };
 </script>
 
 <template>
-  <gl-icon v-gl-tooltip="$options.i18n.tooltip" name="eye-slash" />
+  <gl-icon
+    v-gl-tooltip="s__('Members|Private group information is only accessible to its members.')"
+    name="eye-slash"
+  />
 </template>

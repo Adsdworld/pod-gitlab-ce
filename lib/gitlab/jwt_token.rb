@@ -45,12 +45,12 @@ module Gitlab
 
     def initialize
       super(self.class.secret)
-      self.expire_time = self.issued_at + HMAC_EXPIRES_IN.to_i
+      self.expire_time = issued_at + HMAC_EXPIRES_IN.to_i
     end
 
     def ==(other)
-      self.id == other.id &&
-        self.payload == other.payload
+      id == other.id &&
+        payload == other.payload
     end
 
     def issued_at=(value)

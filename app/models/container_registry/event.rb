@@ -35,6 +35,13 @@ module ContainerRegistry
       action.in?(ALLOWED_ACTIONS)
     end
 
+    # @note Returns nil for a deleted actor; {#track!} calls originator directly so that case still raises.
+    def user
+      originator if originator.is_a?(User)
+    rescue ActiveRecord::RecordNotFound
+      nil
+    end
+
     def handle!
       update_project_statistics
     end

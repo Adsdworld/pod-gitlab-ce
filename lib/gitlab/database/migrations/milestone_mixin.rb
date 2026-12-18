@@ -30,7 +30,7 @@ module Gitlab
         def initialize(name = self.class.name, version = nil)
           raise MilestoneNotSetError, "Milestone is not set for #{name}" if milestone.nil?
 
-          super(name, version)
+          super
           @version = Gitlab::Database::Migrations::Version.new(
             version,
             milestone,

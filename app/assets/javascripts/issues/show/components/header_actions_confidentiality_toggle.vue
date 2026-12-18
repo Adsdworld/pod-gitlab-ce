@@ -9,12 +9,6 @@ import { issuableTypeText } from '~/issues/constants';
 
 export default {
   name: 'HeaderActionsConfidentialityToggle',
-  i18n: {
-    enableConfidentiality: s__('WorkItem|Turn on confidentiality'),
-    confidentialityEnabled: s__('WorkItem|Confidentiality turned on.'),
-    disableConfidentiality: s__('WorkItem|Turn off confidentiality'),
-    confidentialityDisabled: s__('WorkItem|Confidentiality turned off.'),
-  },
   components: {
     GlDisclosureDropdownItem,
   },
@@ -64,14 +58,15 @@ export default {
     confidentialItem() {
       return {
         text: this.confidential
-          ? this.$options.i18n.disableConfidentiality
-          : this.$options.i18n.enableConfidentiality,
+          ? s__('WorkItem|Turn off confidentiality')
+          : s__('WorkItem|Turn on confidentiality'),
+        icon: this.confidential ? 'eye' : 'eye-slash',
       };
     },
     confidentialityText() {
       return this.confidential
-        ? this.$options.i18n.confidentialityEnabled
-        : this.$options.i18n.confidentialityDisabled;
+        ? s__('WorkItem|Confidentiality turned on.')
+        : s__('WorkItem|Confidentiality turned off.');
     },
   },
   methods: {

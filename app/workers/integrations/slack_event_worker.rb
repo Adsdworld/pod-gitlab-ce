@@ -12,7 +12,7 @@ module Integrations
       'message' => SlackEvents::AgentDmService
     }.freeze
 
-    feature_category :integrations
+    feature_category :external_agents
     data_consistency :delayed
     urgency :low
     deduplicate :until_executed

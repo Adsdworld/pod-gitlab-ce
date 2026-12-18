@@ -63,6 +63,18 @@ module Gitlab
           ).execute
         end
 
+        # @param work_item [Issue]
+        # @param current_user [User]
+        # @param label [String] path that turned AI planning on: `plan_cta`, `plan_write` or `software_factory`
+        def self.track_ai_planning_enable(work_item:, current_user:, label:)
+          new(
+            work_item: work_item,
+            current_user: current_user,
+            event: AI_PLANNING_ENABLE,
+            extra_properties: plan_event_properties(work_item).merge(label: label)
+          ).execute
+        end
+
         def self.plan_event_properties(work_item)
           properties = { source: current_source, work_item_id: work_item.id }
           workflow_id = context_workflow_id

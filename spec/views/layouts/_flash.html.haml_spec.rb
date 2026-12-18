@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'layouts/_flash', feature_category: :shared do
+RSpec.describe 'layouts/_flash', feature_category: :design_system do
   let_it_be(:template) { 'layouts/_flash' }
   let_it_be(:flash_container_no_margin_class) { 'flash-container-no-margin' }
 

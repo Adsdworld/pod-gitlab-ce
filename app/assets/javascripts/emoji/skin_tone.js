@@ -28,14 +28,11 @@ const baseByVariant = new Map(
 // Two-tone pairs and the unmapped names have no plain base to collapse into.
 const hiddenInGrid = new Set([...skinTones.mixed, ...skinTones.unmapped]);
 
-/**
- * The user's default skin tone, or `null` when the preference is unavailable:
- * the feature flag is off or the viewer is signed out.
- */
+/** The user's default skin tone. Signed-out viewers have no preference and get the default tone. */
 export const userSkinTone = () => {
   dependOnTone();
 
-  return window.gon?.emoji_skin_tone ?? null;
+  return window.gon?.emoji_skin_tone ?? DEFAULT_SKIN_TONE;
 };
 
 /**
@@ -46,8 +43,6 @@ export const setUserSkinTone = (tone) => {
   window.gon.emoji_skin_tone = tone;
   toneChanges.count += 1;
 };
-
-export const isSkinTonePreferenceEnabled = () => userSkinTone() !== null;
 
 /**
  * The plain emoji a toned name belongs to. Names without a tone group,
@@ -70,26 +65,21 @@ export const withPreferredTone = (name) =>
 /**
  * One tile per emoji for the picker grid, in the user's default tone. Toned variants
  * collapse into their base; two-tone and unmapped names are left to search.
- * Without the preference the names are returned as they are.
  */
-export const pickerGridNames = (names) => {
-  if (!isSkinTonePreferenceEnabled()) return names;
-
-  return names
+export const pickerGridNames = (names) =>
+  names
     .filter((name) => baseName(name) === name && !hiddenInGrid.has(name))
     .map((name) => preferredVariant(name));
-};
 
 /**
  * Every tone of an emoji folded into the user's default tone, keeping the first
- * position of each emoji. Without the preference the names are returned as they are.
+ * position of each emoji.
  */
-export const collapseToPreferredTone = (names) =>
-  isSkinTonePreferenceEnabled() ? uniq(names.map((name) => preferredVariant(name))) : names;
+export const collapseToPreferredTone = (names) => uniq(names.map((name) => preferredVariant(name)));
 
 /**
  * Whether adding `name` makes the server drop an existing award called `other`:
- * the same emoji in another tone, while the preference is on.
+ * the same emoji in another tone.
  */
 export const isOtherToneOfSameEmoji = (name, other) =>
-  isSkinTonePreferenceEnabled() && name !== other && baseName(name) === baseName(other);
+  name !== other && baseName(name) === baseName(other);

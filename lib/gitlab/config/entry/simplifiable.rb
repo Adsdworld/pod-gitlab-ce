@@ -9,9 +9,7 @@ module Gitlab
         attr_reader :subject
 
         def initialize(config, **metadata, &blk)
-          unless self.class.const_defined?(:UnknownStrategy)
-            raise ArgumentError, 'UndefinedStrategy not available!'
-          end
+          raise ArgumentError, 'UndefinedStrategy not available!' unless self.class.const_defined?(:UnknownStrategy)
 
           strategy = self.class.strategies.find do |variant|
             variant.condition.call(config)
@@ -36,7 +34,7 @@ module Gitlab
 
         def self.entry_class(strategy)
           if strategy.present?
-            strategy.klass || self.const_get(strategy.name, false)
+            strategy.klass || const_get(strategy.name, false)
           else
             self::UnknownStrategy
           end

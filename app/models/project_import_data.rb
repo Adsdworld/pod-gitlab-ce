@@ -34,7 +34,7 @@ class ProjectImportData < ApplicationRecord
 
   def symbolize_credentials
     # bang doesn't work here - attr_encrypted makes it not to work
-    self.credentials = self.credentials.deep_symbolize_keys unless self.credentials.blank?
+    self.credentials = credentials.deep_symbolize_keys unless credentials.blank?
   end
 
   def merge_data(hash)

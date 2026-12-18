@@ -33,7 +33,10 @@ module Gitlab
           validate_args!(job)
 
           job.except!(ORIGINAL_SIZE_KEY, COMPRESSED_KEY)
-          job['args'] = Gitlab::Json.load(Zlib::Inflate.inflate(Base64.strict_decode64(job['args'].first)))
+          # Oj loads 17-digit decimals as BigDecimal by default, which Rails re-serializes as a String.
+          job['args'] = Gitlab::Json.load(
+            Zlib::Inflate.inflate(Base64.strict_decode64(job['args'].first)), bigdecimal_load: :float
+          )
         rescue Zlib::Error
           raise PayloadDecompressionError, 'Fail to decompress Sidekiq job payload'
         end

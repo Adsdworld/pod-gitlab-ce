@@ -2,8 +2,6 @@
 
 module Gitlab
   class SubmoduleLinks
-    include Gitlab::Utils::StrongMemoize
-
     Urls = Struct.new(:web, :tree, :compare)
 
     def initialize(repository)

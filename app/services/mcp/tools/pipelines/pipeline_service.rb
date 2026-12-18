@@ -7,27 +7,25 @@ module Mcp
         include Gitlab::Utils::Override
 
         TOOL_MAPPING = {
-          update: :update_pipeline,
-          delete: :delete_pipeline
+          update: :update_pipeline
         }.freeze
 
         OPERATION_ACTIONS = {
-          update: 'updated',
-          delete: 'deleted'
+          update: 'updated'
         }.freeze
 
         container_arguments project: :id
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :ci,
           description: <<~DESC.strip,
             Manage CI/CD pipelines in GitLab projects.
 
             Examples:
             - Use Update to rename a pipeline or update pipeline metadata
-            - Use Delete to remove a pipeline record
 
             To create, retry, or cancel a pipeline, use the save_pipeline tool instead.
+            To delete a pipeline, use the delete_pipeline tool instead.
             To list pipelines, use the list_pipelines tool instead.
           DESC
           annotations: {
@@ -46,7 +44,7 @@ module Mcp
               },
               pipeline_id: {
                 type: 'integer',
-                description: 'ID of the pipeline to update or delete.'
+                description: 'ID of the pipeline to update.'
               },
               name: {
                 type: 'string',
@@ -85,13 +83,7 @@ module Mcp
         def transform_arguments(args)
           operation = detect_operation(args)
 
-          transformed = case operation
-                        when :update then args.slice(:id, :pipeline_id, :name)
-                        when :delete then args.slice(:id, :pipeline_id)
-                        else args
-                        end
-
-          transformed.merge(operation: operation)
+          args.slice(:id, :pipeline_id, :name).merge(operation: operation)
         end
 
         override :select_tool
@@ -103,7 +95,7 @@ module Mcp
         private
 
         def execute_tool_with_enhanced_response(tool, operation)
-          response = tool.execute(request:, params:)
+          response = tool.execute(request: request, params: params, reject_unknown_arguments: false)
 
           enhance_response_with_operation(
             response,
@@ -115,11 +107,13 @@ module Mcp
 
         def detect_operation(args)
           return :update if args[:name].present? && args[:pipeline_id].present?
-          return :delete if args[:pipeline_id].present?
 
-          raise ArgumentError, "Cannot determine operation. Provide either: " \
-            "(name + pipeline_id) for update, " \
-            "or (pipeline_id) alone for delete."
+          if args[:pipeline_id].present?
+            raise ArgumentError, 'To delete a pipeline, use the delete_pipeline tool. ' \
+              'manage_pipeline no longer performs implicit deletes.'
+          end
+
+          raise ArgumentError, "Cannot determine operation. Provide name and pipeline_id to update a pipeline."
         end
       end
     end

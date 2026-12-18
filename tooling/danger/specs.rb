@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 Dir[File.expand_path('specs/*_suggestion.rb', __dir__)].each { |file| require file }
 
 module Tooling
@@ -26,7 +28,7 @@ module Tooling
             nil
           end
 
-        changed_files.grep(%r{\A#{folder_prefix}#{SPEC_FILES_REGEX}})
+        changed_files.grep(%r{\A#{ProjectHelper::DOMAIN_PREFIX}#{folder_prefix}#{SPEC_FILES_REGEX}})
       end
 
       def add_suggestions_for(filename)

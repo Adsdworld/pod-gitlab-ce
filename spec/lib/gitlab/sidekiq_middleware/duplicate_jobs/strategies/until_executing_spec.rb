@@ -13,7 +13,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::DuplicateJobs::Strategies::UntilExecut
       end
 
       it 'deletes the lock before executing' do
-        expect(fake_duplicate_job).to receive(:delete!).ordered
+        expect(fake_duplicate_job).to receive(:read_and_delete_latest_wal_locations!).ordered.and_return({})
         expect(proc).to receive(:call).ordered
 
         strategy.perform({}) do

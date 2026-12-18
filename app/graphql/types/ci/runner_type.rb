@@ -169,7 +169,7 @@ module Types
             .select(:id, 'COUNT(ci_runner_projects.id) as count')
             .left_outer_joins(:runner_projects)
             .id_in(ids)
-            .group(:id) # rubocop: disable CodeReuse/ActiveRecord
+            .group(:id) # rubocop: disable CodeReuse/ActiveRecord -- batch count query used only by this field
             .index_by(&:id)
 
           ids.each { |id| loader.call(id, counts[id]&.count) }

@@ -29,7 +29,6 @@ describe('Deployment component', () => {
     factory({
       propsData: {
         deployment: deploymentMockData,
-        showMetrics: false,
       },
     });
   });
@@ -103,7 +102,6 @@ describe('Deployment component', () => {
 
           factory({
             propsData: {
-              showMetrics: false,
               deployment: {
                 ...deploymentMockData,
                 ...updatedDeploymentData,
@@ -156,7 +154,6 @@ describe('Deployment component', () => {
       beforeEach(() => {
         factory({
           propsData: {
-            showMetrics: false,
             deployment: {
               ...deploymentMockData,
               ...mockRedeployProps,
@@ -186,7 +183,6 @@ describe('Deployment component', () => {
         factory({
           propsData: {
             deployment: { ...deploymentMockData, external_url_formatted: null },
-            showMetrics: false,
           },
         });
       });
@@ -201,7 +197,6 @@ describe('Deployment component', () => {
         factory({
           propsData: {
             deployment: { ...deploymentMockData, external_url: null },
-            showMetrics: false,
           },
         });
       });

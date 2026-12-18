@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::EchoResolver do
+RSpec.describe Resolvers::EchoResolver, feature_category: :api do
   include GraphqlHelpers
 
   let(:current_user) { create(:user) }

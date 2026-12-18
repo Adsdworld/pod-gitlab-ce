@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Namespaces::Groups::ArchiveService, '#execute', feature_category: :groups_and_projects do
   let_it_be(:user) { create(:user) }
-  let_it_be_with_reload(:group) { create(:group) }
+  let_it_be_with_refind(:group) { create(:group) }
 
   before_all do
     group.add_owner(user)
@@ -151,12 +151,38 @@ RSpec.describe Namespaces::Groups::ArchiveService, '#execute', feature_category:
         expect(service_response).to be_success
       end
 
-      it 'publishes a GroupArchivedEvent' do
-        expect { service_response }.to publish_event(Namespaces::Groups::GroupArchivedEvent)
-          .with(
-            group_id: group.id,
-            root_namespace_id: group.root_ancestor.id
-          )
+      it 'defers the GroupArchivedEvent until the state propagation completes' do
+        expect { service_response }.not_to publish_event(Namespaces::Groups::GroupArchivedEvent)
+      end
+
+      it 'publishes a GroupArchivedEvent once the state propagation completes' do
+        service_response
+
+        expect { Namespaces::StatePropagationWorker.new.perform(group.id) }
+          .to publish_event(Namespaces::Groups::GroupArchivedEvent)
+          .with(group_id: group.id, root_namespace_id: group.root_ancestor.id)
+      end
+
+      context 'when namespace_state_propagation_outbox is disabled' do
+        before do
+          stub_feature_flags(namespace_state_propagation_outbox: false)
+        end
+
+        it 'publishes a GroupArchivedEvent immediately' do
+          expect { service_response }.to publish_event(Namespaces::Groups::GroupArchivedEvent)
+            .with(group_id: group.id, root_namespace_id: group.root_ancestor.id)
+        end
+      end
+
+      context 'when the namespace state is already archived' do
+        before do
+          group.update_column(:state, Group.states[:archived])
+        end
+
+        it 'publishes a GroupArchivedEvent immediately' do
+          expect { service_response }.to publish_event(Namespaces::Groups::GroupArchivedEvent)
+            .with(group_id: group.id, root_namespace_id: group.root_ancestor.id)
+        end
       end
 
       it 'enqueues UnlinkProjectForksWorker' do
@@ -177,15 +203,22 @@ RSpec.describe Namespaces::Groups::ArchiveService, '#execute', feature_category:
 
     context 'when unarchiving descendants fails' do
       before do
-        allow(group).to receive(:unarchive_descendants!).and_raise(ActiveRecord::RecordNotSaved)
+        allow_next_instance_of(Namespaces::Groups::UnarchiveDescendantsService) do |service|
+          allow(service).to receive(:execute).and_raise(ActiveRecord::RecordNotSaved)
+        end
       end
 
       it_behaves_like 'rolls back all changes on failure'
     end
 
-    context 'when unarchiving projects fails' do
+    context 'when unarchiving descendants fails after updating them' do
       before do
-        allow(group).to receive(:unarchive_all_projects!).and_raise(ActiveRecord::RecordNotSaved)
+        allow_next_instance_of(Namespaces::Groups::UnarchiveDescendantsService) do |service|
+          allow(service).to receive(:execute).and_wrap_original do |original|
+            original.call
+            raise ActiveRecord::RecordNotSaved
+          end
+        end
       end
 
       it_behaves_like 'rolls back all changes on failure'
@@ -251,6 +284,57 @@ RSpec.describe Namespaces::Groups::ArchiveService, '#execute', feature_category:
     it "returns a service response error" do
       expect(error_response_result).to be_error
       expect(error_response_result.message).to eq("Test error message")
+    end
+  end
+end
+
+# Needs real concurrent connections, so it uses the :delete strategy and no let_it_be.
+RSpec.describe Namespaces::Groups::ArchiveService, 'concurrent subgroup transition', :delete, feature_category: :groups_and_projects do
+  include Database::BlockedSessionHelpers
+
+  let!(:user) { create(:user) }
+  let!(:group) { create(:group, owners: [user]) }
+  let!(:subgroup) { create(:group, :archived, parent: group) }
+
+  it_behaves_like 'takes the state propagation lock just before commit' do
+    let(:hierarchy_namespace) { group }
+    let(:locked_namespace) { subgroup }
+    let(:transition) do
+      service = described_class.new(group, user)
+      -> { service.execute.success? }
+    end
+  end
+
+  context 'when a subgroup transition starts after the group has locked its descendants' do
+    it 'does not deadlock' do
+      paused = Queue.new
+      release = Queue.new
+      service = described_class.new(group, user)
+      concurrent_subgroup = Group.find(subgroup.id)
+
+      allow_next_instance_of(Namespaces::Groups::UnarchiveDescendantsService, group) do |descendants_service|
+        allow(descendants_service).to receive(:unarchive_all_projects).and_wrap_original do |original|
+          paused << backend_pid
+          release.pop(timeout: 10)
+          original.call
+        end
+      end
+
+      archiver = Thread.new { service.execute }
+      archiver_pid = paused.pop(timeout: 10)
+      raise 'the archive did not start' unless archiver_pid
+
+      unarchiver = Thread.new { concurrent_subgroup.unarchive(transition_user: user) }
+      wait_until_a_session_is_blocked_by(archiver_pid)
+      release << true
+
+      expect(archiver.value).to be_success
+      expect(unarchiver.value).to be(true)
+      expect(group.reload.state_name).to eq(:archived)
+      expect(subgroup.reload.state_name).to eq(:ancestor_inherited)
+    ensure
+      release << true
+      [archiver, unarchiver].compact.each { |thread| thread.join(10) }
     end
   end
 end

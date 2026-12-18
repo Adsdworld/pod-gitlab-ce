@@ -298,7 +298,7 @@ If you haven't uploaded an avatar to your project settings, GitLab looks for a f
 Prerequisites:
 
 - You must have the Maintainer or Owner role for the project.
-- Your file must be 200 KB or smaller. The ideal image size is 192 x 192 pixels.
+- Your file must be 200 KiB or smaller. The ideal image size is 192 x 192 pixels.
 - The file must be named `logo` with the extension `.png`, `.jpg`, or `.gif`. For example, `logo.gif`.
 
 To add a logo file to use as your project avatar:
@@ -311,8 +311,9 @@ To add a logo file to use as your project avatar:
 Prerequisites:
 
 - You must have the Maintainer or Owner role for the project.
-- Your file must be 200 KB or smaller. The ideal image size is 192 x 192 pixels.
+- Your file must be 200 KiB or smaller. The ideal image size is 192 x 192 pixels.
 - The image must be one of the following file types:
+  - `.avif`
   - `.bmp`
   - `.gif`
   - `.ico`
@@ -573,7 +574,12 @@ A project transfer includes:
   - Direct project members and their roles
   - Pending membership invitations
 - Automated adjustments:
-  - New project labels are created if matching group labels do not exist
+  - Group labels and milestones that the project uses are copied to the project
+    - The copies are project labels and milestones, with the same descriptions.
+      Any user who can view the project can view them,
+      even without access to the group they came from.
+    - If the destination hierarchy has a label or milestone with the same title,
+      the project uses the existing one instead of a copy.
   - Epic copies are created in the destination group if necessary, with separate copies per project
     - When you transfer multiple projects
       with issues assigned to the same epic, separate copies of that epic are created in the destination

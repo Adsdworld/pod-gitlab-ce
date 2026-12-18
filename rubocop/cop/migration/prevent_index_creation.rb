@@ -8,6 +8,11 @@ module RuboCop
       # Adding indexes to certain high traffic tables may cause problems,
       # and caution should be exercised when doing it.
       # The goal of this rule is raise awareness and start a discussion.
+      #
+      # Only migrations newer than `EnforcedSince` are checked, so that
+      # reclassifying a table in db/docs cannot invalidate migrations that
+      # have already been deployed (https://gitlab.com/gitlab-org/gitlab/-/issues/638235).
+      #
       # More details can be found in
       #   - https://gitlab.com/gitlab-org/gitlab/-/issues/332886
       #   - https://gitlab.com/groups/gitlab-org/-/epics/11543
@@ -27,7 +32,8 @@ module RuboCop
           :issue_search_data,       # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/154487
           :packages_packages,       # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/154487
           :sbom_occurrences,        # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/154487
-          :deployments              # Too many indexes + frequently accessed
+          :deployments,             # Too many indexes + frequently accessed
+          :duo_workflows_workflows  # Table is over the index limit: https://gitlab.com/gitlab-org/gitlab/-/work_items/646024
         ].freeze
 
         MSG = "Adding new index to certain tables is forbidden. See " \
@@ -75,6 +81,7 @@ module RuboCop
 
         def on_def(node)
           return unless in_migration?(node)
+          return unless time_enforced?(node)
 
           direction = node.children[0]
           return if direction == :down

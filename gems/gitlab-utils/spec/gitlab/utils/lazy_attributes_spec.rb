@@ -33,7 +33,7 @@ RSpec.describe Gitlab::Utils::LazyAttributes do
   context 'for instance methods' do
     subject(:instance) { klass.new }
 
-    it do
+    it 'responds to lazy attribute readers and writers' do
       expect(subject).to respond_to(:number, :reader_1, :reader_2, :incorrect_type,
         :incorrect_type=, :accessor_2, :accessor_2=,
         :string_attribute, :string_attribute=)

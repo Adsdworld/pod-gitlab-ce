@@ -58,6 +58,19 @@ This method should:
 - Set final change details (title, description, changed_files, etc.)
 - Return the completed `Change` object, or call `change.abort!` and return early if no changes should be made
 
+### `after_merge_request` method (optional)
+
+Override this method for work that needs the MR to exist, such as reading its approval rules. The runner calls it after it creates or updates the MR, but not in a dry run.
+
+It receives:
+
+- `change`: the `Change` object from `make_change!`
+- `merge_request`: the MR as a hash from the [merge requests API](https://docs.gitlab.com/api/merge_requests/)
+
+To call the API, use `Gitlab::Housekeeper::GitlabClient`. If the method raises an error, the runner logs it and continues with the next change.
+
+For example, `Keeps::RubocopFixer` uses it to [assign code owners as reviewers](../../doc/development/rubocop_development_guide.md#automatically-fixing-rubocop-offenses).
+
 ### Setting up the `change` object
 
 You can set multiple properties on a `change` object so that it reflects on the created merge request. Some of these are
@@ -274,13 +287,23 @@ Some best practices to consider when using a once-off keep:
 
 ## Running Housekeeper automatically in CI
 
-GitLab Housekeeper is already being run in CI pipelines in different projects.
-Typically we have CI jobs which trigger a single keep with the desired
-settings. It is likely possible to expand our current CI pipelines to run new
-keeps periodically. Here are some places where it is being run today:
+Run each keep from a scheduled pipeline, one keep per schedule. Pick its home in this order:
 
-1. In our [`engineering-productivity` team scheduled pipelines](https://gitlab.com/gitlab-org/quality/engineering-productivity/team/-/blob/edf362f52d81ecb8e4934c357cb567384af106a5/.gitlab-ci.yml#L68). This is the default place to add new keeps.
-1. In our [`database-testing` scheduled pipelines](https://gitlab.com/gitlab-org/database-team/gitlab-com-database-testing/-/blob/ebbd9a18547376d2a6e89cf95a6ce12c8d1f133d/db-testing.yml#L402). This is the place to add keeps which need to read from a production Postgres archive.
+1. **`gitlab-org/gitlab`**, in [`.gitlab/ci/housekeeping.gitlab-ci.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/.gitlab/ci/housekeeping.gitlab-ci.yml).
+   This is the default for keeps that only need the repository and the Rails test setup.
+   Add a job and a schedule with `SCHEDULE_TYPE=housekeeping` and `HOUSEKEEPING_KEEP` set to the snake_case keep name (for example `generate_rubocop_todos`).
+   The team that owns the keep owns the schedule.
+   - **Pros**: the keep runs on the code it changes, with the same image and dependencies as the rest of the pipeline, and no external image to maintain.
+   - **Cons**: new jobs need a CI maintainer review, the schedule owner needs the Maintainer role on `gitlab-org/gitlab`, and many people can run pipelines there, so never pass pipeline variables to a shell unquoted.
+1. **A restricted project owned by your team**, when the keep needs secrets or production data that `gitlab-org/gitlab` pipelines cannot access. For example,
+   [`database-testing` scheduled pipelines](https://gitlab.com/gitlab-org/database-team/gitlab-com-database-testing/-/blob/ebbd9a18547376d2a6e89cf95a6ce12c8d1f133d/db-testing.yml#L402)
+   run keeps that read a production Postgres archive.
+   - **Pros**: access to data that `gitlab-org/gitlab` pipelines cannot see.
+   - **Cons**: the project clones `gitlab-org/gitlab` and must keep its image in sync; it breaks when that image changes.
+
+Do not add keeps to `gitlab-org/quality/engineering-productivity/team`.
+That project ran keeps on a cloned copy of `gitlab-org/gitlab`, and it broke when the image it used stopped being built.
+Its keeps have moved to the homes above and its schedules are disabled.
 
 ## Troubleshooting
 

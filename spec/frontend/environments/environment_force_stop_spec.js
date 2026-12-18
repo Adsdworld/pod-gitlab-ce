@@ -36,14 +36,18 @@ describe('Environment force stop component', () => {
     });
   });
 
-  it('sets the environment to stop when the item is actioned', () => {
-    jest.spyOn(mockApollo.defaultClient, 'mutate');
+  describe('when the item is actioned', () => {
+    beforeEach(() => {
+      jest.spyOn(mockApollo.defaultClient, 'mutate');
 
-    findDropdownItem().vm.$emit('action');
+      findDropdownItem().vm.$emit('action');
+    });
 
-    expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
-      mutation: setEnvironmentToStopMutation,
-      variables: { environment },
+    it('sets the environment to stop', () => {
+      expect(mockApollo.defaultClient.mutate).toHaveBeenCalledWith({
+        mutation: setEnvironmentToStopMutation,
+        variables: { environment },
+      });
     });
   });
 });

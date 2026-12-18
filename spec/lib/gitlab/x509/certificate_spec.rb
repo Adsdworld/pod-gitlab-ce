@@ -76,7 +76,7 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
     it 'parses correctly a certificate and key' do
       parsed_cert = described_class.from_strings(@cert[:key].to_s, @cert[:cert].to_pem)
 
-      common_cert_tests(parsed_cert, @cert, @intermediate_ca)
+      expect_common_cert_attributes(parsed_cert, @cert, @intermediate_ca)
     end
   end
 
@@ -87,7 +87,7 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
 
       parsed_cert = described_class.from_files('a_key', 'a_cert')
 
-      common_cert_tests(parsed_cert, @cert, @intermediate_ca)
+      expect_common_cert_attributes(parsed_cert, @cert, @intermediate_ca)
     end
 
     context 'with optional ca_certs' do
@@ -98,7 +98,7 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
 
         parsed_cert = described_class.from_files('a_key', 'a_cert', 'a_ca_cert')
 
-        common_cert_tests(parsed_cert, @cert, @intermediate_ca, with_ca_certs: [@intermediate_ca[:cert]])
+        expect_common_cert_attributes(parsed_cert, @cert, @intermediate_ca, with_ca_certs: [@intermediate_ca[:cert]])
       end
     end
   end
@@ -112,7 +112,7 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
 
       parsed_cert = described_class.from_files('a_key', 'a_cert')
 
-      common_cert_tests(parsed_cert, cert, @root_ca)
+      expect_common_cert_attributes(parsed_cert, cert, @root_ca)
     end
   end
 
@@ -177,6 +177,16 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
   end
 
   describe '.ca_certs_paths' do
+    # CI may set SSL_CERT_FILE; the memoized path must be rebuilt after stubbing.
+    before do
+      stub_env('SSL_CERT_FILE', nil)
+      described_class.reset_default_cert_paths
+    end
+
+    after(:context) do
+      described_class.reset_default_cert_paths
+    end
+
     it 'returns all files specified by OpenSSL defaults' do
       cert_paths = Dir["#{described_class.default_cert_dir}/*"]
 
@@ -213,7 +223,7 @@ RSpec.describe Gitlab::X509::Certificate, feature_category: :source_code_managem
     end
   end
 
-  def common_cert_tests(parsed_cert, cert, signer_ca, with_ca_certs: nil)
+  def expect_common_cert_attributes(parsed_cert, cert, signer_ca, with_ca_certs: nil)
     expect(parsed_cert.cert).to be_a(OpenSSL::X509::Certificate)
     expect(parsed_cert.cert.subject).to eq(cert[:cert].subject)
     expect(parsed_cert.cert.issuer).to eq(signer_ca[:cert].subject)

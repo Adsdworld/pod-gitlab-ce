@@ -171,6 +171,23 @@ RSpec.describe Ci::Catalog::Resource, feature_category: :pipeline_composition do
     end
   end
 
+  describe '.excluding_verification_level' do
+    let_it_be(:resource_without_level, freeze: false) do
+      create(:ci_catalog_resource, verification_level: nil)
+    end
+
+    it 'leaves out only the resources with the given verification level, keeping those without one' do
+      expect(described_class.excluding_verification_level(:gitlab_maintained))
+        .to contain_exactly(resource_b, resource_c, resource_without_level)
+    end
+
+    it 'accepts the verification level as its integer value' do
+      expect(described_class.excluding_verification_level(
+        Namespaces::VerifiedNamespace::VERIFICATION_LEVELS[:verified_creator_maintained]
+      )).to contain_exactly(resource_a, resource_c, resource_without_level)
+    end
+  end
+
   describe '.with_topics' do
     let_it_be(:topic_ruby, freeze: false) { create(:topic, name: 'ruby') }
     let_it_be(:topic_rails, freeze: false) { create(:topic, name: 'rails') }

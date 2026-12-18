@@ -12,9 +12,7 @@ module Users
       agreement = @user.term_agreements.find_or_initialize_by(term: @term)
       agreement.accepted = accepted
 
-      if agreement.save
-        store_accepted_term(accepted)
-      end
+      store_accepted_term(accepted) if agreement.save
 
       agreement
     end

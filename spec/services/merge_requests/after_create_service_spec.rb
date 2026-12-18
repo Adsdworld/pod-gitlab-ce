@@ -57,7 +57,7 @@ RSpec.describe MergeRequests::AfterCreateService, feature_category: :code_review
 
     it 'creates cross references' do
       expect(merge_request)
-        .to receive(:create_cross_references!).with(merge_request.author)
+        .to receive(:create_cross_references!).with(merge_request.author, note_author: nil)
 
       execute_service
     end
@@ -232,6 +232,24 @@ RSpec.describe MergeRequests::AfterCreateService, feature_category: :code_review
         execute_service
 
         expect(calls).to eq([:defer, :check_mergeability])
+      end
+
+      it 'defers with the IP the job runs with' do
+        expect_next_instance_of(MergeRequests::AfterCreateEventPublisher) do |publisher|
+          expect(publisher).to receive(:defer_to_mergeability_check).with(client_ip: '203.0.113.7')
+        end
+
+        Gitlab::IpAddressState.with('203.0.113.7') { execute_service }
+      end
+
+      it 'stores the IP for the mergeability check that publishes the event' do
+        Gitlab::IpAddressState.with('203.0.113.7') { execute_service }
+
+        stored = Gitlab::Redis::SharedState.with do |redis|
+          redis.get("merge_requests:pending_after_create_publish:#{merge_request.id}")
+        end
+
+        expect(stored).to eq('203.0.113.7')
       end
     end
 

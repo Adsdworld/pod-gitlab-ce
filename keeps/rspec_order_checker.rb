@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'yaml'
+require_relative '../tooling/lib/tooling/domains'
 
 module Keeps
   # Housekeeper keep to check RSpec order dependencies and migrate specs from
@@ -16,7 +17,7 @@ module Keeps
     FAILURE_YAML_PATH = 'spec/support/rspec_order_failures.yml'
     CHECK_SCRIPT = 'scripts/rspec_check_order_dependence'
     RELATED_ISSUE_URL = 'https://gitlab.com/gitlab-org/gitlab/-/issues/576789'
-    EE_SPEC_PATH = %r{\A(?:domains/[^/]+/)?ee/}
+    EE_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}ee/}
 
     def initialize(
       logger: nil,

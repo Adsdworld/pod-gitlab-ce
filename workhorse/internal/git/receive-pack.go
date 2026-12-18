@@ -26,6 +26,11 @@ var createRetryDelay = 100 * time.Millisecond
 // for the same RPC. It does not apply to the push that follows.
 var createTimeout = 10 * time.Second
 
+// detachedReceivePackTimeout bounds how long PostReceivePack may run after the client left.
+// It should outlast Gitaly's post-receive: [hooks] post_receive_wait_timeout (60s) for Praefect,
+// then [gitlab.http-settings] read_timeout (300s) for Rails. Workhorse can't see either, so leave headroom.
+var detachedReceivePackTimeout = 10 * time.Minute
+
 // Will not return a non-nil error after the response body has been
 // written to.
 // and `git push` doesn't provide `gitalypb.PackfileNegotiationStatistics`.
@@ -54,12 +59,21 @@ func handleReceivePack(w *HTTPResponseWriter, r *http.Request, a *api.Response) 
 		}
 	}
 
-	cr, cw := newWriteAfterReader(body, newFlushWriter(w))
+	// A disconnect after the whole request was read must not stop the push:
+	// git-receive-pack(1) reports success before post-receive records it.
+	out := &discardAfterErrorWriter{Writer: newFlushWriter(w)}
+	cr, cw := newWriteAfterReader(body, out)
 	defer func() {
 		if err := cw.Flush(); err != nil {
 			log.WithError(err).Error("Could not flush receive-pack response")
 		}
+		if err := out.Err(); err != nil {
+			log.WithRequest(r).WithError(err).Info("receive-pack: client went away before reading the whole response")
+		}
 	}()
+
+	ctx, cancel := receivePackContext(ctx, cr)
+	defer cancel()
 
 	ctx, smarthttp, err := gitaly.NewSmartHTTPClient(ctx, a.GitalyServer)
 	if err != nil {
@@ -71,6 +85,39 @@ func handleReceivePack(w *HTTPResponseWriter, r *http.Request, a *api.Response) 
 	}
 
 	return nil, nil
+}
+
+// receivePackContext returns the context for the PostReceivePack RPC. It keeps
+// ctx's values but is only canceled along with ctx while body hasn't been read
+// to EOF, so a client aborting its upload still aborts the push. If ctx is
+// canceled after that, the RPC may run for up to detachedReceivePackTimeout
+// more.
+func receivePackContext(ctx context.Context, body *busyReader) (context.Context, context.CancelFunc) {
+	rpcCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+
+	// AfterFunc runs the callback in its own goroutine, so it can wait out the timeout itself.
+	stop := context.AfterFunc(ctx, func() {
+		if !body.ReachedEOF() {
+			cancel()
+			return
+		}
+
+		timer := time.NewTimer(detachedReceivePackTimeout)
+		defer timer.Stop()
+
+		select {
+		case <-timer.C: // timed out: stop the push
+			log.WithContextFields(rpcCtx, log.Fields{"timeout": detachedReceivePackTimeout.String()}).
+				Warn("receive-pack: canceling push that was still running after the client disconnected")
+			cancel()
+		case <-rpcCtx.Done(): // push finished first: nothing to do
+		}
+	})
+
+	return rpcCtx, func() {
+		stop()
+		cancel()
+	}
 }
 
 // createPendingRepository creates the repository of a pending push-to-create

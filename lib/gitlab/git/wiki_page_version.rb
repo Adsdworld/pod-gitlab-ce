@@ -15,10 +15,9 @@ module Gitlab
       delegate :message, :sha, :id, :author_name, :author_email, :authored_date, to: :commit
 
       def author
-        strong_memoize(:author) do
-          ::User.find_by_any_email(author_email)
-        end
+        ::User.find_by_any_email(author_email)
       end
+      strong_memoize_attr :author
     end
   end
 end

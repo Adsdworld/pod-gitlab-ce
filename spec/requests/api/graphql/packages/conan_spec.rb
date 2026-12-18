@@ -28,10 +28,10 @@ RSpec.describe 'conan package details', feature_category: :package_registry do
     FIELDS
   end
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   before do
-    subject
+    post_query
   end
 
   it_behaves_like 'a package detail'

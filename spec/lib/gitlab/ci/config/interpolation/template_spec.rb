@@ -24,6 +24,26 @@ RSpec.describe Gitlab::Ci::Config::Interpolation::Template, feature_category: :p
     { inputs: { allow_failure: true, env: 'dev', key: 'abc', parallel: 6 } }
   end
 
+  describe '.input_names' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:value, :expected) do
+      '$[[ inputs.env ]]-$[[ inputs.region ]]'     | %w[env region]
+      '$[[ inputs.list[0] ]]'                      | %w[list]
+      "$[[ inputs.tag | default('latest') ]]"      | %w[tag]
+      '$[[ component.version ]]-$[[ inputs.env ]]' | %w[env]
+      '$[[ inputs ]]'                              | []
+      'no blocks here'                             | []
+      123                                          | []
+    end
+
+    with_them do
+      it 'returns the names of the inputs the value reads' do
+        expect(described_class.input_names(value)).to eq(expected)
+      end
+    end
+  end
+
   it 'collects interpolation blocks' do
     expect(subject.size).to eq 4
   end
@@ -183,12 +203,6 @@ RSpec.describe Gitlab::Ci::Config::Interpolation::Template, feature_category: :p
         },
         component: { version: nil, sha: 'abc123' }
       }
-    end
-
-    before do
-      allow(Gitlab::Ci::Config::FeatureFlags).to receive(:enabled?)
-        .with(:ci_interpolation_default_function)
-        .and_return(true)
     end
 
     context 'when a block is invalid' do

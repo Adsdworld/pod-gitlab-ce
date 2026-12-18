@@ -9,6 +9,36 @@ describe('linksReducer', () => {
   it('should transform links', () => {
     expect(LINKS.reduce(linksReducer, [])).toEqual(TRANSFORMED_LINKS);
   });
+
+  it('lists the pages of a section nested inside a section', () => {
+    const settings = {
+      title: 'Settings',
+      icon: 'settings',
+      link: '/profile',
+      items: [
+        { id: 'profile_menu', title: 'Edit profile', link: '/profile', items: [] },
+        {
+          id: 'access_menu',
+          title: 'Access',
+          link: '/ssh_keys',
+          items: [{ id: 'ssh_keys', title: 'SSH keys', link: '/ssh_keys' }],
+        },
+      ],
+    };
+
+    expect([settings].reduce(linksReducer, []).map(({ text, href }) => ({ text, href }))).toEqual([
+      { text: 'Settings', href: '/profile' },
+      { text: 'Settings > Edit profile', href: '/profile' },
+      { text: 'Settings > Access', href: '/ssh_keys' },
+      { text: 'Settings > Access > SSH keys', href: '/ssh_keys' },
+    ]);
+  });
+
+  it('matches a page by its search keywords as well as its title', () => {
+    const ai = { title: 'AI', items: [{ title: 'Automations', search_keywords: ['Triggers'] }] };
+
+    expect([ai].reduce(linksReducer, [])[1].keywords).toBe('Automations Triggers');
+  });
 });
 
 describe('commandMapper', () => {

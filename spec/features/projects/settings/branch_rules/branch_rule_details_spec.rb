@@ -106,7 +106,7 @@ RSpec.describe 'Projects > Settings > Repository > Branch rules > Branch rule de
       visit_branch_rules_listing
       wait_for_requests
 
-      expect(page).not_to have_css '[data-testid="branch-content"]', text: branch_rule.name
+      expect(page).to have_no_testid('branch-content', text: branch_rule.name)
     end
 
     describe 'Access control - roles' do
@@ -166,7 +166,7 @@ RSpec.describe 'Projects > Settings > Repository > Branch rules > Branch rule de
             end
 
             within('.gl-drawer') do
-              expect(page).not_to have_text deploy_key_readonly.title
+              expect(page).to have_no_text deploy_key_readonly.title
             end
           end
 
@@ -224,7 +224,7 @@ RSpec.describe 'Projects > Settings > Repository > Branch rules > Branch rule de
           visit project_settings_repository_branch_rules_path(repo_project, params: { branch: wildcard_rule.name })
           wait_for_requests
 
-          expect(page).not_to have_css('[data-testid="squash-setting-content"]')
+          expect(page).to have_no_testid('squash-setting-content')
         end
       end
 

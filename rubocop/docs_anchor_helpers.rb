@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
-require 'digest'
-
 module RuboCop
   # Resolves files under doc/ and the heading anchors inside them, for the cops that check
   # links into the documentation.
+  #
+  # The cops that include this module deliberately have no `external_dependency_checksum`, so doc edits
+  # do not invalidate the RuboCop result cache. A cached result for an unchanged Ruby file can therefore
+  # be out of date after a doc change. The `rubocop-docs` CI job runs these cops uncached on every doc change.
   module DocsAnchorHelpers
     MSG_ANCHOR_NOT_FOUND = 'The anchor `#%{anchor}` was not found in `%{file_path}`.'
 
@@ -18,24 +20,7 @@ module RuboCop
       base.anchors_by_docs_file = {}
     end
 
-    def external_dependency_checksum
-      @external_dependency_checksum ||=
-        begin
-          mds = Dir["doc/**/*.md"]
-          digest = Digest::SHA512.new
-          mds.each { |md| digest.update(doc_signature(md)) }
-          digest.hexdigest
-        end
-    end
-
     private
-
-    # A `\0` delimited signature for a doc file, capturing only what affects
-    # anchor resolution: its path and its heading anchors
-    # (prose is excluded so prose-only edits don't invalidate the cache).
-    def doc_signature(file)
-      [file, *get_anchors_in_markdown(file)].join("\0") << "\0"
-    end
 
     def docs_file_exists?(docs_file_path)
       return true if File.exist?(docs_file_path)

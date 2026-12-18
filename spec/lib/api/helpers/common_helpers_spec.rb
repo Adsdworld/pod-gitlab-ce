@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Helpers::CommonHelpers do
+RSpec.describe API::Helpers::CommonHelpers, feature_category: :api do
   include Rack::Test::Methods
 
   subject do

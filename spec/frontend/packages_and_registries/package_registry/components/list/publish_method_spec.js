@@ -37,7 +37,7 @@ describe('publish_method', () => {
 
       expect(findPipelineRef().exists()).toBe(false);
       expect(findPipelineSha().exists()).toBe(false);
-      expect(findManualPublish().text()).toBe(PublishMethod.i18n.MANUALLY_PUBLISHED);
+      expect(findManualPublish().text()).toBe('Manually published');
     });
   });
 });

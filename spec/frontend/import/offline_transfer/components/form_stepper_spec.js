@@ -105,15 +105,24 @@ describe('FormStepper', () => {
   });
 
   describe('canStart check', () => {
-    it('hides the continue button on first step when canStart is false', () => {
-      createComponent({ propsData: { canStart: false } });
-      expect(findContinueButton().exists()).toBe(false);
+    describe('when canStart is false', () => {
+      beforeEach(() => {
+        createComponent({ propsData: { canStart: false } });
+      });
+
+      it('hides the continue button on first step', () => {
+        expect(findContinueButton().exists()).toBe(false);
+      });
     });
 
-    it('shows the continue button on first step when canStart is true', () => {
-      createComponent({ propsData: { canStart: true } });
+    describe('when canStart is true', () => {
+      beforeEach(() => {
+        createComponent({ propsData: { canStart: true } });
+      });
 
-      expect(findContinueButton().exists()).toBe(true);
+      it('shows the continue button on first step', () => {
+        expect(findContinueButton().exists()).toBe(true);
+      });
     });
 
     it('only gates the first step', async () => {
@@ -132,11 +141,13 @@ describe('FormStepper', () => {
       createComponent();
     });
 
-    it('advances to the next step when continue is clicked', async () => {
-      expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
-      await clickContinue();
+    describe('when continue is clicked', () => {
+      it('advances to the next step', async () => {
+        expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
+        await clickContinue();
 
-      expect(findAllStepContents().at(0).text()).toContain('Select tab content');
+        expect(findAllStepContents().at(0).text()).toContain('Select tab content');
+      });
     });
 
     it('forward movement emits "stepped-forward" event with the passed step index', async () => {
@@ -220,51 +231,72 @@ describe('FormStepper', () => {
       expect(validateStep).toHaveBeenCalledWith(0);
     });
 
-    it('does not advance and emits validation-failed when validateStep returns false', async () => {
-      const validateStep = jest.fn().mockResolvedValue(false);
-      createComponent({ propsData: { validateStep } });
+    describe('when validateStep returns false', () => {
+      beforeEach(() => {
+        createComponent({
+          propsData: { validateStep: jest.fn().mockResolvedValue(false) },
+        });
+      });
 
-      expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
+      it('does not advance and emits validation-failed', async () => {
+        expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
 
-      await clickContinue();
+        await clickContinue();
 
-      expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
-      expect(wrapper.emitted('validation-failed')).toHaveLength(1);
-      expect(scrollToElement).toHaveBeenCalled();
+        expect(findAllStepContents().at(0).text()).toContain('Authenticate tab content');
+        expect(wrapper.emitted('validation-failed')).toHaveLength(1);
+        expect(scrollToElement).toHaveBeenCalled();
+      });
     });
 
-    it('does not scroll when validation passes and the step advances', async () => {
-      const validateStep = jest.fn().mockResolvedValue(true);
-      createComponent({ propsData: { validateStep } });
+    describe('when validation passes and the step advances', () => {
+      beforeEach(() => {
+        createComponent({
+          propsData: { validateStep: jest.fn().mockResolvedValue(true) },
+        });
+      });
 
-      await clickContinue();
+      it('does not scroll', async () => {
+        await clickContinue();
 
-      expect(scrollToElement).not.toHaveBeenCalled();
+        expect(scrollToElement).not.toHaveBeenCalled();
+      });
     });
 
-    it('on final step, scrolls to the final step content when completion validation fails', async () => {
-      const validateStep = jest
-        .fn()
-        .mockResolvedValueOnce(true)
-        .mockResolvedValueOnce(true)
-        .mockResolvedValueOnce(false);
-      createComponent({ propsData: { validateStep } });
+    describe('when completion validation fails', () => {
+      beforeEach(async () => {
+        const validateStep = jest
+          .fn()
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(false);
+        createComponent({ propsData: { validateStep } });
 
-      await clickContinue();
-      await clickContinue();
-      await clickComplete();
+        await clickContinue();
+        await clickContinue();
+        await clickComplete();
+      });
 
-      expect(wrapper.emitted('validation-failed')).toHaveLength(1);
-      expect(scrollToElement).toHaveBeenCalledWith(wrapper.findByTestId('step-content-2').element);
+      it('on final step, scrolls to the final step content', () => {
+        expect(wrapper.emitted('validation-failed')).toHaveLength(1);
+        expect(scrollToElement).toHaveBeenCalledWith(
+          wrapper.findByTestId('step-content-2').element,
+        );
+      });
     });
 
-    it('does not emit "stepped-forward" when validation fails', async () => {
-      const validateStep = jest.fn().mockResolvedValue(false);
-      createComponent({ propsData: { validateStep } });
+    describe('when validation fails', () => {
+      beforeEach(async () => {
+        createComponent({
+          propsData: { validateStep: jest.fn().mockResolvedValue(false) },
+        });
 
-      await clickContinue();
+        await clickContinue();
+      });
 
-      expect(wrapper.emitted('stepped-forward')).toBeUndefined();
+      it('does not emit "stepped-forward"', () => {
+        expect(wrapper.emitted('stepped-forward')).toBeUndefined();
+      });
     });
 
     it('disables the continue button while validation is in progress', async () => {
@@ -323,12 +355,16 @@ describe('FormStepper', () => {
       await clickContinue();
     };
 
-    it('when Complete button is clicked emits `complete`', async () => {
-      await createComponentOnLastStep();
-      await clickComplete();
-      await nextTick();
+    describe('when Complete button is clicked', () => {
+      beforeEach(async () => {
+        await createComponentOnLastStep();
+        await clickComplete();
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('complete')).toHaveLength(1);
+      it('emits `complete`', () => {
+        expect(wrapper.emitted('complete')).toHaveLength(1);
+      });
     });
 
     describe('when the parent passes isSubmitting as true', () => {

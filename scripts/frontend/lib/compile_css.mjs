@@ -94,10 +94,6 @@ function findSourceFiles(globPath, options = {}) {
   });
 }
 
-function alwaysTrue() {
-  return true;
-}
-
 /**
  * This function returns a Map<inputPath, outputPath> of absolute paths
  * which map from a SCSS source file to a CSS output file.
@@ -189,32 +185,36 @@ export function resolveCompilationTargetsForVite() {
   );
 }
 
-function createPostCSSProcessors() {
-  return {
-    tailwind: postcss([tailwindcss(tailwindConfig), autoprefixer()]),
-    mailers: postcss([
-      tailwindcss(tailwindConfig),
-      postcssGlobalData({
-        files: [path.join(ROOT_PATH, 'node_modules/@gitlab/ui/src/tokens/build/css/tokens.css')],
-      }),
-      postcssCustomProperties({ preserve: false }),
-      postCssColorToHex(),
-      autoprefixer(),
-    ]),
-    default: postcss([autoprefixer()]),
-  };
+function createMailerPostCSSProcessor() {
+  return postcss([
+    tailwindcss(tailwindConfig),
+    postcssGlobalData({
+      files: [path.join(ROOT_PATH, 'node_modules/@gitlab/ui/src/tokens/build/css/tokens.css')],
+    }),
+    postcssCustomProperties({ preserve: false }),
+    postCssColorToHex(),
+    autoprefixer(),
+  ]);
+}
+
+/**
+ * Emails are the only stylesheets still served by the asset pipeline: Premailer inlines
+ * them from there. Rspack builds every other stylesheet.
+ */
+function isMailerStylesheet(source) {
+  return path.relative(ROOT_PATH, source).startsWith(`${BASE_PATH}/mailers/`);
 }
 
 export async function compileAllStyles({
   shouldWatch = false,
   style = null,
-  filter = alwaysTrue,
+  filter = isMailerStylesheet,
 } = {}) {
   const reverseDependencies = {};
 
   const compilationTargets = resolveCompilationTargets(filter);
 
-  const processors = createPostCSSProcessors();
+  const processor = createMailerPostCSSProcessor();
 
   const sassCompilerOptions = {
     loadPaths: resolveLoadPaths(),
@@ -235,14 +235,6 @@ export async function compileAllStyles({
   }
 
   async function postProcessCSS(content, source) {
-    let processor = processors.default;
-
-    if (source.includes('/mailers/')) {
-      processor = processors.mailers;
-    } else if (content.css.includes('@apply')) {
-      processor = processors.tailwind;
-    }
-
     return processor.process(content.css, {
       from: source,
       map: content.sourceMap

@@ -2,19 +2,10 @@
 
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
-const defaultChalk = require('chalk');
 const { program } = require('commander');
 const { getChangedFiles } = require('./find_jest_predictive_tests');
 
 const IS_CI = Boolean(process.env.CI);
-
-const VUE_3_TESTING_DOCS_URL =
-  'https://docs.gitlab.com/ee/development/testing_guide/testing_vue3.html';
-const VUE_3_TESTING_EPIC = 'https://gitlab.com/groups/gitlab-org/-/epics/11740';
-
-// Force basic color output in CI
-const { constructor: Chalk } = defaultChalk;
-const chalk = new Chalk({ level: IS_CI ? 1 : undefined });
 
 // Reads a list of test file paths, one per line. Blank lines are dropped.
 function readFilterFile(path) {
@@ -25,23 +16,9 @@ function readFilterFile(path) {
     .filter((line) => line.length > 0);
 }
 
-function showVue3Help() {
-  console.warn(' ');
-  console.warn(
-    chalk.green.bold('Having trouble getting tests to pass under Vue 3? These resources may help:'),
-  );
-  console.warn(' ');
-  console.warn(` - ${chalk.green('Vue 3 testing documentation:')} ${VUE_3_TESTING_DOCS_URL}`);
-  console.warn(` - ${chalk.green('Epic for fixing tests under Vue 3:')} ${VUE_3_TESTING_EPIC}`);
-}
-
 function parseArgumentsAndEnvironment() {
   program
     .description(`Runs Jest under CI.`)
-    .option(
-      '--vue3',
-      'Run tests under Vue 3 (via @vue/compat). The default is to run under Vue 2. The VUE_VERSION environment variable must agree with this option.',
-    )
     .option(
       '--predictive',
       'Only run specs affected by the changes in the merge request. The default is to run all specs.',
@@ -52,7 +29,7 @@ function parseArgumentsAndEnvironment() {
     )
     .option(
       '--coverage',
-      "Tell Jest to generate coverage. If not specified, it's enabled only on non-FOSS branch or tag pipelines under Vue 2, non-predictive runs.",
+      "Tell Jest to generate coverage. If not specified, it's enabled only in pipelines that export coverage (GLCI_EXPORT_COVERAGE=true), and never in merge requests, stable or as-if-foss branches, or predictive runs.",
     )
     .option(
       '--filter-file <path>',
@@ -63,21 +40,6 @@ function parseArgumentsAndEnvironment() {
 
   if (!IS_CI) {
     console.warn('This script is intended to run in CI only.');
-    if (options.vue3) showVue3Help();
-    process.exit(1);
-  }
-
-  if (options.vue3 && process.env.VUE_VERSION !== '3') {
-    console.warn(
-      `Expected environment variable VUE_VERSION=3 given option '--vue3', got VUE_VERSION="${process.env.VUE_VERSION}".`,
-    );
-    process.exit(1);
-  }
-
-  if (!options.vue3 && ![undefined, '2'].includes(process.env.VUE_VERSION)) {
-    console.warn(
-      `Expected unset environment variable VUE_VERSION, or VUE_VERSION=2, got VUE_VERSION="${process.env.VUE_VERSION}".`,
-    );
     process.exit(1);
   }
 
@@ -106,21 +68,21 @@ function parseArgumentsAndEnvironment() {
     /^\d+-\d+-stable(-ee)?$/, // exclude stable branches like 17-10-stable-ee, 18-0-stable-ee, etc.
   ];
 
-  // Enable coverage if:
-  // - explicitly requested via --coverage
+  // Enable coverage if it is explicitly requested via --coverage, or if all of:
+  // - the pipeline exports coverage (GLCI_EXPORT_COVERAGE is "true"). Coverage makes a
+  //   full Jest run much slower and needs far more heap, so pipelines that do not export
+  //   it skip it.
   // - not running in a merge request (CI_MERGE_REQUEST_IID is unset)
   // - the current branch is not excluded by coverageBranchExclusions
-  // - not running under Vue 3 (Vue 3 tests are not currently covered)
   // - not running in predictive mode (predictive mode does not support coverage)
   const coverage =
     options.coverage ||
-    (!process.env.CI_MERGE_REQUEST_IID &&
+    (process.env.GLCI_EXPORT_COVERAGE === 'true' &&
+      !process.env.CI_MERGE_REQUEST_IID &&
       !coverageBranchExclusions.some((rule) => rule.test(process.env.CI_COMMIT_BRANCH)) &&
-      !options.vue3 &&
       !options.predictive);
 
   return {
-    vue3: options.vue3,
     predictive: options.predictive,
     fixtures: options.fixtures,
     coverage,
@@ -132,13 +94,17 @@ function parseArgumentsAndEnvironment() {
 }
 
 function loggedSpawnSync(command, args, options) {
-  const env = ['JEST_FIXTURE_JOBS_ONLY', 'VUE_VERSION', 'VUE_COMPILER_VERSION']
+  const env = ['JEST_FIXTURE_JOBS_ONLY']
     .map((name) => `${name}=${options.env[name] ?? ''}`)
     .join(' ');
   const fullCommand = `${env} ${command} ${args.join(' ')}`;
   console.warn(`Running command:\n${fullCommand}`);
   const childProcess = spawnSync(command, args, options);
-  console.warn(`Command ${fullCommand} exited with status ${childProcess.status}`);
+  const signal = childProcess.signal ? ` (signal ${childProcess.signal})` : '';
+  console.warn(`Command ${fullCommand} exited with status ${childProcess.status}${signal}`);
+  // spawnSync does not throw when the command cannot start. It sets `error`
+  // and leaves the status and the signal null.
+  if (childProcess.error) console.error(childProcess.error);
   return childProcess;
 }
 
@@ -202,12 +168,10 @@ function runJest({
 function main() {
   const config = parseArgumentsAndEnvironment();
   const childProcess = runJest(config);
-
-  if (childProcess.status !== 0 && config.vue3) {
-    showVue3Help();
-  }
-
-  return childProcess.status;
+  // The status is null when Jest was killed by a signal (for example, when it
+  // runs out of memory) or could not start. Fail the job in that case, because
+  // `process.exitCode = null` would exit with 0.
+  return childProcess.status ?? 1;
 }
 
 try {

@@ -4,9 +4,21 @@ module API
   module Helpers
     module ImportGithubHelpers
       def client
-        @client ||= Gitlab::GithubImport::Client.new(params[:personal_access_token], host: params[:github_hostname],
+        @client ||= Gitlab::GithubImport::Client.new(params[:personal_access_token], host: github_host,
           per_page: params[:pagination_limit])
       end
+
+      def github_host
+        params[:github_hostname]
+      end
+
+      # @note Continuous sync needs the EE service, so without it the stage is dropped. Overridden in EE.
+      def prepare_continuous_sync!(import_params)
+        import_params[:optional_stages]&.delete(:continuous_sync)
+      end
+
+      # @note Overridden in EE to set how the user authenticates to GitHub.
+      def configure_import_service(_import_service); end
 
       def access_params
         {

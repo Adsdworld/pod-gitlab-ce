@@ -21,7 +21,7 @@ class GroupImportWorker # rubocop:disable Scalability/IdempotentWorker
 
     group_import_state = group.import_state
 
-    group_import_state.jid = self.jid
+    group_import_state.jid = jid
     group_import_state.start!
 
     ::Groups::ImportExport::ImportService.new(group: group, user: current_user).execute

@@ -75,7 +75,7 @@ module Operations
 
       def reference_pattern
         @reference_pattern ||= %r{
-          #{Regexp.escape(reference_prefix)}(#{::Project.reference_pattern}\/)?(?<feature_flag>\d+)#{Regexp.escape(reference_postfix)}
+          #{Regexp.escape(reference_prefix)}(#{::Project.reference_pattern}/)?(?<feature_flag>\d+)#{Regexp.escape(reference_postfix)}
         }x
       end
 

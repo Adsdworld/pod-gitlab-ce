@@ -9,13 +9,14 @@ module Types
         graphql_name 'WorkItemWidgetParticipants'
         description 'Represents a participants widget'
 
-        authorize_granular_token skip_reason: :parent_authorizes
+        authorize_granular_token parent_authorizes: :read_work_item
 
         implements ::Types::WorkItems::WidgetInterface
 
         field :participants, ::Types::UserType.connection_type,
           null: true,
-          description: 'Participants in the work item.'
+          description: "Participants in the work item. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+          extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
 
         def participants
           object.participants(current_user)

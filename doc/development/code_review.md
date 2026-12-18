@@ -32,6 +32,10 @@ to a maintainer. For security assistance, include `@gitlab-com/gl-security/appse
 
 After the reviewer approves, a maintainer reviews and merges. The last required approver merges.
 
+If you request a review from a maintainer and do not state the type of review you want, the
+maintainer can approve and merge the MR. Before merging, the maintainer must confirm that all
+required approvals, including CODEOWNERS approvals, are in place.
+
 For CODEOWNERS-required approvals, seek domain-specific approvals before generic ones. The
 exception is database review: request it after the backend reviewer approves. For details, see
 [when to request a database review](database_review.md#when-to-request-a-database-review).
@@ -120,7 +124,7 @@ experience, refactors the existing code). Then:
 - Use the [Conventional Comment format](https://conventionalcomments.org#format) to convey intent.
   Mark non-mandatory suggestions as (`**non-blocking:**`). When only non-blocking suggestions remain,
   move the MR to the next stage rather than waiting.
-- Ensure there are no open dependencies. Check [linked issues](../user/project/issues/related_issues.md)
+- Ensure there are no open dependencies. Check [linked issues](../user/work_items/linked_items.md)
   for blockers. If blocked by open MRs, set an [MR dependency](../user/project/merge_requests/dependencies.md).
 - After a round of line notes, post a summary note such as "Looks good to me" or "Just a couple things to address."
 - Let the author know if changes are required following your review.
@@ -166,6 +170,7 @@ complexity, or implements more than one feature.
 
 If the MR touches multiple CODEOWNERS sections, to minimize the approvals needed consider
 splitting the MR by concerns to parallelize reviews.
+
 Before requesting a maintainer review, confirm:
 
 - The MR solves the intended problem in the most appropriate way.
@@ -194,8 +199,12 @@ Before requesting review, add MR diff comments for:
 
 Ensure reviewers have access to any projects, snippets, or assets needed to validate the solution.
 
-When assigning reviewers, comment to specify which domain each reviewer should focus on.
-This avoids ambiguity when a team member has expertise in multiple areas.
+When you request a review, always add a comment to your review request that tells the reviewer:
+
+- Which domain to review, such as backend or database.
+  Many reviewers have expertise in more than one domain.
+- That you want an initial or domain review, instead of a review and merge, if applicable.
+
 For examples, see [MR 75921](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/75921#note_758161716)
 and [MR 109500](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/109500#note_1253955051).
 

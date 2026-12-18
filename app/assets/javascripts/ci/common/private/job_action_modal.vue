@@ -5,8 +5,6 @@ import { s__, __, sprintf } from '~/locale';
 export default {
   name: 'JobActionModal',
   i18n: {
-    title: s__('PipelineGraph|Are you sure you want to run %{jobName}?'),
-    confirmationText: s__('PipelineGraph|Do you want to continue?'),
     actionCancel: { text: __('Cancel') },
   },
   components: {
@@ -40,7 +38,7 @@ export default {
             jobName: this.jobName,
           }),
         },
-        title: sprintf(this.$options.i18n.title, {
+        title: sprintf(s__('PipelineGraph|Are you sure you want to run %{jobName}?'), {
           jobName: this.jobName,
         }),
       };
@@ -61,7 +59,7 @@ export default {
   >
     <div>
       <p>{{ customMessage }}</p>
-      <span>{{ $options.i18n.confirmationText }}</span>
+      <span>{{ s__('PipelineGraph|Do you want to continue?') }}</span>
     </div>
   </gl-modal>
 </template>

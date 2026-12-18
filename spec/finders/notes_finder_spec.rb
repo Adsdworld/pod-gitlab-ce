@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe NotesFinder, :with_current_organization, feature_category: :team_planning do
+  include ProjectForksHelper
+
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, maintainers: user) }
 
@@ -264,7 +266,7 @@ RSpec.describe NotesFinder, :with_current_organization, feature_category: :team_
 
           it 'returns the proper access' do
             if access
-              expect(notes.count).to eq(1)
+              is_expected.to have_attributes(count: 1)
             else
               expect { notes }.to raise_error(::ActiveRecord::RecordNotFound)
             end
@@ -439,7 +441,7 @@ RSpec.describe NotesFinder, :with_current_organization, feature_category: :team_
 
       context 'user does not have permission to read_code' do
         before do
-          allow(Ability).to receive(:allowed?).with(user, :read_code, project).and_return false
+          stub_ability(user, project, read_code: false)
         end
 
         it 'returns nil' do
@@ -460,6 +462,36 @@ RSpec.describe NotesFinder, :with_current_organization, feature_category: :team_
       it 'finds merge requests by iid' do
         iid_params = { project: project, target_type: 'merge_request', target_iid: merge_request.iid }
         expect(described_class.new(user, iid_params).target).to eq(merge_request)
+      end
+
+      it 'reuses the given project for the noteable' do
+        issue_target = described_class.new(user, { project: project, target_type: 'issue', target_iid: issue.iid }).target
+        merge_request_target = described_class.new(
+          user, { project: project, target_type: 'merge_request', target_iid: merge_request.iid }
+        ).target
+
+        expect(issue_target.project).to be(project)
+        expect(merge_request_target.target_project).to be(project)
+        expect(merge_request_target.source_project).to be(project)
+      end
+
+      it 'does not preload the source project of a merge request from a fork' do
+        target_project = create(:project, maintainers: user)
+        fork_merge_request = create(
+          :merge_request, source_project: fork_project(target_project, user), target_project: target_project
+        )
+
+        target = described_class.new(
+          user, { project: target_project, target_type: 'merge_request', target_iid: fork_merge_request.iid }
+        ).target
+
+        expect(target.target_project).to be(target_project)
+        expect(target.association(:source_project)).not_to be_loaded
+      end
+
+      it 'raises when no project is given' do
+        expect { described_class.new(user, { target_type: 'issue', target_iid: issue.iid }).target }
+          .to raise_error(ActiveRecord::RecordNotFound)
       end
 
       it 'returns nil if both target_id and target_iid are not given' do

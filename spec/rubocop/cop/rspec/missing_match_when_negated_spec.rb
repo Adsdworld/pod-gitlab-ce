@@ -61,6 +61,19 @@ RSpec.describe RuboCop::Cop::RSpec::MissingMatchWhenNegated, feature_category: :
     RUBY
   end
 
+  context 'with Ruby 3.4 syntax' do
+    include_context 'ruby 3.4'
+
+    it 'flags a matcher using it block parameters' do
+      expect_offense(<<~RUBY)
+        RSpec::Matchers.define :have_testid do |testid|
+          match { it.has_selector?("[data-testid='\#{testid}']") }
+          ^^^^^ Custom matcher uses Capybara DOM queries in `match` but does not define `match_when_negated`. `not_to` against this matcher falls back to negating `match` and waits the full Capybara timeout. Define `match_when_negated` using the negative-waiting counterpart (e.g., `has_no_selector?`).
+        end
+      RUBY
+    end
+  end
+
   it 'does not flag when `match_when_negated` is defined' do
     expect_no_offenses(<<~RUBY)
       RSpec::Matchers.define :have_testid do |testid|

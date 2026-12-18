@@ -24,7 +24,7 @@ describe('PlaceholderNote', () => {
 
   const createComponent = (props = {}) => {
     wrapper = shallowMountExtended(PlaceholderNote, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         note: { body: 'a **wip** note' },
         ...props,

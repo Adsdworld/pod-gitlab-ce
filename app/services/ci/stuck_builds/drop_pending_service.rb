@@ -9,7 +9,10 @@ module Ci
       BUILD_PENDING_STUCK_TIMEOUT = 1.hour
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning pending timed-out builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning pending timed-out builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         drop(
           pending_builds(BUILD_PENDING_OUTDATED_TIMEOUT.ago),

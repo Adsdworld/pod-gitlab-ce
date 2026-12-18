@@ -11,7 +11,7 @@ RSpec.describe Mutations::AlertManagement::CreateAlertIssue, feature_category: :
 
   let(:args) { { project_path: project.full_path, iid: alert.iid } }
 
-  specify { expect(described_class).to require_graphql_authorizations(:update_alert_management_alert) }
+  specify { expect(described_class).to require_graphql_authorizations(:update_alert) }
 
   describe '#resolve' do
     subject(:resolve) { mutation_for(project, current_user).resolve(args) }

@@ -10,6 +10,9 @@
 .ecs_image:
   image: '${CI_TEMPLATE_REGISTRY_HOST}/gitlab-org/cloud-deploy/aws-ecs:latest'
 
+# By default, the job waits for ECS rollout completion, logs the final state, and does not fail on rollout failure.
+# Any non-empty CI_AWS_ECS_WAIT_FOR_ROLLOUT_COMPLETE_DISABLED value (including "false" or "0") disables waiting.
+# Set it in project/group CI/CD settings or the top-level .gitlab-ci.yml variables: block.
 .deploy_to_ecs:
   extends: .ecs_image
   dependencies: []

@@ -21,8 +21,8 @@ RSpec.describe ::Gitlab::Housekeeper::Change do
       expect(change.labels).to eq([])
       expect(change.assignees).to eq([])
       expect(change.reviewers).to eq([])
-      expect(change.push_options.ci_skip).to eq(false)
-      expect(change.has_conflicts).to eq(false)
+      expect(change.push_options.ci_skip).to be(false)
+      expect(change.has_conflicts).to be(false)
     end
   end
 
@@ -100,24 +100,24 @@ RSpec.describe ::Gitlab::Housekeeper::Change do
 
     it 'returns false if the category is in non_housekeeper_changes' do
       change.non_housekeeper_changes = [:code]
-      expect(change.update_required?(:code)).to eq(false)
+      expect(change.update_required?(:code)).to be(false)
     end
 
     it 'returns true if the category is not in non_housekeeper_changes' do
       change.non_housekeeper_changes = [:title]
-      expect(change.update_required?(:code)).to eq(true)
+      expect(change.update_required?(:code)).to be(true)
     end
   end
 
   describe '#already_approved?' do
     it 'is true when changes include approvals' do
       change.non_housekeeper_changes = [:code, :approvals]
-      expect(change.already_approved?).to eq(true)
+      expect(change.already_approved?).to be(true)
     end
 
     it 'is false when changes do not approvals' do
       change.non_housekeeper_changes = [:code, :title]
-      expect(change.already_approved?).to eq(false)
+      expect(change.already_approved?).to be(false)
     end
   end
 

@@ -31,25 +31,31 @@ describe('MirrorActions', () => {
       expect(findSyncButton().exists()).toBe(false);
     });
 
-    it('is visible and disabled with "Updating" aria-label when updateStatus is started', () => {
-      createComponent({ mirror: createMirror({ updateStatus: 'started' }) });
+    describe('when updateStatus is started', () => {
+      beforeEach(() => {
+        createComponent({ mirror: createMirror({ updateStatus: 'started' }) });
+      });
 
-      const syncButton = findSyncButton();
-      expect(syncButton.exists()).toBe(true);
-      expect(syncButton.props('disabled')).toBe(true);
-      expect(syncButton.attributes('aria-label')).toBe('Updating');
+      it('is visible and disabled with "Updating" aria-label', () => {
+        const syncButton = findSyncButton();
+        expect(syncButton.exists()).toBe(true);
+        expect(syncButton.props('disabled')).toBe(true);
+        expect(syncButton.attributes('aria-label')).toBe('Updating');
+      });
+
+      it('has spin icon class', () => {
+        expect(findSyncButton().attributes('icon-classes')).toBe('spin');
+      });
     });
 
-    it('has spin icon class when updating', () => {
-      createComponent({ mirror: createMirror({ updateStatus: 'started' }) });
+    describe('when not updating', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findSyncButton().attributes('icon-classes')).toBe('spin');
-    });
-
-    it('has no spin icon class when not updating', () => {
-      createComponent();
-
-      expect(findSyncButton().attributes('icon-classes')).toBe('');
+      it('has no spin icon class', () => {
+        expect(findSyncButton().attributes('icon-classes')).toBe('');
+      });
     });
 
     it('emits "sync" with { id, direction } on click', () => {
@@ -118,28 +124,40 @@ describe('MirrorActions', () => {
   });
 
   describe('clipboard button', () => {
-    it('is shown when sshKeyAuth is true and sshPublicKey is present', () => {
-      createComponent({
-        mirror: createMirror({ sshKeyAuth: true, sshPublicKey: 'ssh-rsa AAAA...' }),
+    describe('when sshKeyAuth is true and sshPublicKey is present', () => {
+      beforeEach(() => {
+        createComponent({
+          mirror: createMirror({ sshKeyAuth: true, sshPublicKey: 'ssh-rsa AAAA...' }),
+        });
       });
 
-      const copyButton = wrapper.findComponent(ClipboardButton);
-      expect(copyButton.exists()).toBe(true);
-      expect(copyButton.props('text')).toBe('ssh-rsa AAAA...');
+      it('is shown', () => {
+        const copyButton = wrapper.findComponent(ClipboardButton);
+        expect(copyButton.exists()).toBe(true);
+        expect(copyButton.props('text')).toBe('ssh-rsa AAAA...');
+      });
     });
 
-    it('is not shown when sshKeyAuth is false', () => {
-      createComponent();
-
-      expect(findCopyButton().exists()).toBe(false);
-    });
-
-    it('is not shown when sshPublicKey is null', () => {
-      createComponent({
-        mirror: createMirror({ sshKeyAuth: true, sshPublicKey: null }),
+    describe('when sshKeyAuth is false', () => {
+      beforeEach(() => {
+        createComponent();
       });
 
-      expect(findCopyButton().exists()).toBe(false);
+      it('is not shown', () => {
+        expect(findCopyButton().exists()).toBe(false);
+      });
+    });
+
+    describe('when sshPublicKey is null', () => {
+      beforeEach(() => {
+        createComponent({
+          mirror: createMirror({ sshKeyAuth: true, sshPublicKey: null }),
+        });
+      });
+
+      it('is not shown', () => {
+        expect(findCopyButton().exists()).toBe(false);
+      });
     });
   });
 });

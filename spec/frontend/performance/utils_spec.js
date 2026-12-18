@@ -32,17 +32,25 @@ describe('performanceMarkAndMeasure', () => {
     expect(window.performance.mark).toHaveBeenCalledWith('my-mark');
   });
 
-  it('runs synchronously when sync is true', () => {
-    performanceMarkAndMeasure({ sync: true, mark: 'my-mark' });
+  describe('when sync is true', () => {
+    beforeEach(() => {
+      performanceMarkAndMeasure({ sync: true, mark: 'my-mark' });
+    });
 
-    expect(window.requestAnimationFrame).not.toHaveBeenCalled();
-    expect(window.performance.mark).toHaveBeenCalledWith('my-mark');
+    it('runs synchronously', () => {
+      expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+      expect(window.performance.mark).toHaveBeenCalledWith('my-mark');
+    });
   });
 
-  it('does not set the mark again when it already exists', () => {
-    performanceMarkAndMeasure({ sync: true, mark: 'existing-start-mark' });
+  describe('when the mark already exists', () => {
+    beforeEach(() => {
+      performanceMarkAndMeasure({ sync: true, mark: 'existing-start-mark' });
+    });
 
-    expect(window.performance.mark).not.toHaveBeenCalled();
+    it('does not set the mark again', () => {
+      expect(window.performance.mark).not.toHaveBeenCalled();
+    });
   });
 
   it('runs measures whose marks exist', () => {
@@ -58,17 +66,21 @@ describe('performanceMarkAndMeasure', () => {
     );
   });
 
-  it.each`
+  describe.each`
     scenario                       | start                    | end
     ${'the start mark is missing'} | ${'missing-mark'}        | ${'existing-end-mark'}
     ${'the end mark is missing'}   | ${'existing-start-mark'} | ${'missing-mark'}
-  `('skips the measure when $scenario', ({ start, end }) => {
-    performanceMarkAndMeasure({
-      sync: true,
-      measures: [{ name: 'my-measure', start, end }],
+  `('when $scenario', ({ start, end }) => {
+    beforeEach(() => {
+      performanceMarkAndMeasure({
+        sync: true,
+        measures: [{ name: 'my-measure', start, end }],
+      });
     });
 
-    expect(window.performance.measure).not.toHaveBeenCalled();
+    it('skips the measure', () => {
+      expect(window.performance.measure).not.toHaveBeenCalled();
+    });
   });
 
   it('runs measures referencing navigation timing attributes', () => {
@@ -84,17 +96,21 @@ describe('performanceMarkAndMeasure', () => {
     );
   });
 
-  it('runs the measure when start and end are omitted', () => {
-    performanceMarkAndMeasure({
-      sync: true,
-      measures: [{ name: 'my-measure', start: undefined, end: 'existing-end-mark' }],
+  describe('when start and end are omitted', () => {
+    beforeEach(() => {
+      performanceMarkAndMeasure({
+        sync: true,
+        measures: [{ name: 'my-measure', start: undefined, end: 'existing-end-mark' }],
+      });
     });
 
-    expect(window.performance.measure).toHaveBeenCalledWith(
-      'my-measure',
-      undefined,
-      'existing-end-mark',
-    );
+    it('runs the measure', () => {
+      expect(window.performance.measure).toHaveBeenCalledWith(
+        'my-measure',
+        undefined,
+        'existing-end-mark',
+      );
+    });
   });
 
   it('can set a mark and measure against it in the same call', () => {
@@ -113,12 +129,16 @@ describe('performanceMarkAndMeasure', () => {
     );
   });
 
-  it('does nothing when called with no arguments', () => {
-    performanceMarkAndMeasure();
+  describe('when called with no arguments', () => {
+    beforeEach(() => {
+      performanceMarkAndMeasure();
 
-    rafCallback();
+      rafCallback();
+    });
 
-    expect(window.performance.mark).not.toHaveBeenCalled();
-    expect(window.performance.measure).not.toHaveBeenCalled();
+    it('does not set a mark or run a measure', () => {
+      expect(window.performance.mark).not.toHaveBeenCalled();
+      expect(window.performance.measure).not.toHaveBeenCalled();
+    });
   });
 });

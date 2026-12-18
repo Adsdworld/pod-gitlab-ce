@@ -263,8 +263,7 @@ module Types
       null: false,
       scopes: [:api, :read_api],
       description: 'Maximum number of subscribed saved views allowed on the namespace.',
-      experiment: { milestone: '18.8' },
-      method: :itself
+      experiment: { milestone: '18.8' }
 
     field :root_namespace, 'Types::NamespaceType',
       null: false,

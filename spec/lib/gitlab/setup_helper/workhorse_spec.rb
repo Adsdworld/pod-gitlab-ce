@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Gitlab::SetupHelper::Workhorse do
+RSpec.describe Gitlab::SetupHelper::Workhorse, feature_category: :source_code_management do
   describe '.make' do
     subject { described_class.make }
 

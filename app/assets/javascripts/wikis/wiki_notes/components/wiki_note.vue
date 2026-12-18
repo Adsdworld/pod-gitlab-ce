@@ -172,7 +172,7 @@ export default {
     this.updatedNote = { ...this.note };
     window.addEventListener('hashchange', this.updateHash);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('hashchange', this.updateHash);
   },
   methods: {

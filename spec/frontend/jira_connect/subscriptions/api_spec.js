@@ -2,6 +2,7 @@ import MockAdapter from 'axios-mock-adapter';
 import {
   axiosInstance,
   removeSubscription,
+  setApiBaseURL,
   fetchGroups,
   getCurrentUser,
   addJiraConnectSubscription,
@@ -32,6 +33,7 @@ describe('JiraConnect API', () => {
 
   afterEach(() => {
     axiosMock.restore();
+    setApiBaseURL();
     response = null;
   });
 
@@ -51,6 +53,31 @@ describe('JiraConnect API', () => {
         },
       });
       expect(response.data).toEqual(mockResponse);
+    });
+
+    describe.each`
+      baseURL                                 | unlinkPath                                                            | expectedPath
+      ${'https://gitlab.example.com/gitlab'}  | ${'/gitlab/-/jira_connect/subscriptions/1'}                           | ${'/-/jira_connect/subscriptions/1'}
+      ${'https://gitlab.example.com/gitlab/'} | ${'/gitlab/-/jira_connect/subscriptions/1'}                           | ${'/-/jira_connect/subscriptions/1'}
+      ${'https://gitlab.example.com/gitlab'}  | ${'/-/jira_connect/subscriptions/1'}                                  | ${'/-/jira_connect/subscriptions/1'}
+      ${'https://gitlab.example.com/git'}     | ${'/gitlab/-/jira_connect/subscriptions/1'}                           | ${'/gitlab/-/jira_connect/subscriptions/1'}
+      ${null}                                 | ${'/-/jira_connect/subscriptions/1'}                                  | ${'/-/jira_connect/subscriptions/1'}
+      ${'https://gitlab.example.com/gitlab'}  | ${'https://gitlab.example.com/gitlab/-/jira_connect/subscriptions/1'} | ${'https://gitlab.example.com/gitlab/-/jira_connect/subscriptions/1'}
+    `('withoutInstanceRoot ($baseURL, $unlinkPath)', ({ baseURL, unlinkPath, expectedPath }) => {
+      it(`deletes ${expectedPath}`, async () => {
+        setApiBaseURL(baseURL);
+        jest.spyOn(axiosInstance, 'delete');
+        axiosMock.onDelete(expectedPath).replyOnce(HTTP_STATUS_OK, mockResponse);
+
+        response = await removeSubscription(unlinkPath);
+
+        expect(axiosInstance.delete).toHaveBeenCalledWith(expectedPath, {
+          params: {
+            jwt: mockJwt,
+          },
+        });
+        expect(response.data).toEqual(mockResponse);
+      });
     });
   });
 

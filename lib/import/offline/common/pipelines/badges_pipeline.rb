@@ -11,6 +11,8 @@ module Import
 
           extractor ::BulkImports::Common::Extractors::NdjsonExtractor, relation: relation
 
+          delegate :raise_deferred_extraction_error_for_entry, to: :file_extractor
+
           # Pipeline class attributes are per-class, so retain the base badge transformers.
           def self.transformers
             superclass.transformers

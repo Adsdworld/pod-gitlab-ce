@@ -7,15 +7,8 @@ class FinalizeHkBackfillMissingWorkItemCurrentStatuses < Gitlab::Database::Migra
 
   restrict_gitlab_migration gitlab_schema: :gitlab_main_org
 
-  def up
-    ensure_batched_background_migration_is_finished(
-      job_class_name: 'BackfillMissingWorkItemCurrentStatuses',
-      table_name: :issues,
-      column_name: :id,
-      job_arguments: [],
-      finalize: true
-    )
-  end
+  # @note No-op: requeued by RequeueBackfillMissingWorkItemCurrentStatuses.
+  def up; end
 
   def down; end
 end

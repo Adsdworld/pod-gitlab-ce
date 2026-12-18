@@ -83,11 +83,14 @@ module Mcp
         end
 
         # When both first and last are present, forward wins. GraphQL rejects both.
-        def resolve_pagination_direction
-          if params[:last].present? && !params[:first].present?
-            { last: params[:last], before: params[:before] }
+        def resolve_pagination_direction(pagination_params = params)
+          backward = pagination_params[:last].present? ||
+            (pagination_params[:before].present? && pagination_params[:after].blank?)
+
+          if backward && pagination_params[:first].blank?
+            { last: pagination_params[:last] || default_page_size, before: pagination_params[:before] }
           else
-            { first: paginated_first, after: params[:after] }
+            { first: pagination_params[:first] || default_page_size, after: pagination_params[:after] }
           end
         end
       end

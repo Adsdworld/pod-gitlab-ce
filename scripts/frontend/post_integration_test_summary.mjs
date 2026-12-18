@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Posts (or updates) a "Frontend Integration Test Result Summary" comment on the current MR
-// after a jest-integration / jest-integration vue3 job finishes.
+// after a jest-integration job finishes.
 //
-// Called from the CI after_script — no external dependencies, uses only
-// Node built-ins and the fetch API available in Node 18+.
+// Called from the job's `script:` (not `after_script`, whose exit code CI ignores) — no
+// external dependencies, uses only Node built-ins and the fetch API available in Node 18+.
 //
 // Required env vars (standard CI variables):
 //   PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE
@@ -19,7 +19,8 @@
 //     count against the same file in the latest successful master run.
 //   - Reduces the whole MR to one actionable number: seconds per NEW test.
 //   - Flags OK (<15s/test), Warning (15–60s/test), Action required (>60s/test).
-//   - Exits with code 1 when in the "action-required" range (after posting).
+//   - Exits with code 1 when in the "action-required" range, or when a spec the MR
+//     changes has a slow wait and is not in SLOW_WAIT_ALLOWLIST_PATH (after trying to post).
 
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -98,6 +99,10 @@ const DELETED_SPEC_FILE_RE = /_spec\.js$/;
 // so both scripts decide "does this MR touch the suite?" by the same rule.
 const MSW_SPEC_FILE_RE = /^(?:ee|jh)\/spec\/frontend\/integration\/.*_spec\.js$/;
 
+// Specs already slow on master, whose slow waits only warn. The list only shrinks: a spec
+// leaves it in the MR that fixes it. Relative to the repo root, the job's working directory.
+const SLOW_WAIT_ALLOWLIST_PATH = 'ee/spec/frontend/integration/helpers/slow_wait_allowlist.txt';
+
 // How far we page through the MR diffs API. 100 diffs/page × 5 pages = 500
 // files — a generous safety cap. Past this the per-file breakdown is truncated,
 // which we surface as a warning so the numbers stay trustworthy.
@@ -110,15 +115,18 @@ const MAX_BACKOFF_S = 60;
 
 function parseOptions() {
   const { values } = parseArgs({
+    // Explicit, so the spec can set arguments: the default reads Node's own process, not Jest's.
+    args: process.argv.slice(2),
     options: {
       'job-name': { type: 'string', default: process.env.CI_JOB_NAME ?? 'jest-integration' },
       'report-path': { type: 'string', default: '' },
       // Path of the artifact *within the artifact archive* used to fetch the
       // master baseline report (e.g. "tmp/jest-integration-report.json").
       'artifact-path': { type: 'string', default: '' },
-      // JSONL written by `timedAsyncWrapper` in
-      // ee/spec/frontend/integration/helpers/test_helpers.js, one slow wait per line.
+      // JSONL written by `@gitlab/frontend-tests/integration/setup-budget`, one slow wait
+      // per line.
       'slow-waits-path': { type: 'string', default: '' },
+      'slow-wait-allowlist-path': { type: 'string', default: SLOW_WAIT_ALLOWLIST_PATH },
       'job-url': { type: 'string', default: process.env.CI_JOB_URL ?? '' },
       duration: { type: 'string', default: process.env.CI_JOB_DURATION ?? '0' },
       // Print the comment to stdout instead of posting it, and never exit 1.
@@ -132,6 +140,7 @@ function parseOptions() {
     reportPath: values['report-path'],
     artifactPath: values['artifact-path'],
     slowWaitsPath: values['slow-waits-path'],
+    slowWaitAllowlistPath: values['slow-wait-allowlist-path'],
     jobUrl: values['job-url'],
     duration: parseInt(values.duration, 10) || 0,
     dryRun: Boolean(values['dry-run']),
@@ -170,7 +179,7 @@ function normalizeReportPath(absPath) {
   if (!absPath) return '';
   // Prefer extracting the well-known repo-relative spec segment; this is stable
   // regardless of the runner's build directory.
-  const specMatch = absPath.match(/(?:^|\/)((?:ee\/)?spec\/.*)$/);
+  const specMatch = absPath.match(/(?:^|\/)((?:ee\/|jh\/)?spec\/.*)$/);
   if (specMatch) return specMatch[1];
 
   const root = process.env.CI_PROJECT_DIR || process.cwd();
@@ -223,7 +232,7 @@ function timedOutTests(data) {
 
 /**
  * Slow waits recorded by the integration suite, with the spec path made repo-relative.
- * @returns {Array<{ path: string, test: string, elapsedMs: number, ceilingMs: number }>}
+ * @returns {Array<{ path: string, test: string, elapsedMs: number, ceilingMs: number, phase?: 'setup' | 'test' }>}
  */
 function parseSlowWaits(slowWaitsPath) {
   if (!slowWaitsPath) return [];
@@ -244,6 +253,17 @@ function parseSlowWaits(slowWaitsPath) {
         return [];
       }
     });
+}
+
+// A missing file (a local run from another cwd) means an empty allowlist.
+function parseSlowWaitAllowlist(allowlistPath = SLOW_WAIT_ALLOWLIST_PATH) {
+  if (!existsSync(allowlistPath)) return new Set();
+  return new Set(
+    readFileSync(allowlistPath, 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#')),
+  );
 }
 
 function parseReport(reportPath) {
@@ -398,7 +418,7 @@ function buildDeletedFileRow(df) {
 }
 
 const SLOW_WAIT_HINT =
-  'This wait is close to the limit and is likely to flake under load. Move app setup into `beforeEach` with `waitForSetup`, or split the wait into smaller steps.';
+  'This wait is close to the limit and is likely to flake under load. Find out why it is slow: a test wait that covers the app boot belongs in `setupBeforeEach`, a long wait can be split into smaller steps, and a slow setup usually does more than the test needs.';
 
 const escapeCell = (text) => String(text).replace(/\|/g, '\\|');
 
@@ -409,7 +429,8 @@ function collectSlowWaits({ slowWaits, timedOut }) {
   return [
     ...timedOut.map((entry) => ({ ...entry, timedOut: true })),
     ...[...slowWaits]
-      .sort((a, b) => b.elapsedMs - a.elapsedMs)
+      // A local run projects a fast wait onto CI; rank it by the time it would take there.
+      .sort((a, b) => (b.projectedMs ?? b.elapsedMs) - (a.projectedMs ?? a.elapsedMs))
       .map((entry) => ({
         ...entry,
         timedOut: false,
@@ -419,44 +440,65 @@ function collectSlowWaits({ slowWaits, timedOut }) {
   ];
 }
 
-function buildSlowWaitRow(wait) {
+const EMPTY_WAITS = { blocking: [], allowlisted: [], other: [] };
+
+// The one rule behind both the comment and the exit code: a slow wait in a changed spec
+// blocks unless the spec is allowlisted (already slow on master). Timed-out tests are
+// listed with their group; Jest fails them on its own.
+function partitionSlowWaits({ slowWaits, timedOut, changedPaths, allowlist = new Set() }) {
+  const rows = collectSlowWaits({ slowWaits, timedOut });
+  const changed = rows.filter((r) => changedPaths.has(r.path));
+  return {
+    blocking: changed.filter((r) => !allowlist.has(r.path)),
+    allowlisted: changed.filter((r) => allowlist.has(r.path)),
+    other: rows.filter((r) => !changedPaths.has(r.path)),
+  };
+}
+
+function buildSlowWaitRow(wait, emoji) {
   const cell = wait.timedOut
     ? '🔴 timed out'
-    : `⚠️ ${wait.elapsedS.toFixed(1)}s (ceiling ${formatDuration(wait.ceilingS)})`;
+    : `${emoji} ${wait.phase === 'setup' ? 'setup ' : ''}${wait.elapsedS.toFixed(1)}s (ceiling ${formatDuration(wait.ceilingS)})`;
   return `| \`${wait.path}\` | ${escapeCell(wait.test)} | ${cell} |`;
 }
 
 // Opening line, table, closing line, separated by the blank lines Markdown needs.
-const buildTableBlock = (first, entries, last) => [
-  first,
+const buildTableBlock = ({ heading, rows, footer, emoji = '⚠️' }) => [
+  heading,
   '',
   '| File | Test | Wait |',
   '| --- | --- | --- |',
-  ...entries.map(buildSlowWaitRow),
+  ...rows.map((wait) => buildSlowWaitRow(wait, emoji)),
   '',
-  last,
+  footer,
   '',
 ];
 
-// Slow waits in specs the MR changes are shown in the open, since the author can fix
+// Slow waits in specs the MR changes are shown in the open, since the author fixes
 // them in the same MR; the rest stay collapsed so the full picture is one click away.
-function buildSlowWaitsSection({ slowWaits, timedOut, changedPaths }) {
-  const rows = collectSlowWaits({ slowWaits, timedOut });
-  if (!rows.length) return [];
-
-  const changed = rows.filter((r) => changedPaths.has(r.path));
-  const other = rows.filter((r) => !changedPaths.has(r.path));
-
+function buildSlowWaitsSection({ blocking, allowlisted, other }) {
   return [
-    ...(changed.length
-      ? buildTableBlock('**Slow waits in specs this MR changes**', changed, `> ${SLOW_WAIT_HINT}`)
+    ...(blocking.length
+      ? buildTableBlock({
+          heading: '**Slow waits that fail this job**',
+          rows: blocking,
+          footer: `> 🔴 This MR changes these specs and they are not allowlisted, so their slow waits fail the job. Fix the waits in this MR; the allowlist only shrinks. ${SLOW_WAIT_HINT}`,
+          emoji: '🔴',
+        })
+      : []),
+    ...(allowlisted.length
+      ? buildTableBlock({
+          heading: '**Slow waits in allowlisted specs this MR changes**',
+          rows: allowlisted,
+          footer: `> ${SLOW_WAIT_HINT} Once the spec has no slow waits, remove it from \`${SLOW_WAIT_ALLOWLIST_PATH}\`.`,
+        })
       : []),
     ...(other.length
-      ? buildTableBlock(
-          `<details><summary>${other.length} slow wait${other.length === 1 ? '' : 's'} in unchanged specs</summary>`,
-          other,
-          '</details>',
-        )
+      ? buildTableBlock({
+          heading: `<details><summary>${other.length} slow wait${other.length === 1 ? '' : 's'} in unchanged specs</summary>`,
+          rows: other,
+          footer: '</details>',
+        })
       : []),
   ];
 }
@@ -468,13 +510,15 @@ function buildComment({
   stats,
   baseline,
   actionable,
-  slowWaits = [],
+  waits = EMPTY_WAITS,
   truncated = false,
 }) {
   const threshold = thresholdInfo(actionable?.perTestS);
-  // The budget gate exits 1 (failing the job) in the action-required range, so
-  // the status reflects job outcome — ❌ even when every test itself passed.
-  const emoji = statusEmoji(stats, { jobFailed: threshold.level === 'action' });
+  // The gates exit 1 (failing the job), so the status reflects job outcome —
+  // ❌ even when every test itself passed.
+  const emoji = statusEmoji(stats, {
+    jobFailed: threshold.level === 'action' || waits.blocking.length > 0,
+  });
   const lines = [`### ${SECTIONS.msw.label}`, ''];
 
   if (!stats) {
@@ -482,13 +526,7 @@ function buildComment({
     lines.push('');
     // A hard crash (OOM, hang) leaves no JSON report, but slow waits recorded up to
     // that point are still on disk — surface them instead of dropping them silently.
-    lines.push(
-      ...buildSlowWaitsSection({
-        slowWaits,
-        timedOut: [],
-        changedPaths: new Set(actionable?.files?.map((f) => f.path) ?? []),
-      }),
-    );
+    lines.push(...buildSlowWaitsSection(waits));
     return lines.join('\n');
   }
 
@@ -551,13 +589,7 @@ function buildComment({
     lines.push('');
   }
 
-  lines.push(
-    ...buildSlowWaitsSection({
-      slowWaits,
-      timedOut: stats.timedOut ?? [],
-      changedPaths: new Set(actionable.files.map((f) => f.path)),
-    }),
-  );
+  lines.push(...buildSlowWaitsSection(waits));
 
   // Callout only when it needs attention.
   if (threshold.level === 'action') {
@@ -830,6 +862,17 @@ async function run() {
     ]);
 
   const actionable = computeActionable({ changedFiles, deletedFiles, report: stats, baseline });
+  if (fetchFailed) {
+    console.warn('[Integration] Changed files unknown, so the slow wait gate cannot fire.');
+  }
+  // Changed paths come from the MR diff, not the report, so a crash with no report still
+  // lists slow waits in changed specs under the right heading.
+  const waits = partitionSlowWaits({
+    slowWaits: parseSlowWaits(opts.slowWaitsPath),
+    timedOut: stats?.timedOut ?? [],
+    changedPaths: new Set(changedFiles.map((f) => f.path)),
+    allowlist: parseSlowWaitAllowlist(opts.slowWaitAllowlistPath),
+  });
 
   const comment = buildComment({
     jobName: opts.jobName,
@@ -838,7 +881,7 @@ async function run() {
     stats,
     baseline,
     actionable,
-    slowWaits: parseSlowWaits(opts.slowWaitsPath),
+    waits,
     truncated,
   });
 
@@ -850,6 +893,17 @@ async function run() {
 
   const skippable = shouldSkipSummary({ changedFiles, deletedFiles, truncated, fetchFailed });
 
+  const failures = [];
+  if (threshold.level === 'action') {
+    failures.push(`${Math.round(actionable.perTestS)}s per new test (budget ${BUDGET_OK_S}s/test)`);
+  }
+  const { blocking } = waits;
+  if (blocking.length) {
+    failures.push(
+      `${blocking.length} slow wait${blocking.length === 1 ? '' : 's'} in changed specs not in ${SLOW_WAIT_ALLOWLIST_PATH}`,
+    );
+  }
+
   if (opts.dryRun) {
     console.log('\n[Integration] --dry-run: comment NOT posted. Rendered comment below:\n');
     console.log(comment);
@@ -858,56 +912,65 @@ async function run() {
         '\n[Integration] --dry-run: no integration spec changes — would not create a new note (an existing one would still be updated).',
       );
     }
-    if (threshold.level === 'action') {
-      console.log(`\n[Integration] --dry-run: would exit 1 (action required).`);
+    if (failures.length) {
+      console.log(`\n[Integration] --dry-run: would exit 1 (${failures.join('; ')}).`);
     }
     return;
   }
 
-  const existing = await findExistingNote(projectId, mrIid);
+  try {
+    const existing = await findExistingNote(projectId, mrIid);
 
-  if (!existing) {
-    if (skippable) {
-      console.log(
-        '[Integration] No integration spec changes and no existing summary note — skipping comment.',
-      );
-      return;
-    }
-    const counterpartPresent = await counterpartJobPresent(projectId, SECTIONS.rspec.job);
-    await apiRequest('POST', `/projects/${projectId}/merge_requests/${mrIid}/notes`, {
-      body: buildCombinedComment('msw', comment, { counterpartPresent }),
-    });
-    console.log('Posted new test summary comment.');
-  } else {
-    const body = spliceSection(existing.body ?? '', 'msw', comment);
-    try {
-      await apiRequest(
-        'PUT',
-        `/projects/${projectId}/merge_requests/${mrIid}/notes/${existing.id}`,
-        { body },
-      );
-      console.log(
-        `Updated the integration section of the test summary comment (note ${existing.id}).`,
-      );
-    } catch (err) {
-      // The CI token can only edit notes it authored, so updating a note that
-      // was created by a different user/token fails (typically 403). Fall back
-      // to posting a fresh note; subsequent runs will find and update that one.
-      console.warn(
-        `Could not update note ${existing.id} (${err.message}) — posting a new comment instead.`,
-      );
-      await apiRequest('POST', `/projects/${projectId}/merge_requests/${mrIid}/notes`, { body });
+    if (!existing) {
+      if (skippable) {
+        console.log(
+          '[Integration] No integration spec changes and no existing summary note — skipping comment.',
+        );
+        return;
+      }
+      const counterpartPresent = await counterpartJobPresent(projectId, SECTIONS.rspec.job);
+      await apiRequest('POST', `/projects/${projectId}/merge_requests/${mrIid}/notes`, {
+        body: buildCombinedComment('msw', comment, { counterpartPresent }),
+      });
       console.log('Posted new test summary comment.');
+    } else {
+      const body = spliceSection(existing.body ?? '', 'msw', comment);
+      try {
+        await apiRequest(
+          'PUT',
+          `/projects/${projectId}/merge_requests/${mrIid}/notes/${existing.id}`,
+          { body },
+        );
+        console.log(
+          `Updated the integration section of the test summary comment (note ${existing.id}).`,
+        );
+      } catch (err) {
+        // The CI token can only edit notes it authored, so updating a note that
+        // was created by a different user/token fails (typically 403). Fall back
+        // to posting a fresh note; subsequent runs will find and update that one.
+        console.warn(
+          `Could not update note ${existing.id} (${err.message}) — posting a new comment instead.`,
+        );
+        await apiRequest('POST', `/projects/${projectId}/merge_requests/${mrIid}/notes`, { body });
+        console.log('Posted new test summary comment.');
+      }
     }
-  }
-
-  // Fail the pipeline when the per-new-test cost is in the "action-required"
-  // range. The comment has already been posted, so reviewers see the details.
-  if (threshold.level === 'action') {
-    console.error(
-      `🔴 [Integration] Action required: ${Math.round(actionable.perTestS)}s per new test (budget ${BUDGET_OK_S}s/test). Exiting with code 1.`,
-    );
-    process.exit(1);
+  } catch (err) {
+    console.warn(`Skipping integration summary comment: ${err.message}`);
+  } finally {
+    // In `finally` so the gates still fail the job when posting throws or skips the comment.
+    if (failures.length) {
+      // The job log may be the only place the author sees these, so name them.
+      blocking.forEach((wait) => {
+        console.error(
+          `🔴 ${wait.path} › ${wait.test}: ${wait.timedOut ? 'timed out' : `${wait.elapsedS.toFixed(1)}s`}`,
+        );
+      });
+      console.error(
+        `🔴 [Integration] Action required: ${failures.join('; ')}. Exiting with code 1.`,
+      );
+      process.exit(1);
+    }
   }
 }
 
@@ -926,6 +989,7 @@ export {
   BUDGET_ACTION_S,
   COMBINED_MARKER,
   SLOW_WAIT_HINT,
+  SLOW_WAIT_ALLOWLIST_PATH,
   spliceSection,
   placeholderSection,
   buildCombinedComment,
@@ -935,6 +999,8 @@ export {
   perFileFromReport,
   parseReport,
   parseSlowWaits,
+  parseSlowWaitAllowlist,
+  partitionSlowWaits,
   timedOutTests,
   collectSlowWaits,
   computeActionable,

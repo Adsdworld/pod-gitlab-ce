@@ -19,7 +19,7 @@ RSpec.describe ::SystemNotes::IncidentService, feature_category: :incident_manag
       let(:action) { 'severity' }
     end
 
-    IssuableSeverity.severities.keys.each do |severity|
+    IssuableSeverity.severities.each_key do |severity|
       context "with #{severity} severity" do
         before do
           issuable_severity.update!(severity: severity)

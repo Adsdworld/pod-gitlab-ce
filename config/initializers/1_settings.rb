@@ -115,7 +115,9 @@ end
 Settings.omniauth['providers'] ||= []
 
 Settings['oidc_provider'] ||= {}
-Settings.oidc_provider['openid_id_token_expire_in_seconds'] = 120 if Settings.oidc_provider['openid_id_token_expire_in_seconds'].nil?
+if Settings.oidc_provider['openid_id_token_expire_in_seconds'].nil?
+  Settings.oidc_provider['openid_id_token_expire_in_seconds'] = 120
+end
 
 # Handle backward compatibility with the renamed kerberos_spnego provider
 # https://gitlab.com/gitlab-org/gitlab/-/merge_requests/96335#note_1094265436
@@ -146,9 +148,7 @@ github_settings = Settings.omniauth['providers'].find { |provider| provider["nam
 if github_settings
   # For compatibility with old config files (before 7.8)
   # where people dont have url in github settings
-  if github_settings['url'].blank?
-    github_settings['url'] = github_default_url
-  end
+  github_settings['url'] = github_default_url if github_settings['url'].blank?
 
   github_settings["args"] ||= {}
 
@@ -191,7 +191,10 @@ Settings.gitlab['default_branch_protection_defaults'] ||= ::Gitlab::Access::Bran
 # `default_can_create_group` is deprecated since GitLab 15.5 in favour of the `can_create_group` column on `ApplicationSetting`.
 Settings.gitlab['default_can_create_group'] = true if Settings.gitlab['default_can_create_group'].nil?
 Settings.gitlab['default_theme'] = Gitlab::Themes::APPLICATION_DEFAULT if Settings.gitlab['default_theme'].nil?
-Settings.gitlab['default_color_mode'] = Gitlab::ColorModes::APPLICATION_DEFAULT if Settings.gitlab['default_color_mode'].nil?
+if Settings.gitlab['default_color_mode'].nil?
+  Settings.gitlab['default_color_mode'] = Gitlab::ColorModes::APPLICATION_DEFAULT
+end
+
 Settings.gitlab['dns_rebinding_protection_enabled'] ||= !Gitlab.http_proxy_env?
 Settings.gitlab['custom_html_header_tags'] ||= Settings.gitlab['custom_html_header_tags'] || ''
 Settings.gitlab['host'] ||= ENV['GITLAB_HOST'] || 'localhost'
@@ -226,7 +229,10 @@ Settings.gitlab['signup_enabled'] ||= true if Settings.gitlab['signup_enabled'].
 Settings.gitlab['signin_enabled'] ||= true if Settings.gitlab['signin_enabled'].nil?
 Settings.gitlab['restricted_visibility_levels'] = Settings.__send__(:verify_constant_array, Gitlab::VisibilityLevel, Settings.gitlab['restricted_visibility_levels'], [])
 Settings.gitlab['username_changing_enabled'] = true if Settings.gitlab['username_changing_enabled'].nil?
-Settings.gitlab['issue_closing_pattern'] = '\b((?:[Cc]los(?:e[sd]?|ing)|\b[Ff]ix(?:e[sd]|ing)?|\b[Rr]esolv(?:e[sd]?|ing)|\b[Ii]mplement(?:s|ed|ing)?)(:?) +(?:(?:issues? +)?%{issue_ref}(?:(?: *,? +and +| *,? *)?)|([A-Z][A-Z0-9_]+-\d+))+)' if Settings.gitlab['issue_closing_pattern'].nil?
+if Settings.gitlab['issue_closing_pattern'].nil?
+  Settings.gitlab['issue_closing_pattern'] = '\b((?:[Cc]los(?:e[sd]?|ing)|\b[Ff]ix(?:e[sd]|ing)?|\b[Rr]esolv(?:e[sd]?|ing)|\b[Ii]mplement(?:s|ed|ing)?)(:?) +(?:(?:issues? +)?%{issue_ref}(?:(?: *,? +and +| *,? *)?)|([A-Z][A-Z0-9_]+-\d+))+)'
+end
+
 Settings.gitlab['default_projects_features'] ||= {}
 Settings.gitlab['webhook_timeout'] ||= 10
 Settings.gitlab['graphql_timeout'] ||= 30
@@ -234,18 +240,31 @@ Settings.gitlab['max_attachment_size'] ||= 100
 Settings.gitlab['session_expire_delay'] ||= 10080
 Settings.gitlab['session_expire_from_init'] ||= false
 Settings.gitlab['unauthenticated_session_expire_delay'] ||= 2.hours.to_i
-Settings.gitlab.default_projects_features['issues']             = true if Settings.gitlab.default_projects_features['issues'].nil?
-Settings.gitlab.default_projects_features['merge_requests']     = true if Settings.gitlab.default_projects_features['merge_requests'].nil?
-Settings.gitlab.default_projects_features['wiki']               = true if Settings.gitlab.default_projects_features['wiki'].nil?
-Settings.gitlab.default_projects_features['snippets']           = true if Settings.gitlab.default_projects_features['snippets'].nil?
-Settings.gitlab.default_projects_features['builds']             = true if Settings.gitlab.default_projects_features['builds'].nil?
-Settings.gitlab.default_projects_features['container_registry'] = true if Settings.gitlab.default_projects_features['container_registry'].nil?
-Settings.gitlab.default_projects_features['visibility_level']   = Settings.__send__(:verify_constant, Gitlab::VisibilityLevel, Settings.gitlab.default_projects_features['visibility_level'], Gitlab::VisibilityLevel::PRIVATE)
+Settings.gitlab.default_projects_features['issues'] = true if Settings.gitlab.default_projects_features['issues'].nil?
+
+if Settings.gitlab.default_projects_features['merge_requests'].nil?
+  Settings.gitlab.default_projects_features['merge_requests'] = true
+end
+
+Settings.gitlab.default_projects_features['wiki'] = true if Settings.gitlab.default_projects_features['wiki'].nil?
+
+if Settings.gitlab.default_projects_features['snippets'].nil?
+  Settings.gitlab.default_projects_features['snippets'] = true
+end
+
+Settings.gitlab.default_projects_features['builds'] = true if Settings.gitlab.default_projects_features['builds'].nil?
+
+if Settings.gitlab.default_projects_features['container_registry'].nil?
+  Settings.gitlab.default_projects_features['container_registry'] = true
+end
+
+Settings.gitlab.default_projects_features['visibility_level'] = Settings.__send__(:verify_constant, Gitlab::VisibilityLevel, Settings.gitlab.default_projects_features['visibility_level'], Gitlab::VisibilityLevel::PRIVATE)
 Settings.gitlab['domain_allowlist'] ||= []
 Settings.gitlab['import_sources'] ||= []
 Settings.gitlab['trusted_proxies'] ||= []
 Settings.gitlab['content_security_policy'] ||= {}
 Settings.gitlab['allowed_hosts'] ||= []
+Settings.gitlab['iframe_providers'] ||= {}
 Settings.gitlab['impersonation_enabled'] ||= true if Settings.gitlab['impersonation_enabled'].nil?
 Settings.gitlab['server_fqdn'] ||= Settings.__send__(:build_server_fqdn)
 Settings.gitlab['usage_ping_enabled'] = true if Settings.gitlab['usage_ping_enabled'].nil?
@@ -369,12 +388,12 @@ Settings.registry['path']            = Settings.absolute(Settings.registry['path
 Settings.registry['notifications'] ||= []
 
 #
-# Artifact Registry
+# Artifact Central
 #
-Settings['artifact_registry'] ||= {}
-Settings.artifact_registry['api_url'] ||= 'http://localhost:8080' if Rails.env.development? || Rails.env.test?
-Settings.artifact_registry['service_token'] ||= {}
-Settings.artifact_registry.service_token['secret_file'] ||= nil
+Settings['artifact_central'] ||= {}
+Settings.artifact_central['api_url'] ||= 'http://localhost:8080' if Rails.env.development? || Rails.env.test?
+Settings.artifact_central['service_token'] ||= {}
+Settings.artifact_central.service_token['secret_file'] ||= nil
 
 #
 # Error Reporting and Logging with Sentry
@@ -561,6 +580,7 @@ Settings.gitlab_shell['receive_pack']   = true if Settings.gitlab_shell['receive
 Settings.gitlab_shell['upload_pack']    = true if Settings.gitlab_shell['upload_pack'].nil?
 Settings.gitlab_shell['ssh_host']     ||= Settings.gitlab.ssh_host
 Settings.gitlab_shell['ssh_port']     ||= 22
+Settings.gitlab_shell['ssh_host_keys_dir'] ||= '/etc/ssh/'
 Settings.gitlab_shell['ssh_user']       = Settings.gitlab.ssh_user
 Settings.gitlab_shell['owner_group']  ||= Settings.gitlab.user
 Settings.gitlab_shell['ssh_path_prefix'] ||= Settings.__send__(:build_gitlab_shell_ssh_path_prefix)
@@ -600,7 +620,10 @@ Settings.cell.topology_service_client['ca_file'] ||= nil
 Settings.cell.topology_service_client['certificate_file'] ||= nil
 Settings.cell.topology_service_client['private_key_file'] ||= nil
 Settings.cell.topology_service_client['tls'] ||= {}
-Settings.cell.topology_service_client['tls']['enabled'] = true if Settings.cell.topology_service_client['tls']['enabled'].nil?
+if Settings.cell.topology_service_client['tls']['enabled'].nil?
+  Settings.cell.topology_service_client['tls']['enabled'] = true
+end
+
 Settings.cell.topology_service_client['metadata'] ||= {}
 
 #
@@ -616,10 +639,6 @@ Settings.observability['bff_mtls'] ||= {}
 Settings.observability.bff_mtls['enabled'] ||= false
 Settings.observability.bff_mtls['certificate_file'] ||= nil
 Settings.observability.bff_mtls['private_key_file'] ||= nil
-# Host/port of the ALB's dedicated mTLS-verified BFF listener. This is
-# distinct from the instance's normal o11y_service_url/port (used for
-# session-context and UI calls), which is not behind the mTLS listener.
-Settings.observability.bff_mtls['listener_host'] ||= nil
 Settings.observability.bff_mtls['listener_port'] ||= nil
 
 #
@@ -703,6 +722,14 @@ Settings.iam_auth_service['jwt_audience'] ||= 'gitlab-rails'
 Settings.iam_auth_service['jwt_issuer'] ||= 'http://localhost'
 
 #
+# Policy Platform (Policy Store policies and evaluations)
+#
+Settings['policy_platform'] ||= {}
+Settings.policy_platform['enabled'] ||= false
+Settings.policy_platform['address'] ||= 'localhost:8080'
+Settings.policy_platform['secure'] = !Gitlab.dev_or_test_env? if Settings.policy_platform['secure'].nil?
+
+#
 # IAM Data Access Service
 #
 Settings['iam_data_access_service'] ||= {}
@@ -780,7 +807,7 @@ Settings['backup'] ||= {}
 Settings.backup['keep_time'] ||= 0
 Settings.backup['pg_schema']    = nil
 Settings.backup['path']         = Settings.absolute(Settings.backup['path'] || "tmp/backups/")
-Settings.backup['archive_permissions'] ||= 0600
+Settings.backup['archive_permissions'] ||= 0o600
 Settings.backup['upload'] ||= { 'remote_directory' => nil, 'connection' => nil }
 Settings.backup['upload']['multipart_chunk_size'] ||= 104857600
 Settings.backup['upload']['encryption'] ||= nil
@@ -839,8 +866,11 @@ Gitlab.ee do
   Settings['kerberos'] ||= {}
   Settings.kerberos['enabled'] = false if Settings.kerberos['enabled'].nil?
   Settings.kerberos['keytab'] = nil if Settings.kerberos['keytab'].blank? # nil means use default keytab
-  Settings.kerberos['simple_ldap_linking_allowed_realms'] = [] if Settings.kerberos['simple_ldap_linking_allowed_realms'].blank?
-  Settings.kerberos['service_principal_name'] = nil if Settings.kerberos['service_principal_name'].blank? # nil means any SPN in keytab
+  if Settings.kerberos['simple_ldap_linking_allowed_realms'].blank?
+    Settings.kerberos['simple_ldap_linking_allowed_realms'] = []
+  end
+  # nil means any SPN in keytab
+  Settings.kerberos['service_principal_name'] = nil if Settings.kerberos['service_principal_name'].blank?
   Settings.kerberos['use_dedicated_port'] = false if Settings.kerberos['use_dedicated_port'].nil?
   Settings.kerberos['https'] = Settings.gitlab.https if Settings.kerberos['https'].nil?
   Settings.kerberos['port'] ||= Settings.kerberos.https ? 8443 : 8088
@@ -856,8 +886,14 @@ end
 Gitlab.ee do
   Settings['smartcard'] ||= {}
   Settings.smartcard['enabled'] = false if Settings.smartcard['enabled'].nil?
-  Settings.smartcard['client_certificate_required_host'] = Settings.gitlab.host if Settings.smartcard['client_certificate_required_host'].nil?
-  Settings.smartcard['client_certificate_required_port'] = 3444 if Settings.smartcard['client_certificate_required_port'].nil?
+  if Settings.smartcard['client_certificate_required_host'].nil?
+    Settings.smartcard['client_certificate_required_host'] = Settings.gitlab.host
+  end
+
+  if Settings.smartcard['client_certificate_required_port'].nil?
+    Settings.smartcard['client_certificate_required_port'] = 3444
+  end
+
   Settings.smartcard['required_for_git_access'] = false if Settings.smartcard['required_for_git_access'].nil?
   Settings.smartcard['san_extensions'] = false if Settings.smartcard['san_extensions'].nil?
 end
@@ -914,8 +950,20 @@ Settings.webpack['config_file'] ||= 'config/webpack.config.js'
 Settings.webpack['output_dir']  ||= 'public/assets/webpack'
 Settings.webpack['public_path'] ||= 'assets/webpack'
 Settings.webpack['manifest_filename'] ||= 'manifest.json'
-Settings.webpack['bundler'] ||= 'webpack'
+Settings.webpack['bundler'] ||= 'rspack'
 Settings.webpack['dev_server'] ||= {}
+# Caproni edit mode points Rails at the dev server with these instead of rewriting the
+# gitlab.yml it copies from the cluster.
+if Gitlab.dev_or_test_env?
+  {
+    'enabled' => Gitlab::Utils.to_boolean(ENV['FE_DEV_SERVER_ENABLED']),
+    'host' => ENV['FE_DEV_SERVER_HOST'].presence,
+    'port' => ENV['FE_DEV_SERVER_PORT'].presence&.to_i
+  }.compact.each do |key, value|
+    Settings.webpack.dev_server[key] = value if Settings.webpack.dev_server[key].nil?
+  end
+end
+
 Settings.webpack.dev_server['enabled'] ||= false
 Settings.webpack.dev_server['host']    ||= 'localhost'
 Settings.webpack.dev_server['port']    ||= 3808
@@ -930,7 +978,10 @@ Settings.monitoring['ip_whitelist'] ||= ['127.0.0.1/8']
 Settings.monitoring['sidekiq_exporter'] ||= {}
 Settings.monitoring.sidekiq_exporter['enabled'] ||= false
 Settings.monitoring.sidekiq_exporter['log_enabled'] ||= false
-Settings.monitoring.sidekiq_exporter['address'] = 'localhost' unless Settings.monitoring.sidekiq_exporter.key?('address')
+unless Settings.monitoring.sidekiq_exporter.key?('address')
+  Settings.monitoring.sidekiq_exporter['address'] = 'localhost'
+end
+
 Settings.monitoring.sidekiq_exporter['port'] ||= 8082
 Settings.monitoring.sidekiq_exporter['tls_enabled'] ||= false
 Settings.monitoring.sidekiq_exporter['tls_cert_path'] ||= nil
@@ -938,7 +989,10 @@ Settings.monitoring.sidekiq_exporter['tls_key_path'] ||= nil
 
 Settings.monitoring['sidekiq_health_checks'] ||= {}
 Settings.monitoring.sidekiq_health_checks['enabled'] ||= false
-Settings.monitoring.sidekiq_health_checks['address'] = 'localhost' unless Settings.monitoring.sidekiq_health_checks.key?('address')
+unless Settings.monitoring.sidekiq_health_checks.key?('address')
+  Settings.monitoring.sidekiq_health_checks['address'] = 'localhost'
+end
+
 Settings.monitoring.sidekiq_health_checks['port'] ||= 8092
 
 Settings.monitoring['web_exporter'] ||= {}

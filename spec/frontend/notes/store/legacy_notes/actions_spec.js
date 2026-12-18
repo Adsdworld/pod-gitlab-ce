@@ -1443,7 +1443,7 @@ describe('Actions Notes Store', () => {
         {},
         undefined,
         [
-          { type: store[types.ADD_OR_UPDATE_DISCUSSIONS], payload: [discussion] },
+          { type: store[types.ADD_OR_UPDATE_DISCUSSIONS] },
           { type: store[types.SET_FETCHING_DISCUSSIONS], payload: false },
         ],
         [{ type: store.updateResolvableDiscussionsCounts }],
@@ -1462,7 +1462,7 @@ describe('Actions Notes Store', () => {
             type: mock,
             payload: {
               config: {
-                params: { notes_filter: 0, persist_filter: false },
+                params: { notes_filter: 0, persist_filter: false, sort: notesConstants.ASC },
               },
               path: 'test-path',
               perPage: 20,
@@ -1470,6 +1470,22 @@ describe('Actions Notes Store', () => {
           },
         ],
       );
+    });
+
+    it('sends the saved sort direction for a merge request', async () => {
+      const mock = store.fetchDiscussionsBatch.mockReturnValueOnce(Promise.resolve());
+      store.$patch({
+        noteableData: { merge_params: {} },
+        discussionSortOrder: notesConstants.DESC,
+      });
+
+      await store.fetchDiscussions({ path: 'test-path' });
+
+      expect(mock).toHaveBeenCalledWith({
+        config: { params: { notes_filter: 0, persist_filter: false, sort: notesConstants.DESC } },
+        path: 'test-path',
+        perPage: 20,
+      });
     });
 
     it('dispatches `fetchDiscussionsBatch` action if noteable is an Issue', () => {
@@ -1506,7 +1522,7 @@ describe('Actions Notes Store', () => {
             type: mock,
             payload: {
               config: {
-                params: { notes_filter: 0, persist_filter: false },
+                params: { notes_filter: 0, persist_filter: false, sort: notesConstants.ASC },
               },
               path: 'test-path',
               perPage: 20,
@@ -1533,7 +1549,6 @@ describe('Actions Notes Store', () => {
         actionPayload,
         null,
         [
-          { type: store[types.ADD_OR_UPDATE_DISCUSSIONS], payload: [discussion] },
           { type: store[types.SET_DONE_FETCHING_BATCH_DISCUSSIONS], payload: true },
           { type: store[types.SET_FETCHING_DISCUSSIONS], payload: false },
         ],
@@ -1548,7 +1563,7 @@ describe('Actions Notes Store', () => {
         store.fetchDiscussionsBatch,
         actionPayload,
         null,
-        [{ type: store[types.ADD_OR_UPDATE_DISCUSSIONS], payload: [discussion] }],
+        [{ type: store[types.ADD_OR_UPDATE_DISCUSSIONS] }],
         [
           {
             type: store.fetchDiscussionsBatch,
@@ -1561,18 +1576,30 @@ describe('Actions Notes Store', () => {
         ],
       );
     });
+
+    it.each`
+      sort                   | prepend
+      ${notesConstants.ASC}  | ${false}
+      ${notesConstants.DESC} | ${true}
+    `('adds the batch with prepend $prepend when sort is $sort', async ({ sort, prepend }) => {
+      axiosMock.onAny().reply(HTTP_STATUS_OK, [discussion], {});
+
+      await store.fetchDiscussionsBatch({ ...actionPayload, config: { params: { sort } } });
+
+      expect(axiosMock.history.get[0].params.sort).toBe(sort);
+      expect(store[types.ADD_OR_UPDATE_DISCUSSIONS]).toHaveBeenCalledWith([discussion], {
+        prepend,
+      });
+    });
   });
 
   describe('addOrUpdateDiscussions', () => {
     it('delegates to ADD_OR_UPDATE_DISCUSSIONS mutation', () => {
       const data = [{ id: '1', notes: [] }];
-      return testAction(
-        store.addOrUpdateDiscussions,
-        data,
-        null,
-        [{ type: store[types.ADD_OR_UPDATE_DISCUSSIONS], payload: data }],
-        [],
-      );
+
+      store.addOrUpdateDiscussions(data, { prepend: true });
+
+      expect(store[types.ADD_OR_UPDATE_DISCUSSIONS]).toHaveBeenCalledWith(data, { prepend: true });
     });
   });
 
@@ -1645,6 +1672,21 @@ describe('Actions Notes Store', () => {
         notes_filter: 2,
         persist_filter: true,
       });
+    });
+
+    it('sends the sort direction on every page', async () => {
+      store.discussionSortOrder = notesConstants.DESC;
+      axiosMock
+        .onGet(`${TEST_HOST}/discussions.json`)
+        .replyOnce(HTTP_STATUS_OK, [], { 'x-next-page-cursor': 'c1' });
+      axiosMock.onGet(`${TEST_HOST}/discussions.json`).replyOnce(HTTP_STATUS_OK, [], {});
+
+      await consumeGenerator(store.fetchNotesBatches());
+
+      expect(axiosMock.history.get.map(({ params }) => params.sort)).toEqual([
+        notesConstants.DESC,
+        notesConstants.DESC,
+      ]);
     });
 
     it('increases per_page with each subsequent request', async () => {

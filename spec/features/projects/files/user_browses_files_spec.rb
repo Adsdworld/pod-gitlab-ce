@@ -101,67 +101,52 @@ RSpec.describe "User browses files", :js, feature_category: :source_code_managem
           .and have_link("d/README.md#id", href: project_blob_path(project, "markdown/db/README.md", anchor: "id"))
       end
 
-      it "shows correct content of file",
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/2483' do
-        click_link("GitLab API doc")
-
-        expect(page).to have_current_path(project_blob_path(project, "markdown/doc/api/README.md"), ignore_query: true)
-        expect(page).to have_content("All API requests require authentication")
-          .and have_content("Contents")
-          .and have_link("Users")
-          .and have_link("Rake tasks")
-          .and have_header_with_correct_id_and_link(1, "GitLab API", "gitlab-api")
-
-        click_link("Users")
-
-        expect(page).to have_current_path(project_blob_path(project, "markdown/doc/api/users.md"), ignore_query: true)
-        expect(page).to have_content("Get a list of users.")
-
-        page.go_back
-
-        click_link("Rake tasks")
-
-        expect(page).to have_current_path(project_tree_path(project, "markdown/doc/raketasks"), ignore_query: true)
-        expect(page).to have_content("maintenance.md")
-
-        click_link("maintenance.md")
-
-        expect(page).to have_current_path(project_blob_path(project, "markdown/doc/raketasks/maintenance.md"), ignore_query: true)
-        expect(page).to have_content("bundle exec rake gitlab:env:info RAILS_ENV=production")
-
-        page.within(".tree-ref-container") do
-          click_link(project.path)
-        end
-
-        page.within(".tree-table") do
-          click_link("README.md")
-        end
-
-        page.go_back
-
-        page.within(".tree-table") do
-          click_link("d")
-        end
-
-        expect(page).to have_link("..", href: project_tree_path(project, "markdown"))
-
-        page.within(".tree-table") do
-          click_link("README.md")
-        end
-
-        expect(page).to have_link("empty", href: "")
-      end
-
       it "shows correct content of directory" do
         click_link("GitLab API doc directory")
 
         expect(page).to have_current_path(project_tree_path(project, "markdown/doc/api"), ignore_query: true)
         expect(page).to have_content("README.md").and have_content("users.md")
 
+        # The last-commit header, per-row commit data and the README edit button load
+        # separately and each moves the README links as it lands
+        expect(page).to have_selector('.commit-detail')
+        within_testid('file-tree-table') { expect(page).to have_css('.tree-commit-link', count: 2) }
+        expect(page).to have_link('Edit file')
+
         click_link("Users")
 
         expect(page).to have_current_path(project_blob_path(project, "markdown/doc/api/users.md"), ignore_query: true)
         expect(page).to have_content("List users").and have_content("Get a list of users.")
+      end
+    end
+
+    context "when browsing a markdown file" do
+      it "follows a relative link to a file" do
+        visit(project_blob_path(project, "markdown/doc/api/README.md"))
+
+        expect(page).to have_content("All API requests require authentication")
+          .and have_header_with_correct_id_and_link(1, "GitLab API", "gitlab-api")
+
+        expect(page).to have_selector('.commit-detail')
+        within('.md') { click_link("Users") }
+
+        expect(page).to have_current_path(project_blob_path(project, "markdown/doc/api/users.md"), ignore_query: true)
+        expect(page).to have_content("Get a list of users.")
+          .and have_header_with_correct_id_and_link(2, "List users", "list-users")
+      end
+
+      it "follows a relative link to a directory" do
+        visit(project_blob_path(project, "markdown/README.md"))
+
+        expect(page).to have_header_with_correct_id_and_link(2, "Application details", "application-details")
+
+        expect(page).to have_selector('.commit-detail')
+        within('.md') { click_link("Rake tasks") }
+
+        expect(page).to have_current_path(project_tree_path(project, "markdown/doc/raketasks"), ignore_query: true)
+        within_testid('file-tree-table') do
+          expect(page).to have_content("backup_restore.md").and have_content("maintenance.md")
+        end
       end
     end
   end

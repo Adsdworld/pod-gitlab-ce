@@ -71,18 +71,22 @@ describe('OrganizationUsersTokenSelect', () => {
     expect(findTokenSelector().props('state')).toBe(false);
   });
 
-  it('ignores stale responses when the query has changed', async () => {
-    searchUsers.mockImplementation((_url, query) =>
-      Promise.resolve({ data: [{ id: 1, name: query, username: query }] }),
-    );
+  describe('when the query has changed', () => {
+    beforeEach(async () => {
+      searchUsers.mockImplementation((_url, query) =>
+        Promise.resolve({ data: [{ id: 1, name: query, username: query }] }),
+      );
 
-    findTokenSelector().vm.$emit('text-input', 'abc');
-    findTokenSelector().vm.$emit('text-input', 'abcd');
-    await waitForPromises();
+      findTokenSelector().vm.$emit('text-input', 'abc');
+      findTokenSelector().vm.$emit('text-input', 'abcd');
+      await waitForPromises();
+    });
 
-    expect(findTokenSelector().props('dropdownItems')).toEqual([
-      { id: 1, name: 'abcd', username: 'abcd', avatar_url: undefined },
-    ]);
+    it('ignores stale responses', () => {
+      expect(findTokenSelector().props('dropdownItems')).toEqual([
+        { id: 1, name: 'abcd', username: 'abcd', avatar_url: undefined },
+      ]);
+    });
   });
 
   it(`marks input readonly after selecting ${MAX_ORGANIZATION_USER_INVITES} tokens`, () => {

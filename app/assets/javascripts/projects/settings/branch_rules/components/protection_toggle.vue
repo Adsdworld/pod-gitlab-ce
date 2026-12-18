@@ -15,7 +15,7 @@ export default {
     DisabledByPolicyPopover,
   },
   inject: {
-    canAdminProtectedBranches: { default: false },
+    canUpdateProtectedBranches: { default: false },
     canAdminGroupProtectedBranches: { default: false },
     groupSettingsRepositoryPath: { default: '' },
   },
@@ -93,7 +93,7 @@ export default {
       return this.isProtected ? Boolean(this.description) : false;
     },
     canEditProtectionToggles() {
-      return this.canAdminProtectedBranches;
+      return this.canUpdateProtectedBranches;
     },
   },
 };

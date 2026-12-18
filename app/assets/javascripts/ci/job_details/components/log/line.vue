@@ -4,6 +4,19 @@ import { normalizeRender } from '~/lib/utils/vue3compat/normalize_render';
 import { linkRegex } from './utils';
 import LineNumber from './line_number.vue';
 
+const renderLink = (h, href, text) =>
+  h(
+    'a',
+    {
+      attrs: {
+        href,
+        class: '!gl-text-inherit gl-underline',
+        rel: 'nofollow noopener noreferrer', // eslint-disable-line @gitlab/require-i18n-strings
+      },
+    },
+    text,
+  );
+
 export default normalizeRender({
   name: 'LogLine',
   functional: true,
@@ -31,25 +44,21 @@ export default normalizeRender({
         {
           class: [content.style],
         },
-        // Simple "tokenization": Split text in chunks of text
-        // which alternate between text and urls.
-        content.text.split(linkRegex).map((chunk) => {
-          // Return normal string for non-links
-          if (!chunk.match(linkRegex)) {
-            return chunk;
-          }
-          return h(
-            'a',
-            {
-              attrs: {
-                href: chunk,
-                class: '!gl-text-inherit gl-underline',
-                rel: 'nofollow noopener noreferrer', // eslint-disable-line @gitlab/require-i18n-strings
-              },
-            },
-            chunk,
-          );
-        }),
+        content.url
+          ? [
+              // Must be an array: a single VNode child is dropped by the
+              // Vue 3 compat renderer.
+              renderLink(h, content.url, content.text),
+            ]
+          : // Simple "tokenization": Split text in chunks of text
+            // which alternate between text and urls.
+            content.text.split(linkRegex).map((chunk) => {
+              // Return normal string for non-links
+              if (!chunk.match(linkRegex)) {
+                return chunk;
+              }
+              return renderLink(h, chunk, chunk);
+            }),
       );
     });
 

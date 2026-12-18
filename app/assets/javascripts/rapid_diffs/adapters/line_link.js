@@ -1,6 +1,4 @@
-import { CLICK, EXPANDED_LINES, INVISIBLE, MOUNTED, VISIBLE } from '~/rapid_diffs/adapter_events';
-import { pinia } from '~/pinia/instance';
-import { useDiffsView } from '~/rapid_diffs/stores/diffs_view';
+import { EXPANDED_LINES, INVISIBLE, MOUNTED, VISIBLE } from '~/rapid_diffs/adapter_events';
 import { preventScrollToFragment } from '~/lib/utils/scroll_utils';
 import { withLinkedFileUrlParams } from '~/rapid_diffs/utils/linked_file';
 import { hasScrolled, markAsScrolled } from '~/rapid_diffs/utils/scroll_to_linked_fragment';
@@ -69,8 +67,5 @@ export const lineLinkAdapter = {
   },
   [EXPANDED_LINES]() {
     handleAllLineLinks.call(this);
-  },
-  [CLICK](event) {
-    if (event.target.closest('a[data-line-number]')) useDiffsView(pinia).setCurrentFile(this.id);
   },
 };

@@ -233,20 +233,6 @@ RSpec.describe AwardEmojis::AddService, feature_category: :team_planning do
             end
           end
         end
-
-        context 'when the emoji_skin_tone_preference feature flag is disabled' do
-          before do
-            stub_feature_flags(emoji_skin_tone_preference: false)
-          end
-
-          it 'adds the new tone next to the existing one' do
-            expect(AwardEmojis::DestroyService).not_to receive(:new)
-
-            service.execute
-
-            expect(names_awarded_by(user)).to contain_exactly(existing_name, name)
-          end
-        end
       end
 
       context 'when the added emoji has no skin tone group' do

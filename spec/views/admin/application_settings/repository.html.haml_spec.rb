@@ -21,9 +21,9 @@ RSpec.describe 'admin/application_settings/repository.html.haml' do
     it 'renders the correct setting section content' do
       render
 
-      expect(rendered).to have_content("Initial default branch name")
-      expect(rendered).to have_content("Set the initial name and protections for the default branch of new repositories created in the instance.")
-      expect(rendered).to have_content("Initial default branch protection")
+      expect(rendered).to have_text("Initial default branch name")
+      expect(rendered).to have_text("Set the initial name and protections for the default branch of new repositories created in the instance.")
+      expect(rendered).to have_text("Initial default branch protection")
     end
   end
 end

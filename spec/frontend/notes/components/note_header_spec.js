@@ -52,7 +52,7 @@ describe('NoteHeader component', () => {
 
   const createComponent = (props, slots = {}) => {
     wrapper = shallowMountExtended(NoteHeader, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { ...props },
       slots,
     });
@@ -163,6 +163,23 @@ describe('NoteHeader component', () => {
       createComponent({ createdAt: new Date().toISOString() });
       expect(findTimestampLink().exists()).toBe(false);
       expect(findTimestamp().exists()).toBe(true);
+    });
+  });
+
+  describe('when hideAuthor is true', () => {
+    describe.each`
+      description         | props
+      ${'with an author'} | ${{ author }}
+      ${'without author'} | ${{}}
+    `('$description', ({ props }) => {
+      beforeEach(() => {
+        createComponent({ ...props, hideAuthor: true });
+      });
+
+      it('renders neither the author nor the deleted user text', () => {
+        expect(findAuthorNameLink().exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('A deleted user');
+      });
     });
   });
 

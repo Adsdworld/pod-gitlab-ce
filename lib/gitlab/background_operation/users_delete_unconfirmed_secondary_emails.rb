@@ -15,7 +15,7 @@ module Gitlab
           ids = sub_batch.pluck(:id) # rubocop:disable CodeReuse/ActiveRecord -- need to get IDs for deletion
           next if ids.empty?
 
-          emails = ::Email.where(id: ids).to_a if cells_claims_enabled? # rubocop:disable CodeReuse/ActiveRecord -- need Email records for claims metadata
+          emails = ::Email.cells_claims_scope.where(id: ids).to_a if cells_claims_enabled? # rubocop:disable CodeReuse/ActiveRecord -- need Email records for claims metadata
           deleted = sub_batch.delete_all
           schedule_bulk_claims_destroy(emails) if cells_claims_enabled?
           deleted

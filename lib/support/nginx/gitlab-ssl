@@ -117,7 +117,7 @@ server {
   # resolver_timeout 5s;
 
   ## [Optional] Enable HTTP Strict Transport Security
-  # add_header Strict-Transport-Security "max-age=63072000; includeSubDomains";
+  # add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
 
   ## Real IP Module Config
   ## http://nginx.org/en/docs/http/ngx_http_realip_module.html

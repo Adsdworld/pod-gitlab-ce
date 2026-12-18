@@ -71,10 +71,6 @@ export default {
       summarizeClientSubscriptionId: uuidv4(),
     };
   },
-  i18n: {
-    emptyStateTitle: __('No activity to display'),
-    emptyStateDescription: s__('MergeRequest|Select one or more filters to see activity.'),
-  },
   props: {
     noteableData: {
       type: Object,
@@ -217,7 +213,9 @@ export default {
           skeletonNotes.splice(prerenderedNotesCount / 2, 0, this.previewNote);
         }
       }
-      if (this.sortDirDesc) {
+      // Merge requests load discussions in the display order, so unloaded batches are always last
+      const loadsInDisplayOrder = this.noteableType === constants.MERGE_REQUEST_NOTEABLE_TYPE;
+      if (this.sortDirDesc && !loadsInDisplayOrder) {
         return skeletonNotes.concat(this.discussions);
       }
 
@@ -241,7 +239,9 @@ export default {
         this.notesFilterValue !== constants.DISCUSSION_FILTERS_DEFAULT_VALUE;
       const hasMrFilter = this.mergeRequestFilters.length !== constants.MR_FILTER_OPTIONS.length;
 
-      return hasNotesFilter || hasMrFilter ? this.$options.i18n.emptyStateDescription : null;
+      return hasNotesFilter || hasMrFilter
+        ? s__('MergeRequest|Select one or more filters to see activity.')
+        : null;
     },
   },
   watch: {
@@ -301,7 +301,7 @@ export default {
       highlightCurrentUser(this.$el.querySelectorAll('.gfm-project_member'));
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('hashchange', this.handleHashChanged);
     eventHub.$off('notesApp.updateIssuableConfidentiality', this.setConfidentiality);
     eventHub.$off('note-form-start-review', this.handleReviewTracking);
@@ -502,7 +502,7 @@ export default {
         </ul>
         <gl-empty-state
           v-if="showEmptyState"
-          :title="$options.i18n.emptyStateTitle"
+          :title="__('No activity to display')"
           :description="emptyStateDescription"
           :svg-path="$options.EMPTY_ACTIVITY_SVG_URL"
           data-testid="notes-activity-empty-state"

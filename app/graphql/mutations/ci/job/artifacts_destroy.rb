@@ -23,7 +23,7 @@ module Mutations
         def resolve(id:)
           job = authorized_find!(id: id)
 
-          result = ::Ci::JobArtifacts::DeleteService.new(job).execute
+          result = ::Ci::JobArtifacts::DeleteService.new(job, current_user: current_user).execute
 
           if result.success?
             {

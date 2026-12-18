@@ -15,6 +15,8 @@ module API
         # We cannot use `current_user` here because that method raises an exception when the user
         # is unauthorized and some API endpoints require that `current_user` is not called.
         Gitlab::PerformanceBar.allowed_for_user?(find_user_from_sources)
+      rescue Gitlab::Auth::TokenNotFoundError
+        false
       end
     end
   end

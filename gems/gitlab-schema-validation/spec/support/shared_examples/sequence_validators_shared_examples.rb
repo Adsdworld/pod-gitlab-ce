@@ -6,11 +6,10 @@ RSpec.shared_examples 'sequence validators' do |validator, expected_result, expe
   let(:structure_file_path) { 'spec/fixtures/structure.sql' }
   let(:inconsistency_type) { validator.name }
   let(:connection_class) { class_double(Class, name: 'ActiveRecord::ConnectionAdapters::PostgreSQLAdapter') }
-  # rubocop:disable RSpec/VerifiedDoubleReference
+  # rubocop:disable-next RSpec/VerifiedDoubleReference
   let(:connection) do
     instance_double('connection', class: connection_class, exec_query: database_sequences, current_schema: 'public')
   end
-  # rubocop:enable RSpec/VerifiedDoubleReference
 
   let(:schema) { 'public' }
   let(:database) { Gitlab::Schema::Validation::Sources::Database.new(connection) }

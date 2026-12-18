@@ -67,21 +67,17 @@ const createBvRootBus = () => {
 const vue3AppTeardowns = new WeakMap();
 
 /**
- * Mounts a component as the root of a new Vue app in a way that works under
- * both Vue 2 and Vue 3. This is the canonical replacement for app-bootstrap
- * `new Vue({ el, render })` roots (see the `vue3-init-vue-app` codemod in
- * scripts/frontend/codemods/vue3_init_vue_app.mjs):
+ * Mounts a component as the root of a new Vue app. This is the canonical
+ * replacement for app-bootstrap `new Vue({ el, render })` roots (see the
+ * `vue3-init-vue-app` codemod in scripts/frontend/codemods/vue3_init_vue_app.mjs).
  *
- * - On Vue 2 it is exactly `new Vue({ el, ...options, render })`, so
- *   production behavior is unchanged: the mount element is replaced by the
- *   rendered component.
- * - On Vue 3 it uses `createApp` (avoiding the deprecated global-mount API)
- *   and emulates the Vue 2 replace-mount semantics via ./mount_wrapper.js,
- *   producing the same DOM as the Vue 2 path.
+ * It uses `createApp` (avoiding the deprecated global-mount API) and emulates
+ * the Vue 2 replace-mount semantics via ./mount_wrapper.js: the mount element
+ * is replaced by the rendered component.
  *
- * The root render is pinned with `compatConfig: { RENDER_FUNCTION: false }`
- * on Vue 3, so converted roots do not contribute to the RENDER_FUNCTION
- * deprecation census.
+ * The root render is pinned with `compatConfig: { RENDER_FUNCTION: false }`,
+ * so converted roots do not contribute to the RENDER_FUNCTION deprecation
+ * census.
  *
  * @param {Object} config
  * @param {Element|string} config.el - Element (or selector) to mount on. The
@@ -94,37 +90,33 @@ const vue3AppTeardowns = new WeakMap();
  * @param {Object} [config.attrs] - Attributes passed to the root component,
  *     the Vue 2 `attrs:` vnode-data shape. Use it for values the component
  *     does not declare as props but forwards through `$attrs`: Vue 2 drops
- *     undeclared keys passed in `props`. On Vue 3 they are merged into the
- *     flat props. Evaluated once at init time, like `props`.
+ *     undeclared keys passed in `props`. They are merged into the flat
+ *     props. Evaluated once at init time, like `props`.
  * @param {Object} [config.events] - Event listeners attached to the root
  *     component, as `{ 'event-name': handler }` (the Vue 2 `on:` vnode-data
- *     shape). On Vue 2 they are passed as `on`; on Vue 3 they are flattened
- *     to camelized `onEventName` props, which Vue 3's emit matches for both
- *     kebab-case and camelCase event spellings.
+ *     shape). They are flattened to camelized `onEventName` props, which
+ *     Vue 3's emit matches for both kebab-case and camelCase event spellings.
  * @param {string} [config.name] - Name of the app root.
  * @param {Object|Function} [config.provide] - Root `provide` option.
  * @param {Object} [config.store] - Vuex store.
  * @param {Object} [config.router] - Vue Router instance.
- * @param {Object} [config.apolloProvider] - VueApollo provider. On Vue 2 it
- *     is the classic root option (vue-apollo v3); on Vue 3 it is additionally
- *     installed with `app.use(apolloProvider)`, the @vue/apollo-option v4
- *     install path (the provider itself is the plugin).
+ * @param {Object} [config.apolloProvider] - VueApollo provider. It is
+ *     passed as a root option and also installed with
+ *     `app.use(apolloProvider)`, the @vue/apollo-option v4 install path (the
+ *     provider itself is the plugin).
  * @param {Object} [config.pinia] - Pinia instance.
  * @param {Array} [config.plugins] - Vue plugins the app depends on. Each
  *     entry is either a plugin or a `[plugin, ...options]` tuple (mirroring
- *     the `Vue.use(plugin, options)` signature). On Vue 2 they are installed
- *     globally (`Vue.use`, idempotent — equivalent to today's module-scope
- *     installs); on Vue 3 they are applied per-app (`app.use`), which is the
- *     endgame model for global plugin state.
- * @param {boolean} [config.mountsNextToTarget] - Vue 3 only. Mount the app
+ *     the `Vue.use(plugin, options)` signature). They are applied per-app
+ *     (`app.use`).
+ * @param {boolean} [config.mountsNextToTarget] - Mount the app
  *     next to `el` instead of inside it, then move it into place without
  *     resetting focus. Use it for apps that measure or focus themselves while
  *     mounting, such as a root that renders a table row. Remove it together
  *     with the Vue 2 replace emulation.
- * @returns {Object|null} The root component instance. On Vue 3, `null` is
- *     returned when `el` does not resolve to an element (the Vue 2 path
- *     keeps the legacy behavior of constructing an unmounted instance).
- *     CAVEAT: on Vue 3, calling the legacy `vm.$destroy()` on the returned
+ * @returns {Object|null} The root component instance, or `null` when `el`
+ *     does not resolve to an element.
+ *     CAVEAT: calling the legacy `vm.$destroy()` on the returned
  *     root is inert (@vue/compat only wires it for `new Vue` roots) — roots
  *     that callers need to tear down must be destroyed with unmountVueApp
  *     (below), passing the value returned here.
@@ -144,29 +136,6 @@ export function initVueApp({
   plugins = [],
   mountsNextToTarget = false,
 }) {
-  if (Vue.version.startsWith('2')) {
-    plugins.forEach((plugin) => (Array.isArray(plugin) ? Vue.use(...plugin) : Vue.use(plugin)));
-
-    return new Vue({
-      el,
-      name,
-      provide,
-      store,
-      router,
-      apolloProvider,
-      pinia,
-      render(createElement) {
-        const data = {
-          ...(props !== undefined ? { props } : {}),
-          ...(attrs !== undefined ? { attrs } : {}),
-          ...(events !== undefined ? { on: events } : {}),
-        };
-
-        return createElement(component, Object.keys(data).length ? data : undefined);
-      },
-    });
-  }
-
   const targetEl = el && resolveElement(el);
   if (!targetEl) {
     return null;
@@ -282,7 +251,7 @@ export function initVueApp({
 
   const wrapperEl = createMountWrapper(targetEl, { nextToTarget: mountsNextToTarget });
   const vm = app.mount(wrapperEl);
-  replaceWithMountWrapperContents(targetEl, wrapperEl, name);
+  replaceWithMountWrapperContents(targetEl, wrapperEl);
 
   vue3AppTeardowns.set(vm, () => app.unmount());
 
@@ -290,21 +259,16 @@ export function initVueApp({
 }
 
 /**
- * Tears down an app created with initVueApp, on both runtimes. Pass the
- * value initVueApp returned, or any component instance belonging to the app
- * (some bootstraps hand out an inner instance as their public API); the app
- * is resolved through `$root`. A null handle is a no-op, matching the Vue 3
- * missing-element bootstrap result.
+ * Tears down an app created with initVueApp. Pass the value initVueApp
+ * returned, or any component instance belonging to the app (some bootstraps
+ * hand out an inner instance as their public API); the app is resolved
+ * through `$root`. A null handle is a no-op, matching the missing-element
+ * bootstrap result.
  *
- * - On Vue 2 this is exactly the legacy root `vm.$destroy()`: watchers and
- *   listeners are torn down and lifecycle hooks fire, but the rendered DOM
- *   is left in place — unchanged from the pre-conversion call sites, which
- *   remove the element themselves when they need to.
- * - On Vue 3 it calls `app.unmount()`, which also REMOVES the rendered DOM
- *   from the document (`createApp` semantics; the replaced mount element is
- *   not restored on either runtime). Callers that remove the root element
- *   manually for Vue 2 must null-guard the removal (e.g.
- *   `vm.$el.parentNode?.removeChild(vm.$el)`) so it is a no-op here.
+ * It calls `app.unmount()`, which also REMOVES the rendered DOM from the
+ * document (`createApp` semantics; the replaced mount element is not
+ * restored). Callers that also remove the root element themselves must
+ * null-guard the removal (e.g. `vm.$el.parentNode?.removeChild(vm.$el)`).
  *
  * @param {Object|null} vm - A component instance of the app to tear down,
  *     typically the value returned by initVueApp.
@@ -319,16 +283,10 @@ export function unmountVueApp(vm) {
   // that same app root.
   const root = vm.$root || vm;
 
-  if (Vue.version.startsWith('2')) {
-    root.$destroy();
-    return;
-  }
-
   const teardown = vue3AppTeardowns.get(root);
   if (teardown) {
     // Drop the entry first so a second unmountVueApp call is a no-op instead
-    // of a "app already unmounted" runtime warning ($destroy on Vue 2 is
-    // idempotent, too).
+    // of a "app already unmounted" runtime warning.
     vue3AppTeardowns.delete(root);
     teardown();
   }

@@ -70,6 +70,23 @@ RSpec.describe DraftNote, feature_category: :code_review_workflow do
       end
     end
 
+    describe '#ensure_note_type_can_be_internal' do
+      it 'is valid for an internal non-diff draft' do
+        expect(build(:draft_note, merge_request: merge_request, internal: true)).to be_valid
+      end
+
+      it 'is valid for a public diff draft' do
+        expect(build(:draft_note_on_text_diff, merge_request: merge_request)).to be_valid
+      end
+
+      it 'is invalid for an internal diff draft', :aggregate_failures do
+        draft_note = build(:draft_note_on_text_diff, merge_request: merge_request, internal: true)
+
+        expect(draft_note).not_to be_valid
+        expect(draft_note.errors[:internal]).to include('can not be set for this type of note')
+      end
+    end
+
     context 'for note' do
       subject(:draft_note) { build(:draft_note, merge_request: merge_request) }
 
@@ -214,6 +231,14 @@ RSpec.describe DraftNote, feature_category: :code_review_workflow do
 
       it 'does not include line_code' do
         expect(draft_note.publish_params).not_to include(:line_code)
+      end
+    end
+
+    context 'for an internal non-diff draft note' do
+      let(:draft_note) { build(:draft_note, merge_request: merge_request, internal: true) }
+
+      it 'includes internal' do
+        expect(draft_note.publish_params).to include('internal' => true)
       end
     end
   end

@@ -22,6 +22,7 @@ module API
           route_setting :authorization, skip_granular_token_authorization: :unleash_token_auth
           desc 'Get Unleash features' do
             detail 'This endpoint is a no-op and always returns a 200 OK response.'
+            success code: 200
             tags unleash_tags
           end
           get do
@@ -31,7 +32,7 @@ module API
 
           desc 'Get a list of features (v2 client support)' do
             detail 'Deprecated in GitLab 15.6'
-            is_array true
+            success ::API::Entities::Unleash::ClientFeatureFlags
             tags unleash_tags
             deprecated true
           end
@@ -42,7 +43,7 @@ module API
 
           desc 'Get a list of features' do
             detail 'Returns feature flags in the Unleash client features format used by GitLab feature flag clients.'
-            is_array true
+            success ::API::Entities::Unleash::ClientFeatureFlags
             tags unleash_tags
           end
           route_setting :authorization, skip_granular_token_authorization: :unleash_token_auth
@@ -52,6 +53,7 @@ module API
 
           desc 'Register Unleash client' do
             detail 'This endpoint is a no-op and always returns a 200 OK response.'
+            success code: 200
             tags unleash_tags
           end
           route_setting :authorization, skip_granular_token_authorization: :unleash_token_auth
@@ -62,6 +64,7 @@ module API
 
           desc 'Report Unleash client metrics' do
             detail 'This endpoint is a no-op and always returns a 200 OK response.'
+            success code: 200
             tags unleash_tags
           end
           route_setting :authorization, skip_granular_token_authorization: :unleash_token_auth

@@ -7,7 +7,7 @@ organization:
   permissions: []
   raw_permissions:
   - access_organization_admin_area
-  - create_artifact_registry_role_assignment
+  - create_artifact_central_role_assignment
   - create_cluster_agent_mapping
   - create_organization_user
   - create_webhook
@@ -15,13 +15,15 @@ organization:
   - delete_organization
   - delete_organization_user
   - delete_webhook
+  - edit_billing
   - read_admin_users
   - read_agent_artifacts
+  - read_artifact_central_trial
   - read_ci_cd_analytics
   - read_contribution_analytics
   - read_cycle_analytics
   - read_dora4_analytics
-  - read_organization_user
+  - read_gitlab_subscription
   - read_pro_ai_analytics
   - read_subscription_usage
   - read_user_access_level
@@ -30,6 +32,7 @@ organization:
   - read_webhook
   - read_webhook_event
   - resend_webhook_event
+  - start_artifact_central_trial
   - test_webhook
   - transfer_group
   - update_integration

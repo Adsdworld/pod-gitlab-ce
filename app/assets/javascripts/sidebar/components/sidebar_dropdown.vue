@@ -35,9 +35,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 export default {
   name: 'SidebarDropdown',
   noAttributeId,
-  i18n: {
-    expired: __('(expired)'),
-  },
   components: {
     GlDropdown,
     GlDropdownItem,
@@ -268,7 +265,7 @@ export default {
           @click="updateAttribute(attrItem)"
         >
           {{ attrItem.title }}
-          <template v-if="isAttributeOverdue(attrItem)">{{ $options.i18n.expired }}</template>
+          <template v-if="isAttributeOverdue(attrItem)">{{ __('(expired)') }}</template>
         </gl-dropdown-item>
       </slot>
     </template>

@@ -6,7 +6,7 @@ RSpec.describe ResourceStateEvent, feature_category: :team_planning do
   subject { build(:resource_state_event, issue: issue) }
 
   let_it_be(:group) { create(:group) }
-  let_it_be_with_reload(:merge_request) { create(:merge_request) }
+  let_it_be_with_reload(:merge_request) { create(:merge_request, :skip_diff_creation) }
   let_it_be_with_reload(:project) { merge_request.target_project }
   let_it_be_with_reload(:issue) { create(:issue, project: project) }
 
@@ -85,22 +85,6 @@ RSpec.describe ResourceStateEvent, feature_category: :team_planning do
     end
   end
 
-  describe '.merged_with_no_event_source', feature_category: :code_review_workflow do
-    let!(:merged_event) { create(:resource_state_event, merge_request: merge_request, state: :merged) }
-
-    before do
-      create(:resource_state_event, merge_request: merge_request, state: :closed)
-      create(:resource_state_event, merge_request: merge_request, state: :merged, source_merge_request: merge_request)
-      create(:resource_state_event, merge_request: merge_request, state: :merged, source_commit: 'abcd1234')
-    end
-
-    subject { described_class.merged_with_no_event_source }
-
-    it 'returns expected events' do
-      expect(subject).to contain_exactly(merged_event)
-    end
-  end
-
   describe '.merged_with_event_source', feature_category: :code_review_workflow do
     let!(:merged_from_merge_request) do
       create(:resource_state_event, merge_request: merge_request, state: :merged, source_merge_request: merge_request)
@@ -120,21 +104,5 @@ RSpec.describe ResourceStateEvent, feature_category: :team_planning do
     it 'returns expected events' do
       expect(subject).to contain_exactly(merged_from_merge_request, merged_from_commit)
     end
-  end
-
-  describe '.merged_by_another_merge_request', feature_category: :compliance_management do
-    let_it_be(:merged_by_another_mr_event) do
-      create(:resource_state_event, merge_request: merge_request, state: :merged, source_merge_request: merge_request)
-    end
-
-    before_all do
-      create(:resource_state_event, merge_request: merge_request, state: :merged)
-      create(:resource_state_event, merge_request: merge_request, state: :merged, source_commit: 'abcd1234')
-      create(:resource_state_event, merge_request: merge_request, state: :closed, source_merge_request: merge_request)
-    end
-
-    subject(:events) { described_class.merged_by_another_merge_request }
-
-    it { is_expected.to contain_exactly(merged_by_another_mr_event) }
   end
 end

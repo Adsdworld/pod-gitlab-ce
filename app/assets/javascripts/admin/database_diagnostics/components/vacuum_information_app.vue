@@ -1,6 +1,5 @@
 <script>
 import { GlCard, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import DbVacuumSection from './db_vacuum_section.vue';
 
 export default {
@@ -16,20 +15,15 @@ export default {
       }));
     },
   },
-  i18n: {
-    title: s__('DatabaseDiagnostics|Vacuum information'),
-    description: s__(
-      'DatabaseDiagnostics|In-progress vacuum operations for each database connection.',
-    ),
-    header: s__('DatabaseDiagnostics|Database: %{name}'),
-  },
 };
 </script>
 
 <template>
   <section>
-    <h2>{{ $options.i18n.title }}</h2>
-    <p>{{ $options.i18n.description }}</p>
+    <h2>{{ s__('DatabaseDiagnostics|Vacuum information') }}</h2>
+    <p>
+      {{ s__('DatabaseDiagnostics|In-progress vacuum operations for each database connection.') }}
+    </p>
 
     <gl-card
       v-for="database in databases"
@@ -39,7 +33,7 @@ export default {
     >
       <template #header>
         <h3 class="gl-heading-5 !gl-mb-0">
-          <gl-sprintf :message="$options.i18n.header">
+          <gl-sprintf :message="s__('DatabaseDiagnostics|Database: %{name}')">
             <template #name>{{ database.name }}</template>
           </gl-sprintf>
         </h3>

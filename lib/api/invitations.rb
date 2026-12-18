@@ -49,6 +49,12 @@ module API
             'non-billable promotions, enable the `enable_member_promotion_management` application setting. Users ' \
             'whose requests are queued for administrator approval are listed in `queued_users`.'
           success Entities::Invitation
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[invitations]
         end
         params do
@@ -80,11 +86,15 @@ module API
         post ":id/invitations", urgency: :low do
           ::Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/354016')
 
-          bad_request!('Must provide either email or user_id as a parameter') if params[:email].blank? && params[:user_id].blank?
+          if params[:email].blank? && params[:user_id].blank?
+            bad_request!('Must provide either email or user_id as a parameter')
+          end
 
           source = find_source(source_type, params[:id])
 
           authorize_invite_source_member!(source_type, source)
+          check_member_add_update_rate_limit!(source,
+            member_count: Array(params[:email]).uniq.size + Array(params[:user_id]).uniq.size)
 
           create_service_params = declared_params.merge(source: source)
 
@@ -97,6 +107,12 @@ module API
             "function takes pagination parameters `page` and `per_page` to restrict the list of members."
           success Entities::Invitation
           is_array true
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[invitations]
         end
         params do
@@ -110,7 +126,8 @@ module API
           source = find_source(source_type, params[:id])
           query = params[:query]
 
-          authorize_admin_source_member!(source_type, source)
+          authorize_source_invitation!(source_type, source,
+            project_permission: :read_project_member_invite, group_permission: :read_group_member_invite)
 
           invitations = paginate(retrieve_member_invitations(source, query))
 
@@ -120,6 +137,12 @@ module API
         desc "Update an invitation to a #{source_type}" do
           detail "Updates a pending invitation to a #{source_type}."
           success Entities::Invitation
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags %w[invitations]
         end
         params do
@@ -134,7 +157,9 @@ module API
           source = find_source(source_type, params.delete(:id))
           invite_email = params[:email]
 
-          authorize_admin_source_member!(source_type, source)
+          authorize_source_invitation!(source_type, source,
+            project_permission: :update_project_member, group_permission: :update_group_member)
+          check_member_add_update_rate_limit!(source)
 
           invite = retrieve_member_invitations(source, invite_email).first
           not_found! unless invite
@@ -174,7 +199,8 @@ module API
           source = find_source(source_type, params[:id])
           invite_email = params[:email]
 
-          authorize_admin_source_member!(source_type, source)
+          authorize_source_invitation!(source_type, source,
+            project_permission: :delete_project_member, group_permission: :delete_group_member)
 
           invite = retrieve_member_invitations(source, invite_email).first
           not_found! unless invite

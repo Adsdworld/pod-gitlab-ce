@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.statistics_missing
 description: Whether a large table has no planner statistics, so PostgreSQL plans its queries on default estimates.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

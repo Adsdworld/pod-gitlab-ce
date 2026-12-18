@@ -90,14 +90,18 @@ describe('FeatureFlagsMinimumRole', () => {
       expect(Sentry.captureException).not.toHaveBeenCalled();
     });
 
-    it('falls back to a generic message when the API sends none', async () => {
-      updateFeatureFlagsSettings.mockRejectedValue(new Error('boom'));
+    describe('when the API sends no error message', () => {
+      beforeEach(async () => {
+        updateFeatureFlagsSettings.mockRejectedValue(new Error('boom'));
 
-      findSaveButton().vm.$emit('click');
-      await waitForPromises();
+        findSaveButton().vm.$emit('click');
+        await waitForPromises();
+      });
 
-      expect(findAlert().text()).toBe('Could not update the minimum role setting.');
-      expect(Sentry.captureException).toHaveBeenCalled();
+      it('falls back to a generic message', () => {
+        expect(findAlert().text()).toBe('Could not update the minimum role setting.');
+        expect(Sentry.captureException).toHaveBeenCalled();
+      });
     });
   });
 

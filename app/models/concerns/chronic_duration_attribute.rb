@@ -40,7 +40,8 @@ module ChronicDurationAttribute
   end
 
   def output_chronic_duration_attribute(source_attribute)
-    value = attributes[source_attribute.to_s]
+    # read_attribute, not attributes: building the whole hash would decrypt every encrypted column.
+    value = read_attribute(source_attribute)
     ChronicDuration.output(value, format: :short) if value
   end
 end

@@ -19,7 +19,7 @@ describe('Batch comments diff file drafts component', () => {
 
   function factory(propsData = {}) {
     wrapper = shallowMount(DiffFileDrafts, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { fileHash: 'filehash', positionType: 'file', ...propsData },
     });
   }

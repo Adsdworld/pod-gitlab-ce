@@ -29,11 +29,33 @@ module Integrations
         MATCH_ALL_LABELS = 'match_all'
       ].freeze
 
-      # Supported actions per event type for fine-grained filtering
-      EVENT_ACTIONS = {
-        'merge_request' => %w[open close reopen merge approved unapproved],
-        'issue' => %w[open close reopen]
+      # Action values accepted by an `object_attributes.action` filter rule, per event scope.
+      # The `issue` scope also covers work items and confidential events, the same way
+      # the issue event setting does. See #filter_scope_for.
+      ALLOWED_FILTER_ACTIONS = {
+        'merge_request' => %w[open close reopen update approved unapproved approval unapproval merge].freeze,
+        'issue' => %w[open close reopen].freeze
       }.freeze
+
+      USER_FILTER_FIELDS = { 'user.id' => nil, 'user.username' => nil }.freeze
+
+      # Rule fields accepted per event scope, with the allowed values for each field.
+      # A nil value list means any value is allowed. Scopes absent from this hash are
+      # not accepted at all, including `global`: it applies to every object_kind, and
+      # the scopes left out here either use a flat payload or can omit the actor, so a
+      # global actor rule would match nothing there. Email and label fields are
+      # excluded: emails are PII and labels are covered by `labels_to_be_notified`.
+      ALLOWED_FILTER_FIELDS = ALLOWED_FILTER_ACTIONS
+        .keys
+        .index_with { |scope| USER_FILTER_FIELDS.merge('object_attributes.action' => ALLOWED_FILTER_ACTIONS[scope]) }
+        .tap do |fields|
+          fields['merge_request'] = fields['merge_request'].merge(
+            'object_attributes.target_branch' => nil,
+            'object_attributes.source_branch' => nil
+          )
+        end
+        .transform_values(&:freeze)
+        .freeze
 
       SECRET_MASK = '************'
 
@@ -114,6 +136,12 @@ module Integrations
       def configurable_events
         # Exclude work item events from UI - they use issue event settings
         super - %w[work_item confidential_work_item]
+      end
+
+      # Work item events use the issue filter, matching how they use the issue event setting.
+      override :filter_scope_for
+      def filter_scope_for(object_kind)
+        map_work_item_event(object_kind)
       end
 
       def confidential_issue_channel
@@ -245,6 +273,11 @@ module Integrations
 
       private
 
+      override :allowed_filter_fields
+      def allowed_filter_fields
+        ALLOWED_FILTER_FIELDS
+      end
+
       def should_execute?(object_kind)
         mapped_event_type = map_work_item_event(object_kind)
 
@@ -324,7 +357,7 @@ module Integrations
         when "incident"
           Integrations::ChatMessage::IssueMessage.new(data) unless update?(data)
         when "merge_request"
-          Integrations::ChatMessage::MergeMessage.new(data) if notify_merge_request_message?(data)
+          merge_message(data)
         when "note"
           Integrations::ChatMessage::NoteMessage.new(data)
         when "pipeline"
@@ -362,14 +395,10 @@ module Integrations
         data[:object_attributes][:action] == 'update'
       end
 
-      def notify_merge_request_message?(data)
-        !update?(data) || notify_reviewers_change?(data)
-      end
+      def merge_message(data)
+        message = Integrations::ChatMessage::MergeMessage.new(data)
 
-      def notify_reviewers_change?(data)
-        return false if Feature.disabled?(:chat_notify_reviewer_change, project)
-
-        data.dig(:changes, :reviewers).present?
+        message if !update?(data) || message.reviewers_changed?
       end
 
       def should_pipeline_be_notified?(data)

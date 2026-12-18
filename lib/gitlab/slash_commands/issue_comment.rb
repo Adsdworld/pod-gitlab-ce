@@ -51,7 +51,8 @@ module Gitlab
       end
 
       def create_note(issue:, note:)
-        note_params = { noteable: issue, note: note }
+        # The chat provider sends the request, so its IP is not the user's.
+        note_params = { noteable: issue, note: note, on_behalf_of_user: true }
 
         Notes::CreateService.new(project, current_user, note_params).execute
       end

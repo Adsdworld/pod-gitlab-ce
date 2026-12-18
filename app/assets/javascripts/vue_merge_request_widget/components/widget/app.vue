@@ -100,7 +100,7 @@ export default {
             :key="widget"
             :mr="mr"
             :level="2"
-            class="first:gl-border-t-0"
+            :class="{ '!gl-border-t-0': widget === reportWidgets.find(isReportVisible) }"
             @loaded="(count, status) => onReportLoaded(widget, count, status)"
             @empty="(isEmpty) => onEmpty(widget, isEmpty)"
           />

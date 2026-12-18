@@ -72,6 +72,43 @@ RSpec.describe Banzai::ObjectRenderer, feature_category: :markdown do
       end
     end
 
+    context 'with references cached before rendering in an isolated current organization' do
+      let_it_be_with_reload(:current_organization) { create(:organization) }
+      let_it_be(:organization_project) do
+        create(:project, :public, group: create(:group, organization: current_organization),
+          organization: current_organization)
+      end
+
+      let_it_be(:other_project) { create(:project, :public) }
+      let_it_be(:other_issue) { create(:issue, project: other_project) }
+      let_it_be(:other_user) { create(:user, :with_namespace) }
+
+      let!(:object) do
+        create(:note, project: organization_project,
+          note: "#{other_project.full_path}> #{other_issue.to_reference(full: true)} @#{other_user.username}")
+      end
+
+      let(:renderer) { described_class.new(default_project: organization_project, user: user) }
+
+      def rendered_references
+        renderer.render([object], :note)
+
+        Nokogiri::HTML5.fragment(object.redacted_note_html).css('a.gfm').pluck('data-reference-type')
+      end
+
+      it 'links them' do
+        expect(rendered_references).to contain_exactly('project', 'issue', 'user')
+      end
+
+      context 'when the current organization is isolated' do
+        include_context 'with an isolated current organization'
+
+        it 'redacts them' do
+          expect(rendered_references).to be_empty
+        end
+      end
+    end
+
     context 'without cache' do
       let(:cacheless_class) do
         Class.new do

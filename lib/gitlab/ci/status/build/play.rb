@@ -10,7 +10,7 @@ module Gitlab
           end
 
           def has_action?
-            can?(user, :play_job, subject)
+            Ability.allowed?(user, :play_job, subject)
           end
 
           def action_icon

@@ -18,7 +18,8 @@ RSpec.describe 'Reviewer roulette label resolution', feature_category: :tooling 
       config.custom_labels_for_categories = {
         'merge requests backend': '~"Merge Requests backend"',
         geo: '~"group::geo"',
-        project_management: '~"group::work items"'
+        project_management: '~"group::work items"',
+        verify: '~"devops::verify"'
       }
     end
 
@@ -33,6 +34,7 @@ RSpec.describe 'Reviewer roulette label resolution', feature_category: :tooling 
     where(:category, :expected_label) do
       :geo                      | '~"group::geo"'
       :project_management       | '~"group::work items"'
+      :verify                   | '~"devops::verify"'
       :'merge requests backend' | '~"Merge Requests backend"'
       :docs                     | '~documentation'
       :unknown_category         | '~"unknown_category"'

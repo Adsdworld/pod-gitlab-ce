@@ -91,6 +91,32 @@ func TestPreAuthorizeFixedPath_OK(t *testing.T) {
 	require.Equal(t, "HELLO!!", resp.TempPath, "sanity check: successful API call")
 }
 
+func TestPreAuthorizeFixedPath_RootNamespace(t *testing.T) {
+	testhelper.ConfigureSecret()
+
+	for _, namespace := range []string{"my-group", ""} {
+		t.Run("namespace="+namespace, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if namespace != "" {
+					w.Header().Set("X-Gitlab-Namespace", namespace)
+				}
+				w.Header().Set("Content-Type", ResponseContentType)
+				io.WriteString(w, `{"RootNamespace":"from-body"}`)
+			}))
+			defer ts.Close()
+
+			req, err := http.NewRequest("GET", "/original/request/path", nil)
+			require.NoError(t, err)
+
+			api := NewAPI(helper.URLMustParse(ts.URL), "123", http.DefaultTransport)
+			resp, err := api.PreAuthorizeFixedPath(req, "POST", customPath)
+			require.NoError(t, err)
+
+			require.Equal(t, namespace, resp.RootNamespace)
+		})
+	}
+}
+
 func TestPreAuthorizeFixedPath_Unauthorized(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != customPath {

@@ -59,6 +59,13 @@ RSpec.describe "Converts a work item to a new type", feature_category: :team_pla
       )
     end
 
+    it 'checks the request for spam' do
+      expect(::WorkItems::ConvertService).to receive(:new)
+        .with(work_item, hash_including(perform_spam_check: true)).and_call_original
+
+      post_graphql_mutation(mutation, current_user: current_user)
+    end
+
     context 'when converting to a ticket' do
       let(:new_type) { build(:work_item_system_defined_type, :ticket) }
 

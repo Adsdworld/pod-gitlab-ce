@@ -37,7 +37,14 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
     )
   end
 
-  subject { create(:diff_note_on_merge_request, project: project, position: position, noteable: merge_request) }
+  let(:persisted_diff_note) do
+    create(:diff_note_on_merge_request, project: project, position: position, noteable: merge_request)
+  end
+
+  subject do
+    build_stubbed(:diff_note_on_merge_request, project: project, position: position, original_position: position,
+      noteable: merge_request)
+  end
 
   describe 'validations' do
     it_behaves_like 'a valid diff positionable note' do
@@ -349,6 +356,8 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
 
   describe '#diff_file', :clean_gitlab_redis_shared_state do
     context 'when note_diff_file association exists' do
+      subject { persisted_diff_note }
+
       it 'returns persisted diff file data' do
         diff_file = subject.diff_file
 
@@ -389,6 +398,8 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
     end
 
     context 'note diff file creation enqueuing' do
+      subject { persisted_diff_note }
+
       it 'enqueues CreateNoteDiffFileWorker if it is the first note of a discussion' do
         subject.note_diff_file.destroy!
 
@@ -482,6 +493,8 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
   end
 
   describe "#line_code" do
+    subject { persisted_diff_note }
+
     it "returns the correct line code" do
       line_code = Gitlab::Git.diff_line_code(position.file_path, position.formatter.new_line, 15)
 
@@ -530,6 +543,8 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
       end
 
       context "when noteable is a merge request" do
+        subject { persisted_diff_note }
+
         context "when the note is active" do
           it "doesn't update the position" do
             expect(subject.original_position).to eq(position)

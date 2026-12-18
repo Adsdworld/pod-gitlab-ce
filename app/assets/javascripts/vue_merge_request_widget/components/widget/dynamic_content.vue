@@ -22,10 +22,6 @@ export default {
       type: Object,
       required: true,
     },
-    widgetName: {
-      type: String,
-      required: true,
-    },
     level: {
       type: Number,
       required: false,
@@ -70,7 +66,6 @@ export default {
   <content-row
     :level="level"
     :status-icon-name="statusIcon"
-    :widget-name="widgetName"
     :header="data.header"
     :help-popover="data.helpPopover"
     :class="{
@@ -85,7 +80,7 @@ export default {
           <div class="gl-flex gl-grow gl-items-baseline">
             <div>
               <p
-                v-gl-tooltip="{ title: data.tooltipText, boundary: 'viewport' }"
+                v-gl-tooltip="{ title: data.tooltipText }"
                 v-safe-html="generatedText"
                 class="gl-mb-0 gl-mr-1"
               ></p>
@@ -110,12 +105,7 @@ export default {
         </div>
         <ul v-if="shouldShowThirdLevel" class="gl-m-0 gl-list-none gl-p-0">
           <li v-for="(childData, index) in data.children" :key="childData.id || index">
-            <dynamic-content
-              :data="childData"
-              :widget-name="widgetName"
-              :level="3"
-              @clicked-action="onClickedAction"
-            />
+            <dynamic-content :data="childData" :level="3" @clicked-action="onClickedAction" />
           </li>
         </ul>
       </div>

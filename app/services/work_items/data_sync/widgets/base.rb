@@ -19,6 +19,10 @@ module WorkItems
           @params = params
         end
 
+        def copied_notes
+          params.fetch(:copied_notes, {})
+        end
+
         def raise_error!(message)
           raise ::WorkItems::DataSync::Error, message
         end

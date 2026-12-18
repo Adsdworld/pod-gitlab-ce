@@ -75,7 +75,7 @@ module ContainerExpirationPolicies
     end
 
     def next_container_repository
-      # rubocop: disable CodeReuse/ActiveRecord
+      # rubocop: disable CodeReuse/ActiveRecord -- The queries need row locking, ordering and limits
       # We need a lock to prevent two workers from picking up the same row
       next_one_requiring = ContainerRepository.requiring_cleanup
                                               .where(id: next_ten_requiring_ids_from_replica)

@@ -60,8 +60,7 @@ describe('SetStatusModalWrapper', () => {
   };
 
   const findModal = () => wrapper.findComponent(GlModal);
-  const findMessageField = () =>
-    wrapper.findByPlaceholderText(SetStatusForm.i18n.statusMessagePlaceholder);
+  const findMessageField = () => wrapper.findByPlaceholderText("What's your status?");
   const findClearStatusButton = () => wrapper.find('.js-clear-user-status-button');
   const findAvailabilityCheckbox = () => wrapper.findComponent(GlFormCheckbox);
   const getEmojiPicker = () => wrapper.findComponent(EmojiPickerStub);

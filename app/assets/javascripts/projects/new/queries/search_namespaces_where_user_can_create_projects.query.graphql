@@ -7,7 +7,7 @@ query searchNamespacesWhereUserCanCreateProjects($search: String) {
         fullPath
         name
         visibility
-        webUrl
+        webPath
         canPushInitialCommit
       }
     }
@@ -16,7 +16,7 @@ query searchNamespacesWhereUserCanCreateProjects($search: String) {
       fullPath
       name
       visibility
-      webUrl
+      webPath
       canPushInitialCommit
     }
   }

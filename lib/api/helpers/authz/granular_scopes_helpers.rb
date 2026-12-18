@@ -8,8 +8,19 @@ module API
 
         GRANULAR_SCOPE_ACCESS_VALUES = ::Authz::GranularScope::Access::LEVELS.keys.map(&:to_s).freeze
 
+        # DeclareService reasons that are not plain input errors. Every other reason
+        # (:access_not_allowed, :duplicate, :invalid, :no_resources, :dynamic_application)
+        # is a 400, matching how the application endpoints report model validation errors.
+        DECLARE_GRANULAR_SCOPES_ERROR_STATUS = {
+          feature_disabled: :not_found,
+          resource_not_allowed: :not_found,
+          forbidden: :forbidden
+        }.freeze
+
         params :granular_scope_params do
-          optional :granular_scopes, type: Array, desc: 'List of granular scopes to assign.' do
+          optional :granular_scopes, type: Array,
+            desc: 'List of granular scopes to assign, one object for each scope. ' \
+              'Each scope pairs an access level with a list of permissions.' do
             requires :access, type: String, values: GRANULAR_SCOPE_ACCESS_VALUES,
               desc: 'Access to configure for the granular scope.'
             requires :permissions, type: Array[String], desc: 'List of permissions for the granular scope.'
@@ -29,6 +40,11 @@ module API
           ::Authz::GranularScopes::Builder.new(inputs, boundary_rule: boundary_rule).build
         rescue ::Authz::GranularScopes::Builder::ResourceNotAllowedError
           not_found!
+        end
+
+        def render_granular_scopes_declaration_error!(declaration)
+          render_api_error!(declaration.message,
+            DECLARE_GRANULAR_SCOPES_ERROR_STATUS.fetch(declaration.reason, :bad_request))
         end
 
         def project_ids_by_namespace_id_for(tokens)

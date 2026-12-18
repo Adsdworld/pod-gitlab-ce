@@ -55,7 +55,7 @@ describe('HomePanelApp', () => {
     });
   };
 
-  const findAdminButton = () => wrapper.find('[data-testid="admin-button"]');
+  const findAdminButton = () => wrapper.findByTestId('admin-button');
   const findForksButton = () => wrapper.findComponent(ForksButton);
   const findNotificationsDropdown = () => wrapper.findComponent(NotificationsDropdown);
   const findHeaderActions = () => wrapper.findComponent(ProjectHeaderActions);

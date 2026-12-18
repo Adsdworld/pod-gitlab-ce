@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 module SshKeysHelper
+  # Listed explicitly so the output doesn't change with FIPS mode.
+  SSH_KEY_FIXED_SIZE_TYPES = %i[ed25519 ecdsa_sk ed25519_sk mldsa44_ed25519].freeze
+
   def ssh_key_delete_modal_data(key, path)
     title = _('Delete Key')
 
@@ -13,13 +16,13 @@ module SshKeysHelper
       modal_attributes: {
         'data-testid': 'ssh-key-delete-modal',
         title: _('Are you sure you want to delete this SSH key?'),
-        message: _('This action cannot be undone, and will permanently delete the %{key} SSH key') % { key: key.title },
+        message: format(_('This action cannot be undone, and will permanently delete the %{key} SSH key'),
+          key: key.title),
         okVariant: 'danger',
         okTitle: _('Delete')
       },
       toggle: 'tooltip',
-      placement: 'top',
-      container: 'body'
+      placement: 'top'
     }
   end
 
@@ -33,14 +36,13 @@ module SshKeysHelper
       aria_label: title,
       modal_attributes: {
         title: _('Are you sure you want to revoke this SSH key?'),
-        message: _('This action cannot be undone, and will permanently delete the %{key} SSH key. All commits ' \
-          'signed using this SSH key will be marked as unverified.') % { key: key.title },
+        message: format(_('This action cannot be undone, and will permanently delete the %{key} SSH key. All commits ' \
+          'signed using this SSH key will be marked as unverified.'), key: key.title),
         okVariant: 'danger',
         okTitle: _('Revoke')
       },
       toggle: 'tooltip',
-      placement: 'top',
-      container: 'body'
+      placement: 'top'
     }
   end
 
@@ -61,5 +63,14 @@ module SshKeysHelper
     quoted_allowed_algorithms = allowed_algorithms.map { |name| "'#{name}'" }
 
     Gitlab::Sentence.to_exclusive_sentence(quoted_allowed_algorithms)
+  end
+
+  def ssh_key_type_and_size(key)
+    public_key = key.public_key
+    type = public_key.type
+    return _('Unknown') if type.nil?
+
+    bits = public_key.bits unless SSH_KEY_FIXED_SIZE_TYPES.include?(type)
+    [type.to_s.upcase, bits.presence].compact.join(' ')
   end
 end

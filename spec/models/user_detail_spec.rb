@@ -7,6 +7,7 @@ RSpec.describe UserDetail, feature_category: :system_access do
   it { is_expected.to belong_to(:bot_namespace).inverse_of(:bot_user_details) }
   it { is_expected.to belong_to(:provisioned_by_group) }
   it { is_expected.to belong_to(:provisioned_by_project) }
+  it { is_expected.to belong_to(:provisioned_by_user).class_name('User').inverse_of(:provisioned_agent_details) }
 
   describe 'validations' do
     context 'for onboarding_status json schema' do
@@ -693,13 +694,36 @@ RSpec.describe UserDetail, feature_category: :system_access do
   describe 'provisioning source mutual exclusivity' do
     let_it_be(:group) { create(:group) }
     let_it_be(:project) { create(:project) }
+    let_it_be(:owner) { create(:user) }
 
-    context 'when both provisioned_by_group_id and provisioned_by_project_id are set' do
-      subject(:user_detail) { build(:user_detail, provisioned_by_group: group, provisioned_by_project: project) }
+    where(:sources) do
+      [
+        [%i[group project]],
+        [%i[group user]],
+        [%i[project user]],
+        [%i[group project user]]
+      ]
+    end
+
+    with_them do
+      subject(:user_detail) { build(:user_detail, **provisioning_attributes) }
+
+      let(:provisioning_attributes) do
+        { group: group.id, project: project.id, user: owner.id }
+          .slice(*sources)
+          .transform_keys { |source| :"provisioned_by_#{source}_id" }
+      end
 
       it 'is invalid' do
         expect(user_detail).not_to be_valid
-        expect(user_detail.errors[:base]).to include('User cannot be provisioned by both group and project')
+        expect(user_detail.errors[:base]).to include('User can only be provisioned by one group, project, or user')
+      end
+
+      it 'is rejected by the database' do
+        user_detail = create(:user).user_detail
+
+        expect { user_detail.update_columns(provisioning_attributes) }
+          .to raise_error(ActiveRecord::StatementInvalid, /check_user_details_single_provisioning_source/)
       end
     end
 
@@ -715,10 +739,81 @@ RSpec.describe UserDetail, feature_category: :system_access do
       it { is_expected.to be_valid }
     end
 
-    context 'when neither is set' do
+    context 'when only provisioned_by_user_id is set' do
+      subject(:user_detail) { build(:user_detail, user: build(:user, :service_account), provisioned_by_user: owner) }
+
+      it { is_expected.to be_valid }
+    end
+
+    context 'when none is set' do
       subject(:user_detail) { build(:user_detail) }
 
       it { is_expected.to be_valid }
+    end
+  end
+
+  describe 'personal agent owner' do
+    let_it_be(:owner) { create(:user) }
+    let(:agent) { create(:user, :service_account) }
+
+    subject(:user_detail) { agent.user_detail.tap { |detail| detail.provisioned_by_user = owner } }
+
+    it { is_expected.to be_valid }
+
+    context 'when the account is not a service account' do
+      subject(:user_detail) { create(:user).user_detail.tap { |detail| detail.provisioned_by_user = owner } }
+
+      it 'is invalid' do
+        expect(user_detail).not_to be_valid
+        expect(user_detail.errors[:base]).to include('Only service accounts can be provisioned by a user')
+      end
+    end
+
+    context 'when the owner is not a human' do
+      let(:owner) { create(:user, :service_account) }
+
+      it 'is invalid' do
+        expect(user_detail).not_to be_valid
+        expect(user_detail.errors[:base]).to include('Service accounts can only be provisioned by a human user')
+      end
+    end
+
+    context 'when the account owns itself' do
+      subject(:user_detail) { agent.user_detail.tap { |detail| detail.provisioned_by_user = agent } }
+
+      it 'is invalid' do
+        expect(user_detail).not_to be_valid
+        expect(user_detail.errors[:base]).to include('User cannot be provisioned by themselves')
+      end
+    end
+
+    context 'when the owner does not exist' do
+      subject(:user_detail) do
+        agent.user_detail.tap { |detail| detail.provisioned_by_user_id = non_existing_record_id }
+      end
+
+      it 'is invalid' do
+        expect(user_detail).not_to be_valid
+        expect(user_detail.errors[:base]).to include('Service accounts can only be provisioned by a human user')
+      end
+    end
+
+    context 'when the owner is cleared' do
+      it 'is valid' do
+        agent.user_detail.update!(provisioned_by_user: owner)
+        agent.user_detail.provisioned_by_user = nil
+
+        expect(agent.user_detail).to be_valid
+      end
+    end
+  end
+
+  describe 'when the owner of a personal agent is deleted' do
+    it 'refuses while the agent still points at them' do
+      owner = create(:user)
+      create(:user, :service_account).user_detail.update!(provisioned_by_user: owner)
+
+      expect { owner.delete }.to raise_error(ActiveRecord::InvalidForeignKey)
     end
   end
 

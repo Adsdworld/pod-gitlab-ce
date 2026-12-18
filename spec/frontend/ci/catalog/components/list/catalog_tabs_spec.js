@@ -71,25 +71,37 @@ describe('Catalog Tabs', () => {
     describe('internal event tracking', () => {
       const { bindInternalEventDocument } = useMockInternalEventsTracking();
 
-      it('tracks click_analytics_tab_on_ci_catalog when analytics tab is clicked', () => {
-        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+      describe('when analytics tab is clicked', () => {
+        let trackEventSpy;
 
-        triggerTabClick(2);
+        beforeEach(() => {
+          ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-        expect(trackEventSpy).toHaveBeenCalledWith(
-          'click_analytics_tab_on_ci_catalog',
-          {},
-          undefined,
-        );
+          triggerTabClick(2);
+        });
+
+        it('tracks click_analytics_tab_on_ci_catalog', () => {
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            'click_analytics_tab_on_ci_catalog',
+            {},
+            undefined,
+          );
+        });
       });
 
-      it('does not track events when other tabs are clicked', () => {
-        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+      describe('when other tabs are clicked', () => {
+        let trackEventSpy;
 
-        triggerTabClick(0);
-        triggerTabClick(1);
+        beforeEach(() => {
+          ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-        expect(trackEventSpy).not.toHaveBeenCalled();
+          triggerTabClick(0);
+          triggerTabClick(1);
+        });
+
+        it('does not track events', () => {
+          expect(trackEventSpy).not.toHaveBeenCalled();
+        });
       });
     });
 

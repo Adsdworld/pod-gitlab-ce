@@ -81,6 +81,30 @@ RSpec.describe Gitlab::GitalyClient::ConflictsService do
       subject
     end
 
+    describe 'sign' do
+      let(:sent_headers) { [] }
+
+      before do
+        allow(::Gitlab::GitalyClient).to receive(:call).with(anything, :conflicts_service, :resolve_conflicts, any_args) do |*args|
+          sent_headers << args[3].to_a.first.header
+
+          double(resolution_error: nil)
+        end
+      end
+
+      it 'requests a signed commit by default' do
+        subject
+
+        expect(sent_headers.first.sign).to be(true)
+      end
+
+      it 'requests an unsigned commit when sign is false' do
+        client.resolve_conflicts(source_repository, resolution, source_branch, target_branch, sign: false)
+
+        expect(sent_headers.first.sign).to be(false)
+      end
+    end
+
     context 'with branches with UTF-8 characters' do
       let(:source_branch) { 'testòbranch' }
       let(:target_branch) { 'ábranch' }

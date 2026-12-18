@@ -9,7 +9,7 @@ module API
       expose :hide_closed_list, documentation: { type: 'Boolean', example: false }
       expose :project, using: ::API::Entities::BasicProjectDetails
 
-      expose :lists, using: ::API::Entities::List, documentation: { is_array: true } do |board|
+      expose :lists, using: ::API::Entities::List, documentation: { is_array: true } do |board, _options|
         board.destroyable_lists
       end
     end

@@ -18,6 +18,7 @@ title: GitLab for Eclipse
 
 - [Changed](https://gitlab.com/gitlab-org/editor-extensions/gitlab-eclipse-plugin/-/issues/163) from experiment to beta in GitLab 17.11.
 - Access to GitLab Duo Non-Agentic Chat removed for GitLab Duo Core customers on May 21, 2026 as part of GitLab 19.0, with a feature flag named `no_duo_classic_for_duo_core_users`. Enabled by default.
+- Feature flag `no_duo_classic_for_duo_core_users` [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276794) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -35,9 +36,9 @@ To install and configure the plugin, see [install and set up](setup.md).
 
 To update your version of the plugin:
 
-1. In your Eclipse IDE, go to **Help** > **Check for Updates**.
-1. In the **Available Updates** dialog, ensure that **GitLab for Eclipse** is selected.
-1. Select **Next**, then **Finish**, to update the plugin.
+1. In your Eclipse IDE, go to {{< external-ui text="Help" >}} > {{< external-ui text="Check for Updates" >}}.
+1. In the {{< external-ui text="Available Updates" >}} dialog, ensure that {{< external-ui text="GitLab for Eclipse" >}} is selected.
+1. Select {{< external-ui text="Next" >}}, then {{< external-ui text="Finish" >}}, to update the plugin.
 
 ## Report issues with the plugin
 

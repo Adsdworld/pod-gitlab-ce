@@ -108,10 +108,20 @@ module Slack
       end
 
       def section_slash_commands_connect
+        expiry_minutes = Gitlab::ChatNameToken::EXPIRY_TIME.in_minutes.to_i
+
         section(
-          s_("Slack|To start using slash commands, connect your GitLab account. " \
-            "You might also be asked to let GitLab Duo read public Slack channels, " \
-            "so it can use conversation context in its answers.")
+          format(
+            ns_("Slack|To start using slash commands, connect your GitLab account. " \
+              "The connection link expires %{expiry_minutes} minute after this page loads. " \
+              "You might also be asked to let GitLab Duo read public Slack channels, " \
+              "so it can use conversation context in its answers.",
+              "Slack|To start using slash commands, connect your GitLab account. " \
+              "The connection link expires %{expiry_minutes} minutes after this page loads. " \
+              "You might also be asked to let GitLab Duo read public Slack channels, " \
+              "so it can use conversation context in its answers.",
+              expiry_minutes),
+            expiry_minutes: expiry_minutes)
         )
       end
 

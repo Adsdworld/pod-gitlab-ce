@@ -28,16 +28,15 @@ module Packages
 
           return unless valid?
 
-          result = ::Packages::Maven::Metadata::SyncService.new(container: project, current_user: user, params: { package_name: @package_name })
-                                                           .execute
-
-          if result.success?
-            log_extra_metadata_on_done(:message, result.message)
-          else
-            raise SyncError, result.message
-          end
+          result = ::Packages::Maven::Metadata::SyncService.new(
+            container: project,
+            current_user: user,
+            params: { package_name: @package_name }
+          ).execute
 
           raise SyncError, result.message unless result.success?
+
+          log_extra_metadata_on_done(:message, result.message)
         end
 
         private

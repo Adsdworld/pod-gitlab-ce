@@ -33,7 +33,7 @@ RSpec.describe Gitlab::Ci::Trace::Backoff do
 
   describe '#value_with_jitter' do
     where(:archival_attempts, :min_value, :max_value) do
-      1 |  9.6 | 13.6
+      1 | 9.6 | 13.6
       2 | 19.2 | 23.2
       3 | 28.8 | 32.8
       4 | 38.4 | 42.4

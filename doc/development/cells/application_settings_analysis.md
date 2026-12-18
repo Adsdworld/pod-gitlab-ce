@@ -19,7 +19,7 @@ title: Application Settings analysis
 - Number of attributes documented: 298 (57.99999999999999%)
 - Number of attributes on GitLab.com different from the defaults: 223 (43.0%)
 - Number of attributes with `clusterwide` set: 518 (100.0%)
-- Number of attributes with `clusterwide: true` set: 141 (27.0%)
+- Number of attributes with `clusterwide: true` set: 140 (27.0%)
 
 ## Individual columns
 
@@ -212,6 +212,7 @@ title: Application Settings analysis
 | `future_subscriptions` | `false` | `jsonb` | `` | `true` | `'[]'::jsonb` | `false` | `false`| `false` |
 | `geo_node_allowed_ips` | `false` | `character` | `string` | `false` | `'0.0.0.0/0` | `false` | `false`| `true` |
 | `geo_status_timeout` | `false` | `integer` | `integer` | `false` | `10` | `true` | `false`| `true` |
+| `git_push_settings` | `false` | `jsonb` | `` | `true` | `'{}'::jsonb` | `false` | `false`| `false` |
 | `git_rate_limit_users_alertlist` | `false` | `integer[]` | `array of integers` | `true` | `'{}'::integer[]` | `false` | `false`| `true` |
 | `git_rate_limit_users_allowlist` | `false` | `text[]` | `array of strings` | `true` | `'{}'::text[]` | `false` | `false`| `true` |
 | `git_two_factor_session_expiry` | `false` | `integer` | `integer` | `true` | `15` | `false` | `false`| `true` |
@@ -233,7 +234,7 @@ title: Application Settings analysis
 | `group_runner_token_expiration_interval` | `false` | `integer` | `integer` | `false` | `null` | `false` | `false`| `true` |
 | `group_settings` | `false` | `jsonb` | `` | `true` | `'{}'::jsonb` | `true` | `false`| `false` |
 | `hashed_storage_enabled` | `false` | `boolean` | `boolean` | `true` | `true` | `false` | `false`| `true` |
-| `health_check_access_token` | `false` | `character` | `` | `false` | `null` | `true` | `true`| `false` |
+| `health_check_access_token` | `false` | `character` | `` | `false` | `null` | `true` | `false`| `false` |
 | `help_page_documentation_base_url` | `false` | `text` | `string` | `false` | `null` | `true` | `true`| `true` |
 | `help_page_hide_commercial_content` | `false` | `boolean` | `boolean` | `false` | `false` | `false` | `true`| `true` |
 | `help_page_support_url` | `false` | `character` | `string` | `false` | `null` | `true` | `true`| `true` |
@@ -257,6 +258,7 @@ title: Application Settings analysis
 | `inactive_projects_send_warning_email_after_months` | `false` | `integer` | `` | `true` | `1` | `false` | `false`| `false` |
 | `include_optional_metrics_in_service_ping` | `false` | `boolean` | `boolean` | `true` | `true` | `false` | `false`| `true` |
 | `instance_level_ai_beta_features_enabled` | `false` | `boolean` | `` | `true` | `false` | `false` | `false`| `false` |
+| `instance_uuid` | `true` | `jsonb` | `` | `false` | `null` | `true` | `true`| `false` |
 | `integrations` | `false` | `jsonb` | `` | `true` | `'{}'::jsonb` | `true` | `true`| `false` |
 | `invisible_captcha_enabled` | `false` | `boolean` | `boolean` | `true` | `false` | `true` | `true`| `true` |
 | `invitation_flow_enforcement` | `false` | `boolean` | `` | `true` | `false` | `false` | `false`| `false` |
@@ -326,6 +328,8 @@ title: Application Settings analysis
 | `mirror_capacity_threshold` | `false` | `integer` | `integer` | `true` | `50` | `true` | `false`| `true` |
 | `mirror_max_capacity` | `false` | `integer` | `integer` | `true` | `100` | `true` | `false`| `true` |
 | `mirror_max_delay` | `false` | `integer` | `integer` | `true` | `300` | `true` | `false`| `true` |
+| `ml_settings` | `false` | `jsonb` | `` | `true` | `'{}'::jsonb` | `false` | `false`| `false` |
+| `mldsa44_ed25519_key_restriction` | `false` | `integer` | `integer` | `false` | `null` | `false` | `false`| `true` |
 | `model_prompt_cache_enabled` | `false` | `boolean` | `` | `true` | `true` | `false` | `false`| `false` |
 | `namespace_aggregation_schedule_lease_duration_in_seconds` | `false` | `integer` | `` | `true` | `300` | `false` | `false`| `false` |
 | `namespace_storage_forks_cost_factor` | `false` | `double` | `` | `true` | `1.0` | `true` | `false`| `false` |

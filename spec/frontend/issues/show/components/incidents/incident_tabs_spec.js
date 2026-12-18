@@ -1,5 +1,6 @@
 import { merge } from 'lodash-es';
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
+import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { trackIncidentDetailsViewsOptions } from '~/incidents/constants';
 import DescriptionComponent from '~/issues/show/components/description.vue';
@@ -75,7 +76,9 @@ describe('Incident Tabs component', () => {
             uploadMetricsFeatureAvailable: true,
             slaFeatureAvailable: true,
             canUpdate: true,
+            canCreateTimelineEvent: true,
             canUpdateTimelineEvent: true,
+            canDeleteTimelineEvent: true,
             hasLinkedAlerts,
           },
           data() {
@@ -183,6 +186,51 @@ describe('Incident Tabs component', () => {
       expect(findActiveTabs()).toHaveLength(1);
       expect(findActiveTabs().at(0).text()).toBe(incidentTabsI18n.timelineTitle);
       expect(push).toHaveBeenCalledWith('/timeline');
+    });
+  });
+
+  describe('when the route changes', () => {
+    const findWidgets = () => document.querySelector('.js-issue-widgets');
+    const findWidgetsSlot = () => document.querySelector('.gl-detail-layout-widgets');
+
+    const mountWithRoute = (params) => {
+      const $route = reactive({ params });
+      mountComponent({ mocks: { $route } });
+      return $route;
+    };
+
+    beforeEach(() => {
+      setHTMLFixture(`
+        <div class="js-issue-details">
+          <div class="js-detail-page-description"></div>
+          <div class="gl-detail-layout-widgets"><div class="js-issue-widgets"></div></div>
+        </div>
+      `);
+    });
+
+    afterEach(() => {
+      resetHTMLFixture();
+    });
+
+    it('hides the widgets when navigating to another tab', async () => {
+      const $route = mountWithRoute({});
+
+      $route.params = { tabId: 'timeline' };
+      await nextTick();
+
+      expect(findWidgets().classList).toContain('gl-hidden');
+      expect(findWidgetsSlot().classList).toContain('gl-hidden');
+    });
+
+    it('shows the widgets again when navigating back to the summary tab', async () => {
+      const $route = mountWithRoute({ tabId: 'timeline' });
+      expect(findWidgets().classList).toContain('gl-hidden');
+
+      $route.params = {};
+      await nextTick();
+
+      expect(findWidgets().classList).not.toContain('gl-hidden');
+      expect(findWidgetsSlot().classList).not.toContain('gl-hidden');
     });
   });
 

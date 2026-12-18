@@ -5,13 +5,27 @@ module Mcp
     module Search
       class SearchService < Base::AggregatedService
         include Gitlab::Utils::StrongMemoize
+        include Mcp::Tools::Concerns::ResourceFinder
         extend ::Gitlab::Utils::Override
+
+        LEVEL_LABELS = {
+          global: 'instance-wide',
+          group: 'group',
+          project: 'project'
+        }.freeze
+
+        NARROWER_LEVEL_ARGUMENTS = {
+          global: { group: 'group_id', project: 'project_id' },
+          group: { project: 'project_id' },
+          project: {}
+        }.freeze
 
         # description and input_schema
         # rely upon the database and are defined
         # as methods for lazy loading
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Search across GitLab.',
           annotations: {
             title: 'Search GitLab',
             readOnlyHint: true,
@@ -44,7 +58,56 @@ module Mcp
           )
         end
 
+        protected
+
+        override :perform_default
+        def perform_default(arguments = {})
+          error = scope_error(arguments)
+          return error if error
+
+          super
+        end
+
         private
+
+        def scope_error(arguments)
+          level = search_level(arguments).as_sym
+          scope = arguments[:scope].to_s
+          container = search_container(arguments, level)
+          return if container == :unresolved
+
+          valid_scopes = available_search_scopes(level, container)
+          return if valid_scopes.include?(scope)
+
+          message = "scope '#{scope}' is not available for #{LEVEL_LABELS[level]} search. " \
+            "Valid scopes: #{valid_scopes.join(', ')}."
+          hint = scope_hint(level, scope)
+          message = "#{message} #{hint}" if hint
+
+          Mcp::Tools::Base::Response.error(message, reason: Mcp::Tools::Base::Response::Reason::BAD_REQUEST)
+        end
+
+        def search_container(arguments, level)
+          return if level == :global
+
+          container, ability =
+            if level == :project
+              [find_project(arguments[:project_id].to_s), :read_project]
+            else
+              [find_group(arguments[:group_id].to_s), :read_group]
+            end
+
+          container && ::Ability.allowed?(current_user, ability, container) ? container : :unresolved
+        end
+
+        def scope_hint(level, scope)
+          arguments = NARROWER_LEVEL_ARGUMENTS[level].filter_map do |narrower_level, argument|
+            argument if available_search_scopes(narrower_level).include?(scope)
+          end
+          return if arguments.empty?
+
+          "To use this scope, provide #{arguments.join(' or ')}."
+        end
 
         def properties
           state_description = <<~DESC.strip
@@ -175,8 +238,8 @@ module Mcp
           end
         end
 
-        def available_search_scopes(context)
-          ::Search::Scopes.available_for_context(context: context, include_api_only: false)
+        def available_search_scopes(context, container = nil)
+          ::Search::Scopes.available_for_context(context: context, container: container, include_api_only: false)
         end
 
         # overridden in EE

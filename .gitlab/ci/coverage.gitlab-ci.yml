@@ -39,8 +39,8 @@ test-coverage:export-rspec-and-e2e:
     - ruby scripts/coverage/merge_e2e_backend_test_mapping.rb
     - ruby scripts/coverage/backend_coverage_exporter.rb || true
     - echo "Exporting E2E per-test coverage (Coverband backend + Istanbul frontend)..."
-    - bundle exec test-coverage --per-test-coverage 'coverage-e2e-backend/coverband-coverage-*.json' --clickhouse-url "${CLICKHOUSE_URL}" --clickhouse-database "${CLICKHOUSE_DATABASE}" --clickhouse-username "${CLICKHOUSE_USERNAME}" || true
-    - bundle exec test-coverage --per-test-coverage 'coverage-e2e-per-test-frontend/per-test-coverage-e2e-frontend-*.json' --clickhouse-url "${CLICKHOUSE_URL}" --clickhouse-database "${CLICKHOUSE_DATABASE}" --clickhouse-username "${CLICKHOUSE_USERNAME}" || true
+    - bundle exec test-coverage --per-test-coverage 'coverage-e2e-backend/coverband-coverage-*.json' --test-reports 'e2e-test-reports/rspec-*.json' --clickhouse-url "${CLICKHOUSE_URL}" --clickhouse-database "${CLICKHOUSE_DATABASE}" --clickhouse-shared-database "${CLICKHOUSE_SHARED_DB}" --clickhouse-username "${CLICKHOUSE_USERNAME}" || true
+    - bundle exec test-coverage --per-test-coverage 'coverage-e2e-per-test-frontend/per-test-coverage-e2e-frontend-*.json' --test-reports 'e2e-test-reports/rspec-*.json' --clickhouse-url "${CLICKHOUSE_URL}" --clickhouse-database "${CLICKHOUSE_DATABASE}" --clickhouse-shared-database "${CLICKHOUSE_SHARED_DB}" --clickhouse-username "${CLICKHOUSE_USERNAME}" || true
   artifacts:
     paths:
       - coverage-backend/
@@ -68,7 +68,7 @@ test-coverage:export-jest-and-e2e:
     - !reference [.default-utils-before_script, before_script]
     - eval "bundle install ${BUNDLE_INSTALL_FLAGS}"
     - source scripts/utils.sh
-    - yarn_install_script
+    - otel_span --kind dependency_install -- yarn_install_script
   variables:
     BRIDGE_NAME: 'e2e:test-on-cng'
     JOB_NAME: 'process-e2e-coverage'

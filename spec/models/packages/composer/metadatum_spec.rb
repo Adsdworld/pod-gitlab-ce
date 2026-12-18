@@ -16,7 +16,11 @@ RSpec.describe Packages::Composer::Metadatum, feature_category: :package_registr
       it { is_expected.to allow_value('A' * described_class::TARGET_SHA_MAX_LENGTH).for(:target_sha) }
       it { is_expected.not_to allow_value('A' * (described_class::TARGET_SHA_MAX_LENGTH + 1)).for(:target_sha) }
       it { is_expected.to allow_value('A' * described_class::VERSION_CACHE_SHA_MAX_LENGTH).for(:version_cache_sha) }
-      it { is_expected.not_to allow_value('A' * (described_class::VERSION_CACHE_SHA_MAX_LENGTH + 1)).for(:version_cache_sha) }
+
+      it 'rejects a version_cache_sha that is too long' do
+        is_expected.not_to allow_value('A' * (described_class::VERSION_CACHE_SHA_MAX_LENGTH + 1))
+          .for(:version_cache_sha)
+      end
     end
   end
 
@@ -25,8 +29,14 @@ RSpec.describe Packages::Composer::Metadatum, feature_category: :package_registr
     let_it_be(:json) { { 'name' => package_name } }
     let_it_be(:group) { create(:group) }
     let_it_be(:project) { create(:project, :custom_repo, files: { 'composer.json' => json.to_json }, group: group) }
-    let_it_be(:package1) { create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json) }
-    let_it_be(:package2) { create(:composer_package_sti, :with_metadatum, project: project, name: 'other-name', version: '1.0.0', json: json) }
+    let_it_be(:package1) do
+      create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json)
+    end
+
+    let_it_be(:package2) do
+      create(:composer_package_sti, :with_metadatum, project: project, name: 'other-name', version: '1.0.0', json: json)
+    end
+
     let_it_be(:package3) { create(:pypi_package, name: package_name, project: project) }
 
     describe '.for_package' do

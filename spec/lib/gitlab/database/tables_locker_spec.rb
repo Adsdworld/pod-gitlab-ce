@@ -21,6 +21,7 @@ RSpec.describe Gitlab::Database::TablesLocker, :suppress_gitlab_schemas_validate
       'zoekt_tasks' => :gitlab_main,
       'ci_builds' => :gitlab_ci,
       'ci_jobs' => :gitlab_ci,
+      'pm_licenses' => :gitlab_pm,
       'loose_foreign_keys_deleted_records' => :gitlab_shared,
       'ar_internal_metadata' => :gitlab_internal
     })
@@ -362,6 +363,12 @@ RSpec.describe Gitlab::Database::TablesLocker, :suppress_gitlab_schemas_validate
           db_config = db_record_class.connection_db_config
           allow(::Gitlab::Database).to receive(:db_config_share_with).with(db_config).and_return('main')
         end
+
+        Gitlab::Database.clear_memoization!
+      end
+
+      after do
+        Gitlab::Database.clear_memoization!
       end
 
       it 'does not lock any tables if the ci database is shared with main database' do
@@ -371,6 +378,20 @@ RSpec.describe Gitlab::Database::TablesLocker, :suppress_gitlab_schemas_validate
 
         subject
       end
+    end
+  end
+
+  context 'when pm falls back to main' do
+    before do
+      skip_if_shared_database(:ci)
+      skip_if_database_exists(:pm)
+    end
+
+    describe '#lock_writes' do
+      subject { described_class.new.lock_writes }
+
+      it_behaves_like 'unlock tables', :gitlab_pm, 'main'
+      it_behaves_like 'lock tables', :gitlab_pm, 'ci'
     end
   end
 

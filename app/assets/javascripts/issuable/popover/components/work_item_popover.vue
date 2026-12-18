@@ -94,7 +94,6 @@ export default {
         return {
           fullPath: this.namespacePath,
           iid: this.iid,
-          useWorkItemFeatures: true,
         };
       },
       update: (data) => data.namespace?.workItem,

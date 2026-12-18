@@ -9,10 +9,11 @@ module Gitlab
         # Reported in place of a column's error
         ColumnError = Class.new(StandardError)
 
-        # Rows by outcome. They add up to the rows read.
-        Counts = Struct.new(:reencrypted, :skipped, :conflict, :error) do
+        # Rows by outcome. They add up to the rows read. `rejected` is the part of `error` whose re-encrypted
+        # values the database rejected: unlike a value that no key decrypts, it's still on an older key.
+        Counts = Struct.new(:reencrypted, :skipped, :conflict, :error, :rejected) do
           def self.zero
-            new(0, 0, 0, 0)
+            new(0, 0, 0, 0, 0)
           end
 
           def +(other)
@@ -28,14 +29,17 @@ module Gitlab
           @reported_failures = Set.new
         end
 
-        # Re-encrypts the rows of `relation` that {Table#filter} keeps. They are read with `pluck`, so
-        # no model is instantiated and no `after_initialize` callback runs.
+        # Re-encrypts the rows of `relation`. They are read with `pluck`, so no model is instantiated and no
+        # `after_initialize` callback runs.
         #
+        # @note Read and written without Active Record Encryption, so the compare-and-swap matches the ciphertext.
         # @param relation [ActiveRecord::Relation] a batch of the table's rows, for example a background
         #   operation's sub-batch
         # @return [Counts] the outcome of the rows
         def reencrypt(relation)
-          rows = table.filter(relation).pluck(*table.key_columns, *table.columns) # rubocop:disable CodeReuse/ActiveRecord -- generic over every table with encrypted columns
+          rows = without_encryption do
+            relation.pluck(*table.key_columns, *table.columns) # rubocop:disable CodeReuse/ActiveRecord -- generic over every table with encrypted columns
+          end
 
           rows.sum(Counts.zero) do |row|
             key_values = table.key_columns.zip(row).to_h
@@ -52,6 +56,8 @@ module Gitlab
         def reencrypt_row(key_values, stored)
           new_values, failed = new_values_for(key_values, stored)
           outcome = write_outcome(key_values, stored, new_values)
+
+          return count(:error).tap { |counts| counts.rejected = 1 } if outcome == :rejected
 
           count(failed ? :error : outcome)
         end
@@ -83,10 +89,12 @@ module Gitlab
 
         def write(key_values, stored, new_values)
           updated = within_savepoint do
-            table.scope
-              .where(key_values) # rubocop:disable CodeReuse/ActiveRecord -- generic over every table with encrypted columns
-              .where(stored.slice(*new_values.keys)) # rubocop:disable CodeReuse/ActiveRecord -- compare-and-swap
-              .update_all(new_values)
+            without_encryption do
+              table.scope
+                .where(key_values) # rubocop:disable CodeReuse/ActiveRecord -- generic over every table with encrypted columns
+                .where(equal_to(stored.slice(*new_values.keys))) # rubocop:disable CodeReuse/ActiveRecord -- compare-and-swap
+                .update_all(new_values.to_h { |column, value| [column, bind(column, value)] })
+            end
           end
 
           updated == 1 ? :reencrypted : :conflict
@@ -100,7 +108,7 @@ module Gitlab
           raise error, cause: nil unless rejected_values?(e)
 
           track_failure(error, key_values, new_values.keys)
-          :error
+          :rejected
         end
 
         # Errors whose detail quotes the new values or the whole row. Others, such as timeouts, are
@@ -121,6 +129,25 @@ module Gitlab
           return yield unless table.model.connection.transaction_open?
 
           table.model.transaction(requires_new: true, &block)
+        end
+
+        def without_encryption(&block)
+          ActiveRecord::Encryption.without_encryption(&block)
+        end
+
+        def equal_to(values)
+          arel_table = table.model.arel_table
+
+          # A bind of nil compiles to `IS NULL`
+          Arel::Nodes::And.new(values.map { |column, value| arel_table[column].eq(bind(column, value)) })
+        end
+
+        # @note Bound with the attribute's type, but without its normalizer: `where` and `update_all` would
+        #   normalize the stored value, such as a ciphertext, as if it were a plaintext.
+        def bind(column, value)
+          type = ActiveRecordEncryptedColumn.attribute_type(table.model, column)
+
+          Arel::Nodes::BindParam.new(ActiveRecord::Relation::QueryAttribute.new(column, value, type))
         end
 
         # Only the first failure of each kind is reported, so that a column no key decrypts doesn't

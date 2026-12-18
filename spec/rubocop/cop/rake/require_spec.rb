@@ -5,7 +5,7 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/rake/require'
 
 RSpec.describe RuboCop::Cop::Rake::Require, feature_category: :tooling do
-  let(:msg) { described_class::MSG }
+  let(:msg) { 'Load dependencies inside `task` definitions if possible.' }
 
   describe '#in_rake_file?' do
     context 'in a Rake file' do

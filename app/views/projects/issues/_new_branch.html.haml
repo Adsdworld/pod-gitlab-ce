@@ -19,12 +19,12 @@
 
 
     .btn-group.available.hidden
-      = render Pajamas::ButtonComponent.new(variant: :confirm,
+      = render Pajamas::ButtonComponent.new(variant: :default, icon: 'merge-request',
         button_options: { class: 'js-create-merge-request', data: { action: data_action, **tracking_data } }) do
         = gl_loading_icon(inline: true , css_class: 'js-create-mr-spinner js-spinner gl-hidden')
-        = value
+        %span.js-create-merge-request-text= value
 
-      = render Pajamas::ButtonComponent.new(variant: :confirm, icon: 'chevron-down', button_options: { class: 'js-dropdown-toggle dropdown-toggle create-merge-request-dropdown-toggle', data: { 'dropdown-trigger': '#create-merge-request-dropdown', display: 'static' } })
+      = render Pajamas::ButtonComponent.new(variant: :default, icon: 'chevron-down', button_options: { class: 'js-dropdown-toggle dropdown-toggle create-merge-request-dropdown-toggle', aria: { label: _('More options') }, data: { 'dropdown-trigger': '#create-merge-request-dropdown', display: 'static' } })
 
       .droplab-dropdown
         %ul#create-merge-request-dropdown.create-merge-request-dropdown-menu.dropdown-menu.dropdown-menu-right.gl-show-field-errors{ class: ("create-confidential-merge-request-dropdown-menu" if can_create_confidential_merge_request?), data: { dropdown: true } }

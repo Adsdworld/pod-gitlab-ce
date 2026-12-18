@@ -118,8 +118,6 @@ export default {
     },
   },
   i18n: {
-    downloadAsCsvLabel: s__('MlExperimentTracking|Download as CSV'),
-    performanceLabel: s__('ExperimentTracking|Performance'),
     tabs: {
       metadata: s__('MlExperimentTracking|Overview'),
       candidates: s__('MlExperimentTracking|Runs'),
@@ -156,7 +154,7 @@ export default {
       </template>
       <template #right-actions>
         <gl-button class="gl-mr-3" @click="downloadCsv">{{
-          $options.i18n.downloadAsCsvLabel
+          s__('MlExperimentTracking|Download as CSV')
         }}</gl-button>
         <delete-button v-if="showDeleteButton" v-bind="deleteButtonInfo" />
       </template>
@@ -169,7 +167,10 @@ export default {
           <gl-badge class="gl-tab-counter-badge">{{ candidatesCount }}</gl-badge>
         </template>
       </gl-tab>
-      <gl-tab :title="$options.i18n.performanceLabel" @click="goTo($options.ROUTE_PERFORMANCE)" />
+      <gl-tab
+        :title="s__('ExperimentTracking|Performance')"
+        @click="goTo($options.ROUTE_PERFORMANCE)"
+      />
     </gl-tabs>
 
     <router-view

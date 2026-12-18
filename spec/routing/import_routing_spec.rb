@@ -40,11 +40,15 @@ RSpec.shared_examples 'importer routing' do
   end
 
   specify 'to #status' do
-    expect(get("/import/#{provider}/status")).to route_to("import/#{provider}#status") unless except_actions.include?(:status)
+    unless except_actions.include?(:status)
+      expect(get("/import/#{provider}/status")).to route_to("import/#{provider}#status")
+    end
   end
 
   specify 'to #callback' do
-    expect(get("/import/#{provider}/callback")).to route_to("import/#{provider}#callback") unless except_actions.include?(:callback)
+    unless except_actions.include?(:callback)
+      expect(get("/import/#{provider}/callback")).to route_to("import/#{provider}#callback")
+    end
   end
 
   specify 'to #jobs' do
@@ -52,7 +56,9 @@ RSpec.shared_examples 'importer routing' do
   end
 
   specify 'to #realtime_changes' do
-    expect(get("/import/#{provider}/realtime_changes")).to route_to("import/#{provider}#realtime_changes") unless except_actions.include?(:realtime_changes)
+    unless except_actions.include?(:realtime_changes)
+      expect(get("/import/#{provider}/realtime_changes")).to route_to("import/#{provider}#realtime_changes")
+    end
   end
 end
 

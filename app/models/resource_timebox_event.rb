@@ -37,8 +37,6 @@ class ResourceTimeboxEvent < ResourceEvent
       Gitlab::UsageDataCounters::IssueActivityUniqueCounter.track_issue_milestone_changed_action(
         author: user, project: issue.project
       )
-    else
-      # no-op
     end
   end
 end

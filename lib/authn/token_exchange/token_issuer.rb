@@ -56,11 +56,14 @@ module Authn
       # principal's identity on (origin, origin_id, local_id), and organization
       # decides which principal the token resolves to.
       #
+      # authorization_details (RFC 9396) binds the token to a resource, for example:
+      #   { type: 'gitlab_repository', actions: ['read'],
+      #     repository_uuid: '0e7c...', gl_project_path: 'group/project' }
       # job_claims is build metadata (ADR-020 R3, gitlab.job) copied from a
       # presented CI/CD ID token; it carries no authorization meaning.
-      def initialize(
+      def initialize( # rubocop:disable Metrics/ParameterLists -- each is an optional claim input of the one token
         audiences:, user:, organization:, ttl: DEFAULT_TTL_SECONDS, scopes: [], identities: [], routing: {},
-        job_claims: nil
+        job_claims: nil, authorization_details: []
       )
         @audiences = Array(audiences).uniq
         raise ArgumentError, 'audiences must not be empty' if @audiences.empty?
@@ -72,7 +75,12 @@ module Authn
         @identities = Array.wrap(identities)
         @routing = routing
         @job_claims = job_claims
+        @authorization_details = Array.wrap(authorization_details)
+        @jti = SecureRandom.uuid
       end
+
+      # The jti every #token from this issuer carries, so a caller can audit or denylist it.
+      attr_reader :jti
 
       def token
         jwk = signing_jwk
@@ -105,7 +113,7 @@ module Authn
         }.compact
 
         {
-          jti: SecureRandom.uuid,
+          jti: @jti,
           iss: Doorkeeper::OpenidConnect.configuration.issuer,
           aud: @audiences,
           sub: @user.to_global_id.to_s,
@@ -113,8 +121,9 @@ module Authn
           nbf: now,
           exp: now + @ttl,
           ver: SCHEMA_VERSION,
-          gitlab: gitlab_claims
-        }.merge(routing_claims)
+          gitlab: gitlab_claims,
+          authorization_details: @authorization_details.presence
+        }.compact.merge(routing_claims)
       end
 
       def routing_claims

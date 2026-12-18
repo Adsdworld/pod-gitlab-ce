@@ -11,7 +11,7 @@ module ActivityPub
     private
 
     def validate_response(serialized, opts)
-      response = super(serialized, opts)
+      response = super
 
       unless response[:actor].present?
         raise MissingActorError, "The serializer does not provide the mandatory 'actor' field."

@@ -14,7 +14,7 @@ RSpec.shared_examples "protected branches > access control > CE" do
       set_allowed_to('push', access_type_name)
       click_on_protect
 
-      expect(page).to have_selector('.js-protected-branch-edit-form .ref-name', text: 'master')
+      expect(page).to have_css('.js-protected-branch-edit-form .ref-name', text: 'master')
       expect(ProtectedBranch.count).to eq(1)
       expect(ProtectedBranch.last.push_access_levels.map(&:access_level)).to eq([access_type_id])
     end
@@ -28,7 +28,7 @@ RSpec.shared_examples "protected branches > access control > CE" do
       set_allowed_to('push', no_one)
       click_on_protect
 
-      expect(page).to have_selector('.js-protected-branch-edit-form .ref-name', text: 'master')
+      expect(page).to have_css('.js-protected-branch-edit-form .ref-name', text: 'master')
       expect(ProtectedBranch.count).to eq(1)
       expect(ProtectedBranch.last.merge_access_levels.map(&:access_level)).to eq([access_type_id])
     end
@@ -43,7 +43,7 @@ RSpec.shared_examples "protected branches > access control > CE" do
       click_on_protect
 
       expect(ProtectedBranch.count).to eq(1)
-      expect(page).to have_selector(edit_form, visible: :visible)
+      expect(page).to have_css(edit_form, visible: :visible)
 
       set_allowed_to('push', access_type_name, form: edit_form)
       wait_for_requests
@@ -61,7 +61,7 @@ RSpec.shared_examples "protected branches > access control > CE" do
       click_on_protect
 
       expect(ProtectedBranch.count).to eq(1)
-      expect(page).to have_selector(edit_form, visible: :visible)
+      expect(page).to have_css(edit_form, visible: :visible)
 
       set_allowed_to('merge', access_type_name, form: edit_form)
       wait_for_requests

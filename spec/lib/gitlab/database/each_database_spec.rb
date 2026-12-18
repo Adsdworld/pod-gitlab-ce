@@ -56,7 +56,7 @@ RSpec.describe Gitlab::Database::EachDatabase, feature_category: :database do
 
         it 'raises an error' do
           expect do
-            described_class.each_connection(only: :notvalid) {}
+            described_class.each_connection(only: :notvalid) { nil }
           end.to raise_error(ArgumentError, /notvalid is not a valid database name/)
         end
       end

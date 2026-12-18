@@ -46,6 +46,8 @@ module Gitlab
         raise if e.retryable?
 
         log_non_retryable_error(project_id, e, project)
+      rescue Gitlab::HTTP_V2::UrlBlocker::BlockedUrlError => e
+        fail_import_for_blocked_url(project_id, e, project)
       rescue StandardError => e
         track_and_raise(project_id, e)
       end
@@ -69,6 +71,24 @@ module Gitlab
         )
 
         raise(exception)
+      end
+
+      def fail_import_for_blocked_url(project_id, exception, project)
+        Logger.warn(
+          log_attributes(
+            project_id,
+            message: 'Blocked import URL, failing import',
+            error: exception.message,
+            Labkit::Fields::GL_ORGANIZATION_ID => project.organization_id
+          )
+        )
+
+        Gitlab::Import::ImportFailureService.track(
+          project_id: project_id,
+          exception: StandardError.new("Blocked import URL: #{exception.message}"),
+          error_source: self.class.name,
+          fail_import: true
+        )
       end
 
       def log_non_retryable_error(project_id, exception, project)

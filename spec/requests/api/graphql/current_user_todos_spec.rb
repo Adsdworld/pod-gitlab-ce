@@ -213,6 +213,55 @@ RSpec.describe 'A Todoable that implements the CurrentUserTodos interface',
     end
   end
 
+  context 'with organization isolation' do
+    include_context 'with to-dos in two organizations'
+
+    let_it_be(:other_organization_todo) do
+      create(:todo, user: todos_user, author: todos_user, group: group_b, target: issue_a)
+    end
+
+    let(:query) do
+      <<~GQL
+        {
+          project(fullPath: "#{project_a.full_path}") {
+            issue(iid: "#{issue_a.iid}") {
+              currentUserTodos {
+                nodes { id }
+              }
+            }
+          }
+        }
+      GQL
+    end
+
+    before do
+      stub_current_organization(organization_a)
+    end
+
+    it 'returns only the todos of an isolated current Organization' do
+      allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(organization_a)
+
+      post_graphql(query, current_user: todos_user)
+
+      expect(todoable_response).to contain_exactly(
+        a_graphql_entity_for(project_todo_a),
+        a_graphql_entity_for(group_todo_a)
+      )
+    end
+
+    it 'returns the todos of all Organizations when the current Organization is not isolated' do
+      allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
+
+      post_graphql(query, current_user: todos_user)
+
+      expect(todoable_response).to contain_exactly(
+        a_graphql_entity_for(project_todo_a),
+        a_graphql_entity_for(group_todo_a),
+        a_graphql_entity_for(other_organization_todo)
+      )
+    end
+  end
+
   context 'when `state` argument is `done`' do
     let(:state) { 'done' }
 
@@ -222,6 +271,46 @@ RSpec.describe 'A Todoable that implements the CurrentUserTodos interface',
       expect(todoable_response).to contain_exactly(
         a_graphql_entity_for(done_todo)
       )
+    end
+  end
+
+  context 'when requesting the review id of review-submitted to-do items on a merge request' do
+    let_it_be(:repository_project) { create(:project, :public, :repository) }
+    let_it_be(:merge_request) { create(:merge_request, source_project: repository_project) }
+
+    let(:query) do
+      <<~GQL
+        {
+          project(fullPath: "#{repository_project.full_path}") {
+            mergeRequest(iid: "#{merge_request.iid}") {
+              currentUserTodos {
+                nodes { id reviewId }
+              }
+            }
+          }
+        }
+      GQL
+    end
+
+    def create_review_todo
+      reviewer = create(:user)
+      todo = create(:todo, :review_submitted, project: repository_project, user: current_user, author: reviewer,
+        target: merge_request)
+      create(:todo_review_link, todo: todo,
+        review: create(:review, author: reviewer, merge_request: merge_request, project: repository_project))
+
+      todo
+    end
+
+    it 'adds no query per to-do item once the link is recorded', :request_store do
+      create_review_todo
+      post_graphql(query, current_user: current_user) # warm caches so the control counts only the page
+      control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: current_user) }
+
+      create_review_todo
+      create_review_todo
+
+      expect { post_graphql(query, current_user: current_user) }.not_to exceed_query_limit(control)
     end
   end
 end

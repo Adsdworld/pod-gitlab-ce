@@ -19,7 +19,7 @@ class Projects::CommitsController < Projects::ApplicationController
   before_action :validate_ref!, except: :commits_root
   before_action :validate_path, if: -> { !request.format.atom? }
   before_action :auth_for_path, except: :commits_root
-  before_action :set_commits, except: :commits_root
+  before_action :set_commits, only: :show, if: -> { request.format.atom? }
 
   feature_category :source_code_management
   urgency :low, [:show]
@@ -44,8 +44,9 @@ class Projects::CommitsController < Projects::ApplicationController
   def validate_path
     return unless path_present?
 
-    path_exists = @repository.blob_at(@commit.id, @path) || @repository.tree(@commit.id, @path).entries.present?
-    redirect_to_tree_root_for_missing_path(@project, @ref, @path) unless path_exists
+    path_exists = @repository.blob_exists_at?(@commit.id, @path) ||
+      @repository.tree(@commit.id, @path, pagination_params: { limit: 1 }).entries.present?
+    redirect_to_tree_root_for_missing_path(@project, @ref, @path, ref_type: @ref_type) unless path_exists
   end
 
   def require_auth?

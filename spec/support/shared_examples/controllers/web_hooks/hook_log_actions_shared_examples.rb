@@ -22,6 +22,14 @@ RSpec.shared_examples 'web hook log actions' do
 
       expect(response).to have_gitlab_http_status(:not_found)
     end
+
+    it 'renders a 404 if the hook log is older than the recent window' do
+      travel_to((WebHookLog::MAX_RECENT_DAYS + 1).days.from_now) do
+        get show_path
+      end
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
   end
 
   describe 'POST #retry' do
@@ -42,6 +50,16 @@ RSpec.shared_examples 'web hook log actions' do
     it 'renders a 404 if the hook does not exist' do
       web_hook.destroy!
       post retry_path
+
+      expect(response).to have_gitlab_http_status(:not_found)
+    end
+
+    it 'renders a 404 and does not execute the hook if the hook log is older than the recent window' do
+      expect(WebHooks::Events::ResendService).not_to receive(:new)
+
+      travel_to((WebHookLog::MAX_RECENT_DAYS + 1).days.from_now) do
+        post retry_path
+      end
 
       expect(response).to have_gitlab_http_status(:not_found)
     end

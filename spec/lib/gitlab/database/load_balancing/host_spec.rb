@@ -451,7 +451,7 @@ RSpec.describe Gitlab::Database::LoadBalancing::Host, feature_category: :databas
         # query_and_release_fast_timeout, but sometimes in CI the network is exceptionally slow and this flakes.
         # Set it to a really large number, but still less than the 5 seconds from pg_sleep(5) to prove that the
         # statement was cancelled.
-        expect(duration).to be < (4)
+        expect(duration).to be < 4
       end
 
       it 'does not use a low statement timeout if a transaction is already open' do
@@ -473,7 +473,7 @@ RSpec.describe Gitlab::Database::LoadBalancing::Host, feature_category: :databas
           expect(host.replication_lag_time).to eq(0.0)
         end
         # We waited at least 1 second for the pg_sleep(1)
-        expect(duration).to be > (1)
+        expect(duration).to be > 1
       end
     end
 

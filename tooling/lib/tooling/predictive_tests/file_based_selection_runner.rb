@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'fileutils'
 require 'gitlab_quality/test_tooling'
 
 require_relative '../find_changes'
@@ -11,9 +12,10 @@ require_relative '../../../quality/test_level'
 module Tooling
   module PredictiveTests
     # Prints the rspec files the ClickHouse coverage map would select for this merge request, and how many.
-    # It does not run them.
+    # Also writes them to a file the tier 3 rspec jobs run from.
     class FileBasedSelectionRunner
       OUTPUT_FILE = 'file_based_selection.json'
+      FILTER_FILE_DEFAULT = 'rspec/file_based_selection_tests.txt'
       TABLE_NAME = 'file_based_selection_runs'
 
       def initialize(clickhouse_client: nil)
@@ -23,6 +25,7 @@ module Tooling
       def execute
         puts "Changed files: #{changed_files.size}"
         write_artifact
+        write_filter_file
         record_run
         print_selection
       end
@@ -33,8 +36,10 @@ module Tooling
         @result ||= FileBasedSelector.new(
           changed_files: changed_files,
           recent_changed_files: git_changes.since_last_capture,
+          recent_changed_lines: git_changes.method(:changed_lines),
           added_files: git_changes.added_files,
           flag_users: git_changes.method(:files_naming),
+          definition_specs: git_changes.method(:definition_specs),
           clickhouse_client: clickhouse_client,
           project_path: project_path
         ).execute
@@ -45,7 +50,12 @@ module Tooling
       end
 
       def git_changes
-        GitChanges.new(base_sha: base_sha, clickhouse_client: clickhouse_client, project_path: project_path)
+        @git_changes ||= GitChanges.new(
+          base_sha: base_sha,
+          target_sha: ENV.fetch('CI_MERGE_REQUEST_TARGET_BRANCH_SHA', ''),
+          clickhouse_client: clickhouse_client,
+          project_path: project_path
+        )
       end
 
       # rubocop:disable Gitlab/Json -- standalone script, the app is not loaded
@@ -55,6 +65,18 @@ module Tooling
         ))
       end
       # rubocop:enable Gitlab/Json
+
+      # @note A missing file makes the rspec jobs run their full suite.
+      def write_filter_file
+        return if result.full_suite_reason || result.specs.empty?
+
+        FileUtils.mkdir_p(File.dirname(filter_file))
+        File.write(filter_file, result.specs.join(' '))
+      end
+
+      def filter_file
+        ENV.fetch('GLCI_FILE_BASED_RSPEC_TESTS_PATH', FILTER_FILE_DEFAULT)
+      end
 
       def record_run
         clickhouse_client.insert_json_data(TABLE_NAME, [run_row])

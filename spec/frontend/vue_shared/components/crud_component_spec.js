@@ -68,10 +68,14 @@ describe('CRUD Component', () => {
     expect(findTitle().element.tagName).toBe('H3');
   });
 
-  it('renders title as a div when titleTag is div', () => {
-    createComponent({ titleTag: 'div' });
+  describe('when titleTag is div', () => {
+    beforeEach(() => {
+      createComponent({ titleTag: 'div' });
+    });
 
-    expect(findTitle().element.tagName).toBe('DIV');
+    it('renders title as a div', () => {
+      expect(findTitle().element.tagName).toBe('DIV');
+    });
   });
 
   it('renders the element specified by the containerTag prop', () => {
@@ -97,18 +101,26 @@ describe('CRUD Component', () => {
     expect(findDescription().text()).toBe('Description slot');
   });
 
-  it('renders count and icon appropriately when count does not exist', () => {
-    createComponent({ icon: 'rocket' });
+  describe('when count does not exist', () => {
+    beforeEach(() => {
+      createComponent({ icon: 'rocket' });
+    });
 
-    expect(findCount().text()).toBe('0');
-    expect(findIcon().props('name')).toBe('rocket');
+    it('renders count and icon appropriately', () => {
+      expect(findCount().text()).toBe('0');
+      expect(findIcon().props('name')).toBe('rocket');
+    });
   });
 
-  it('renders count and icon appropriately when count exists', () => {
-    createComponent({ count: 99, icon: 'rocket' });
+  describe('when count exists', () => {
+    beforeEach(() => {
+      createComponent({ count: 99, icon: 'rocket' });
+    });
 
-    expect(findCount().text()).toBe('99');
-    expect(findIcon().props('name')).toBe('rocket');
+    it('renders count and icon appropriately', () => {
+      expect(findCount().text()).toBe('99');
+      expect(findIcon().props('name')).toBe('rocket');
+    });
   });
 
   it('renders `count` slot', () => {
@@ -235,7 +247,7 @@ describe('CRUD Component', () => {
         expect(findBody().isVisible()).toBe(false);
       });
 
-      it('does not emit an event on mounted when no local storage key is set', () => {
+      it('does not emit an event on mounted', () => {
         expect(wrapper.emitted('collapsed')).toBeUndefined();
         expect(wrapper.emitted('expanded')).toBeUndefined();
       });
@@ -306,23 +318,24 @@ describe('CRUD Component', () => {
     });
 
     describe('with plainToggle', () => {
-      it.each`
+      describe.each`
         collapsed | isOn
         ${true}   | ${false}
         ${false}  | ${true}
-      `(
-        'renders the right/down chevron with isOn=$isOn when collapsed=$collapsed',
-        ({ collapsed, isOn }) => {
+      `('when collapsed=$collapsed', ({ collapsed, isOn }) => {
+        beforeEach(() => {
           createComponent({ isCollapsible: true, collapsed, plainToggle: true });
+        });
 
+        it(`renders the right/down chevron with isOn=${isOn}`, () => {
           expect(
             findRightDownChevronIcon().props('isOn') ??
               parseBoolean(findRightDownChevronIcon().attributes('is-on')),
           ).toBe(isOn);
           expect(findChevronIcon().exists()).toBe(false);
           expect(findCollapseToggle().element.parentElement.classList).not.toContain('gl-border-l');
-        },
-      );
+        });
+      });
     });
 
     it('renders the divider and animated chevron by default', () => {
@@ -352,63 +365,75 @@ describe('CRUD Component', () => {
       expect(findBody().isVisible()).toBe(false);
     });
 
-    it('emits `expanded` when clicked on a collapsed toggle', async () => {
-      createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
+    describe('when clicked on a collapsed toggle', () => {
+      beforeEach(async () => {
+        createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
 
-      await findCollapseToggle().vm.$emit('click');
+        await findCollapseToggle().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('expanded')).toStrictEqual([[]]);
+      it('emits `expanded`', () => {
+        expect(wrapper.emitted('expanded')).toStrictEqual([[]]);
+      });
+
+      it('emits `click-expanded`, allowing for click tracking', () => {
+        expect(wrapper.emitted('click-expanded')).toStrictEqual([[]]);
+      });
     });
 
-    it('emits `click-expanded` when clicked on a collapsed toggle, allowing for click tracking', async () => {
-      createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
+    describe('when clicked on an expanded toggle', () => {
+      beforeEach(async () => {
+        createComponent({ isCollapsible: true }, { default: '<p>Body slot</p>' });
 
-      await findCollapseToggle().vm.$emit('click');
+        await findCollapseToggle().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('click-expanded')).toStrictEqual([[]]);
-    });
+      it('emits `collapsed`', () => {
+        expect(wrapper.emitted('collapsed')).toStrictEqual([[]]);
+      });
 
-    it('emits `collapsed` when clicked on an expanded toggle', async () => {
-      createComponent({ isCollapsible: true }, { default: '<p>Body slot</p>' });
-
-      await findCollapseToggle().vm.$emit('click');
-
-      expect(wrapper.emitted('collapsed')).toStrictEqual([[]]);
-    });
-
-    it('emits `click-collapsed` when clicked on an expanded toggle, allowing for click tracking', async () => {
-      createComponent({ isCollapsible: true }, { default: '<p>Body slot</p>' });
-
-      await findCollapseToggle().vm.$emit('click');
-
-      expect(wrapper.emitted('click-collapsed')).toStrictEqual([[]]);
+      it('emits `click-collapsed`, allowing for click tracking', () => {
+        expect(wrapper.emitted('click-collapsed')).toStrictEqual([[]]);
+      });
     });
   });
 
   describe('collapsed content', () => {
-    it('keeps content in DOM when collapsed', async () => {
-      createComponent({ isCollapsible: true }, { default: '<p>Body slot</p>' });
+    describe('when collapsed', () => {
+      beforeEach(async () => {
+        createComponent({ isCollapsible: true }, { default: '<p>Body slot</p>' });
 
-      await findCollapseToggle().vm.$emit('click');
+        await findCollapseToggle().vm.$emit('click');
+      });
 
-      expect(findBody().exists()).toBe(true);
-      expect(findBody().isVisible()).toBe(false);
+      it('keeps content in DOM', () => {
+        expect(findBody().exists()).toBe(true);
+        expect(findBody().isVisible()).toBe(false);
+      });
     });
 
-    it('keeps content in DOM when initially collapsed', () => {
-      createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
+    describe('when initially collapsed', () => {
+      beforeEach(() => {
+        createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
+      });
 
-      expect(findBody().exists()).toBe(true);
-      expect(findBody().isVisible()).toBe(false);
+      it('keeps content in DOM', () => {
+        expect(findBody().exists()).toBe(true);
+        expect(findBody().isVisible()).toBe(false);
+      });
     });
 
-    it('shows content when expanded', async () => {
-      createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
+    describe('when expanded', () => {
+      beforeEach(async () => {
+        createComponent({ isCollapsible: true, collapsed: true }, { default: '<p>Body slot</p>' });
 
-      await findCollapseToggle().vm.$emit('click');
+        await findCollapseToggle().vm.$emit('click');
+      });
 
-      expect(findBody().exists()).toBe(true);
-      expect(findBody().isVisible()).toBe(true);
+      it('shows content', () => {
+        expect(findBody().exists()).toBe(true);
+        expect(findBody().isVisible()).toBe(true);
+      });
     });
   });
 
@@ -435,28 +460,44 @@ describe('CRUD Component', () => {
   });
 
   describe('showZeroCount prop', () => {
-    it('displays "0" when count is falsy and showZeroCount is true', () => {
-      createComponent({ showZeroCount: true, count: null });
+    describe('when count is falsy and showZeroCount is true', () => {
+      beforeEach(() => {
+        createComponent({ showZeroCount: true, count: null });
+      });
 
-      expect(findCount().text()).toBe('0');
+      it('displays "0"', () => {
+        expect(findCount().text()).toBe('0');
+      });
     });
 
-    it('does not display count when count is falsy and showZeroCount is false', () => {
-      createComponent({ showZeroCount: false, count: null });
+    describe('when count is falsy and showZeroCount is false', () => {
+      beforeEach(() => {
+        createComponent({ showZeroCount: false, count: null });
+      });
 
-      expect(findCount().exists()).toBe(false);
+      it('does not display count', () => {
+        expect(findCount().exists()).toBe(false);
+      });
     });
 
-    it('displays "0" as string when count is 0 and showZeroCount is true', () => {
-      createComponent({ showZeroCount: true, count: 0 });
+    describe('when count is 0 and showZeroCount is true', () => {
+      beforeEach(() => {
+        createComponent({ showZeroCount: true, count: 0 });
+      });
 
-      expect(findCount().text()).toBe('0');
+      it('displays "0" as string', () => {
+        expect(findCount().text()).toBe('0');
+      });
     });
 
-    it('displays regular count when count exists regardless of showZeroCount', () => {
-      createComponent({ showZeroCount: true, count: 5 });
+    describe('when count exists regardless of showZeroCount', () => {
+      beforeEach(() => {
+        createComponent({ showZeroCount: true, count: 5 });
+      });
 
-      expect(findCount().text()).toBe('5');
+      it('displays regular count', () => {
+        expect(findCount().text()).toBe('5');
+      });
     });
   });
 });

@@ -8,11 +8,8 @@ import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 export default {
   name: 'IntegrationsTable',
   i18n: {
-    addIntegrationTitle: s__('Integrations|Add integration'),
     addIntegrationAriaLabel: (title) =>
       sprintf(s__('Integrations|Add new %{title} integration'), { title }),
-    addIntegrationText: __('Add'),
-    configureIntegrationText: __('Configure'),
     configureIntegrationAriaLabel: (title) =>
       sprintf(s__('Integrations|Configure %{title}'), { title }),
   },
@@ -184,10 +181,10 @@ export default {
         :href="item.edit_path"
         category="secondary"
         icon="plus"
-        :title="$options.i18n.addIntegrationTitle"
+        :title="s__('Integrations|Add integration')"
         :aria-label="$options.i18n.addIntegrationAriaLabel(item.title)"
         :aria-describedby="`${item.edit_path}-description`"
-        >{{ $options.i18n.addIntegrationText }}</gl-button
+        >{{ __('Add') }}</gl-button
       >
       <gl-button
         v-else
@@ -197,7 +194,7 @@ export default {
         category="secondary"
         :aria-describedby="`${item.edit_path}-description`"
         icon="settings"
-        :title="$options.i18n.configureIntegrationText"
+        :title="__('Configure')"
         :aria-label="$options.i18n.configureIntegrationAriaLabel(item.title)"
       />
     </template>

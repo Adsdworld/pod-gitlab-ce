@@ -7,6 +7,7 @@ module API
       extend Grape::API::Helpers
 
       params :optional_group_variable_params_ee do
+        # Overridden in EE
       end
 
       def filter_variable_parameters(_, params)

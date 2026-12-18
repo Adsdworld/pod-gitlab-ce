@@ -14,6 +14,15 @@ func (p Prefix) Strip(path string) string {
 	return CleanURIPath(strings.TrimPrefix(path, string(p)))
 }
 
+// CleanedPath is the path Workhorse routes on for a request whose escaped
+// path is escapedPath: cleaned of . and .. elements, with the prefix stripped.
+// escapedPath must be under the prefix (see Match); one that isn't comes back
+// cleaned but otherwise unchanged. A handler that rewrites the path rewrites
+// this one, so the rewrite can't differ from what routing matched.
+func (p Prefix) CleanedPath(escapedPath string) string {
+	return p.Strip(CleanURIPath(escapedPath))
+}
+
 // Match checks if the given path matches the prefix.
 func (p Prefix) Match(path string) bool {
 	pre := string(p)

@@ -13,6 +13,11 @@ module Gitlab
           CRLF_REGEX = /\r*\n/
           PLAIN_TEXT_RUN = /.[^\e\r\ns]*/m
 
+          BEL = 0x07
+          ESC = 0x1b
+          BACKSLASH = 0x5c
+          OSC_PAYLOAD_STOP_BYTES = [BEL, ESC, 0x0a, 0x0d].freeze
+
           def convert(stream, new_state)
             @lines = []
             @state = State.new(new_state, stream.size)
@@ -154,6 +159,8 @@ module Gitlab
               return
             end
 
+            return consume_osc(scanner, string, len, pos) if indicator == 0x5d # ']'
+
             pos += 1
 
             param_start = pos
@@ -192,11 +199,47 @@ module Gitlab
           end
           # rubocop:enable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
 
+          # Cursor-based OSC parser. The payload is the text between ESC ] and
+          # its terminator (ST or BEL) or the next ESC or line break.
+          def consume_osc(scanner, string, len, pos)
+            start = scanner.pos
+            payload_start = pos + 1 # skip ']'
+            payload_end = osc_payload_end(string, payload_start, len)
+            terminator_length = osc_terminator_length(string, payload_end)
+
+            scanner.pos = payload_end + terminator_length
+            @state.offset += scanner.pos - start
+
+            if terminator_length > 0
+              Osc.apply(string.byteslice(payload_start, payload_end - payload_start), @state.current_line)
+            else
+              # Unterminated: render as literal text, including the ESC.
+              @state.current_line << string.byteslice(start, payload_end - start)
+            end
+          end
+
+          # A byte loop rather than a regex, because job logs can hold invalid UTF-8.
+          def osc_payload_end(string, pos, len)
+            pos += 1 while pos < len && OSC_PAYLOAD_STOP_BYTES.exclude?(string.getbyte(pos))
+            pos
+          end
+
+          # 1 for BEL, 2 for ST (ESC \\) , 0 when unterminated.
+          def osc_terminator_length(string, pos)
+            return 1 if string.getbyte(pos) == BEL
+            return 2 if string.getbyte(pos) == ESC && string.getbyte(pos + 1) == BACKSLASH
+
+            0
+          end
+
           # Cheaper than re-running the timestamp regex per line: a manual
           # check on the bytes that must be present in an RFC3339 timestamp.
           def try_consume_timestamp(scanner)
             string = scanner.string
             pos = scanner.pos
+
+            # Runner headers start a raw line or follow a carriage return, not another header.
+            return false unless pos == 0 || string.getbyte(pos - 1) == 0x0d
             return false if string.bytesize - pos < TIMESTAMP_HEADER_LENGTH
 
             return false unless string.getbyte(pos + TIMESTAMP_HEADER_DATETIME_LENGTH - 1) == 0x5a # 'Z'
@@ -204,6 +247,7 @@ module Gitlab
             return false unless string.getbyte(pos + 7)  == 0x2d # '-'
             return false unless string.getbyte(pos + 10) == 0x54 # 'T'
             return false unless string.getbyte(pos + 13) == 0x3a # ':'
+            return false if pos > 0 && !scanner.match?(TIMESTAMP_HEADER_REGEX)
 
             timestamp = string.byteslice(pos, TIMESTAMP_HEADER_DATETIME_LENGTH)
             scanner.pos = pos + TIMESTAMP_HEADER_LENGTH

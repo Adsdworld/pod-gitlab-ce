@@ -46,11 +46,15 @@ describe('TooltipOnTruncate directive', () => {
       expect(getTooltip().value).toBe('An overflowing text');
     });
 
-    it('unbinds when destroyed', () => {
-      wrapper.destroy();
+    describe('when destroyed', () => {
+      beforeEach(() => {
+        wrapper.destroy();
+      });
 
-      expect(getBinding(wrapper.element, 'gl-tooltip')).toBeUndefined();
-      expect(getBinding(wrapper.element, 'gl-resize-observer')).toBeUndefined();
+      it('unbinds', () => {
+        expect(getBinding(wrapper.element, 'gl-tooltip')).toBeUndefined();
+        expect(getBinding(wrapper.element, 'gl-resize-observer')).toBeUndefined();
+      });
     });
 
     describe('when it resizes to expand', () => {
@@ -115,7 +119,7 @@ describe('TooltipOnTruncate directive', () => {
 
       createWrapper({
         template: `
-          <div v-tooltip-on-truncate.focus="{ title: 'A summary of the text', container: 'body' }">
+          <div v-tooltip-on-truncate.focus="{ title: 'A summary of the text', placement: 'bottom' }">
             An overflowing text
           </div>`,
       });
@@ -123,7 +127,7 @@ describe('TooltipOnTruncate directive', () => {
 
     it('shows a tooltip with the modifiers and data provided', () => {
       expect(getTooltip()).toMatchObject({
-        value: { title: 'A summary of the text', container: 'body' },
+        value: { title: 'A summary of the text', placement: 'bottom' },
         modifiers: { focus: true },
       });
     });

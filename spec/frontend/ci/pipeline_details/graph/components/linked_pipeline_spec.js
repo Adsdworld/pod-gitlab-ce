@@ -1,18 +1,15 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlButton, GlLoadingIcon, GlPopover } from '@gitlab/ui';
+import { GlButton, GlLoadingIcon, GlPopover, hideGlTooltip } from '@gitlab/ui';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { ACTION_FAILURE, UPSTREAM, DOWNSTREAM } from '~/ci/pipeline_details/graph/constants';
 import LinkedPipelineComponent from '~/ci/pipeline_details/graph/components/linked_pipeline.vue';
 import CancelPipelineMutation from '~/ci/pipeline_details/graphql/mutations/cancel_pipeline.mutation.graphql';
 import RetryPipelineMutation from '~/ci/pipeline_details/graphql/mutations/retry_pipeline.mutation.graphql';
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import mockPipeline from './linked_pipelines_mock_data';
-
-jest.mock('~/vue_shared/utils/tooltips');
 
 describe('Linked pipeline', () => {
   let wrapper;
@@ -108,8 +105,10 @@ describe('Linked pipeline', () => {
       expect(wrapper.text()).toContain(`#${props.pipeline.id}`);
     });
 
-    it('should display multi-project label when pipeline project id is not the same as triggered pipeline project id', () => {
-      expect(findPipelineLabel().text()).toBe('multi-project');
+    describe('when pipeline project id is not the same as triggered pipeline project id', () => {
+      it('should display multi-project label', () => {
+        expect(findPipelineLabel().text()).toBe('multi-project');
+      });
     });
   });
 
@@ -118,8 +117,10 @@ describe('Linked pipeline', () => {
       createComponent({ propsData: upstreamProps });
     });
 
-    it('should display parent label when pipeline project id is the same as triggered_by pipeline project id', () => {
-      expect(findPipelineLabel().text()).toBe('parent');
+    describe('when pipeline project id is the same as triggered_by pipeline project id', () => {
+      it('should display parent label', () => {
+        expect(findPipelineLabel().text()).toBe('parent');
+      });
     });
 
     it('upstream pipeline should contain the correct link', () => {
@@ -142,12 +143,16 @@ describe('Linked pipeline', () => {
         expect(findPipelineLabel().exists()).toBe(true);
       });
 
-      it('should display child label when pipeline project id is the same as triggered pipeline project id', () => {
-        expect(findPipelineLabel().exists()).toBe(true);
+      describe('when pipeline project id is the same as triggered pipeline project id', () => {
+        it('should display child label', () => {
+          expect(findPipelineLabel().exists()).toBe(true);
+        });
       });
 
-      it('should have the name of the trigger job on the card when it is a child pipeline', () => {
-        expect(findDownstreamPipelineTitle().text()).toBe(mockPipeline.sourceJob.name);
+      describe('when it is a child pipeline', () => {
+        it('should have the name of the trigger job on the card', () => {
+          expect(findDownstreamPipelineTitle().text()).toBe(mockPipeline.sourceJob.name);
+        });
       });
 
       it('downstream pipeline should contain the correct link', () => {
@@ -256,16 +261,22 @@ describe('Linked pipeline', () => {
               expect(findRetryButton().exists()).toBe(true);
             });
 
-            it.each`
+            it('shows the card tooltip', () => {
+              expect(findCardPopover().exists()).toBe(true);
+            });
+
+            describe.each`
               findElement         | name
               ${findRetryButton}  | ${'retry button'}
               ${findExpandButton} | ${'expand button'}
-            `('hides the card tooltip when $name is hovered', async ({ findElement }) => {
-              expect(findCardPopover().exists()).toBe(true);
+            `('when the $name is hovered', ({ findElement }) => {
+              beforeEach(async () => {
+                await findElement().trigger('mouseover');
+              });
 
-              await findElement().trigger('mouseover');
-
-              expect(findCardPopover().exists()).toBe(false);
+              it('hides the card tooltip', () => {
+                expect(findCardPopover().exists()).toBe(false);
+              });
             });
 
             describe('and the retry button is clicked', () => {
@@ -323,16 +334,22 @@ describe('Linked pipeline', () => {
               expect(findRetryButton().exists()).toBe(false);
             });
 
-            it.each`
+            it('shows the card tooltip', () => {
+              expect(findCardPopover().exists()).toBe(true);
+            });
+
+            describe.each`
               findElement         | name
               ${findCancelButton} | ${'cancel button'}
               ${findExpandButton} | ${'expand button'}
-            `('hides the card tooltip when $name is hovered', async ({ findElement }) => {
-              expect(findCardPopover().exists()).toBe(true);
+            `('when the $name is hovered', ({ findElement }) => {
+              beforeEach(async () => {
+                await findElement().trigger('mouseover');
+              });
 
-              await findElement().trigger('mouseover');
-
-              expect(findCardPopover().exists()).toBe(false);
+              it('hides the card tooltip', () => {
+                expect(findCardPopover().exists()).toBe(false);
+              });
             });
 
             describe('and the cancel button is clicked', () => {
@@ -503,7 +520,7 @@ describe('Linked pipeline', () => {
       await findButton().vm.$emit('click');
 
       expect(hideGlTooltip).toHaveBeenCalledTimes(1);
-      expect(hideGlTooltip).toHaveBeenCalledWith(expect.anything());
+      expect(hideGlTooltip).toHaveBeenCalledWith();
     });
 
     it('should emit downstream-hovered with job name on mouseover', () => {

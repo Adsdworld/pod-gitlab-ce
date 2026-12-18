@@ -2,21 +2,21 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::Analytics::Aggregation::EngineResponseType, feature_category: :database do
+RSpec.describe Types::Analytics::Aggregation::EngineResponseType, feature_category: :value_stream_management do
   let(:engine_class) do
-    Gitlab::Database::Aggregation::Engine.build do
+    Gitlab::Analytics::Aggregation::Engine.build do
       def self.metrics_mapping
         {
-          metric: Gitlab::Database::Aggregation::ClickHouse::MetricDefinition,
-          quantile: Gitlab::Database::Aggregation::ClickHouse::Quantile,
-          ratio: Gitlab::Database::Aggregation::ClickHouse::Ratio
+          metric: Gitlab::Analytics::Aggregation::ClickHouse::MetricDefinition,
+          quantile: Gitlab::Analytics::Aggregation::ClickHouse::Quantile,
+          ratio: Gitlab::Analytics::Aggregation::ClickHouse::Ratio
         }
       end
 
       def self.dimensions_mapping
         {
-          column: Gitlab::Database::Aggregation::ClickHouse::DimensionDefinition,
-          traversal_path: Gitlab::Database::Aggregation::ClickHouse::TraversalPathDimension
+          column: Gitlab::Analytics::Aggregation::ClickHouse::DimensionDefinition,
+          traversal_path: Gitlab::Analytics::Aggregation::ClickHouse::TraversalPathDimension
         }
       end
 

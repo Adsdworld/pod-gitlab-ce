@@ -65,6 +65,7 @@ class Projects::BuildArtifactsController < Projects::ApplicationController
   def job_from_ref
     return unless @ref_name
 
-    project.latest_successful_build_for_ref(artifact_params[:job], @ref_name)
+    ::Ci::ProjectPipelines.new(project)
+      .build_with_artifacts_in_latest_successful_pipeline(name: artifact_params[:job], ref: @ref_name)
   end
 end

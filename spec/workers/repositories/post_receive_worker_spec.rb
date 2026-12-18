@@ -367,6 +367,7 @@ RSpec.describe Repositories::PostReceiveWorker, :clean_gitlab_redis_shared_state
         it_behaves_like 'internal event tracking' do
           let(:event) { 'source_code_pushed' }
           let(:user) { project.first_owner }
+
           subject(:perform_action) { perform }
         end
       end

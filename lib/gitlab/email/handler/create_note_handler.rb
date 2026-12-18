@@ -71,7 +71,7 @@ module Gitlab
         end
 
         def create_note
-          sent_notification.create_reply(note_message, external_author, skip_quick_actions: author.support_bot?)
+          sent_notification.create_reply(note_message, external_author)
         end
 
         def note_message

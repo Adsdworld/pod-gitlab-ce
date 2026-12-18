@@ -47,12 +47,8 @@ module Gitlab
               def variables_expressions_syntax
                 return unless variables.is_a?(Array)
 
-                statements = variables.map do |statement|
-                  ::Gitlab::Ci::Pipeline::Expression::Statement.new(statement)
-                end
-
-                statements.each do |statement|
-                  unless statement.valid?
+                variables.each do |statement|
+                  unless statement.is_a?(String) && ::Gitlab::Ci::Pipeline::Expression::Statement.new(statement).valid?
                     errors.add(:variables, "Invalid expression syntax")
                   end
                 end

@@ -845,3 +845,48 @@ func closeResponseBody(res *http.Response) {
 		res.Body.Close()
 	}
 }
+
+func TestModeString(t *testing.T) {
+	tests := []struct {
+		mode Mode
+		want string
+	}{
+		{ModeUseGlobal, "use_global"},
+		{ModeDisabled, "disabled"},
+		{ModeLogging, "logging"},
+		{ModeEnforced, "enforced"},
+		{Mode(42), "unknown(42)"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			require.Equal(t, tt.want, tt.mode.String())
+		})
+	}
+}
+
+func TestEffective(t *testing.T) {
+	withLimit := context.WithValue(context.Background(), BodyLimitKey, int64(100))
+
+	tests := []struct {
+		name       string
+		ctx        context.Context
+		globalMode Mode
+		wantLimit  int64
+		wantMode   Mode
+	}{
+		{"no limit", context.Background(), ModeEnforced, 0, ModeDisabled},
+		{"zero limit", context.WithValue(context.Background(), BodyLimitKey, int64(0)), ModeEnforced, 0, ModeDisabled},
+		{"limit with the global mode", withLimit, ModeLogging, 100, ModeLogging},
+		{"limit with a route mode", context.WithValue(withLimit, BodyLimitMode, ModeEnforced), ModeDisabled, 100, ModeEnforced},
+		{"route mode disables the limit", context.WithValue(withLimit, BodyLimitMode, ModeDisabled), ModeEnforced, 100, ModeDisabled},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			limit, mode := Effective(tt.ctx, tt.globalMode)
+			require.Equal(t, tt.wantLimit, limit)
+			require.Equal(t, tt.wantMode, mode)
+		})
+	}
+}

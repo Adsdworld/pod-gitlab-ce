@@ -18,7 +18,7 @@ module Issues
 
       if current_user.project_bot?
         log_audit_event(issue, current_user, "#{issue.issue_type}_reopened_by_project_bot",
-          "Reopened #{issue.issue_type.humanize(capitalize: false)} #{issue.title}")
+          "Reopened #{issue.work_item_type_with_default.name} #{issue.title}")
       end
 
       create_note(issue, 'reopened')
@@ -40,7 +40,7 @@ module Issues
     end
 
     def can_reopen?(issue, skip_authorization: false)
-      skip_authorization || can?(current_user, :reopen_issue, issue)
+      skip_authorization || Ability.allowed?(current_user, :reopen_issue, issue)
     end
 
     def perform_incident_management_actions(issue)

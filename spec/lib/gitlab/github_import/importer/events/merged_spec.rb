@@ -17,7 +17,7 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::Merged, :clean_gitlab_red
   let_it_be(:user) { create(:user) }
 
   let(:client) { instance_double(Gitlab::GithubImport::Client) }
-  let(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+  let(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
   let(:commit_id) { nil }
   let(:created_at) { 1.month.ago }
 

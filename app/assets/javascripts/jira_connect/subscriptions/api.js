@@ -21,10 +21,18 @@ export const setApiBaseURL = (baseURL = null) => {
   axiosInstance.defaults.baseURL = baseURL;
 };
 
+const withoutInstanceRoot = (path) => {
+  const { baseURL } = axiosInstance.defaults;
+  if (!baseURL) return path;
+
+  const root = new URL(baseURL).pathname.replace(/\/+$/, '');
+  return path.startsWith(`${root}/`) ? path.slice(root.length) : path;
+};
+
 export const removeSubscription = async (removePath) => {
   const jwt = await getJwt();
 
-  return axiosInstance.delete(removePath, {
+  return axiosInstance.delete(withoutInstanceRoot(removePath), {
     params: {
       jwt,
     },

@@ -52,16 +52,24 @@ describe('UserAvatarList', () => {
   });
 
   describe('empty text', () => {
-    it('shows when items are empty', () => {
-      factory({ propsData: { items: [] } });
+    describe('when items are empty', () => {
+      beforeEach(() => {
+        factory({ propsData: { items: [] } });
+      });
 
-      expect(wrapper.text()).toContain(DEFAULT_EMPTY_MESSAGE);
+      it('shows the default message', () => {
+        expect(wrapper.text()).toContain(DEFAULT_EMPTY_MESSAGE);
+      });
     });
 
-    it('does not show when items are not empty', () => {
-      factory({ propsData: { items: createList(1) } });
+    describe('when items are not empty', () => {
+      beforeEach(() => {
+        factory({ propsData: { items: createList(1) } });
+      });
 
-      expect(wrapper.text()).not.toContain(DEFAULT_EMPTY_MESSAGE);
+      it('does not show the default message', () => {
+        expect(wrapper.text()).not.toContain(DEFAULT_EMPTY_MESSAGE);
+      });
     });
 
     it('can be set in props', () => {
@@ -79,42 +87,54 @@ describe('UserAvatarList', () => {
     const linkProps = () =>
       wrapper.findAllComponents(UserAvatarLink).wrappers.map((x) => x.props());
 
-    it('renders avatars when user has snake_case attributes', () => {
-      const items = createList(20);
-      factory({ propsData: { items } });
+    describe('when user has snake_case attributes', () => {
+      let items;
 
-      expect(linkProps()).toEqual(
-        items.map((x) =>
-          expect.objectContaining({
-            linkHref: x.web_url,
-            imgSrc: x.avatar_url,
-            imgAlt: x.name,
-            tooltipText: x.name,
-            imgSize: TEST_IMAGE_SIZE,
-            popoverUserId: x.id,
-            popoverUsername: x.username,
-          }),
-        ),
-      );
+      beforeEach(() => {
+        items = createList(20);
+        factory({ propsData: { items } });
+      });
+
+      it('renders avatars', () => {
+        expect(linkProps()).toEqual(
+          items.map((x) =>
+            expect.objectContaining({
+              linkHref: x.web_url,
+              imgSrc: x.avatar_url,
+              imgAlt: x.name,
+              tooltipText: x.name,
+              imgSize: TEST_IMAGE_SIZE,
+              popoverUserId: x.id,
+              popoverUsername: x.username,
+            }),
+          ),
+        );
+      });
     });
 
-    it('renders avatars when user has camelCase attributes', () => {
-      const items = createListCamelCase(20);
-      factory({ propsData: { items } });
+    describe('when user has camelCase attributes', () => {
+      let items;
 
-      expect(linkProps()).toEqual(
-        items.map((x) =>
-          expect.objectContaining({
-            linkHref: x.webUrl,
-            imgSrc: x.avatarUrl,
-            imgAlt: x.name,
-            tooltipText: x.name,
-            imgSize: TEST_IMAGE_SIZE,
-            popoverUserId: x.id,
-            popoverUsername: x.username,
-          }),
-        ),
-      );
+      beforeEach(() => {
+        items = createListCamelCase(20);
+        factory({ propsData: { items } });
+      });
+
+      it('renders avatars', () => {
+        expect(linkProps()).toEqual(
+          items.map((x) =>
+            expect.objectContaining({
+              linkHref: x.webUrl,
+              imgSrc: x.avatarUrl,
+              imgAlt: x.name,
+              tooltipText: x.name,
+              imgSize: TEST_IMAGE_SIZE,
+              popoverUserId: x.id,
+              popoverUsername: x.username,
+            }),
+          ),
+        );
+      });
     });
   });
 

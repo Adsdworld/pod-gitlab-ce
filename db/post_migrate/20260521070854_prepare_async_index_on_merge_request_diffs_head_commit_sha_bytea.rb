@@ -9,14 +9,12 @@ class PrepareAsyncIndexOnMergeRequestDiffsHeadCommitShaBytea < Gitlab::Database:
   COLUMN     = :head_commit_sha_bytea
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/635
     # head_commit_sha is being converted from varchar (hex)
     # to bytea (binary) storage to shrink heap and
     # index footprint. The existing varchar index will be dropped
     # together with the head_commit_sha varchar column in a later milestone,
     # leaving this index as the sole head_commit_sha index.
     prepare_async_index TABLE_NAME, COLUMN, name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

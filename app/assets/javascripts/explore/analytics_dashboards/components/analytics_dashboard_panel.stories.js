@@ -1,4 +1,9 @@
+import { omit } from 'lodash-es';
+import { MOCK_FIELDS, MOCK_ISSUES } from 'jest/glql/mock_data';
 import { VISUALIZATION_SLUG_VSD_DORA_METRICS_TABLE } from '~/analytics/shared/constants';
+import StatPresenter from '~/glql/components/presenters/stat.vue';
+import TablePresenter from '~/glql/components/presenters/table.vue';
+import { dashboardThemeArgTypes, withDashboardTheme } from '../stories_decorators';
 import AnalyticsDashboardPanel from './analytics_dashboard_panel.vue';
 
 const weeklyData = [
@@ -101,6 +106,15 @@ const monthlyVisualization = {
 export default {
   component: AnalyticsDashboardPanel,
   title: 'explore/analytics_dashboards/components/analytics_dashboard_panel',
+  decorators: [withDashboardTheme()],
+  argTypes: dashboardThemeArgTypes,
+};
+
+// The theme control belongs to the decorator, not the panel, so keep it off the panel's props.
+const panelPropsComputed = {
+  panelProps() {
+    return omit(this.$props, Object.keys(dashboardThemeArgTypes));
+  },
 };
 
 const Template = (args, { argTypes }) => ({
@@ -115,9 +129,10 @@ const Template = (args, { argTypes }) => ({
     glLicensedFeatures: {},
   },
   props: Object.keys(argTypes),
+  computed: panelPropsComputed,
   template: `
     <div class="gl-h-48">
-      <panel-with-stubbed-fetch v-bind="$props" />
+      <panel-with-stubbed-fetch v-bind="panelProps" />
     </div>`,
 });
 
@@ -198,9 +213,10 @@ const ActionsTemplate = (args, { argTypes }) => ({
     glLicensedFeatures: {},
   },
   props: Object.keys(argTypes),
+  computed: panelPropsComputed,
   template: `
     <div class="gl-h-48">
-      <panel-with-actions v-bind="$props" />
+      <panel-with-actions v-bind="panelProps" />
     </div>`,
 });
 
@@ -237,9 +253,10 @@ const createPanelTemplate = (fetch, provide = {}) => {
     components: { PanelWithFetch },
     provide: { ...basePanelProvide, ...provide },
     props: Object.keys(argTypes),
+    computed: panelPropsComputed,
     template: `
       <div class="gl-h-48">
-        <panel-with-fetch v-bind="$props" />
+        <panel-with-fetch v-bind="panelProps" />
       </div>`,
   });
 };
@@ -314,4 +331,66 @@ export const EmptyData = createPanelTemplate(async () => []).bind({});
 EmptyData.args = {
   title: 'Code Suggestions',
   visualization: weeklyVisualization,
+};
+
+// GLQL presenters with fixed results, so a panel shows a stat or a table without running a
+// GLQL query. They drop the panel's own `data` and other attributes. The `md` wrapper gives the
+// table the markdown table styles it has on a dashboard.
+const StatPreview = {
+  name: 'StatPreview',
+  components: { StatPresenter },
+  inheritAttrs: false,
+  data() {
+    return {
+      result: { nodes: [{ totalCount: 18294 }] },
+      fields: [{ key: 'totalCount', label: 'Sessions', name: 'totalCount', type: 'metric' }],
+    };
+  },
+  template: `<stat-presenter :data="result" :fields="fields" :display-config="{ unit: 'sessions' }" source="MergeRequests" />`,
+};
+
+const TablePreview = {
+  name: 'TablePreview',
+  components: { TablePresenter },
+  inheritAttrs: false,
+  data() {
+    return { result: MOCK_ISSUES, fields: MOCK_FIELDS };
+  },
+  template: `<div class="md"><table-presenter :data="result" :fields="fields" /></div>`,
+};
+
+const createPreviewTemplate = (preview, heightClass) => {
+  const PanelWithPreview = {
+    name: 'PanelWithPreview',
+    extends: AnalyticsDashboardPanel,
+    components: { [preview.name]: preview },
+    methods: {
+      async importDataSourceModule() {
+        return async () => weeklyData;
+      },
+    },
+  };
+
+  return (args, { argTypes }) => ({
+    components: { PanelWithPreview },
+    provide: basePanelProvide,
+    props: Object.keys(argTypes),
+    computed: panelPropsComputed,
+    template: `
+      <div class="${heightClass}">
+        <panel-with-preview v-bind="panelProps" />
+      </div>`,
+  });
+};
+
+export const SingleStat = createPreviewTemplate(StatPreview, 'gl-h-34 gl-w-30').bind({});
+SingleStat.args = {
+  title: 'Agent sessions',
+  visualization: { slug: 'stat_preview', type: 'StatPreview', data: {}, options: {} },
+};
+
+export const Table = createPreviewTemplate(TablePreview, 'gl-h-34').bind({});
+Table.args = {
+  title: 'Recent issues',
+  visualization: { slug: 'table_preview', type: 'TablePreview', data: {}, options: {} },
 };

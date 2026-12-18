@@ -109,10 +109,14 @@ describe('WebAuthnAuthentication', () => {
       expect(findMethodInput().attributes('value')).toBe('webauthn');
     });
 
-    it('omits the remember-me input when rememberMeEnabled is false', () => {
-      createComponent({ rememberMeEnabled: false });
+    describe('when rememberMeEnabled is false', () => {
+      beforeEach(() => {
+        createComponent({ rememberMeEnabled: false });
+      });
 
-      expect(findRememberMeInput().exists()).toBe(false);
+      it('omits the remember-me input', () => {
+        expect(findRememberMeInput().exists()).toBe(false);
+      });
     });
   });
 
@@ -155,13 +159,17 @@ describe('WebAuthnAuthentication', () => {
       });
     });
 
-    it('dismisses the previous alert and re-invokes authentication when "Try again" is clicked', async () => {
-      await findTryAgainButton().vm.$emit('click');
-      webAuthnDevice.respondToAuthenticateRequest(mockResponse);
-      await waitForPromises();
+    describe('when "Try again" is clicked', () => {
+      beforeEach(async () => {
+        await findTryAgainButton().vm.$emit('click');
+        webAuthnDevice.respondToAuthenticateRequest(mockResponse);
+        await waitForPromises();
+      });
 
-      expect(alertDismiss).toHaveBeenCalled();
-      expect(submitSpy).toHaveBeenCalled();
+      it('dismisses the previous alert and re-invokes authentication', () => {
+        expect(alertDismiss).toHaveBeenCalled();
+        expect(submitSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -196,20 +204,28 @@ describe('WebAuthnAuthentication', () => {
   });
 
   describe('email a code button', () => {
-    it('is absent when emailEnabled is false', () => {
-      createComponent();
+    describe('when emailEnabled is false', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findEmailCodeButton().exists()).toBe(false);
+      it('is absent', () => {
+        expect(findEmailCodeButton().exists()).toBe(false);
+      });
     });
 
-    it('is present and emits switch-method "email" when emailEnabled is true', () => {
-      createComponent({ emailEnabled: true });
+    describe('when emailEnabled is true', () => {
+      beforeEach(() => {
+        createComponent({ emailEnabled: true });
+      });
 
-      expect(findEmailCodeButton().exists()).toBe(true);
+      it('is present and emits switch-method "email"', () => {
+        expect(findEmailCodeButton().exists()).toBe(true);
 
-      findEmailCodeButton().vm.$emit('click');
+        findEmailCodeButton().vm.$emit('click');
 
-      expect(wrapper.emitted('switch-method')).toEqual([['email']]);
+        expect(wrapper.emitted('switch-method')).toEqual([['email']]);
+      });
     });
   });
 

@@ -1,7 +1,7 @@
 import { GlTableLite, GlIcon } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import LfkBacklogResults from '~/admin/database_diagnostics/components/lfk_backlog_results.vue';
-import { lfkBacklogResults } from '../mock_data';
+import { lfkBacklogResults, lfkFreshBacklogResults } from '../mock_data';
 
 describe('LfkBacklogResults component', () => {
   let wrapper;
@@ -21,7 +21,10 @@ describe('LfkBacklogResults component', () => {
 
   describe('with a backlog', () => {
     beforeEach(() => {
-      createComponent({ backlog: lfkBacklogResults.connections.main });
+      createComponent({
+        backlog: lfkBacklogResults.connections.main,
+        severity: lfkBacklogResults.severity,
+      });
     });
 
     it('renders the connection name and a warning icon', () => {
@@ -44,6 +47,31 @@ describe('LfkBacklogResults component', () => {
       // public.projects is capped -> "100000+"; public.users is exact (no marker)
       expect(wrapper.text()).toContain('100000+');
       expect(wrapper.findAllByTestId('pending-capped')).toHaveLength(1);
+    });
+  });
+
+  describe('with a fresh backlog', () => {
+    beforeEach(() => {
+      createComponent({ backlog: lfkFreshBacklogResults.connections.main });
+    });
+
+    it('renders the table with a success icon', () => {
+      expect(findTable().exists()).toBe(true);
+      expect(findIcon().props('name')).toBe('check-circle-filled');
+    });
+  });
+
+  describe('with an unknown age', () => {
+    beforeEach(() => {
+      createComponent({
+        backlog: [
+          { ...lfkFreshBacklogResults.connections.main[0], oldest_pending_age_seconds: null },
+        ],
+      });
+    });
+
+    it('renders the age as unknown', () => {
+      expect(findTable().find('tbody tr').text()).toContain('Unknown');
     });
   });
 

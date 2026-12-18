@@ -23,12 +23,10 @@ import { findApplicablePosition } from '~/rapid_diffs/utils/discussion_position'
 import { useNotes } from '~/notes/store/legacy_notes';
 import { useBatchComments } from '~/batch_comments/store';
 import { getAiOverviewEl } from '~/merge_requests/utils/ai_overview';
-import {
-  removeLinkedFileUrlParams,
-  withLinkedFileUrlParams,
-} from '~/rapid_diffs/utils/linked_file';
+import { removeLinkedFileUrlParams } from '~/rapid_diffs/utils/linked_file';
 import createEventHub from '~/helpers/event_hub_factory';
 import { renderGFM } from '~/behaviors/markdown/render_gfm';
+import initCommitSessionRows from 'ee_else_ce/commit/init_commit_session_rows';
 import InternalEvents from '~/tracking/internal_events';
 import BlobForkSuggestion from './blob/blob_fork_suggestion';
 import Diff from './diff';
@@ -105,9 +103,47 @@ function scrollToContainer(container) {
   }
 }
 
+function mountNewMergeRequestPipelines(pipelineTableViewEl) {
+  const {
+    sourceProjectFullPath,
+    targetProjectFullPath,
+    sourceBranch,
+    sourceSha,
+    targetBranch,
+    pipelinesCountLimit,
+  } = pipelineTableViewEl.dataset;
+
+  // initVueApp replaces its element, so the app mounts on a child: the count listener on
+  // pipelineTableViewEl must stay in the document to receive `update-pipelines-count`.
+  const el = document.createElement('div');
+  pipelineTableViewEl.appendChild(el);
+
+  return initVueApp({
+    el,
+    name: 'NewMergeRequestPipelinesListRoot',
+    component: defineAsyncComponent(
+      () => import('~/ci/merge_requests/components/new_merge_request_pipelines_list.vue'),
+    ),
+    apolloProvider,
+    props: {
+      sourceProjectFullPath,
+      targetProjectFullPath,
+      sourceBranch,
+      sourceSha,
+      targetBranch,
+      pipelinesCountLimit: Number(pipelinesCountLimit) || null,
+    },
+  });
+}
+
 function mountPipelines() {
   const pipelineTableViewEl = document.querySelector('#commit-pipeline-table-view');
   const { mrWidgetData } = gl;
+
+  // The new merge request page has no merge request yet, so it sets branches instead.
+  if (!mrWidgetData) {
+    return mountNewMergeRequestPipelines(pipelineTableViewEl);
+  }
 
   // initVueApp replaces its element, so the app mounts on a child: the count listener on
   // pipelineTableViewEl must stay in the document to receive `update-pipelines-count`.
@@ -117,32 +153,24 @@ function mountPipelines() {
   return initVueApp({
     el,
     name: 'MergeRequestPipelinesTableRoot',
-    component: defineAsyncComponent(() =>
-      gon.features.mrPipelinesGraphql
-        ? import('~/ci/merge_requests/components/pipelines_table_wrapper.vue')
-        : import('~/commit/pipelines/legacy_pipelines_table_wrapper.vue'),
+    component: defineAsyncComponent(
+      () => import('~/ci/merge_requests/components/pipelines_table_wrapper.vue'),
     ),
     apolloProvider,
     provide: {
       newPipelinePath: pipelineTableViewEl.dataset.newPipelinePath,
       graphqlPath: pipelineTableViewEl.dataset.graphqlPath,
       useFailedJobsWidget: true,
-      mergeRequestPath: mrWidgetData?.merge_request_path
+      mergeRequestPath: mrWidgetData.merge_request_path
         ? relativePathToAbsolute(mrWidgetData.merge_request_path, gon.gitlab_url)
         : null,
     },
     props: {
-      canCreatePipelineInTargetProject: Boolean(
-        mrWidgetData?.can_create_pipeline_in_target_project,
-      ),
-      sourceProjectFullPath: mrWidgetData?.source_project_full_path || '',
-      targetProjectFullPath: mrWidgetData?.target_project_full_path || '',
+      canCreatePipelineInTargetProject: Boolean(mrWidgetData.can_create_pipeline_in_target_project),
+      sourceProjectFullPath: mrWidgetData.source_project_full_path || '',
+      targetProjectFullPath: mrWidgetData.target_project_full_path || '',
       projectId: pipelineTableViewEl.dataset.projectId,
-      mergeRequestId: mrWidgetData ? mrWidgetData.iid : null,
-
-      // Only used by legacy_pipelines_table_wrapper.vue:
-      endpoint: pipelineTableViewEl.dataset.endpoint,
-      isMergeRequestTable: true,
+      mergeRequestId: mrWidgetData.iid,
     },
   });
 }
@@ -404,7 +432,9 @@ export default class MergeRequestTabs {
             if (!this.loadedPages[action]) {
               this.trackSpaVisit('rapid_diffs');
             }
-            this.rapidDiffsApp = await this.createRapidDiffsApp();
+            this.rapidDiffsApp = await this.createRapidDiffsApp({
+              showDiffsTab: () => this.#showDiffsTab(),
+            });
             this.rapidDiffsApp.init();
           } else {
             this.rapidDiffsApp.show();
@@ -570,9 +600,11 @@ export default class MergeRequestTabs {
         document.querySelector('.js-commits-count').textContent = count;
 
         const commitsDiv = document.querySelector('div#commits');
-        // eslint-disable-next-line no-unsanitized/property
-        commitsDiv.innerHTML += html;
+        // Appends without re-creating earlier rows, which would drop their mounted session rows.
+        // eslint-disable-next-line no-unsanitized/method
+        commitsDiv.insertAdjacentHTML('beforeend', html);
         localTimeAgo(commitsDiv.querySelectorAll('.js-timeago'));
+        initCommitSessionRows(commitsDiv, 'merge_request_commits');
         this.commitsLoaded = true;
         scrollToElement('#commits');
 
@@ -718,7 +750,7 @@ export default class MergeRequestTabs {
   async navigateToDiffNote(discussion) {
     const position = discussion.position || discussion.original_position;
     if (!position || discussion.for_commit || discussion.commit_id) {
-      if (discussion.discussion_path) this.#loadPage(discussion.discussion_path);
+      this.#visitDiscussion(discussion);
       return;
     }
 
@@ -730,7 +762,7 @@ export default class MergeRequestTabs {
         : discussion.active);
 
     if (!canSpaNavigate) {
-      this.#visitDiffNote(discussion);
+      this.#visitDiscussion(discussion);
       return;
     }
 
@@ -771,8 +803,14 @@ export default class MergeRequestTabs {
     visitUrl(url.toString());
   }
 
-  async #spaNavigateToDiffNote(discussion, position) {
+  #showDiffsTab() {
+    if (this.currentTab === 'diffs') return Promise.resolve();
+
     this.storeScroll();
+    return this.tabShown('diffs', null, false);
+  }
+
+  async #spaNavigateToDiffNote(discussion, position) {
     if (!this.rapidDiffsApp) {
       useDiffsList(pinia).setLinkedFileData({
         old_path: position.old_path,
@@ -786,7 +824,7 @@ export default class MergeRequestTabs {
       url.hash = `note_${noteId}`;
       window.history.replaceState(null, '', url);
     }
-    await this.tabShown('diffs', null, false);
+    await this.#showDiffsTab();
     this.rapidDiffsApp.scrollToDiffNote(discussion);
   }
 
@@ -807,15 +845,8 @@ export default class MergeRequestTabs {
     tabEl.querySelector('a')?.setAttribute('aria-current', 'page');
   }
 
-  #visitDiffNote(discussion) {
-    const position = discussion.position || discussion.original_position;
-    const noteId = discussion.notes?.[0]?.id;
-    const url = withLinkedFileUrlParams(discussion.discussion_path, {
-      oldPath: position?.old_path,
-      newPath: position?.new_path,
-      hash: noteId ? `note_${noteId}` : undefined,
-    });
-    visitUrl(url.toString());
+  #visitDiscussion(discussion) {
+    if (discussion.discussion_path) this.#loadPage(discussion.discussion_path);
   }
 
   #hasDiffRefs() {

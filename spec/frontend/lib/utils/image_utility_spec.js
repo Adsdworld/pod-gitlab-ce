@@ -2,7 +2,7 @@ import { isImageLoaded } from '~/lib/utils/image_utility';
 
 describe('imageUtility', () => {
   describe('isImageLoaded', () => {
-    it('should return false when image.complete is false', () => {
+    it('should return false for an image that is not complete', () => {
       const element = {
         complete: false,
         naturalHeight: 100,
@@ -11,7 +11,7 @@ describe('imageUtility', () => {
       expect(isImageLoaded(element)).toEqual(false);
     });
 
-    it('should return false when naturalHeight = 0', () => {
+    it('should return false for an image with naturalHeight = 0', () => {
       const element = {
         complete: true,
         naturalHeight: 0,
@@ -20,7 +20,7 @@ describe('imageUtility', () => {
       expect(isImageLoaded(element)).toEqual(false);
     });
 
-    it('should return true when image.complete and naturalHeight != 0', () => {
+    it('should return true for a complete image with naturalHeight != 0', () => {
       const element = {
         complete: true,
         naturalHeight: 100,

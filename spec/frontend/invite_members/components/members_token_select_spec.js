@@ -55,11 +55,25 @@ describe('MembersTokenSelect', () => {
       expect(findTokenSelector().props('containerClass')).toContain('gl-min-h-13');
     });
 
-    it('does not mark the input invalid when exceptionState is null', () => {
-      createComponent({ props: { exceptionState: null } });
+    describe('when exceptionState is null', () => {
+      beforeEach(() => {
+        createComponent({ props: { exceptionState: null } });
+      });
 
-      expect(findTokenSelector().props('state')).toBeNull();
-      expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined();
+      it('does not mark the input invalid', () => {
+        expect(findTokenSelector().props('state')).toBeNull();
+        expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined();
+      });
+    });
+
+    it('describes the input with describedById', () => {
+      createComponent({ props: { describedById: 'hint-id' } });
+
+      expect(wrapper.find('input').attributes('aria-describedby')).toBe('hint-id');
+    });
+
+    it('does not describe the input by default', () => {
+      expect(wrapper.find('input').attributes('aria-describedby')).toBeUndefined();
     });
   });
 
@@ -79,14 +93,17 @@ describe('MembersTokenSelect', () => {
       expect(findTokenSelector().props('selectedTokens')).toEqual([badToken, goodToken]);
     });
 
-    it('does not change class when invalid members are cleared', async () => {
-      await wrapper.setProps({ invalidMembers: { one_1: 'bad stuff' } });
-      findTokenSelector().vm.$emit('input', [user1, user2]);
-      await waitForPromises();
+    describe('when invalid members are cleared', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ invalidMembers: { one_1: 'bad stuff' } });
+        findTokenSelector().vm.$emit('input', [user1, user2]);
+        await waitForPromises();
+        await wrapper.setProps({ invalidMembers: {} });
+      });
 
-      await wrapper.setProps({ invalidMembers: {} });
-
-      expect(findTokenSelector().props('selectedTokens')).toEqual([user1, user2]);
+      it('does not change class', () => {
+        expect(findTokenSelector().props('selectedTokens')).toEqual([user1, user2]);
+      });
     });
   });
 
@@ -112,40 +129,53 @@ describe('MembersTokenSelect', () => {
     });
 
     describe('minimum character search threshold', () => {
-      it('does NOT trigger a search when typing 1 character', async () => {
-        tokenSelector.vm.$emit('text-input', 'a');
+      describe('when typing 1 character', () => {
+        beforeEach(async () => {
+          tokenSelector.vm.$emit('text-input', 'a');
+          await waitForPromises();
+        });
 
-        await waitForPromises();
-
-        expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+        it('does NOT trigger a search', () => {
+          expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+        });
       });
 
-      it('does NOT trigger a search when typing 2 characters', async () => {
-        tokenSelector.vm.$emit('text-input', 'ab');
+      describe('when typing 2 characters', () => {
+        beforeEach(async () => {
+          tokenSelector.vm.$emit('text-input', 'ab');
+          await waitForPromises();
+        });
 
-        await waitForPromises();
-
-        expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+        it('does NOT trigger a search', () => {
+          expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+        });
       });
 
-      it('triggers a search when typing 3+ characters', async () => {
-        tokenSelector.vm.$emit('text-input', 'abc');
+      describe('when typing 3+ characters', () => {
+        beforeEach(async () => {
+          tokenSelector.vm.$emit('text-input', 'abc');
+          await waitForPromises();
+        });
 
-        await waitForPromises();
-
-        expect(MembersUtils.searchUsers).toHaveBeenCalledWith(searchUrl, 'abc');
+        it('triggers a search', () => {
+          expect(MembersUtils.searchUsers).toHaveBeenCalledWith(searchUrl, 'abc');
+        });
       });
     });
 
     describe('when text input is typed in', () => {
-      it('calls the API with search parameter when 3+ characters', async () => {
-        const searchParam = 'One';
+      describe('when 3+ characters', () => {
+        let searchParam;
 
-        tokenSelector.vm.$emit('text-input', searchParam);
+        beforeEach(async () => {
+          searchParam = 'One';
+          tokenSelector.vm.$emit('text-input', searchParam);
+          await waitForPromises();
+        });
 
-        await waitForPromises();
-
-        expect(MembersUtils.searchUsers).toHaveBeenCalledWith(searchUrl, searchParam);
+        it('calls the API with search parameter', () => {
+          expect(MembersUtils.searchUsers).toHaveBeenCalledWith(searchUrl, searchParam);
+        });
       });
 
       describe('when input text is an email', () => {
@@ -188,13 +218,17 @@ describe('MembersTokenSelect', () => {
           expect(tokenSelector.props('hideDropdownWithNoItems')).toBe(true);
         });
 
-        it('shows the given no matches text when a search finds nobody', async () => {
-          MembersUtils.searchUsers.mockResolvedValue({ data: [] });
-          tokenSelector.vm.$emit('text-input', 'nobody');
-          await waitForPromises();
+        describe('when a search finds nobody', () => {
+          beforeEach(async () => {
+            MembersUtils.searchUsers.mockResolvedValue({ data: [] });
+            tokenSelector.vm.$emit('text-input', 'nobody');
+            await waitForPromises();
+          });
 
-          expect(tokenSelector.props('hideDropdownWithNoItems')).toBe(false);
-          expect(tokenSelector.text()).toContain('No matching members.');
+          it('shows the given no matches text', () => {
+            expect(tokenSelector.props('hideDropdownWithNoItems')).toBe(false);
+            expect(tokenSelector.text()).toContain('No matching members.');
+          });
         });
       });
 
@@ -223,21 +257,28 @@ describe('MembersTokenSelect', () => {
         expect(handleEnterSpy).toHaveBeenCalled();
       });
 
-      it('emits tokenization-state-change with true when text is typed', async () => {
-        tokenSelector.vm.$emit('text-input', 'test');
-        await nextTick();
+      describe('when text is typed', () => {
+        beforeEach(async () => {
+          tokenSelector.vm.$emit('text-input', 'test');
+          await nextTick();
+        });
 
-        expect(wrapper.emitted('tokenization-state-change')).toEqual([[true]]);
+        it('emits tokenization-state-change with true', () => {
+          expect(wrapper.emitted('tokenization-state-change')).toEqual([[true]]);
+        });
       });
 
-      it('emits tokenization-state-change with false when typed text is cleared', async () => {
-        tokenSelector.vm.$emit('text-input', 'test');
-        await nextTick();
+      describe('when typed text is cleared', () => {
+        beforeEach(async () => {
+          tokenSelector.vm.$emit('text-input', 'test');
+          await nextTick();
+          tokenSelector.vm.$emit('text-input', '');
+          await nextTick();
+        });
 
-        tokenSelector.vm.$emit('text-input', '');
-        await nextTick();
-
-        expect(wrapper.emitted('tokenization-state-change')).toEqual([[true], [false]]);
+        it('emits tokenization-state-change with false', () => {
+          expect(wrapper.emitted('tokenization-state-change')).toEqual([[true], [false]]);
+        });
       });
     });
 
@@ -257,25 +298,33 @@ describe('MembersTokenSelect', () => {
         expect(wrapper.emitted('token-remove')).toBeUndefined();
       });
 
-      it('emits `token-remove` event with the token when there are still tokens selected', () => {
-        findTokenSelector().vm.$emit('input', [user1, user2]);
-        findTokenSelector().vm.$emit('token-remove', [user1]);
+      describe('when there are still tokens selected', () => {
+        beforeEach(() => {
+          findTokenSelector().vm.$emit('input', [user1, user2]);
+          findTokenSelector().vm.$emit('token-remove', [user1]);
+        });
 
-        expect(wrapper.emitted('token-remove')).toEqual([[[user1]]]);
-        expect(wrapper.emitted('clear')).toBeUndefined();
+        it('emits `token-remove` event with the token', () => {
+          expect(wrapper.emitted('token-remove')).toEqual([[[user1]]]);
+          expect(wrapper.emitted('clear')).toBeUndefined();
+        });
       });
     });
   });
 
   describe('when text input is blurred', () => {
-    it('hides dropdown when no valid email or users', async () => {
-      const tokenSelector = findTokenSelector();
+    describe('when no valid email or users', () => {
+      let tokenSelector;
 
-      tokenSelector.vm.$emit('blur');
+      beforeEach(async () => {
+        tokenSelector = findTokenSelector();
+        tokenSelector.vm.$emit('blur');
+        await nextTick();
+      });
 
-      await nextTick();
-
-      expect(tokenSelector.props('hideDropdownWithNoItems')).toBe(true);
+      it('hides dropdown', () => {
+        expect(tokenSelector.props('hideDropdownWithNoItems')).toBe(true);
+      });
     });
   });
 
@@ -299,15 +348,17 @@ describe('MembersTokenSelect', () => {
       expect(findTokenSelector().props('textInputAttrs')).toMatchObject({ readonly: true });
     });
 
-    it('emits invite-cap-reached when limit is reached', async () => {
-      createComponent();
-      const tokens = generateTokens(MAX_INVITES);
+    describe('when limit is reached', () => {
+      beforeEach(async () => {
+        createComponent();
+        const tokens = generateTokens(MAX_INVITES);
+        findTokenSelector().vm.$emit('input', tokens);
+        await nextTick();
+      });
 
-      findTokenSelector().vm.$emit('input', tokens);
-
-      await nextTick();
-
-      expect(wrapper.emitted('invite-cap-reached').at(-1)[0]).toBe(true);
+      it('emits invite-cap-reached', () => {
+        expect(wrapper.emitted('invite-cap-reached').at(-1)[0]).toBe(true);
+      });
     });
 
     it('re-enables input after removing a token below the cap', async () => {
@@ -326,18 +377,20 @@ describe('MembersTokenSelect', () => {
       expect(wrapper.emitted('invite-cap-reached').at(-1)[0]).toBe(false);
     });
 
-    it('short-circuits handleTextInput when cap is reached', async () => {
-      jest.spyOn(MembersUtils, 'searchUsers').mockResolvedValue({ data: allUsers });
-      createComponent();
-      const tokens = generateTokens(MAX_INVITES);
+    describe('when cap is reached', () => {
+      beforeEach(async () => {
+        jest.spyOn(MembersUtils, 'searchUsers').mockResolvedValue({ data: allUsers });
+        createComponent();
+        const tokens = generateTokens(MAX_INVITES);
+        findTokenSelector().vm.$emit('input', tokens);
+        await nextTick();
+        findTokenSelector().vm.$emit('text-input', 'newuser@example.com');
+        await waitForPromises();
+      });
 
-      findTokenSelector().vm.$emit('input', tokens);
-      await nextTick();
-
-      findTokenSelector().vm.$emit('text-input', 'newuser@example.com');
-      await waitForPromises();
-
-      expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+      it('short-circuits handleTextInput', () => {
+        expect(MembersUtils.searchUsers).not.toHaveBeenCalled();
+      });
     });
   });
 });

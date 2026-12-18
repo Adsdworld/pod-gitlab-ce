@@ -6,8 +6,7 @@ module Types
     class FeaturesType < BaseObject
       graphql_name 'WorkItemFeatures'
 
-      # Parent WorkItem type already declares authorize_granular_token with read_work_item
-      authorize_granular_token skip_reason: :parent_authorizes
+      authorize_granular_token parent_authorizes: :read_work_item
 
       include Types::WorkItems::WidgetVisibility
 

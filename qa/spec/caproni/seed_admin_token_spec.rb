@@ -23,3 +23,15 @@ RSpec.describe SeedAdminToken do
     end
   end
 end
+
+RSpec.describe SeedConsumerAdminToken do
+  before do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('GITLAB_QA_ADMIN_ACCESS_TOKEN').and_return('token')
+  end
+
+  it 'seeds the primary token on the OIDC consumer release' do
+    expect(described_class.release).to eq('gitlab-consumer')
+    expect(described_class.program_from_env).to eq(SeedAdminToken.seed_program('token'))
+  end
+end

@@ -39,7 +39,7 @@
       - if mr_status.present? && can?(current_user, :read_merge_request, related_merge_request)
         .issuable-reference.gl-flex.gl-justify-end.gl-overflow-hidden
           = gl_badge_tag({ icon: mr_status[:icon], variant: mr_status[:variant], href: merge_request_path(related_merge_request) },
-            { class: 'gl-truncate', title: mr_status[:title], data: { toggle: 'tooltip', container: 'body' } }) do
+            { class: 'gl-truncate', title: mr_status[:title], data: { toggle: 'tooltip' } }) do
             .gl-truncate
               = issuable_reference(related_merge_request)
 

@@ -22,7 +22,7 @@ module SystemNotes
         icon_name = note_data[:icon]
         n = designs.size
 
-        body = "%s [%d %s](%s)" % [note_data[:past_tense], n, 'design'.pluralize(n), link_href]
+        body = format("%s [%d %s](%s)", note_data[:past_tense], n, 'design'.pluralize(n), link_href)
 
         create_note(NoteSummary.new(noteable, project, author, body, action: icon_name))
       end
@@ -40,12 +40,9 @@ module SystemNotes
     def design_discussion_added(discussion_note)
       design = discussion_note.noteable
 
-      body = _('started a discussion on %{design_link}') % {
-        design_link: '[%s](%s)' % [
-          design.filename,
-          designs_path(vueroute: design.filename, anchor: dom_id(discussion_note))
-        ]
-      }
+      body = format(_('started a discussion on %{design_link}'),
+        design_link: format('[%s](%s)', design.filename,
+          designs_path(vueroute: design.filename, anchor: dom_id(discussion_note))))
 
       action = :designs_discussion_added
 

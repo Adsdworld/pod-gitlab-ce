@@ -4,6 +4,7 @@ require_relative 'rake'
 require_relative 'rspec_order'
 require_relative 'rspec_run_time'
 require_relative 'rspec_metadata_validator'
+require_relative 'shared_example_metrics'
 require_relative 'system_exit_detected'
 require_relative 'helpers/stub_configuration'
 require_relative 'helpers/stub_metrics'
@@ -57,8 +58,7 @@ RSpec.configure do |config|
   unless ENV['CI']
     # Allow running `:focus` examples locally,
     # falling back to all tests when there is no `:focus` example.
-    config.filter_run focus: true
-    config.run_all_when_everything_filtered = true
+    config.filter_run_when_matching :focus
   end
 
   config.mock_with :rspec do |mocks|
@@ -103,6 +103,8 @@ RSpec.configure do |config|
 
     config.before(:suite) do
       Coverage.start(lines: true) unless Coverage.running?
+      # Load all classes now so no example absorbs their load time lines.
+      Rails.application.eager_load!
     end
 
     config.add_formatter Support::PerTestCoverageFormatter
@@ -110,12 +112,12 @@ RSpec.configure do |config|
 
   Gitlab::RSpecMetricsExporter::ConfigHelper.configure!('backend-rspec-tests') do |exporter_config|
     exporter_config.test_retried_proc = ->(_example) { ENV["RSPEC_RETRY_PROCESS"] == "true" }
-    exporter_config.custom_metrics_proc = ->(_example) do
+    exporter_config.custom_metrics_proc = ->(example) do
       test_level = ENV['CI_JOB_NAME'].to_s[
         /(?:^|[\s_-])(unit|integration|system|background_migration|migration)(?:[\s_-]|$)/,
         1
       ]
-      { test_level: test_level || "unit" }
+      { test_level: test_level || "unit", **Support::SharedExampleMetrics.for(example) }
     end
   end
 end

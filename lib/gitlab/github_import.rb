@@ -6,15 +6,15 @@ module Gitlab
       [:heads, :tags, '+refs/pull/*/head:refs/merge-requests/*/head']
     end
 
-    def self.new_client_for(project, token: nil, host: nil, parallel: true)
-      token_service = ::Import::Github::RefreshOauthTokenService.new(project)
+    def self.new_client_for(project, token: nil, host: nil, parallel: true, credential_only: false)
+      token_service = ::Import::Github::RefreshOauthTokenService.new(project, credential_only: credential_only)
       token_to_use = token || token_service.current_token
       token_refresher = -> { token_to_use = token_service.execute(token_to_use) } if token_service.refreshable?
       pagination_limit = project.import_data&.data&.dig('pagination_limit') || Gitlab::GithubImport::Client::DEFAULT_PER_PAGE
 
       Client.new(
         token_to_use,
-        host: host.presence || self.formatted_import_url(project),
+        host: host.presence || formatted_import_url(project),
         per_page: pagination_limit,
         parallel: parallel,
         token_refresher: token_refresher

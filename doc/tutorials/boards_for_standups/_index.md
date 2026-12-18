@@ -49,7 +49,7 @@ To create a group:
 1. In the upper-right corner, select {{< ui text="Create new" >}} ({{< icon name="plus" >}}) and {{< ui text="New group" >}}.
 1. Select {{< ui text="GroupsNew|Create group" >}}.
 1. Complete the fields:
-   - In {{< ui text="Groups|Group name" >}}, enter `Paperclip Software Factory`.
+   - In {{< ui text="Groups|Group name" >}}, enter `Paperclip Software`.
 1. Select {{< ui text="GroupsNew|Create group" >}}.
 
 You've created an empty group.
@@ -72,13 +72,13 @@ To create a blank project:
 
 To track issue status during stand-ups, you need workflow labels.
 
-Create these labels in your `Paperclip Software Factory` group rather than the project.
+Create these labels in your `Paperclip Software` group rather than the project.
 Group labels are available to all projects in the group, which helps establish consistent
 workflows across teams.
 
 To create a workflow label:
 
-1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software Factory** group.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software** group.
 1. Select {{< ui text="Navigation|Manage" >}} > {{< ui text="Labels" >}}.
 1. Select {{< ui text="New label" >}}.
 1. In the **Title** text box, enter the label name.
@@ -102,7 +102,7 @@ Create your board in the group so you can manage issues from any project in the 
 
 To create a group issue board:
 
-1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software Factory** group.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software** group.
 1. Select {{< ui text="Navigation|Plan" >}} > {{< ui text="Issue boards" >}}.
 1. In the upper-left corner, select the dropdown list with the current board name.
 1. Select {{< ui text="Boards|Create new board" >}}.
@@ -153,7 +153,7 @@ To create an issue:
 1. On your team stand-up board, in the `workflow::ready for development` list, select {{< ui text="Boards|Create new issue" >}} ({{< icon name="plus" >}}).
 1. Complete the fields:
    - In {{< ui text="Title" >}}, enter `Redesign user profile page`
-   - From the {{< ui text="BoardNewIssue|Projects" >}} dropdown list, select **Paperclip Software Factory / Paperclip Assistant**
+   - From the {{< ui text="BoardNewIssue|Projects" >}} dropdown list, select **Paperclip Software / Paperclip Assistant**
 1. Select {{< ui text="Create issue" >}}.
 
 The issue is created with the `workflow::ready for development` label because you created it in that list.

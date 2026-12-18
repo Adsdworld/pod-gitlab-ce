@@ -30,7 +30,7 @@ describe('FileTreeBrowserToggle', () => {
 
   const createComponent = (propsData = {}) => {
     wrapper = shallowMount(FileTreeBrowserToggle, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData,
       stubs: {
         GlTooltip,

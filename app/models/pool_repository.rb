@@ -5,6 +5,7 @@
 # repository on disk
 class PoolRepository < ApplicationRecord
   include Shardable
+  include ::Repositories::HasUuid
   include AfterCommitQueue
 
   belongs_to :source_project, class_name: 'Project'

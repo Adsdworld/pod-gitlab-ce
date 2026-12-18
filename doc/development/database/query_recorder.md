@@ -138,7 +138,7 @@ There are multiple ways to find the source of queries.
   To enable this, run the specs with the `QUERY_RECORDER_DEBUG` environment variable set. For example:
 
   ```shell
-  QUERY_RECORDER_DEBUG=1 bundle exec rspec spec/requests/api/projects_spec.rb
+  QUERY_RECORDER_DEBUG=1 bundle exec rspec spec/requests/api/projects/list_spec.rb
   ```
 
   This logs calls to QueryRecorder into the `test.log` file. For example:

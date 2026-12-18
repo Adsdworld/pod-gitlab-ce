@@ -15,7 +15,7 @@ module WebHooks
 
     def index
       self.hooks = relation.select(&:persisted?)
-      self.hook = relation.new
+      self.hook = relation.new(log_successful_deliveries: ::WebHooks::Hook::NEW_HOOK_LOG_SUCCESSFUL_DELIVERIES)
     end
 
     def create
@@ -112,7 +112,7 @@ module WebHooks
 
     def hook_param_names
       names = %i[enable_ssl_verification name description token url push_events_branch_filter
-        branch_filter_strategy custom_webhook_template signing_token]
+        branch_filter_strategy custom_webhook_template signing_token log_successful_deliveries log_failed_deliveries]
 
       names << :duo_flow_callback_enabled if duo_flow_callback_available?
 

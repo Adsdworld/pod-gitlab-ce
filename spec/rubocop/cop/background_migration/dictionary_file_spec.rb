@@ -14,7 +14,10 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::DictionaryFile, feature_catego
 
   shared_examples 'migration with missing dictionary keys offense' do |missing_key|
     let(:missing_key_message) do
-      format(described_class::MSG[:missing_key], key: missing_key, filename: dictionary_file_path)
+      format(
+        "Mandatory key '%{key}' is missing from the dictionary: %{filename}. Please add with an appropriate value.",
+        key: missing_key, filename: dictionary_file_path
+      )
     end
 
     it 'registers an offense' do
@@ -102,7 +105,12 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::DictionaryFile, feature_catego
 
       context 'for migrations after enforced time' do
         let(:missing_dictionary_message) do
-          format(described_class::MSG[:missing_dictionary], filename: dictionary_file_path)
+          format(
+            "Missing %{filename}. Use the generator 'batched_background_migration' to create dictionary files " \
+              "automatically. For more details refer: " \
+              "https://docs.gitlab.com/development/database/batched_background_migrations/#generate-a-batched-background-migration",
+            filename: dictionary_file_path
+          )
         end
 
         before do
@@ -166,7 +174,11 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::DictionaryFile, feature_catego
           context 'when the `introduced_by_url` is not correct' do
             let(:introduced_by_url) { 'https://gitlab.com/gitlab-org/gitlab/-/merge_requests/132639/invalid' }
             let(:invalid_url_message) do
-              format(described_class::MSG[:invalid_url], key: :introduced_by_url, filename: dictionary_file_path)
+              format(
+                'Invalid `%{key}` url for the dictionary: %{filename}. Please use the following format: ' \
+                  'https://gitlab.com/gitlab-org/gitlab/-/merge_requests/XXX',
+                key: :introduced_by_url, filename: dictionary_file_path
+              )
             end
 
             it 'throws offense on having a correct url' do
@@ -194,7 +206,10 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::DictionaryFile, feature_catego
           context 'when milestone is a number' do
             let(:milestone) { 16.1 }
             let(:invalid_milestone_message) do
-              format(described_class::MSG[:invalid_milestone], key: :milestone, filename: dictionary_file_path)
+              format(
+                'Invalid `%{key}` for the dictionary: %{filename}. It must be a string. Please ensure it is quoted.',
+                key: :milestone, filename: dictionary_file_path
+              )
             end
 
             it 'throws offense on having an invalid milestone' do
@@ -282,7 +297,12 @@ RSpec.describe RuboCop::Cop::BackgroundMigration::DictionaryFile, feature_catego
           context 'without finalized_by' do
             let(:finalized_by) { nil }
             let(:missing_finalized_by_message) do
-              format(described_class::MSG[:missing_finalized_by], filename: dictionary_file_path)
+              format(
+                'Missing `finalized_by` attribute in dictionary: %{filename} for migration using ' \
+                  '`ensure_batched_background_migration_is_finished`. Please add the finalized_by attribute with the ' \
+                  'migration version or no-op the migration.',
+                filename: dictionary_file_path
+              )
             end
 
             it 'throws offense on missing finalized_by' do

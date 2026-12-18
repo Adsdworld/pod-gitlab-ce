@@ -34,6 +34,80 @@ RSpec.describe 'doorkeeper/authorizations/new', feature_category: :system_access
     )
   end
 
+  describe 'trust warning on GitLab.com', :saas do
+    context 'when the application has no owner' do
+      let_it_be(:application) { build_stubbed(:oauth_application, owner: nil) }
+
+      it 'does not warn' do
+        render
+
+        expect(rendered).not_to include('Make sure you trust')
+      end
+    end
+
+    context 'when the application was registered from a client metadata document' do
+      let_it_be(:application) do
+        build_stubbed(:oauth_application, owner: nil, cimd_url: 'https://client.example.com/oauth/client.json')
+      end
+
+      it 'warns' do
+        render
+
+        expect(rendered).to include('Make sure you trust')
+      end
+
+      it 'says an anonymous service added the application' do
+        render
+
+        expect(rendered).to include('An anonymous service added this OAuth application')
+      end
+    end
+  end
+
+  describe 'granular scope' do
+    let(:description) { I18n.t('granular', scope: [:doorkeeper, :scope_desc]) }
+    let(:user_scope) do
+      build_stubbed(:granular_scope, access: :user, namespace: nil, permissions: ['execute_mcp_tool'])
+    end
+
+    before do
+      allow(pre_auth).to receive(:scopes).and_return([Gitlab::Auth::GRANULAR_SCOPE.to_s])
+    end
+
+    it 'lists the declared set below the scope description', :aggregate_failures do
+      assign(:granular_scopes, [user_scope])
+
+      render
+
+      expect(rendered).to have_text(description)
+      expect(rendered).to have_testid('granular-scopes', text: 'MCP tool: Execute')
+      expect(rendered).not_to have_testid('hidden-granular-scopes')
+    end
+
+    it 'counts the declared scopes the user cannot view and lists their permissions', :aggregate_failures do
+      hidden_scope = build_stubbed(:granular_scope, access: :selected_memberships, namespace: build_stubbed(:group),
+        permissions: ['read_member_role'])
+      assign(:granular_scopes, [user_scope, hidden_scope, hidden_scope])
+      allow(view).to receive(:granular_scopes_visible_to).and_return([user_scope])
+
+      render
+
+      expect(rendered).to have_testid('granular-scopes', text: 'MCP tool: Execute')
+      expect(rendered).to have_testid('hidden-granular-scopes',
+        text: format(ns_("OAuthApplication|Also declared on %{count} group or project you can't view.",
+          "OAuthApplication|Also declared on %{count} groups or projects you can't view.", 2), count: 2))
+      expect(rendered).to have_testid('hidden-granular-scopes', text: 'Member Role: Read')
+      expect(rendered).to have_no_text(hidden_scope.namespace.full_path)
+    end
+
+    it 'shows only the scope description without a declared set', :aggregate_failures do
+      render
+
+      expect(rendered).to have_text(description)
+      expect(rendered).not_to have_testid('granular-scopes')
+    end
+  end
+
   describe 'OAuth application creation time display' do
     context 'when application was created recently' do
       it 'displays correct time ago text without date conversion issue' do

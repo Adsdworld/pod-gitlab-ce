@@ -7,8 +7,11 @@ module Projects
         return error('access denied') unless can_destroy?
         return error('invalid regex') unless valid_regex?
 
-        cleanup_tags_service_class.new(container_repository: container_repository, current_user: current_user, params: params)
-                                  .execute
+        cleanup_tags_service_class.new(
+          container_repository: container_repository,
+          current_user: current_user,
+          params: params
+        ).execute
       end
 
       private
@@ -36,7 +39,7 @@ module Projects
       def can_destroy?
         return true if container_expiration_policy
 
-        can?(current_user, :destroy_container_image_tag, project)
+        Ability.allowed?(current_user, :delete_container_repository_tag, project)
       end
 
       def valid_regex?

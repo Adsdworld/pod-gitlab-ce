@@ -38,7 +38,7 @@ describe('BadgeList component', () => {
     store.$patch({ isLoading: false, ...customState });
 
     wrapper = mountExtended(BadgeList, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         GlTable,
         GlButton,

@@ -48,9 +48,9 @@ RSpec.describe 'Dashboard snippets', :js, feature_category: :source_code_managem
     it 'shows the empty state when there are no snippets' do
       element = page.find('.gl-empty-state')
 
-      expect(element).to have_content("Get started with snippets")
+      expect(element).to have_text("Get started with snippets")
       expect(element.find('img')['src'])
-        .to have_content('illustrations/empty-state/empty-snippets-md')
+        .to have_text('illustrations/empty-state/empty-snippets-md')
     end
 
     it 'shows new snippet button in main content area' do
@@ -63,7 +63,7 @@ RSpec.describe 'Dashboard snippets', :js, feature_category: :source_code_managem
     end
   end
 
-  context 'filtering by visibility' do
+  context 'when filtering by visibility' do
     let_it_be(:snippets) do
       [
         create(:personal_snippet, :public, author: user),
@@ -86,30 +86,30 @@ RSpec.describe 'Dashboard snippets', :js, feature_category: :source_code_managem
     it 'contains all snippets of logged user' do
       expect(page).to have_css('[data-testid="snippet-link"]', count: 3)
 
-      expect(page).to have_content(snippets[0].title)
-      expect(page).to have_content(snippets[1].title)
-      expect(page).to have_content(snippets[2].title)
+      expect(page).to have_text(snippets[0].title)
+      expect(page).to have_text(snippets[1].title)
+      expect(page).to have_text(snippets[2].title)
     end
 
     it 'contains all private snippets of logged user when clicking on private' do
       click_link('Private')
 
       expect(page).to have_css('[data-testid="snippet-link"]', count: 1)
-      expect(page).to have_content(snippets[2].title)
+      expect(page).to have_text(snippets[2].title)
     end
 
     it 'contains all internal snippets of logged user when clicking on internal' do
       click_link('Internal')
 
       expect(page).to have_css('[data-testid="snippet-link"]', count: 1)
-      expect(page).to have_content(snippets[1].title)
+      expect(page).to have_text(snippets[1].title)
     end
 
     it 'contains all public snippets of logged user when clicking on public' do
       click_link('Public')
 
       expect(page).to have_css('[data-testid="snippet-link"]', count: 1)
-      expect(page).to have_content(snippets[0].title)
+      expect(page).to have_text(snippets[0].title)
     end
   end
 
@@ -123,7 +123,7 @@ RSpec.describe 'Dashboard snippets', :js, feature_category: :source_code_managem
 
     context 'without snippets' do
       it 'hides new snippet button' do
-        expect(page).not_to have_link('New snippet')
+        expect(page).to have_no_link('New snippet')
       end
     end
 
@@ -131,7 +131,7 @@ RSpec.describe 'Dashboard snippets', :js, feature_category: :source_code_managem
       let!(:snippets) { create(:personal_snippet, author: user) }
 
       it 'hides new snippet button' do
-        expect(page).not_to have_link('New snippet')
+        expect(page).to have_no_link('New snippet')
       end
     end
   end

@@ -19,7 +19,7 @@ describe('Ref selector Vuex store getters', () => {
       ${null}                                                                | ${false}
       ${undefined}                                                           | ${false}
     `(
-      'returns true when the query potentially refers to a commit SHA',
+      'reports whether "$query" can be a commit SHA: $isPossiblyASha',
       ({ query, isPossiblyASha }) => {
         expect(getters.isQueryPossiblyASha({ query })).toBe(isPossiblyASha);
       },
@@ -33,8 +33,11 @@ describe('Ref selector Vuex store getters', () => {
       ${1}         | ${true}
       ${0}         | ${false}
       ${-1}        | ${false}
-    `('returns true when at least one request is in progress', ({ requestCount, isLoading }) => {
-      expect(getters.isLoading({ requestCount })).toBe(isLoading);
-    });
+    `(
+      'reports loading as $isLoading for a request count of $requestCount',
+      ({ requestCount, isLoading }) => {
+        expect(getters.isLoading({ requestCount })).toBe(isLoading);
+      },
+    );
   });
 });

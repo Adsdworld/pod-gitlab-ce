@@ -1,7 +1,9 @@
 import { GlButton, GlLink } from '@gitlab/ui';
+import { cloneDeep } from 'lodash-es';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import { TEST_HOST } from 'helpers/test_constants';
 import { mockTracking } from 'helpers/tracking_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
@@ -177,7 +179,6 @@ describe('Work Item State toggle button component', () => {
             id,
             stateEvent: STATE_EVENT_CLOSE,
           },
-          useWorkItemFeatures: true,
         }),
       );
     });
@@ -195,7 +196,6 @@ describe('Work Item State toggle button component', () => {
             id,
             stateEvent: STATE_EVENT_REOPEN,
           },
-          useWorkItemFeatures: true,
         }),
       );
     });
@@ -256,12 +256,16 @@ describe('Work Item State toggle button component', () => {
 
   describe('with blocking issues', () => {
     const blockers = mockBlockedByLinkedItem.linkedItems.nodes;
+    const blockedByResponse = cloneDeep(workItemBlockedByLinkedItemsResponseWithFeatures);
+    blockedByResponse.data.namespace.workItem.features.linkedItems.linkedItems.nodes.forEach(
+      ({ workItem }) => {
+        Object.assign(workItem, { webUrl: `${TEST_HOST}${workItem.webPath}` });
+      },
+    );
 
     beforeEach(async () => {
       createComponent({
-        workItemLinkedItemsHandler: jest
-          .fn()
-          .mockResolvedValue(workItemBlockedByLinkedItemsResponseWithFeatures),
+        workItemLinkedItemsHandler: jest.fn().mockResolvedValue(blockedByResponse),
       });
       await waitForPromises();
     });
@@ -287,9 +291,9 @@ describe('Work Item State toggle button component', () => {
         expect(findBlockedByModalLinkAt(index).text()).toBe(`#${blockers[index].workItem.iid}`);
       });
 
-      it('has url', () => {
+      it('links to `webPath`', () => {
         expect(findBlockedByModalLinkAt(index).attributes('href')).toBe(
-          blockers[index].workItem.webUrl,
+          blockers[index].workItem.webPath,
         );
       });
     });
@@ -329,26 +333,6 @@ describe('Work Item State toggle button component', () => {
     it('has body text', () => {
       expect(findOpenChildrenModal().text()).toContain(
         'This epic has open child items. If you close this epic, they will remain open.',
-      );
-    });
-  });
-
-  describe('query variables', () => {
-    it('passes useWorkItemFeatures as true to the linked items query', async () => {
-      createComponent();
-      await waitForPromises();
-
-      expect(workItemBlockedByItemsSuccessHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
-      );
-    });
-
-    it('passes useWorkItemFeatures as true to the open child count query', async () => {
-      createComponent({ workItemType: WORK_ITEM_TYPE_NAME_EPIC });
-      await waitForPromises();
-
-      expect(openChildCountSuccessHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
       );
     });
   });

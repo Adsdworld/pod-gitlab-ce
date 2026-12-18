@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Resolvers::ProjectPackagesResolver' do
+RSpec.describe 'Resolvers::ProjectPackagesResolver', feature_category: :package_registry do
   include GraphqlHelpers
 
   let_it_be(:described_class) { Resolvers::ProjectPackagesResolver }

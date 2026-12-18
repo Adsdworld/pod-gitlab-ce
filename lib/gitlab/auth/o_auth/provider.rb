@@ -38,7 +38,7 @@ module Gitlab
 
         def self.enabled?(name)
           return true if name == 'database'
-          return true if self.ldap_provider?(name) && providers.include?(name.to_sym)
+          return true if ldap_provider?(name) && providers.include?(name.to_sym)
 
           Gitlab::Auth.omniauth_enabled? && providers.include?(name.to_sym)
         end
@@ -70,11 +70,7 @@ module Gitlab
         def self.config_for(name)
           name = name.to_s
           if ldap_provider?(name)
-            if Gitlab::Auth::Ldap::Config.valid_provider?(name)
-              Gitlab::Auth::Ldap::Config.new(name).options
-            else
-              nil
-            end
+            Gitlab::Auth::Ldap::Config.new(name).options if Gitlab::Auth::Ldap::Config.valid_provider?(name)
           else
             provider = Gitlab.config.omniauth.providers.find do |provider|
               provider.name == name ||

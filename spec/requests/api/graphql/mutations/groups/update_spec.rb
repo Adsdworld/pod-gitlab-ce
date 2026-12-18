@@ -57,6 +57,43 @@ RSpec.describe 'GroupUpdate', feature_category: :groups_and_projects do
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
     end
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :namespace_update, graphql: true do
+      let(:current_user) { user }
+
+      def request
+        post_graphql_mutation(mutation, current_user: user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(mutation, current_user: create(:user, owner_of: group))
+      end
+    end
+
+    context 'when the name is changed' do
+      let(:variables) { { full_path: group.full_path, name: 'Renamed group' } }
+
+      it 'does not count the change against the update_namespace_name limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
+
+        post_graphql_mutation(mutation, current_user: user)
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled?)
+          .with(:update_namespace_name, anything)
+      end
+    end
+
+    context 'when the namespace_update_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_update_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :namespace_update, graphql: true do
+        def request
+          post_graphql_mutation(mutation, current_user: user)
+        end
+      end
+    end
+
     it 'updates math rendering settings' do
       post_graphql_mutation(mutation, current_user: user)
 

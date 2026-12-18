@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe HasEnvironmentScope do
+RSpec.describe HasEnvironmentScope, feature_category: :pipeline_composition do
   let_it_be(:project) { create(:project) }
 
   subject { build(:ci_variable) }
@@ -86,7 +86,7 @@ RSpec.describe HasEnvironmentScope do
     end
 
     context 'when the environment is nil' do
-      let(:environment) {}
+      let(:environment) { nil }
 
       it { is_expected.to eq([variable1]) }
     end

@@ -13,9 +13,15 @@ module Import
     private
 
     def provider_auth
-      return if session[access_token_key].present?
+      return if github_access_token.present?
+      return if ci_cd_only? || reuse_user_credential
 
-      go_to_provider_for_permissions unless ci_cd_only?
+      go_to_provider_for_permissions
+    end
+
+    # Controllers that can reuse a stored credential override this and fill the session.
+    def reuse_user_credential
+      false
     end
 
     def ci_cd_only?
@@ -24,6 +30,26 @@ module Import
 
     def ci_cd_only_param
       params.permit(:ci_cd_only)[:ci_cd_only]
+    end
+
+    def user_credential_id_key
+      :"#{provider_name}_user_credential_id"
+    end
+
+    # Scoped to current_user, so a session ID never yields another user's token.
+    def reused_user_credential
+      credential_id = session[user_credential_id_key]
+      return if credential_id.blank?
+
+      # Keyed on the ID: reuse_user_credential can set it mid-request.
+      strong_memoize_with(:reused_user_credential, credential_id) do
+        current_user.import_user_credentials.find_by_id(credential_id)
+      end
+    end
+
+    # The OAuth or PAT token in the session, or the token of the stored credential a reuse points at.
+    def github_access_token
+      session[access_token_key].presence || reused_user_credential&.access_token
     end
 
     # Import::BaseController defines an identical helper, but this concern is also
@@ -59,7 +85,8 @@ module Import
         # read:org is only needed for the optional collaborator import, but the user
         # picks options after this OAuth request, so we always ask for it.
         scope: 'repo, read:org',
-        state: state
+        state: state,
+        **extra_authorize_params
       )
     end
 
@@ -92,6 +119,10 @@ module Import
     end
 
     def extra_import_params
+      {}
+    end
+
+    def extra_authorize_params
       {}
     end
   end

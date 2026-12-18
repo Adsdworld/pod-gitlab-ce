@@ -129,15 +129,36 @@ RSpec.describe Authn::IamService::GetConsentChallengeService, feature_category: 
       end
     end
 
-    context 'when the gRPC client raises a RequestError' do
-      before do
-        allow(grpc_client).to receive(:get_consent_challenge)
-          .and_raise(Authn::IamService::GrpcClient::RequestError, 'Failed to connect to IAM service')
+    context 'when IAM answers with an error' do
+      where(:grpc_reason, :expected_reason) do
+        :invalid_request     | :invalid_request
+        :not_found           | :invalid_request
+        :failed_precondition | :invalid_request
+        :unavailable         | :service_unavailable
+        :timeout             | :service_unavailable
+        :conflict            | :service_unavailable
+        :unknown             | :service_unavailable
       end
 
-      include_examples 'iam service error response',
-        reason: :service_unavailable,
-        message: 'Failed to connect to IAM service'
+      with_them do
+        let(:error) do
+          Authn::IamService::GrpcClient::RequestError.new(
+            'IAM service request failed', reason: grpc_reason, rpc: :get_consent_challenge)
+        end
+
+        before do
+          allow(grpc_client).to receive(:get_consent_challenge).and_raise(error)
+          allow(Gitlab::AuthLogger).to receive(:error)
+        end
+
+        it 'maps the gRPC error reason and logs it', :aggregate_failures do
+          expect(result).to be_error
+          expect(result.reason).to eq(expected_reason)
+          expect(result.message).to eq('IAM service request failed')
+          expect(Gitlab::AuthLogger).to have_received(:error)
+            .with(hash_including(reason: grpc_reason.to_s))
+        end
+      end
     end
   end
 end

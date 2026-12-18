@@ -6,6 +6,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
   include GraphqlHelpers
 
   let_it_be(:admin) { create(:admin) }
+  let_it_be(:admin_token) { create(:personal_access_token, user: admin) }
   let_it_be(:project) { create(:project, :public) }
   let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
   let_it_be(:runner) { create(:ci_runner) }
@@ -33,7 +34,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
   end
 
   it 'returns the paths in each job of a pipeline' do
-    post_graphql(query, current_user: admin)
+    post_graphql(query, token: { personal_access_token: admin_token })
 
     expect(jobs_graphql_data).to contain_exactly(
       a_graphql_entity_for(
@@ -63,7 +64,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
       }
     )
 
-    post_graphql(admin_links_query, current_user: admin)
+    post_graphql(admin_links_query, token: { personal_access_token: admin_token })
 
     expect(jobs_graphql_data).to contain_exactly(
       a_graphql_entity_for(
@@ -82,6 +83,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
     using RSpec::Parameterized::TableSyntax
 
     let_it_be(:admin2) { create(:admin) }
+    let_it_be(:admin2_token) { create(:personal_access_token, user: admin2) }
     let_it_be(:project2) { create(:project) }
     let_it_be(:pipeline2) { create(:ci_pipeline, project: project2) }
 
@@ -95,7 +97,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
       it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do
         # warm-up cache and so on:
         args = { current_user: admin }
-        args2 = { current_user: admin2 }
+        args2 = { token: { personal_access_token: admin2_token } }
         post_graphql(query, **args2)
 
         control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
@@ -127,6 +129,36 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
     end
   end
 
+  describe '.jobDescription' do
+    let_it_be(:described_job) do
+      create(:ci_build, pipeline: pipeline, name: 'rspec', options: { script: 'echo', description: 'Unit tests' })
+    end
+
+    let(:fields) { ['... on CiJob { jobDescription }'] }
+
+    it 'returns the description only for jobs that have one' do
+      post_graphql(query, token: { personal_access_token: admin_token })
+
+      expect(jobs_graphql_data).to contain_exactly(
+        a_graphql_entity_for(described_job, 'jobDescription' => 'Unit tests'),
+        a_graphql_entity_for(build, 'jobDescription' => be_nil)
+      )
+    end
+
+    it 'does not generate N+1 queries as jobs are added', :request_store, :use_sql_query_cache, :aggregate_failures do
+      post_graphql(query, token: { personal_access_token: admin_token })
+
+      control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        post_graphql(query, current_user: admin)
+      end
+
+      create_list(:ci_build, 2, pipeline: pipeline, options: { script: 'echo', description: 'More tests' })
+
+      expect { post_graphql(query, current_user: admin) }.not_to exceed_all_query_limit(control)
+      expect(jobs_graphql_data.pluck('jobDescription')).to contain_exactly('Unit tests', nil, 'More tests', 'More tests')
+    end
+  end
+
   describe '.expandedEnvironmentName' do
     let_it_be(:environment) { create(:environment, project: project, name: 'production') }
     let_it_be(:deploy_job) { create(:ci_build, pipeline: pipeline, name: 'deploy', environment: 'production') }
@@ -137,7 +169,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
     let(:fields) { ['... on CiJob { expandedEnvironmentName }'] }
 
     it 'returns the recorded name only for jobs that deploy to an environment' do
-      post_graphql(query, current_user: admin)
+      post_graphql(query, token: { personal_access_token: admin_token })
 
       expect(jobs_graphql_data).to contain_exactly(
         a_graphql_entity_for(deploy_job, 'expandedEnvironmentName' => 'production'),
@@ -147,7 +179,7 @@ RSpec.describe 'Query.jobs', feature_category: :continuous_integration do
 
     it 'does not generate N+1 queries as jobs span more projects',
       :request_store, :use_sql_query_cache, :aggregate_failures do
-      post_graphql(query, current_user: admin)
+      post_graphql(query, token: { personal_access_token: admin_token })
 
       control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
         post_graphql(query, current_user: admin)
@@ -180,6 +212,8 @@ RSpec.describe 'Query.jobs.runner', feature_category: :continuous_integration do
   include GraphqlHelpers
 
   let_it_be(:admin) { create(:admin) }
+  let_it_be(:admin_token) { create(:personal_access_token, user: admin) }
+  let_it_be(:pipeline) { create(:ci_pipeline) }
 
   let(:jobs_runner_graphql_data) { graphql_data_at(:jobs, :nodes, :runner) }
   let(:query) do
@@ -199,10 +233,10 @@ RSpec.describe 'Query.jobs.runner', feature_category: :continuous_integration do
   end
 
   context 'when job has no runner' do
-    let_it_be(:build) { create(:ci_build) }
+    let_it_be(:build) { create(:ci_build, pipeline: pipeline) }
 
     it 'returns nil' do
-      post_graphql(query, current_user: admin)
+      post_graphql(query, token: { personal_access_token: admin_token })
 
       expect(jobs_runner_graphql_data).to eq([nil])
     end
@@ -210,10 +244,10 @@ RSpec.describe 'Query.jobs.runner', feature_category: :continuous_integration do
 
   context 'when job has runner' do
     let_it_be(:runner) { create(:ci_runner) }
-    let_it_be(:build_with_runner) { create(:ci_build, runner: runner) }
+    let_it_be(:build_with_runner) { create(:ci_build, runner: runner, pipeline: pipeline) }
 
     it 'returns runner attributes' do
-      post_graphql(query, current_user: admin)
+      post_graphql(query, token: { personal_access_token: admin_token })
 
       expect(jobs_runner_graphql_data).to contain_exactly(a_graphql_entity_for(runner, :description, 'adminUrl' => "http://localhost/admin/runners/#{runner.id}"))
     end
@@ -225,13 +259,19 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
 
   let_it_be(:project) { create(:project, :public) }
   let_it_be(:user) { create(:user) }
+  let_it_be(:user_token) { create(:personal_access_token, user: user) }
+  let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+  let_it_be(:repository_project) { create(:project, :repository) }
+
+  let_it_be(:downstream_project) { create(:project, :public, :repository) }
+  let_it_be(:manual_downstream_project) { create(:project, :public, :repository) }
 
   def all(*fields)
     fields.flat_map { |f| [f, :nodes] }
   end
 
   describe '.stages.groups.jobs' do
-    let(:pipeline) do
+    let_it_be(:pipeline) do
       pipeline = create(:ci_pipeline, project: project, user: user)
       stage = create(:ci_stage, project: project, pipeline: pipeline, name: 'first', position: 1)
       create(
@@ -307,13 +347,13 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
     end
 
     it 'returns the jobs of a pipeline stage' do
-      post_graphql(query, current_user: user)
+      post_graphql(query, token: { personal_access_token: user_token })
 
       expect(jobs_graphql_data).to contain_exactly(a_hash_including('name' => 'my test job'))
     end
 
     context 'when there is more than one stage and job needs' do
-      before do
+      before_all do
         build_stage = create(:ci_stage, position: 2, name: 'build', project: project, pipeline: pipeline)
         test_stage = create(:ci_stage, position: 3, name: 'test', project: project, pipeline: pipeline)
         deploy_stage = create(:ci_stage, position: 4, name: 'deploy', project: project, pipeline: pipeline)
@@ -328,7 +368,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       end
 
       it 'reports the build needs and execution requirements' do
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         expect(jobs_graphql_data).to contain_exactly(
           a_hash_including(
@@ -373,7 +413,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do
         create(:ci_bridge, name: 'bridge-1', pipeline: pipeline, downstream_pipeline: create(:ci_pipeline))
 
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
           post_graphql(query, current_user: user)
@@ -392,8 +432,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
   end
 
   describe '.jobs.kind' do
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
-
     let(:query) do
       %(
         query {
@@ -422,7 +460,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it 'returns BUILD' do
         create(:ci_build, pipeline: pipeline)
 
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         job_data = graphql_data_at(:project, :pipeline, :stages, :nodes, :groups, :nodes, :jobs, :nodes).first
         expect(job_data['kind']).to eq 'BUILD'
@@ -433,7 +471,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it 'returns BRIDGE' do
         create(:ci_bridge, pipeline: pipeline)
 
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         job_data = graphql_data_at(:project, :pipeline, :stages, :nodes, :groups, :nodes, :jobs, :nodes).first
         expect(job_data['kind']).to eq 'BRIDGE'
@@ -442,8 +480,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
   end
 
   describe '.jobs.artifacts' do
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
-
     let(:query) do
       %(
         query {
@@ -476,7 +512,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it "returns the build's artifacts" do
         create(:ci_build, :artifacts, pipeline: pipeline)
 
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         job_data = graphql_data_at(:project, :pipeline, :stages, :nodes, :groups, :nodes, :jobs, :nodes).first
         expect(job_data.dig('artifacts', 'nodes').count).to be(2)
@@ -487,7 +523,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it 'returns nil' do
         create(:ci_bridge, pipeline: pipeline)
 
-        post_graphql(query, current_user: user)
+        post_graphql(query, token: { personal_access_token: user_token })
 
         job_data = graphql_data_at(:project, :pipeline, :stages, :nodes, :groups, :nodes, :jobs, :nodes).first
         expect(job_data['artifacts']).to be_nil
@@ -513,15 +549,10 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
   end
 
   describe '.jobs page field preloads' do
-    let_it_be(:project) { create(:project, :repository) }
+    let_it_be(:project) { repository_project }
     let_it_be(:maintainer) { create(:user, maintainer_of: project) }
     let_it_be(:environment) { create(:environment, project: project) }
     let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: maintainer, sha: project.commit.sha) }
-
-    # Bridges to other projects scale with the page, but the set of downstream
-    # projects stays fixed.
-    let_it_be(:downstream_project) { create(:project, :public, :repository) }
-    let_it_be(:manual_downstream_project) { create(:project, :public, :repository) }
 
     # The pipeline jobs page fields that read CI-database associations, plus source.
     let(:query) do
@@ -627,8 +658,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
 
   describe '.jobs.runnerManager' do
     let_it_be(:admin) { create(:admin) }
-    let_it_be(:runner_manager) { create(:ci_runner_machine, created_at: Time.current, contacted_at: Time.current) }
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+    let_it_be(:runner_manager) { create(:ci_runner_manager, created_at: Time.current, contacted_at: Time.current) }
     let_it_be(:build) do
       create(:ci_build, pipeline: pipeline, name: 'my test job', runner_manager: runner_manager)
     end
@@ -678,7 +708,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
         post_graphql(query, current_user: admin)
       end
 
-      runner_manager2 = create(:ci_runner_machine)
+      runner_manager2 = create(:ci_runner_manager)
       create(:ci_build, pipeline: pipeline, name: 'my test job2', runner_manager: runner_manager2)
 
       expect { post_graphql(query, current_user: admin) }.not_to exceed_all_query_limit(control)
@@ -686,8 +716,9 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
   end
 
   describe '.jobs policy checks for deployment jobs' do
-    let_it_be(:project) { create(:project, :repository) }
+    let_it_be(:project) { repository_project }
     let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+    let_it_be(:maintainer_token) { create(:personal_access_token, user: maintainer) }
     let_it_be(:environment) { create(:environment, project: project) }
     let_it_be(:pipeline) { create(:ci_pipeline, project: project, user: maintainer, sha: project.commit.sha) }
 
@@ -715,7 +746,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
 
     it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do
       create_deploy_job
-      post_graphql(query, current_user: maintainer)
+      post_graphql(query, token: { personal_access_token: maintainer_token })
 
       control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: maintainer) }
 
@@ -746,11 +777,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
         )
       end
 
-      # Bridges to other projects scale with the page, but the set of downstream
-      # projects stays fixed: policy checks cost queries per distinct project.
-      let_it_be(:downstream_project) { create(:project, :public, :repository) }
-      let_it_be(:manual_downstream_project) { create(:project, :public, :repository) }
-
       def create_page_jobs
         create(:ci_build, :success, :artifacts, pipeline: pipeline)
         create(:ci_build, :manual, pipeline: pipeline, tag_list: %w[tag1 tag2])
@@ -772,7 +798,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       # query cache serves and which predates this change.
       it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do
         create_page_jobs
-        post_graphql(query, current_user: maintainer)
+        post_graphql(query, token: { personal_access_token: maintainer_token })
 
         control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: maintainer) }
 
@@ -788,8 +814,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
     # deployments. All the bridges here trigger the same project: the policy cost
     # is per distinct project, so only the path resolution scales with the page.
     context 'with the detailed status of manual bridges' do
-      let_it_be(:trigger_downstream_project) { create(:project, :public, :repository) }
-
       let(:query) do
         %(
           query {
@@ -804,12 +828,12 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
 
       def create_manual_bridge
         create(:ci_bridge, :manual, pipeline: pipeline,
-          options: { trigger: { project: trigger_downstream_project.full_path } })
+          options: { trigger: { project: downstream_project.full_path } })
       end
 
       it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do
         create_manual_bridge
-        post_graphql(query, current_user: maintainer)
+        post_graphql(query, token: { personal_access_token: maintainer_token })
 
         control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: maintainer) }
 
@@ -826,10 +850,9 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
           environment: environment.name)
       end
 
-      let_it_be(:bridge_downstream_project) { create(:project, :public, :repository) }
       let_it_be(:manual_bridge) do
         create(:ci_bridge, :manual, pipeline: pipeline,
-          options: { trigger: { project: bridge_downstream_project.full_path } })
+          options: { trigger: { project: downstream_project.full_path } })
       end
 
       def query_for(fields)
@@ -852,7 +875,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
           expect(::Ci::Preloaders::JobPolicyPreloader).not_to receive(:new)
         end
 
-        post_graphql(query_for(fields), current_user: maintainer)
+        post_graphql(query_for(fields), token: { personal_access_token: maintainer_token })
 
         expect(graphql_data_at(:project, :pipeline, :jobs, :nodes)).to be_present
       end
@@ -883,7 +906,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       it 'leaves downstream projects alone when the selection does not need them' do
         expect(::Preloaders::ProjectPolicyPreloader).not_to receive(:new)
 
-        post_graphql(query_for('playable'), current_user: maintainer)
+        post_graphql(query_for('playable'), token: { personal_access_token: maintainer_token })
 
         expect(graphql_data_at(:project, :pipeline, :jobs, :nodes)).to be_present
       end
@@ -898,7 +921,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
       end
 
       context 'when a second project in the same query selects no policy fields' do
-        let_it_be(:other_project) { create(:project, :repository, maintainers: maintainer) }
+        let_it_be(:other_project) { downstream_project }
         let_it_be(:other_pipeline) do
           create(:ci_pipeline, project: other_project, user: maintainer, sha: other_project.commit.sha)
         end
@@ -921,6 +944,8 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
           )
         end
 
+        before_all { other_project.add_maintainer(maintainer) }
+
         it 'preloads only for the project whose selection needs it' do
           only_selected_project = an_object_satisfying { |jobs| jobs.map(&:project_id).uniq == [project.id] }
 
@@ -928,7 +953,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
             .with(only_selected_project, maintainer, deployments: true, downstream_projects: true)
             .once.and_call_original
 
-          post_graphql(multi_project_query, current_user: maintainer)
+          post_graphql(multi_project_query, token: { personal_access_token: maintainer_token })
 
           expect(graphql_data_at(:selected, :pipeline, :jobs, :nodes)).to be_present
           expect(graphql_data_at(:unselected, :pipeline, :jobs, :nodes)).to be_present
@@ -937,10 +962,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
     end
 
     context 'with the policy-backed fields of the pipeline jobs page' do
-      let_it_be(:downstream_project) { create(:project, :public, :repository) }
-      # The maintainer can trigger this one, so canPlayJob is true only while the
-      # preloader resolves the bridge's downstream project correctly.
-      let_it_be(:manual_downstream_project) { create(:project, :public, :repository, maintainers: maintainer) }
       let_it_be(:outdated_environment) { create(:environment, project: project, name: 'outdated-env') }
 
       let_it_be(:successful_build) do
@@ -1093,6 +1114,10 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
         }
       end
 
+      # The maintainer can trigger this one, so canPlayJob is true only while the
+      # preloader resolves the bridge's downstream project correctly.
+      before_all { manual_downstream_project.add_maintainer(maintainer) }
+
       def job_action_path(job, action)
         "/#{project.full_path}/-/jobs/#{job.id}/#{action}"
       end
@@ -1101,7 +1126,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
         it 'returns the expected value for every job' do
           page_jobs
 
-          post_graphql(query, current_user: maintainer)
+          post_graphql(query, token: { personal_access_token: maintainer_token })
 
           expect(graphql_data_at(:project, :pipeline, :jobs, :nodes).index_by { |node| node['name'] })
             .to eq(expected_nodes)
@@ -1113,7 +1138,6 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
   end
 
   describe '.jobs.count' do
-    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
     let_it_be(:successful_job) { create(:ci_build, :success, pipeline: pipeline) }
     let_it_be(:pending_job) { create(:ci_build, :pending, pipeline: pipeline) }
     let_it_be(:failed_job) { create(:ci_build, :failed, pipeline: pipeline) }
@@ -1133,7 +1157,7 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
     end
 
     before do
-      post_graphql(query, current_user: user)
+      post_graphql(query, token: { personal_access_token: user_token })
     end
 
     it 'returns the number of jobs' do
@@ -1189,95 +1213,151 @@ RSpec.describe 'Query.project.pipeline', feature_category: :continuous_integrati
     end
   end
 
-  context 'when querying jobs for multiple projects' do
-    let(:query) do
-      %(
-        query {
-          projects {
-            nodes {
-              jobs {
-                nodes {
-                  name
-                }
-              }
-            }
-          }
-        }
-      )
-    end
-
-    before do
+  context 'with jobs in two other projects of the user' do
+    before_all do
       create_list(:project, 2).each do |project|
         project.add_developer(user)
         create(:ci_build, project: project)
       end
     end
 
-    it 'returns an error' do
-      post_graphql(query, current_user: user)
+    context 'when querying jobs for multiple projects' do
+      let(:query) do
+        %(
+          query {
+            projects {
+              nodes {
+                jobs {
+                  nodes {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        )
+      end
 
-      expect_graphql_errors_to_include [/"jobs" field can be requested only for 1 Project\(s\) at a time./]
+      it 'returns an error' do
+        post_graphql(query, current_user: user)
+
+        expect_graphql_errors_to_include [/"jobs" field can be requested only for 1 Project\(s\) at a time./]
+      end
+    end
+
+    context 'when batched querying jobs for multiple projects' do
+      let(:batched) do
+        [
+          { query: query_1 },
+          { query: query_2 }
+        ]
+      end
+
+      let(:query_1) do
+        %(
+          query Page1 {
+            projects {
+              nodes {
+                jobs {
+                  nodes {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        )
+      end
+
+      let(:query_2) do
+        %(
+          query Page2 {
+            projects {
+              nodes {
+                jobs {
+                  nodes {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        )
+      end
+
+      it 'limits the specific field evaluation per query' do
+        get_multiplex(batched, current_user: user)
+
+        resp = json_response
+
+        expect(resp.first.dig('data', 'projects', 'nodes').first.dig('jobs', 'nodes').first['name']).to eq('test')
+        expect(resp.first['errors'].first['message'])
+          .to match(/"jobs" field can be requested only for 1 Project\(s\) at a time./)
+        expect(resp.second.dig('data', 'projects', 'nodes').first.dig('jobs', 'nodes').first['name']).to eq('test')
+        expect(resp.second['errors'].first['message'])
+          .to match(/"jobs" field can be requested only for 1 Project\(s\) at a time./)
+      end
     end
   end
 
-  context 'when batched querying jobs for multiple projects' do
-    let(:batched) do
+  describe 'granular token authorization of the types below a job' do
+    let_it_be(:project) { create(:project, :private) }
+    let_it_be(:user) { create(:user, maintainer_of: project) }
+    let_it_be(:runner_manager) do
+      create(:ci_runner_manager, runner: create(:ci_runner, :project, projects: [project]))
+    end
+
+    let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+
+    let(:query) do
+      graphql_query_for(:project, { full_path: project.full_path }, <<~GRAPHQL)
+        pipeline(iid: "#{pipeline.iid}") {
+          jobs {
+            nodes {
+              needs { nodes { name } }
+              previousStageJobsOrNeeds { nodes { ... on CiBuildNeed { name } } }
+              runnerManager { systemId }
+            }
+          }
+        }
+      GRAPHQL
+    end
+
+    before_all do
+      job = create(:ci_build, pipeline: pipeline, name: 'rspec', scheduling_type: :dag, runner_manager: runner_manager)
+      create(:ci_build_need, build: job, name: 'compile')
+    end
+
+    where(:job_field_path) do
       [
-        { query: query_1 },
-        { query: query_2 }
+        [[:needs, :nodes, 0, :name]],
+        [[:previous_stage_jobs_or_needs, :nodes, 0, :name]]
       ]
     end
 
-    let(:query_1) do
-      %(
-        query Page1 {
-          projects {
-            nodes {
-              jobs {
-                nodes {
-                  name
-                }
-              }
-            }
-          }
-        }
-      )
-    end
-
-    let(:query_2) do
-      %(
-        query Page2 {
-          projects {
-            nodes {
-              jobs {
-                nodes {
-                  name
-                }
-              }
-            }
-          }
-        }
-      )
-    end
-
-    before do
-      create_list(:project, 2).each do |project|
-        project.add_developer(user)
-        create(:ci_build, project: project)
+    with_them do
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_pipeline, :read_job] do
+        let(:boundary_object) { project }
+        let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+        let(:skipped_data_path) { [:project, :pipeline, :jobs, :nodes, 0, *job_field_path] }
       end
     end
 
-    it 'limits the specific field evaluation per query' do
-      get_multiplex(batched, current_user: user)
+    context 'with the runner manager of a job' do
+      let(:boundary_object) { project }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
 
-      resp = json_response
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_project, :read_pipeline, :read_job, :read_runner] do
+        let(:skipped_data_path) { [:project, :pipeline, :jobs, :nodes, 0, :runner_manager, :system_id] }
+      end
 
-      expect(resp.first.dig('data', 'projects', 'nodes').first.dig('jobs', 'nodes').first['name']).to eq('test')
-      expect(resp.first['errors'].first['message'])
-        .to match(/"jobs" field can be requested only for 1 Project\(s\) at a time./)
-      expect(resp.second.dig('data', 'projects', 'nodes').first.dig('jobs', 'nodes').first['name']).to eq('test')
-      expect(resp.second['errors'].first['message'])
-        .to match(/"jobs" field can be requested only for 1 Project\(s\) at a time./)
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+        [:read_project, :read_pipeline, :read_job] do
+        let(:parent_data_path) { [:project, :pipeline, :jobs, :nodes, 0] }
+        let(:field_data_path) { [:project, :pipeline, :jobs, :nodes, 0, :runner_manager] }
+      end
     end
   end
 end

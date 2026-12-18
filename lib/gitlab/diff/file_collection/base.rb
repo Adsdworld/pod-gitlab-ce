@@ -26,6 +26,7 @@ module Gitlab
           @fallback_diff_refs = fallback_diff_refs
           @repository = project.repository
           @use_extra_viewer_as_main = diff_options.delete(:use_extra_viewer_as_main)
+          @max_blob_size = diff_options.delete(:max_blob_size)
         end
 
         def diffs
@@ -113,7 +114,7 @@ module Gitlab
           @include_stats && diff_refs
         end
 
-        def decorate_diff!(diff, max_blob_size: self.class.max_blob_size)
+        def decorate_diff!(diff, max_blob_size: @max_blob_size || self.class.max_blob_size)
           return diff if diff.is_a?(File)
 
           stats = diff_stats_for(diff)
@@ -161,7 +162,9 @@ module Gitlab
           )
         end
 
-        def self.max_blob_size = nil
+        def self.max_blob_size
+          nil
+        end
       end
     end
   end

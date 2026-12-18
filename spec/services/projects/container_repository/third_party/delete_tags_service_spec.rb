@@ -10,7 +10,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::DeleteTagsService, fea
   describe '#execute' do
     let(:tags) { %w[A Ba] }
 
-    subject { service.execute }
+    subject(:result) { service.execute }
 
     context 'with tags to delete' do
       it 'deletes the tags by name' do
@@ -52,7 +52,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::DeleteTagsService, fea
               .to_return(status: 200, body: '', headers: {})
           end
 
-          context 'all tag updates fail' do
+          context 'when all tag updates fail' do
             before do
               stub_put_manifest_request('A', 500, {})
               stub_put_manifest_request('Ba', 500, {})
@@ -64,16 +64,19 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::DeleteTagsService, fea
               let(:tags) { Array.new(1000) { |i| "tag_#{i}" } }
 
               before do
-                expect(service).to receive(:replace_tag_manifests).and_return({})
+                allow(service).to receive(:replace_tag_manifests).and_return({})
               end
 
-              it 'truncates the log message' do
-                expect(subject).to eq(status: :error, message: "could not delete tags: #{tags.join(', ')}".truncate(1000))
+              it 'truncates the log message', :aggregate_failures do
+                expect(result).to eq(
+                  status: :error, message: "could not delete tags: #{tags.join(', ')}".truncate(1000)
+                )
+                expect(service).to have_received(:replace_tag_manifests)
               end
             end
           end
 
-          context 'a single tag update fails' do
+          context 'when a single tag update fails' do
             before do
               stub_put_manifest_request('A')
               stub_put_manifest_request('Ba', 500, {})
@@ -92,7 +95,7 @@ RSpec.describe Projects::ContainerRepository::ThirdParty::DeleteTagsService, fea
       let_it_be(:tags) { [] }
 
       it 'does not remove anything' do
-        expect_any_instance_of(ContainerRegistry::Client).not_to receive(:delete_repository_tag_by_digest)
+        expect(repository.client).not_to receive(:delete_repository_tag_by_digest)
 
         is_expected.to eq(status: :success, deleted: [])
       end

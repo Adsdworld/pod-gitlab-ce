@@ -7,7 +7,7 @@ module Gitlab
       # support all features and methods of ingestable email addresses like
       # incoming_email and service_desk_email.
       module CustomEmail
-        EMAIL_REGEXP_WITH_ANCHORS = /\A(?>[a-zA-Z0-9]+|[\-._]+){1,255}@[\w\-.]{1,255}\.{1}[a-zA-Z]{2,63}\z/
+        EMAIL_REGEXP_WITH_ANCHORS = /\A(?>[a-zA-Z0-9]+|[-._]+){1,255}@[\w\-.]{1,255}\.{1}[a-zA-Z]{2,63}\z/
         REPLY_ADDRESS_KEY_REGEXP = /\+(?<full_reply_key>#{Gitlab::EmailHandler::ReplyKey::FULL_REPLY_KEY_REGEX})@/
 
         class << self

@@ -132,7 +132,7 @@ RSpec.describe Gitlab::RepositorySetCache, :clean_gitlab_redis_repository_cache,
           end
         end
 
-        cache.expire(*(Array.new(1001) { |i| i }))
+        cache.expire(*Array.new(1001) { |i| i })
       end
     end
   end

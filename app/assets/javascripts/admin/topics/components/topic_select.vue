@@ -55,7 +55,7 @@ export default {
         return this.selectedTopic.name;
       }
 
-      return this.$options.i18n.dropdownText;
+      return s__('TopicSelect|Select a topic');
     },
     items() {
       return this.topics.map(({ id, title, name, avatarUrl }) => ({
@@ -88,11 +88,6 @@ export default {
       this.search = query;
     },
   },
-  i18n: {
-    dropdownText: s__('TopicSelect|Select a topic'),
-    searchPlaceholder: s__('TopicSelect|Search topics'),
-    emptySearchResult: s__('TopicSelect|No matching results'),
-  },
   AVATAR_SHAPE_OPTION_RECT,
 };
 </script>
@@ -110,8 +105,8 @@ export default {
       :items="items"
       :toggle-text="dropdownText"
       :searching="loading"
-      :search-placeholder="$options.i18n.searchPlaceholder"
-      :no-results-text="$options.i18n.emptySearchResult"
+      :search-placeholder="s__('TopicSelect|Search topics')"
+      :no-results-text="s__('TopicSelect|No matching results')"
       :toggle-aria-labelled-by="labelId"
       @select="onSelect"
       @search="onSearch"

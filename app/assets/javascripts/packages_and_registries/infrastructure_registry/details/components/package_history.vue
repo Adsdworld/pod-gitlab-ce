@@ -2,26 +2,13 @@
 import { GlLink, GlSprintf } from '@gitlab/ui';
 import { first } from 'lodash-es';
 import { truncateSha } from '~/lib/utils/text_utility';
-import { s__, n__ } from '~/locale';
+import { n__ } from '~/locale';
 import { HISTORY_PIPELINES_LIMIT } from '~/packages_and_registries/shared/constants';
 import HistoryItem from '~/vue_shared/components/registry/history_item.vue';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 
 export default {
   name: 'PackageHistory',
-  i18n: {
-    createdOn: s__('PackageRegistry|%{name} version %{version} was first created %{datetime}'),
-    createdByCommitText: s__('PackageRegistry|Created by commit %{link} on branch %{branch}'),
-    createdByPipelineText: s__(
-      'PackageRegistry|Built by pipeline %{link} triggered %{datetime} by %{author}',
-    ),
-    publishText: s__(
-      'PackageRegistry|Published to the %{project} Terraform Module Registry %{datetime}',
-    ),
-    combinedUpdateText: s__(
-      'PackageRegistry|Package updated by commit %{link} on branch %{branch}, built by pipeline %{pipeline}, and published to the registry %{datetime}',
-    ),
-  },
   components: {
     GlLink,
     GlSprintf,
@@ -75,7 +62,9 @@ export default {
     <h3 class="gl-text-lg" data-testid="title">{{ __('History') }}</h3>
     <ul class="timeline main-notes-list notes gl-mb-4" data-testid="timeline">
       <history-item icon="clock" data-testid="created-on">
-        <gl-sprintf :message="$options.i18n.createdOn">
+        <gl-sprintf
+          :message="s__('PackageRegistry|%{name} version %{version} was first created %{datetime}')"
+        >
           <template #name>
             <strong>{{ packageEntity.name }}</strong>
           </template>
@@ -91,7 +80,9 @@ export default {
       <template v-if="showPipelinesInfo">
         <!-- FIRST PIPELINE BLOCK -->
         <history-item icon="commit" data-testid="first-pipeline-commit">
-          <gl-sprintf :message="$options.i18n.createdByCommitText">
+          <gl-sprintf
+            :message="s__('PackageRegistry|Created by commit %{link} on branch %{branch}')"
+          >
             <template #link>
               <gl-link :href="firstPipeline.project.commit_url">{{
                 truncate(firstPipeline.sha)
@@ -103,7 +94,11 @@ export default {
           </gl-sprintf>
         </history-item>
         <history-item icon="pipeline" data-testid="first-pipeline-pipeline">
-          <gl-sprintf :message="$options.i18n.createdByPipelineText">
+          <gl-sprintf
+            :message="
+              s__('PackageRegistry|Built by pipeline %{link} triggered %{datetime} by %{author}')
+            "
+          >
             <template #link>
               <gl-link :href="firstPipeline.project.pipeline_url">#{{ firstPipeline.id }}</gl-link>
             </template>
@@ -117,7 +112,11 @@ export default {
 
       <!-- PUBLISHED LINE -->
       <history-item icon="package" data-testid="published">
-        <gl-sprintf :message="$options.i18n.publishText">
+        <gl-sprintf
+          :message="
+            s__('PackageRegistry|Published to the %{project} Terraform Module Registry %{datetime}')
+          "
+        >
           <template #project>
             <strong>{{ projectName }}</strong>
           </template>
@@ -142,7 +141,13 @@ export default {
         icon="pencil"
         data-testid="pipeline-entry"
       >
-        <gl-sprintf :message="$options.i18n.combinedUpdateText">
+        <gl-sprintf
+          :message="
+            s__(
+              'PackageRegistry|Package updated by commit %{link} on branch %{branch}, built by pipeline %{pipeline}, and published to the registry %{datetime}',
+            )
+          "
+        >
           <template #link>
             <gl-link :href="pipeline.project.commit_url">{{ truncate(pipeline.sha) }}</gl-link>
           </template>

@@ -224,7 +224,7 @@ RSpec.shared_examples 'Composer publish with deploy tokens' do
     it_behaves_like 'a deploy token for Composer publish requests'
   end
 
-  context 'group deploy token' do
+  context 'project deploy token' do
     let(:deploy_token) { deploy_token_for_project }
 
     it_behaves_like 'a deploy token for Composer publish requests'

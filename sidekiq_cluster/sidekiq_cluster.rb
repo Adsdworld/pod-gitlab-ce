@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/gitlab/process_management'
+require 'gitlab/process_management'
 require_relative '../lib/gitlab/process_supervisor'
 
 module Gitlab
@@ -19,6 +19,12 @@ module Gitlab
 
     # The singleton instance used to supervise cluster processes.
     SidekiqProcessSupervisor = Class.new(Gitlab::ProcessSupervisor)
+
+    # Ruby 3.3 rarely releases empty heap pages at Ruby's default ratio (0.65),
+    # so long-running Sidekiq processes keep memory after bursts of work.
+    # Applied only when RUBY_GC_HEAP_FREE_SLOTS_MAX_RATIO is not already set.
+    # Set it to an empty value to use Ruby's default instead.
+    DEFAULT_RUBY_GC_HEAP_FREE_SLOTS_MAX_RATIO = '0.45'
 
     # Starts Sidekiq workers for the pairs of processes.
     #
@@ -74,8 +80,7 @@ module Gitlab
       # and will clear and reset LOAD_PATH.
       pid = Bundler.with_original_env do
         Process.spawn(
-          { 'ENABLE_SIDEKIQ_CLUSTER' => '1',
-            'SIDEKIQ_WORKER_ID' => worker_id.to_s },
+          worker_env(worker_id),
           *cmd,
           pgroup: true,
           err: $stderr,
@@ -84,6 +89,19 @@ module Gitlab
       end
 
       Process.detach(pid)
+    end
+
+    def self.worker_env(worker_id)
+      env = {
+        'ENABLE_SIDEKIQ_CLUSTER' => '1',
+        'SIDEKIQ_WORKER_ID' => worker_id.to_s
+      }
+
+      unless ENV.key?('RUBY_GC_HEAP_FREE_SLOTS_MAX_RATIO')
+        env['RUBY_GC_HEAP_FREE_SLOTS_MAX_RATIO'] = DEFAULT_RUBY_GC_HEAP_FREE_SLOTS_MAX_RATIO
+      end
+
+      env
     end
 
     def self.count_by_queue(queues)

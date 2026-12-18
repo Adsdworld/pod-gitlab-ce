@@ -116,15 +116,17 @@ describe('vue_shared/components/confirm_fork_modal', () => {
         expect(wrapper.text()).toContain(i18n.existingForksMessage);
       });
 
-      it('renders links to the forks', async () => {
+      it('renders relative links to the forks', async () => {
         wrapper = createComponent(null, getSomeWritableForksResponse);
 
         await waitForPromises();
 
         const forks = getSomeWritableForksResponse.data.project.visibleForks.nodes;
 
-        expect(wrapper.findByText(forks[0].fullPath).attributes('href')).toBe(forks[0].webUrl);
-        expect(wrapper.findByText(forks[1].fullPath).attributes('href')).toBe(forks[1].webUrl);
+        forks.forEach(({ fullPath, webPath }) => {
+          expect(webPath).toBe(`/${fullPath}`);
+          expect(wrapper.findByText(fullPath).attributes('href')).toBe(webPath);
+        });
       });
     });
   });

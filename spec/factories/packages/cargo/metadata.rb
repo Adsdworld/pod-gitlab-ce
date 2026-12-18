@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :cargo_metadatum, class: 'Packages::Cargo::Metadatum' do
-    package { association(:cargo_package) }
+    package { association(:cargo_package, **@overrides.slice(:project).compact) }
     project { package.project }
 
     normalized_name { package.name&.downcase&.tr('_', '-') }

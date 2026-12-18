@@ -10,12 +10,25 @@ RSpec.describe Packages::Conan::SearchService, feature_category: :package_regist
     let_it_be(:project1) { create(:project, :public, developers: user) }
     let_it_be(:project2) { create(:project, :public) }
 
-    let_it_be_with_reload(:alpha_1_2_0) { create(:conan_package, project: project1, name: 'alpha', version: '1.2.0') }
-    let_it_be(:alpha_1_2_1) { create(:conan_package, project: project1, name: 'alpha', version: '1.2.1') }
-    let_it_be(:alpha_2_0_0) { create(:conan_package, project: project1, name: 'alpha', version: '2.0.0') }
-    let_it_be(:beta_1_2_0) { create(:conan_package, project: project1, name: 'beta', version: '1.2.0') }
+    let_it_be_with_reload(:alpha_1_2_0) do
+      create(:conan_package, without_package_files: true, project: project1, name: 'alpha', version: '1.2.0')
+    end
 
-    let_it_be(:gamma_1_2_0) { create(:conan_package, project: project2, name: 'gamma', version: '1.2.0') }
+    let_it_be(:alpha_1_2_1) do
+      create(:conan_package, without_package_files: true, project: project1, name: 'alpha', version: '1.2.1')
+    end
+
+    let_it_be(:alpha_2_0_0) do
+      create(:conan_package, without_package_files: true, project: project1, name: 'alpha', version: '2.0.0')
+    end
+
+    let_it_be(:beta_1_2_0) do
+      create(:conan_package, without_package_files: true, project: project1, name: 'beta', version: '1.2.0')
+    end
+
+    let_it_be(:gamma_1_2_0) do
+      create(:conan_package, without_package_files: true, project: project2, name: 'gamma', version: '1.2.0')
+    end
 
     let_it_be(:username) { ::Packages::Conan::Metadatum.package_username_from(full_path: project1.full_path) }
 

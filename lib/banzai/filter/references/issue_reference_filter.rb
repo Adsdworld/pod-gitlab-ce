@@ -70,7 +70,7 @@ module Banzai
         end
 
         def read_designs?(issue)
-          issue.project.design_management_enabled?
+          ::DesignManagement.enabled_for?(issue.project)
         end
       end
     end

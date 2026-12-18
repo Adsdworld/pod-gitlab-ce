@@ -12,7 +12,7 @@ RSpec.describe Resolvers::MergeRequestsCountResolver do
     let_it_be(:issue) { create(:issue, project: project1) }
     let_it_be(:merge_request_closing_issue1) { create(:merge_request_issue, issue: issue) }
     let_it_be(:merge_request_closing_issue2) do
-      merge_request = create(:merge_request, source_project: project2)
+      merge_request = create(:merge_request, :skip_diff_creation, source_project: project2)
       create(:merge_request_issue, issue: issue, merge_request: merge_request)
     end
 

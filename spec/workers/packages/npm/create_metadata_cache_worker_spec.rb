@@ -36,7 +36,7 @@ RSpec.describe Packages::Npm::CreateMetadataCacheWorker, feature_category: :pack
     let(:project) { package.project }
     let(:package_name) { package.name }
 
-    subject { described_class.new.perform(project.id, package_name) }
+    subject(:perform_worker) { described_class.new.perform(project.id, package_name) }
 
     shared_examples 'does not trigger service to create npm metadata cache' do
       it 'does not create a new CreateMetadataCacheService' do
@@ -52,7 +52,7 @@ RSpec.describe Packages::Npm::CreateMetadataCacheWorker, feature_category: :pack
       it 'creates a new metadata cache' do
         expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
 
-        expect { subject }.to change { ::Packages::Npm::MetadataCache.count }.by(1)
+        expect { perform_idempotent_work }.to change { ::Packages::Npm::MetadataCache.count }.by(1)
 
         metadata_cache = ::Packages::Npm::MetadataCache.last
 
@@ -74,7 +74,7 @@ RSpec.describe Packages::Npm::CreateMetadataCacheWorker, feature_category: :pack
             package_name: package_name
           )
 
-        subject
+        perform_worker
       end
     end
 

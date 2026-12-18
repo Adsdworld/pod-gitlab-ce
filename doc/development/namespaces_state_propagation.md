@@ -81,9 +81,11 @@ If the worker that processes the record crashes, the record remains and is retri
 This pattern is the
 [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html).
 The `Namespaces::StatePropagation` model stores the originating `namespace_id`, the `source_state`, the `target_state`, and a `status` of `pending` or `processing`.
+The model also stores the `traversal_ids` of the namespace, so queries can find the records of a hierarchy without reading the `namespaces` table.
+When a namespace moves to another parent, GitLab updates the `traversal_ids` of the records for the namespace and its descendants.
 A namespace can have several records, one for each transition that changes the state its descendants inherit.
 A unique partial index allows only one `processing` record for each namespace.
-For how the records of one namespace are ordered, see [Same-namespace ordering](#same-namespace-ordering).
+For how records are ordered, see [Propagation ordering](#propagation-ordering).
 
 ### State precedence
 
@@ -109,11 +111,15 @@ For a given `namespace_id`, the worker takes the namespace's outbox records olde
 For each record, the worker:
 
 1. Stops if the record is `processing`, because an earlier run is still active or its process died.
-   Otherwise, marks it `processing`.
+1. Stops if an older record exists on an ancestor or descendant namespace.
+   The worker that completes that record enqueues this namespace again.
+1. Marks the record `processing`.
 1. Computes the overwritable states with `StatePrecedence`.
 1. Drives the iterator over descendants in batches.
 1. Applies a conditional update for each batch.
-1. Deletes the outbox record when propagation completes, then continues with the next record.
+1. Deletes the outbox record when propagation completes.
+1. Enqueues a job for up to `MAX_WAKE_UPS` ancestor or descendant namespaces,
+   choosing the namespaces with the oldest records. Then continues with the next record.
 
 The worker checks its runtime limit only between records.
 If the limit is exceeded and records remain, the worker re-enqueues itself for the namespace instead of starting the next record.
@@ -157,6 +163,13 @@ The iterator skips that descendant and its subtree, so they keep their deletion 
 The propagation root is never a boundary.
 Other state changes don't set the option and don't check `namespace_details`.
 
+A restored namespace can also be `deletion_scheduled` without `deletion_scheduled_at`.
+This happens when you restore a group or project while its parent is `deletion_scheduled`.
+The restore clears `deletion_scheduled_at` but keeps the state.
+The namespace is then no longer a boundary.
+When the parent cancels its deletion later, propagation moves the namespace back with it.
+Keeping the state on restore requires the `namespace_state_propagation_outbox` feature flag to be enabled.
+
 ### Reconciliation worker
 
 `Namespaces::StatePropagationCronWorker` recovers lost or stalled propagation jobs.
@@ -168,13 +181,14 @@ On a fixed schedule defined in `config/schedule.yml`, the worker:
    and adds the number of reset records to `stuck_processing_total`.
 1. Enqueues one `StatePropagationWorker` job for each namespace with `pending` records.
    The counters are updated before this step, so a failed re-enqueue doesn't hide stale or stuck records.
+   This step also recovers namespaces that a completed propagation did not enqueue because they were past `MAX_WAKE_UPS`.
 1. Refreshes the `pending` and `processing` outbox gauges described in [Metrics](#metrics).
 
 Deduplication on `StatePropagationWorker` avoids queueing more than one job for each namespace.
 If a job is dropped as a duplicate while another job runs, the worker runs once more afterwards to pick up records created in the meantime.
 Only one record for each namespace is applied at a time, because a job must claim a record as `processing`, and the unique partial index allows one `processing` record for each namespace.
 
-### Same-namespace ordering
+### Propagation ordering
 
 A namespace can change state again before the propagation of its previous change finishes.
 For example, a group is archived and then unarchived while descendants are still being archived.
@@ -184,18 +198,25 @@ Records are never merged or skipped, so:
 
 - The `source_state` of a record always matches the state descendants inherit when the record runs.
 - Preserved states are saved and restored correctly.
-  For example, scheduling deletion while an archive is half applied still preserves `archived` for every descendant.
+  For example, if deletion is scheduled while an archive is half applied, no descendant saves `archived`,
+  because canceling the deletion restores it from the namespace.
 - After all records finish, descendants have the state of the namespace's last transition.
 
 `id` order matches commit order for one namespace.
 The transition locks the namespace row before it inserts the record, and holds the lock until the transaction commits.
 A second transition on the same namespace waits for that lock, so its record gets a higher `id`.
 
+Walks on nested namespaces overwrite each other's descendants, so the same order applies across a hierarchy.
+A record runs only after every older record on its namespace, its ancestors, and its descendants has completed.
+Records on sibling subtrees do not block each other.
+The transition inserts its record just before the transaction commits, under a lock for each root namespace that is held through commit.
+So `id` order matches commit order across the hierarchy too, and the rest of the transaction does not wait for the lock.
+
 The lock orders the records, but does not refresh the state the second request loaded.
 If two requests load the namespace before either commits, the second record can have a stale `source_state`.
 [Issue 638361](https://gitlab.com/gitlab-org/gitlab/-/work_items/638361) tracks this.
 
-A failed record blocks later records for the same namespace until it completes.
+A failed record blocks later records for the same namespace, its ancestors, and its descendants until it completes.
 
 ## Metrics
 

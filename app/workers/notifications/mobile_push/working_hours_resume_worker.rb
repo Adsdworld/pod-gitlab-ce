@@ -14,7 +14,7 @@ module Notifications
 
       idempotent!
       data_consistency :sticky
-      feature_category :notifications
+      feature_category :mobile
       urgency :low
       worker_has_external_dependencies!
       defer_on_database_health_signal :gitlab_main, [:mobile_device_push_subscriptions], 5.minutes

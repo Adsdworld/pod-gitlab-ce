@@ -92,7 +92,7 @@ RSpec.describe Projects::AlertManagementHelper, feature_category: :incident_mana
     before do
       allow(helper)
         .to receive(:can?)
-        .with(current_user, :update_alert_management_alert, project)
+        .with(current_user, :update_alert, project)
         .and_return(can_update_alert)
     end
 

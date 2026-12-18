@@ -7,7 +7,10 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
   let_it_be(:subgroup) { create(:group, parent: root_group) }
   let_it_be(:nested_subgroup) { create(:group, parent: subgroup) }
   let_it_be(:other_group) { create(:group) }
-  let_it_be(:project) { create(:project, namespace: root_group) }
+  let_it_be(:project_in_root) { create(:project, namespace: root_group) }
+  let_it_be(:other_project) { create(:project, namespace: other_group) }
+  let_it_be(:personal_namespace) { create(:namespace) }
+  let_it_be(:project_in_personal_namespace) { create(:project, namespace: personal_namespace) }
 
   context 'when initializing' do
     context 'with target_group' do
@@ -18,13 +21,13 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
 
     context 'with target_project' do
       it 'initializes with a project and extracts namespace' do
-        expect { described_class.new(target_project: project) }.not_to raise_error
+        expect { described_class.new(target_project: project_in_root) }.not_to raise_error
       end
     end
 
     context 'with both target_group and target_project' do
       it 'raises ArgumentError' do
-        expect { described_class.new(target_group: root_group, target_project: project) }
+        expect { described_class.new(target_group: root_group, target_project: project_in_root) }
           .to raise_error(ArgumentError, 'Cannot provide both target_group and target_project')
       end
     end
@@ -119,17 +122,10 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
     end
 
     context 'with project-provisioned service account restrictions' do
-      let_it_be(:project_in_root) { create(:project, namespace: root_group) }
-      let_it_be(:project_in_subgroup) { create(:project, namespace: subgroup) }
-      let_it_be(:other_project) { create(:project, namespace: other_group) }
+      let(:sa) { build_stubbed(:user, :service_account, provisioned_by_project_id: project_in_root.id) }
 
       context 'when inviting to the origin project' do
         let(:checker) { described_class.new(target_project: project_in_root) }
-        let(:sa) do
-          create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-        end
 
         it { is_expected.to be true }
       end
@@ -137,59 +133,33 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
       context 'when inviting to a different project in the same group' do
         let_it_be(:sibling_project) { create(:project, namespace: root_group) }
         let(:checker) { described_class.new(target_project: sibling_project) }
-        let(:sa) do
-          create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-        end
 
         it { is_expected.to be false }
       end
 
       context 'when inviting to a project in a different group' do
         let(:checker) { described_class.new(target_project: other_project) }
-        let(:sa) do
-          create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-        end
 
         it { is_expected.to be false }
       end
 
       context 'when inviting to a group (including parent of origin project)' do
         let(:checker) { described_class.new(target_group: root_group) }
-        let(:sa) do
-          create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-        end
 
         it { is_expected.to be false }
       end
 
       context 'when inviting to a subgroup' do
         let(:checker) { described_class.new(target_group: subgroup) }
-        let(:sa) do
-          create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-        end
 
         it { is_expected.to be false }
       end
 
       context 'when project belongs to personal namespace' do
-        let_it_be(:personal_namespace) { create(:namespace) }
-        let_it_be(:project_in_personal_namespace) { create(:project, namespace: personal_namespace) }
+        let(:sa) { build_stubbed(:user, :service_account, provisioned_by_project_id: project_in_personal_namespace.id) }
 
         context 'when inviting to the origin project' do
           let(:checker) { described_class.new(target_project: project_in_personal_namespace) }
-          let(:sa) do
-            create(:user, :service_account).tap do |user|
-              user.user_detail.update!(provisioned_by_project_id: project_in_personal_namespace.id)
-            end
-          end
 
           it 'allows the project-provisioned SA from the same project' do
             expect(eligible).to be true
@@ -199,11 +169,6 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
         context 'when inviting to a different project in the same personal namespace' do
           let_it_be(:sibling_project_in_personal_namespace) { create(:project, namespace: personal_namespace) }
           let(:checker) { described_class.new(target_project: sibling_project_in_personal_namespace) }
-          let(:sa) do
-            create(:user, :service_account).tap do |user|
-              user.user_detail.update!(provisioned_by_project_id: project_in_personal_namespace.id)
-            end
-          end
 
           it 'prevents adding the SA to a different project' do
             expect(eligible).to be false
@@ -232,6 +197,9 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
   end
 
   describe '#filter_users' do
+    let_it_be(:regular_user) { create(:user) }
+    let_it_be(:root_group_sa) { create(:user, :service_account, provisioned_by_group: root_group) }
+
     context 'when no restrictions are enabled (composite-identity off)' do
       let(:checker) { described_class.new(target_group: root_group) }
 
@@ -257,12 +225,11 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
       let(:checker) { described_class.new(target_group: subgroup) }
 
       it 'includes top-level SAs (no subgroup hierarchy restriction for top-level)' do
-        allowed_sa = create(:user, :service_account, provisioned_by_group: root_group)
         allowed_unrelated_top_level_sa = create(:user, :service_account, provisioned_by_group: other_group)
 
         result = checker.filter_users(User.all)
 
-        expect(result).to include(allowed_sa, allowed_unrelated_top_level_sa)
+        expect(result).to include(root_group_sa, allowed_unrelated_top_level_sa)
       end
 
       it 'includes SAs from allowed subgroup hierarchy' do
@@ -287,12 +254,10 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
       let(:checker) { described_class.new }
 
       it 'returns unfiltered relation as a safe no-op default' do
-        user = create(:user)
-
         users = User.all
         result = checker.filter_users(users)
 
-        expect(result).to include(user)
+        expect(result).to include(regular_user)
       end
     end
 
@@ -300,12 +265,11 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
       let(:checker) { described_class.new(target_group: root_group) }
 
       it 'respects the original relation scope' do
-        active_user = create(:user)
         blocked_user = create(:user, :blocked)
 
         result = checker.filter_users(User.active)
 
-        expect(result).to include(active_user)
+        expect(result).to include(regular_user)
         expect(result).not_to include(blocked_user)
       end
     end
@@ -315,13 +279,12 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
       let(:checker) { described_class.new(target_group: deeply_nested) }
 
       it 'includes SAs from all ancestors' do
-        root_sa = create(:user, :service_account, provisioned_by_group: root_group)
         nested_sa = create(:user, :service_account, provisioned_by_group: nested_subgroup)
         deeply_nested_sa = create(:user, :service_account, provisioned_by_group: deeply_nested)
 
         result = checker.filter_users(User.all)
 
-        expect(result).to include(root_sa, nested_sa, deeply_nested_sa)
+        expect(result).to include(root_group_sa, nested_sa, deeply_nested_sa)
       end
 
       it 'excludes SAs from sibling groups' do
@@ -335,17 +298,12 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
     end
 
     context 'with project-provisioned service accounts' do
-      let_it_be(:project_in_root) { create(:project, namespace: root_group) }
-      let_it_be(:other_project) { create(:project, namespace: other_group) }
+      let_it_be(:project_sa) { create(:user, :service_account, provisioned_by_project_id: project_in_root.id) }
 
       context 'when filtering for a group' do
         let(:checker) { described_class.new(target_group: root_group) }
 
         it 'excludes all project-provisioned SAs' do
-          project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-
           result = checker.filter_users(User.all)
 
           expect(result).not_to include(project_sa)
@@ -356,19 +314,13 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
         let(:checker) { described_class.new(target_project: project_in_root) }
 
         it 'includes the project-provisioned SA from the same project' do
-          project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-
           result = checker.filter_users(User.all)
 
           expect(result).to include(project_sa)
         end
 
         it 'excludes project-provisioned SAs from other projects' do
-          other_project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: other_project.id)
-          end
+          other_project_sa = create(:user, :service_account, provisioned_by_project_id: other_project.id)
 
           result = checker.filter_users(User.all)
 
@@ -376,8 +328,6 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
         end
 
         it 'includes regular users' do
-          regular_user = create(:user)
-
           result = checker.filter_users(User.all)
 
           expect(result).to include(regular_user)
@@ -388,47 +338,34 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
         let(:checker) { described_class.new(target_project: other_project) }
 
         it 'excludes project-provisioned SAs from other projects' do
-          project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-
           result = checker.filter_users(User.all)
 
           expect(result).not_to include(project_sa)
         end
 
         it 'includes group-provisioned SAs' do
-          group_sa = create(:user, :service_account, provisioned_by_group: root_group)
-
           result = checker.filter_users(User.all)
 
-          expect(result).to include(group_sa)
+          expect(result).to include(root_group_sa)
         end
       end
 
       context 'when filtering for a project in personal namespace' do
-        let_it_be(:personal_namespace) { create(:namespace) }
-        let_it_be(:project_in_personal_namespace) { create(:project, namespace: personal_namespace) }
         let(:checker) { described_class.new(target_project: project_in_personal_namespace) }
 
         it 'includes the project-provisioned SA from the same project' do
-          project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_personal_namespace.id)
-          end
+          personal_project_sa = create(:user, :service_account,
+            provisioned_by_project_id: project_in_personal_namespace.id)
 
           result = checker.filter_users(User.all)
 
-          expect(result).to include(project_sa)
+          expect(result).to include(personal_project_sa)
         end
 
         it 'excludes project-provisioned SAs from other projects' do
-          other_project_sa = create(:user, :service_account).tap do |user|
-            user.user_detail.update!(provisioned_by_project_id: project_in_root.id)
-          end
-
           result = checker.filter_users(User.all)
 
-          expect(result).not_to include(other_project_sa)
+          expect(result).not_to include(project_sa)
         end
 
         it 'includes instance-level SAs' do
@@ -440,16 +377,12 @@ RSpec.describe Members::ServiceAccounts::EligibilityChecker, feature_category: :
         end
 
         it 'includes group-provisioned SAs' do
-          group_sa = create(:user, :service_account, provisioned_by_group: root_group)
-
           result = checker.filter_users(User.all)
 
-          expect(result).to include(group_sa)
+          expect(result).to include(root_group_sa)
         end
 
         it 'includes regular users' do
-          regular_user = create(:user)
-
           result = checker.filter_users(User.all)
 
           expect(result).to include(regular_user)

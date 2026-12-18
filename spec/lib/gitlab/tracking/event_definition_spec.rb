@@ -79,6 +79,7 @@ RSpec.describe Gitlab::Tracking::EventDefinition, feature_category: :service_pin
   describe '.definitions' do
     let(:metric1) { Dir.mktmpdir('metric1') }
     let(:metric2) { Dir.mktmpdir('metric2') }
+    let(:other_yaml_content) { attributes.merge(action: 'close').deep_stringify_keys.to_yaml }
 
     before do
       allow(described_class).to receive(:paths).and_return(
@@ -104,6 +105,26 @@ RSpec.describe Gitlab::Tracking::EventDefinition, feature_category: :service_pin
       write_metric(metric1, path, yaml_content)
 
       is_expected.to be_one
+    end
+
+    it 'retains frozen attributes that share the strings repeated between definitions' do
+      write_metric(metric1, path, yaml_content)
+      write_metric(metric2, File.join('events', 'issues_close.yml'), other_yaml_content)
+
+      create, close = described_class.definitions
+
+      expect(create.raw_attributes).to be_frozen
+      expect(create.raw_attributes[:tiers]).to be_frozen
+      expect(create.raw_attributes[:description]).to be_frozen
+      expect(create.raw_attributes[:category]).to equal(close.raw_attributes[:category])
+      expect(create.raw_attributes[:tiers].last).to equal(close.raw_attributes[:tiers].last)
+    end
+
+    it 'loads the same attributes as a plain parse with symbolized keys' do
+      write_metric(metric1, path, yaml_content)
+
+      expect(described_class.definitions.first.raw_attributes)
+        .to eq(YAML.safe_load(yaml_content).deep_symbolize_keys)
     end
 
     context 'when definitions are already loaded' do

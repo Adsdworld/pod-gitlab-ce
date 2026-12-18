@@ -43,8 +43,6 @@ module Gitlab
 
       attr_reader :alive, :reports
 
-      # Returns the sleep interval with a random adjustment.
-      # The random adjustment is put in place to ensure continued availability.
       def interval_with_jitter
         sleep_s + rand(sleep_max_delta_s)
       end

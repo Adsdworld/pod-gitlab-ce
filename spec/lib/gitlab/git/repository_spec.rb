@@ -705,6 +705,16 @@ RSpec.describe Gitlab::Git::Repository, feature_category: :source_code_managemen
     context 'check for local branches' do
       it { expect(repository.has_local_branches?).to be(true) }
     end
+
+    it 'memoizes the result until the cache is expired' do
+      repository.expire_has_local_branches_cache
+
+      expect(repository.gitaly_repository_client).to receive(:has_local_branches?).twice.and_call_original
+
+      2.times { repository.has_local_branches? }
+      repository.expire_has_local_branches_cache
+      repository.has_local_branches?
+    end
   end
 
   describe '#delete_branch' do
@@ -1717,7 +1727,7 @@ RSpec.describe Gitlab::Git::Repository, feature_category: :source_code_managemen
         end
       end
 
-      context 'with max_count' do
+      context 'with max_count and after' do
         it 'returns the number of commits up to the passed limit' do
           options = { revisions: 'master', max_count: 10, after: Time.iso8601('2013-03-03T20:15:01+00:00') }
 
@@ -1839,6 +1849,12 @@ RSpec.describe Gitlab::Git::Repository, feature_category: :source_code_managemen
         names = repository.merged_branch_names(%w[feature])
 
         expect(names).to be_empty
+      end
+
+      it 'loads the default branch name once' do
+        expect(repository).to receive(:root_ref).once.and_call_original
+
+        repository.merged_branch_names(%w[merge-test])
       end
     end
 
@@ -2209,6 +2225,16 @@ RSpec.describe Gitlab::Git::Repository, feature_category: :source_code_managemen
     context 'without gitattributes' do
       it 'returns nil' do
         expect(repository.gitattribute("README.md", 'gitlab-language')).to be_nil
+      end
+    end
+
+    context 'when the repository does not exist' do
+      let_it_be(:project_without_repository) { create(:project) }
+      let(:repository) { project_without_repository.repository.raw }
+
+      it 'raises NoRepository' do
+        expect { repository.gitattribute("README.md", 'gitlab-language') }
+          .to raise_error(described_class::NoRepository)
       end
     end
   end

@@ -18,6 +18,7 @@ RSpec.describe Tooling::Danger::Specs, feature_category: :tooling do
       %w[
         spec/foo_spec.rb ee/spec/foo_spec.rb spec/bar_spec.rb
         ee/spec/bar_spec.rb spec/zab_spec.rb ee/spec/zab_spec.rb
+        domains/cd/spec/foo_spec.rb domains/cd/ee/spec/foo_spec.rb
       ]
     end
 
@@ -32,6 +33,9 @@ RSpec.describe Tooling::Danger::Specs, feature_category: :tooling do
         ee/spec/bar_spec.rb
         spec/zab_spec.rb
         ee/spec/zab_spec.rb
+        domains/cd/app/foo.rb
+        domains/cd/spec/foo_spec.rb
+        domains/cd/ee/spec/foo_spec.rb
       ]
 
       allow(specs.helper).to receive(:all_changed_files).and_return(all_changed_files)
@@ -46,12 +50,21 @@ RSpec.describe Tooling::Danger::Specs, feature_category: :tooling do
         expect(specs.changed_specs_files(ee: :exclude))
           .not_to include(%w[ee/spec/foo_spec.rb ee/spec/bar_spec.rb ee/spec/zab_spec.rb])
       end
+
+      it 'returns CE domain spec files but not EE domain spec files' do
+        files = specs.changed_specs_files(ee: :exclude)
+
+        expect(files).to include('domains/cd/spec/foo_spec.rb')
+        expect(files).not_to include('domains/cd/ee/spec/foo_spec.rb')
+      end
     end
 
     context 'with include_ee: :only' do
       it 'returns EE-specific spec files only' do
         expect(specs.changed_specs_files(ee: :only))
-          .to match_array(%w[ee/spec/foo_spec.rb ee/spec/bar_spec.rb ee/spec/zab_spec.rb])
+          .to match_array(
+            %w[ee/spec/foo_spec.rb ee/spec/bar_spec.rb ee/spec/zab_spec.rb domains/cd/ee/spec/foo_spec.rb]
+          )
       end
     end
   end

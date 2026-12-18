@@ -40,6 +40,20 @@ describe('Display Successful Invitation Alert', () => {
     });
   });
 
+  describe('when it is not "true"', () => {
+    beforeEach(() => {
+      localStorage.setItem(MEMBER_INVITE_LOCALSTORAGE_KEY, 'Invitation sent.');
+      displaySuccessfulInvitationAlert();
+    });
+
+    it('shows the message stored under the member invite key', () => {
+      expect(createAlert).toHaveBeenCalledWith({
+        message: 'Invitation sent.',
+        variant: 'info',
+      });
+    });
+  });
+
   it('shows an alert with successful message group invite key is present in localStorage', () => {
     localStorage.setItem(GROUP_INVITE_LOCALSTORAGE_KEY, 'true');
 
@@ -51,14 +65,17 @@ describe('Display Successful Invitation Alert', () => {
     });
   });
 
-  it('shows an alert with queued message when localStorage queued key is present', () => {
-    localStorage.setItem(MEMBERS_WITH_QUEUED_STATUS_LOCALSTORAGE_KEY, 'true');
+  describe('when localStorage queued key is present', () => {
+    beforeEach(() => {
+      localStorage.setItem(MEMBERS_WITH_QUEUED_STATUS_LOCALSTORAGE_KEY, 'true');
+      displaySuccessfulInvitationAlert();
+    });
 
-    displaySuccessfulInvitationAlert();
-
-    expect(createAlert).toHaveBeenCalledWith({
-      message: QUEUED_MESSAGE_SUCCESSFUL,
-      variant: 'info',
+    it('shows an alert with queued message', () => {
+      expect(createAlert).toHaveBeenCalledWith({
+        message: QUEUED_MESSAGE_SUCCESSFUL,
+        variant: 'info',
+      });
     });
   });
 
@@ -79,6 +96,15 @@ describe('Reload On Member Invitation Success', () => {
     reloadOnMemberInvitationSuccess();
 
     expect(localStorage.setItem).toHaveBeenCalledWith(MEMBER_INVITE_LOCALSTORAGE_KEY, 'true');
+  });
+
+  it('stores the given message in localStorage', () => {
+    reloadOnMemberInvitationSuccess('Invitation sent.');
+
+    expect(localStorage.setItem).toHaveBeenCalledWith(
+      MEMBER_INVITE_LOCALSTORAGE_KEY,
+      'Invitation sent.',
+    );
   });
 
   it('calls window.location.reload', () => {

@@ -73,17 +73,17 @@ export default {
 
       return [
         {
-          text: this.$options.i18n.groups,
+          text: __('Groups'),
           options: groupItems,
         },
         {
-          text: this.$options.i18n.projects,
+          text: __('Projects'),
           options: projectItems,
         },
       ];
     },
     headerText() {
-      return sprintf(this.$options.i18n.selected, { count: this.selectedIds.length });
+      return sprintf(__('%{count} selected'), { count: this.selectedIds.length });
     },
   },
   methods: {
@@ -118,8 +118,8 @@ export default {
     },
     removeNamespaceAriaLabel(item) {
       const label = this.isGroup(item)
-        ? this.$options.i18n.removeGroup
-        : this.$options.i18n.removeProject;
+        ? s__('AccessTokens|Remove group %{name}')
+        : s__('AccessTokens|Remove project %{name}');
 
       return sprintf(label, { name: item.name });
     },
@@ -137,17 +137,6 @@ export default {
       return descendantGroupsCount != null && projectsCount != null;
     },
   },
-  i18n: {
-    selected: __('%{count} selected'),
-    noMatches: __('No matches found'),
-    groups: __('Groups'),
-    projects: __('Projects'),
-    noNamespaces: s__('AccessTokens|No groups or projects added.'),
-    searchPlaceholder: __('Search groups or projects'),
-    addButton: s__('AccessTokens|Add group or project'),
-    removeGroup: s__('AccessTokens|Remove group %{name}'),
-    removeProject: s__('AccessTokens|Remove project %{name}'),
-  },
 };
 </script>
 
@@ -160,11 +149,11 @@ export default {
           :items="listboxItems"
           :multiple="true"
           :header-text="headerText"
-          :no-results-text="$options.i18n.noMatches"
+          :no-results-text="__('No matches found')"
           :searchable="true"
-          :search-placeholder="$options.i18n.searchPlaceholder"
+          :search-placeholder="__('Search groups or projects')"
           :searching="isLoading"
-          :toggle-text="$options.i18n.addButton"
+          :toggle-text="s__('AccessTokens|Add group or project')"
           :sr-only-results-label="srOnlyResultsLabel"
           @select="onSelect"
           @search="$emit('search', $event)"
@@ -209,7 +198,7 @@ export default {
         </li>
       </ul>
       <div v-else class="gl-text-center">
-        {{ $options.i18n.noNamespaces }}
+        {{ s__('AccessTokens|No groups or projects added.') }}
       </div>
     </crud-component>
 

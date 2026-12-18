@@ -30,6 +30,20 @@ RSpec.describe MergeRequestsHelper, feature_category: :code_review_workflow do
     end
   end
 
+  describe '#merge_request_discussions_sort' do
+    it 'returns desc when the cookie is desc' do
+      helper.request.cookies[:mr_discussions_sort] = 'desc'
+
+      expect(helper.merge_request_discussions_sort).to eq('desc')
+    end
+
+    it 'returns asc for any other cookie value' do
+      helper.request.cookies[:mr_discussions_sort] = 'other'
+
+      expect(helper.merge_request_discussions_sort).to eq('asc')
+    end
+  end
+
   describe '#format_mr_branch_names' do
     describe 'within the same project' do
       let(:merge_request) { build_stubbed(:merge_request) }

@@ -160,7 +160,7 @@ export default {
     this.debouncedSearch = debounce(this.handleSearch, SEARCH_DEBOUNCE);
     this.setFrequentProjects();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch?.cancel();
   },
   methods: {

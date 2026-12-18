@@ -7,7 +7,7 @@ RSpec.describe Sidebars::UserSettings::Menus::AccountMenu, feature_category: :na
     link: '/-/profile/account',
     title: _('Account'),
     icon: 'account',
-    active_routes: { controller: [:accounts, :two_factor_auths] }
+    active_routes: { controller: :accounts }
 
   it_behaves_like 'User settings menu #render? method'
 end

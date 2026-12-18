@@ -95,7 +95,7 @@ export default {
     this.updateIsNarrowScreen();
     PanelBreakpointInstance.addBreakpointListener(this.updateIsNarrowScreen);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     PanelBreakpointInstance.removeBreakpointListener(this.updateIsNarrowScreen);
   },
   methods: {

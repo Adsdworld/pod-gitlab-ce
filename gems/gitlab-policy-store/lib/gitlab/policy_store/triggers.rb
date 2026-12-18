@@ -20,6 +20,7 @@ module Gitlab
       PROJECT_SETTINGS_DRIFT_CHECKED = 'project.scheduled_settings_drift_check'
       PROJECT_CREATED = 'project.after_create'
       PROJECT_TRANSFERRED = 'project.after_transfer'
+      AI_AGENT_TOOL_CALL_REQUESTED = 'ai_agent.before_tool_call'
 
       # TYPES is the persisted vocabulary, in Govern enum order, including the
       # internal ids the engine records on evaluations. ALL is the authoring
@@ -28,7 +29,7 @@ module Gitlab
       TYPES = [
         DEPLOYMENT_REQUESTED, ENVIRONMENT_ADVANCED, DEPLOYMENT_PROMOTED,
         PROJECT_SETTINGS_CHANGE_REQUESTED, PROJECT_SETTINGS_DRIFT_CHECKED,
-        PROJECT_CREATED, PROJECT_TRANSFERRED
+        PROJECT_CREATED, PROJECT_TRANSFERRED, AI_AGENT_TOOL_CALL_REQUESTED
       ].freeze
 
       # Triggers whose context carries the project's group hierarchy. The engine looks
@@ -36,7 +37,7 @@ module Gitlab
       # against every group in the organization.
       NAMESPACE_SCOPED_TYPES = [
         PROJECT_SETTINGS_CHANGE_REQUESTED, PROJECT_SETTINGS_DRIFT_CHECKED,
-        PROJECT_CREATED, PROJECT_TRANSFERRED
+        PROJECT_CREATED, PROJECT_TRANSFERRED, AI_AGENT_TOOL_CALL_REQUESTED
       ].freeze
 
       # Every persisted type and its kind. ALL offers a subset of these for
@@ -50,7 +51,8 @@ module Gitlab
         # Creation inherits some settings only after the project row exists, so there
         # is nothing left to gate by the time these fire.
         PROJECT_CREATED => KIND_EVENT,
-        PROJECT_TRANSFERRED => KIND_EVENT
+        PROJECT_TRANSFERRED => KIND_EVENT,
+        AI_AGENT_TOOL_CALL_REQUESTED => KIND_GATE
       }.freeze
 
       ALL = [
@@ -60,7 +62,9 @@ module Gitlab
         { id: PROJECT_SETTINGS_CHANGE_REQUESTED, name: 'Project settings change requested',
           kind: KIND_BY_TYPE[PROJECT_SETTINGS_CHANGE_REQUESTED] }.freeze,
         { id: PROJECT_CREATED, name: 'Project created', kind: KIND_BY_TYPE[PROJECT_CREATED] }.freeze,
-        { id: PROJECT_TRANSFERRED, name: 'Project transferred', kind: KIND_BY_TYPE[PROJECT_TRANSFERRED] }.freeze
+        { id: PROJECT_TRANSFERRED, name: 'Project transferred', kind: KIND_BY_TYPE[PROJECT_TRANSFERRED] }.freeze,
+        { id: AI_AGENT_TOOL_CALL_REQUESTED, name: 'AI agent tool call requested',
+          kind: KIND_BY_TYPE[AI_AGENT_TOOL_CALL_REQUESTED] }.freeze
       ].freeze
 
       def self.gate?(type)

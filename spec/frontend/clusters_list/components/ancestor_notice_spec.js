@@ -17,7 +17,10 @@ describe('ClustersAncestorNotice', () => {
     pinia = createTestingPinia({ stubActions: false });
     store = useClustersList();
     store.setInitialState({ ancestorHelpPath: '/some/ancestor/path' });
-    wrapper = shallowMount(AncestorNotice, { pinia, stubs: { GlSprintf, GlAlert } });
+    wrapper = shallowMount(AncestorNotice, {
+      global: { plugins: [pinia] },
+      stubs: { GlSprintf, GlAlert },
+    });
     await nextTick();
   };
 

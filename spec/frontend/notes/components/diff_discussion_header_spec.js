@@ -19,7 +19,7 @@ describe('diff_discussion_header component', () => {
 
   const createComponent = ({ propsData = {}, provide = {} } = {}) => {
     wrapper = shallowMountExtended(diffDiscussionHeader, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         discussion: discussionMock,
         ...propsData,

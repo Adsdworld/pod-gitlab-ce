@@ -12,7 +12,7 @@ export const initUserAchievements = () => {
 
   if (!el) return false;
 
-  const { rootUrl, userId } = el.dataset;
+  const { userId } = el.dataset;
 
   const apolloProvider = new VueApollo({
     defaultClient: createDefaultClient(),
@@ -22,7 +22,7 @@ export const initUserAchievements = () => {
     el,
     apolloProvider,
     name: 'UserAchievements',
-    provide: { rootUrl, userId: parseInt(userId, 10) },
+    provide: { userId: parseInt(userId, 10) },
     component: UserAchievements,
   });
 };

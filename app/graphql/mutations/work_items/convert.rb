@@ -30,20 +30,21 @@ module Mutations
         work_item = authorized_find!(id: attributes[:id])
 
         work_item_type = find_work_item_type!(attributes[:work_item_type_id], work_item)
-        authorize_work_item_type!(work_item, work_item_type)
 
-        update_result = ::WorkItems::UpdateService.new(
-          container: work_item.project,
+        result = ::WorkItems::ConvertService.new(
+          work_item,
           current_user: current_user,
-          params: { work_item_type: work_item_type },
+          work_item_type: work_item_type,
           perform_spam_check: true
-        ).execute(work_item)
+        ).execute
+
+        raise_resource_not_available_error!(result.message) if result.reason.in?(%i[not_convertible forbidden])
 
         check_spam_action_response!(work_item)
 
         {
-          work_item: (update_result[:work_item] if update_result[:status] == :success),
-          errors: Array.wrap(update_result[:message])
+          work_item: (result[:work_item] if result.success?),
+          errors: Array.wrap(result.message)
         }
       end
 
@@ -55,19 +56,6 @@ module Mutations
         return work_item_type if work_item_type.present?
 
         message = format(_('Work Item type %{gid} was not found'), gid: gid)
-        raise_resource_not_available_error! message
-      end
-
-      def authorize_work_item_type!(work_item, work_item_type)
-        if !work_item_type.can_be_conversion_target? && work_item_type != work_item.work_item_type
-          raise_resource_not_available_error!(
-            format(_('Work items cannot be converted to %{name}.'), name: work_item_type.name)
-          )
-        end
-
-        return if Ability.allowed?(current_user, :"create_#{work_item_type.base_type}", work_item)
-
-        message = format(_('You are not allowed to change the Work Item type to %{name}.'), name: work_item_type.name)
         raise_resource_not_available_error! message
       end
     end

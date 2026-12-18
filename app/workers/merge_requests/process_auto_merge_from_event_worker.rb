@@ -8,6 +8,11 @@ module MergeRequests
     feature_category :continuous_delivery
     idempotent!
 
+    # AutoMergeService acts for the merge user, the user who set auto-merge. A composite identity session can cause
+    # an event that queues this job, for example when it resolves the last thread. If the job inherits the link of
+    # the session and the merge user is the human of that session, the merge runs as the service account.
+    skip_composite_identity_passthrough!
+
     # Whether the event's merge request has auto-merge enabled, for events
     # published without checking that first.
     #
@@ -16,14 +21,14 @@ module MergeRequests
     def self.dispatch?(event)
       # Primary, so an auto-merge enabled just before the event is not missed on a lagging replica.
       ::Gitlab::Database::LoadBalancing::SessionMap.current(MergeRequest.load_balancer).use_primary do
-        MergeRequest.id_in(event.data[:merge_request_id]).with_auto_merge_enabled.exists?
+        MergeRequest.id_in(event.event_data[:merge_request_id]).with_auto_merge_enabled.exists?
       end
     end
 
     # The difference with this worker and AutoMergeProcessWorker is that this will
     # handle the execution from the event store code
     def handle_event(event)
-      merge_request_id = event.data[:merge_request_id]
+      merge_request_id = event.event_data[:merge_request_id]
       merge_request = MergeRequest.find_by_id(merge_request_id)
 
       unless merge_request

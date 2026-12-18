@@ -6,7 +6,7 @@ module API
 
     helpers Helpers::RemoteMirrorsHelpers
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     before do
       unauthorized! unless can?(current_user, :admin_remote_mirror, user_project)

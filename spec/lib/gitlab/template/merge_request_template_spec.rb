@@ -10,7 +10,9 @@ RSpec.describe Gitlab::Template::MergeRequestTemplate do
 
   describe '.all' do
     it 'strips the md suffix' do
-      expect(described_class.all(project).first.name).not_to end_with('.issue_template')
+      templates = described_class.all(project)
+
+      expect(templates.first.name).not_to end_with('.issue_template')
     end
 
     it 'combines the globals and rest' do

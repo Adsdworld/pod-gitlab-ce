@@ -150,6 +150,15 @@ The `previousStageJobs` field in the GraphQL `CiJob` type is deprecated and will
 
 In GitLab 20.0, GitLab will begin deprecation of Design Management. Design Management allows users to upload design assets such as wireframes and mockups to GitLab issues for collaboration. We've made this decision after careful consideration of existing usage and estimated customer impact. The ongoing maintenance required for Design Management outweighed the current usage, and we're focusing our efforts on solutions that better align with modern designer workflows. In GitLab 20.0 and later, users will no longer be able to upload new designs. Existing designs will remain available in read-only mode until GitLab 21.0, giving users time to save their designs as needed. GitLab is exploring alternatives that better integrate with the tools designers already use.
 
+### Elasticsearch 7.x no longer supported for advanced search
+
+- Announced in GitLab 18.10
+- Removal in GitLab 20.0 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/issues/583544).
+
+The [maintenance term for Elasticsearch 7.x](https://www.elastic.co/support/eol) ended on 2026-01-15.
+For GitLab Self-Managed, administrators must upgrade their Elasticsearch instance to use advanced search.
+
 ### Enforce keyset pagination on audit event API
 
 - Announced in GitLab 17.8
@@ -158,6 +167,23 @@ In GitLab 20.0, GitLab will begin deprecation of Design Management. Design Manag
 
 The Audit Event APIs for instances, groups, and projects currently support optional keyset pagination. In GitLab 20.0
 we will enforce keyset pagination on these APIs.
+
+### Geo GraphQL `uploadRegistries` field
+
+- Announced in GitLab 19.7
+- Removal in GitLab 20.0 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/637008).
+
+The `uploadRegistries` field on the GraphQL `GeoNode` type is deprecated in GitLab 19.7 and will be removed in GitLab 20.0.
+The `UploadRegistry` type and the `UPLOAD_REGISTRY` value of the `GeoRegistryClass` enum are removed with it.
+
+In GitLab 19.6, Geo replicates uploads by upload type, such as project uploads and group uploads, instead of as a single uploads data type.
+Each upload type has its own registries field on `GeoNode`, for example `projectUploadRegistries`, `groupUploadRegistries`, and `userUploadRegistries`.
+These fields return the same replication and verification state, and become generally available in GitLab 19.9.
+Until GitLab 20.0, `uploadRegistries` keeps returning this state for all upload types combined.
+
+To prepare for the removal, query the fields for the upload types you need instead of `uploadRegistries`.
+Read the upload ID from the field for that type, such as `projectUploadId`, instead of `fileId`. The upload IDs do not change.
 
 ### GitLab Helm chart value `gitlab.kas.ingress.grpc.enabled`
 
@@ -228,6 +254,22 @@ The `useWorkItemsView` field on the `UserPreferences` type and the `useWorkItems
 issue-to-work-item migration is complete and the work item view is always used, making this preference
 unnecessary. As of GitLab 19.5, the argument is accepted but ignored and the field always returns `true`.
 Remove the argument from your mutations and the field from your queries. There is no replacement.
+
+### GraphQL `widgets` field on `WorkItem`
+
+- Announced in GitLab 19.7
+- Removal in GitLab 20.0 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/groups/gitlab-org/-/work_items/20609).
+
+The `widgets` field on the GraphQL `WorkItem` type is deprecated in GitLab 19.7 and will be removed in GitLab 20.0.
+Its `onlyTypes` and `exceptTypes` arguments are removed with it.
+
+Use the `features` field instead. It returns the same widget types, with one field for each type, such as
+`features { assignees { assignees { nodes { username } } } }`. A widget the work item type does not support
+returns `null`, instead of being left out of the `widgets` list.
+
+To prepare for the removal, replace inline fragments on `widgets`, like `... on WorkItemWidgetAssignees`,
+with the matching field on `features`.
 
 ### Legacy `retry:when` failure reasons `stuck_or_timeout_failure` and `job_execution_timeout` are deprecated
 
@@ -386,6 +428,23 @@ From GitLab 20.0, it returns `CREATE` and `UPDATE` in place of `WRITE`.
 To prepare, send `CREATE` and `UPDATE` in place of `WRITE`. Update code that reads `actions` to
 accept `CREATE` and `UPDATE`. Existing grants keep working. You do not need to change any data.
 
+### `gitlab-ctl generate-secrets` command
+
+- Announced in GitLab 19.7
+- Removal in GitLab 20.0
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/omnibus-gitlab/-/work_items/8639).
+
+The `gitlab-ctl generate-secrets` command for Linux package installations is
+deprecated and will be removed in GitLab 20.0. The command was never documented, and it
+works only when `package['generate_secrets_json_file']` is set to `false`.
+
+To generate secrets, run `gitlab-ctl reconfigure` with `package['generate_secrets_json_file']`
+set to `true`, which is the default. Reconfigure writes the secrets to
+`/etc/gitlab/gitlab-secrets.json`. To use the same secrets on other nodes, copy that file to them.
+
+The `package['generate_secrets_json_file']` and `package['generate_default_secrets']`
+settings are not affected.
+
 ### `kpt`-based `agentk` is deprecated
 
 - Announced in GitLab 17.9
@@ -405,6 +464,37 @@ To migrate from `kpt` to Helm, follow [the agent installation documentation](htt
 ## GitLab 19.7
 
 For upgrade instructions and known issues, see the [GitLab 19 upgrade notes](versions/gitlab_19_changes.md).
+
+### Linux package support for SUSE distributions
+
+- Announced in GitLab 18.9
+- Removal in GitLab 19.7 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590801).
+
+We are ending Linux package support for SUSE distributions in GitLab 19.7. This affects:
+
+- openSUSE Leap 15.6
+- SUSE Linux Enterprise Server 15.6
+
+openSUSE Leap 15.6 has reached end-of-life. While SUSE Linux Enterprise Server remains supported by SUSE via
+long-term service, adoption among GitLab customers is too low to make continued support commercially viable.
+
+Support has been [extended through GitLab 19.6](https://gitlab.com/groups/gitlab-org/build/-/epics/49)
+on a best-effort basis for openSUSE Leap 15.6 and SUSE Linux Enterprise Server 15.6.
+Customers on these distributions that use the Linux package will not be able to upgrade GitLab past version `19.6.x`.
+GitLab 19.6 is the last version with Linux packages for these distributions.
+This extension does not include SUSE Linux Enterprise Server 12.5; the last version with
+Linux packages for SLES 12.5 remains GitLab EE 18.11.
+
+For customers on one of these distributions, we recommend migrating to a
+[Docker deployment of GitLab](https://docs.gitlab.com/install/docker/installation/) on your existing distribution.
+This avoids having to migrate to a different Linux distribution to continue to receive GitLab upgrades.
+
+**Update**: Due to [RPM package size constraints on SLES 12.5](https://gitlab.com/gitlab-org/omnibus-gitlab/-/work_items/9716),
+[Mattermost](https://docs.gitlab.com/update/deprecations/#mattermost-bundled-with-linux-package) and
+[Spamcheck](https://docs.gitlab.com/update/deprecations/#spamcheck-support-in-the-linux-package-and-gitlab-helm-chart)
+were removed from SLES 12.5 packages in GitLab 18.11 ahead of their planned removal from all distributions
+in GitLab 19.0.
 
 ### Static compliance violations report
 
@@ -487,6 +577,23 @@ The response shape also changes. Update your code to match these changes:
 
 For upgrade instructions and known issues, see the [GitLab 19 upgrade notes](versions/gitlab_19_changes.md).
 
+### Linux package support for Amazon Linux 2
+
+- Announced in GitLab 18.9
+- Removal in GitLab 19.3 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590802).
+
+In GitLab 19.3, we are removing Amazon Linux 2 (AL2) package builds for the Linux package.
+
+Amazon Linux 2 reaches end of life in June 2026 and will no longer receive security updates after that date.
+In accordance with our [Linux package supported platforms policy](https://docs.gitlab.com/install/package/#supported-platforms),
+we drop package builds once a vendor stops supporting the operating system, with at least a six-month announcement period.
+
+If you currently run GitLab on Amazon Linux 2, you must migrate to Amazon Linux 2023 (AL2023) or another
+[supported operating system](https://docs.gitlab.com/install/package/#supported-platforms) before upgrading to GitLab 19.3.
+Amazon provides [migration documentation](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.migration-al.generic.from-al2.html)
+to help you move from AL2 to AL2023.
+
 ### REST API returns 400 for non-numeric IDs on integer path parameters
 
 - Announced in GitLab 19.3
@@ -530,36 +637,6 @@ for full or partial functionality.
 
 Guidance for enabling Advanced Search can be
 [found in our documentation](https://docs.gitlab.com/user/search/advanced_search/).
-
-## GitLab 19.1
-
-For upgrade instructions and known issues, see the [GitLab 19 upgrade notes](versions/gitlab_19_changes.md).
-
-### Elasticsearch 7.x no longer supported for advanced search
-
-- Announced in GitLab 18.10
-- Removal in GitLab 19.1 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
-- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/issues/583544).
-
-The [maintenance term for Elasticsearch 7.x](https://www.elastic.co/support/eol) ended on 2026-01-15.
-For GitLab Self-Managed, administrators must upgrade their Elasticsearch instance to use advanced search.
-
-### Linux package support for Amazon Linux 2
-
-- Announced in GitLab 18.9
-- Removal in GitLab 19.1 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
-- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590802).
-
-In GitLab 19.1, we are removing Amazon Linux 2 (AL2) package builds for the Linux package.
-
-Amazon Linux 2 reaches end of life in June 2026 and will no longer receive security updates after that date.
-In accordance with our [Linux package supported platforms policy](https://docs.gitlab.com/install/package/#supported-platforms),
-we drop package builds once a vendor stops supporting the operating system, with at least a six-month announcement period.
-
-If you currently run GitLab on Amazon Linux 2, you must migrate to Amazon Linux 2023 (AL2023) or another
-[supported operating system](https://docs.gitlab.com/install/package/#supported-platforms) before upgrading to GitLab 19.1.
-Amazon provides [migration documentation](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.migration-al.generic.from-al2.html)
-to help you move from AL2 to AL2023.
 
 ## GitLab 19.0
 
@@ -624,33 +701,6 @@ Workflows requiring access to more data must use keyset-based pagination paramet
 **Why it matters**
 
 This limit ensures consistent service quality and performance across GitLab.com by managing resource utilization effectively.
-
-### Linux package support for SUSE distributions
-
-- Announced in GitLab 18.9
-- Removal in GitLab 19.0 ([breaking change](https://docs.gitlab.com/update/terminology/#breaking-change))
-- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/590801).
-
-We are ending support for SUSE distributions in GitLab 19.0. This affects:
-
-- openSUSE Leap 15.6
-- SUSE Linux Enterprise Server 12.5
-- SUSE Linux Enterprise Server 15.6
-
-openSUSE Leap 15.6 is approaching end-of-life. While SUSE Linux Enterprise Server remains supported by SUSE via
-long-term service, adoption among GitLab customers is too low to make continued support commercially viable.
-
-Customers on SUSE distributions that use the Linux package will not be able to upgrade GitLab past version `18.11.x`.
-
-For customers on one of these distributions, we recommend migrating to a
-[Docker deployment of GitLab](https://docs.gitlab.com/install/docker/installation/) on your existing distribution.
-This avoids having to migrate to a different Linux distribution to continue to receive GitLab upgrades.
-
-**Update**: Due to [RPM package size constraints on SLES 12.5](https://gitlab.com/gitlab-org/omnibus-gitlab/-/work_items/9716),
-[Mattermost](https://docs.gitlab.com/update/deprecations/#mattermost-bundled-with-linux-package) and
-[Spamcheck](https://docs.gitlab.com/update/deprecations/#spamcheck-support-in-the-linux-package-and-gitlab-helm-chart)
-were removed from SLES 12.5 packages in GitLab 18.11 ahead of their planned removal from all distributions
-in GitLab 19.0.
 
 ### Linux package support for Ubuntu 20.04
 
@@ -1763,7 +1813,7 @@ The default images that GitLab security scans use are not affected because they 
 In GitLab 17.3, we will change the base image of the UBI-based analyzers from UBI Minimal to [UBI Micro](https://www.redhat.com/en/blog/introduction-ubi-micro), which includes fewer unnecessary packages and omits a package manager.
 The updated images will be smaller and will be affected by fewer vulnerabilities in packages provided by the operating system.
 
-The GitLab Support Team's [Statement of Support](https://about.gitlab.com/support/statement-of-support/#ci-cd-templates) excludes undocumented customizations, including those that rely on specific contents of the analyzer image.
+The GitLab Support Team's [Statement of Support](https://support.gitlab.com/hc/en-us/articles/11625911285404-Statement-of-Support#user-content-cicd-templates-and-components) excludes undocumented customizations, including those that rely on specific contents of the analyzer image.
 For example, installing additional packages in a `before_script` is not a supported modification.
 Nevertheless, if you rely on this type of customization, see the [deprecation issue for this change](https://gitlab.com/gitlab-org/gitlab/-/issues/471869#action-required) to learn how to respond to this change or to provide feedback about your current customizations.
 
@@ -1900,7 +1950,7 @@ Support for the Grype scanner in the GitLab container scanning analyzer is depre
 GitLab 16.9.
 
 From GitLab 17.0, the Grype analyzer will no longer be maintained, except for limited fixes as
-explained in our [statement of support](https://about.gitlab.com/support/statement-of-support/#version-support).
+explained in our [statement of support](https://support.gitlab.com/hc/en-us/articles/11625911285404-Statement-of-Support#user-content-version-support).
 
 Users are advised to use the default setting for `CS_ANALYZER_IMAGE`, which uses the Trivy
 scanner.
@@ -5390,6 +5440,36 @@ For a more robust, secure, forthcoming, and reliable integration with Kubernetes
 For updates and details about this deprecation, follow [this epic](https://gitlab.com/groups/gitlab-org/configure/-/epics/8).
 
 GitLab Self-Managed customers can still use the feature [with a feature flag](https://docs.gitlab.com/update/deprecations/#self-managed-certificate-based-integration-with-kubernetes).
+
+### GraphQL `content` arguments for snippets and commits
+
+- Announced in GitLab 19.7
+- To discuss this change or learn more, see the [deprecation issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/642946).
+
+> [!note]
+> This change has been removed from its original milestone and is being reassessed.
+
+In GitLab 19.7, the following GraphQL items are deprecated:
+
+- The `content` argument of `SnippetBlobActionInputType`, used by the `createSnippet` and `updateSnippet` mutations.
+- The `content` and `encoding` arguments of `CommitAction`, used by the `commitCreate` mutation.
+- The `content` field in the `commitCreate` mutation response.
+
+Instead of the deprecated arguments, use the `contentFile` argument.
+`contentFile` accepts the file content as a file upload in a multipart request:
+
+- For `commitCreate`, upload text or binary files as they are.
+  Do not use `encoding` with `contentFile`.
+- For `createSnippet` and `updateSnippet`, the uploaded file must be UTF-8 encoded text,
+  which is the same content the `content` argument accepts.
+
+The `content` response field has no replacement.
+The field is `null` when any action uses `contentFile`.
+
+The deprecated items remain available, and their removal is not scheduled.
+
+To use `contentFile`, send the request as `multipart/form-data`.
+For more information and examples, see [GraphQL file uploads](https://docs.gitlab.com/api/graphql/getting_started/#file-uploads).
 
 ### GraphQL deprecation of `dependencyProxyTotalSizeInBytes` field
 

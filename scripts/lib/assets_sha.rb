@@ -4,7 +4,12 @@ require "digest"
 require_relative "gitlab"
 
 module AssetsSha
-  FOSS_ASSET_FOLDERS = %w[app/assets fixtures/emojis vendor/assets].freeze
+  # app/graphql/queries is imported by the frontend through the `shared_queries`
+  # alias (config/helpers/aliases.js), so webpack bundles it and the
+  # graphql_known_operations.yml plugin reads `# @feature_category` and
+  # `# @urgency` from it. The Ruby-only queries in it are listed in
+  # EXCLUDE_PATTERNS.
+  FOSS_ASSET_FOLDERS = %w[app/assets app/graphql/queries fixtures/emojis vendor/assets].freeze
   EE_ASSET_FOLDERS = %w[ee/app/assets].freeze
   JH_ASSET_FOLDERS = %w[jh/app/assets].freeze
   PUBLIC_ASSETS_DIR = 'public/assets'
@@ -36,6 +41,7 @@ module AssetsSha
   # we should compile when these change
   RAILS_ASSET_FILES = %w[
     config/application.rb
+    config/environments/test.rb
     Gemfile
     Gemfile.lock
     Gemfile.next
@@ -43,8 +49,11 @@ module AssetsSha
     lib/tasks/gitlab/assets.rake
   ].freeze
 
+  # The MCP queries are only read by Ruby (Mcp::Tools::Base::GraphqlTool), they
+  # are never bundled, so changing them must not invalidate the assets cache.
   EXCLUDE_PATTERNS = %w[
     app/assets/javascripts/locale/**/app.js
+    app/graphql/queries/mcp/**/*
   ].freeze
 
   class << self

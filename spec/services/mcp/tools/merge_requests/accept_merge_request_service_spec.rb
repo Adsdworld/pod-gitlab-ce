@@ -49,7 +49,7 @@ RSpec.describe Mcp::Tools::MergeRequests::AcceptMergeRequestService, feature_cat
             type: 'string',
             description: 'Head SHA guard. When it no longer matches the merge request head, the ' \
               'merge is refused instead of merging content you have not seen. Pass the ' \
-              'diff_head_sha returned by get_merge_request.'
+              'diffHeadSha returned by get_merge_request.'
           },
           strategy: {
             type: 'string',
@@ -110,6 +110,25 @@ RSpec.describe Mcp::Tools::MergeRequests::AcceptMergeRequestService, feature_cat
 
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]['status']).to eq('already_merged')
+      end
+    end
+
+    context 'when the sha is the diffHeadSha returned by get_merge_request' do
+      let(:params) do
+        get_service = Mcp::Tools::MergeRequests::GetMergeRequestService.new(name: 'get_merge_request')
+        get_service.set_cred(current_user: user)
+        get_result = get_service.execute(request: request, params: { arguments: identification })
+        head_sha = get_result[:structuredContent]['diffHeadSha']
+
+        { arguments: identification.merge(sha: head_sha) }
+      end
+
+      it 'accepts the SHA and schedules the merge', :aggregate_failures do
+        result = service.execute(request: request, params: params)
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]['status']).to eq('merging')
+        expect(merge_request.reload.merge_jid).to be_present
       end
     end
 
@@ -332,6 +351,12 @@ RSpec.describe Mcp::Tools::MergeRequests::AcceptMergeRequestService, feature_cat
         expect(result[:isError]).to be(true)
         expect(result[:content].first[:text]).to include('current_user is not set')
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs nothing for a url that is not a string, so schema validation answers' do
+      expect(service.governed_containers({ url: 123 }.with_indifferent_access).containers).to be_empty
     end
   end
 end

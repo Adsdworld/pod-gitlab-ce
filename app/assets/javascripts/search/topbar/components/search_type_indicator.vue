@@ -20,19 +20,6 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  i18n: {
-    zoekt_enabled: s__(
-      'GlobalSearch|%{linkStart}Exact code search (powered by Zoekt)%{linkEnd} is enabled.',
-    ),
-    zoekt_disabled: s__(
-      'GlobalSearch|%{linkStart}Exact code search (powered by Zoekt)%{linkEnd} is disabled since %{ref_elem} is not the default branch. %{docs_link}',
-    ),
-    advanced_enabled: __('%{linkStart}Advanced search%{linkEnd} is enabled.'),
-    advanced_disabled: __(
-      '%{linkStart}Advanced search%{linkEnd} is disabled since %{ref_elem} is not the default branch. %{docs_link}',
-    ),
-    more: __('Learn more.'),
-  },
   zoektHelpUrl: helpPagePath('user/search/exact_code_search.md'),
   zoektSyntaxHelpUrl: helpPagePath('user/search/exact_code_search.md', {
     anchor: 'syntax',
@@ -65,22 +52,18 @@ export default {
         (this.searchType === ZOEKT_SEARCH_TYPE && this.currentScope !== SCOPE_BLOB)
       );
     },
-    searchTypeTestId() {
+    enabledTestId() {
       if (this.isZoekt) {
-        return ZOEKT_SEARCH_TYPE;
+        return 'zoekt-enabled';
       }
       if (this.isAdvancedSearch) {
-        return ADVANCED_SEARCH_TYPE;
+        return 'advanced-enabled';
       }
 
-      return BASIC_SEARCH_TYPE;
+      return 'basic-enabled';
     },
-    searchTypeAvailableTestId() {
-      if (this.zoektAvailable) {
-        return ZOEKT_SEARCH_TYPE;
-      }
-
-      return ADVANCED_SEARCH_TYPE;
+    disabledTestId() {
+      return this.zoektAvailable ? 'zoekt-disabled' : 'advanced-disabled';
     },
     useAdvancedOrZoekt() {
       const repoRef = this.query.repository_ref;
@@ -106,14 +89,20 @@ export default {
     },
     disabledMessage() {
       return this.zoektAvailable
-        ? this.$options.i18n.zoekt_disabled
-        : this.$options.i18n.advanced_disabled;
+        ? s__(
+            'GlobalSearch|%{linkStart}Exact code search (powered by Zoekt)%{linkEnd} is disabled since %{ref_elem} is not the default branch. %{docs_link}',
+          )
+        : __(
+            '%{linkStart}Advanced search%{linkEnd} is disabled since %{ref_elem} is not the default branch. %{docs_link}',
+          );
     },
     helpUrl() {
       return this.isZoekt ? this.$options.zoektHelpUrl : this.$options.advancedSearchHelpUrl;
     },
     enabledMessage() {
-      return this.isZoekt ? this.$options.i18n.zoekt_enabled : this.$options.i18n.advanced_enabled;
+      return this.isZoekt
+        ? s__('GlobalSearch|%{linkStart}Exact code search (powered by Zoekt)%{linkEnd} is enabled.')
+        : __('%{linkStart}Advanced search%{linkEnd} is enabled.');
     },
     syntaxHelpUrl() {
       return this.zoektAvailable
@@ -127,7 +116,7 @@ export default {
 <template>
   <div class="gl-text-subtle">
     <div v-if="isBasicSearch" data-testid="basic">
-      <div v-if="isFallBacktoBasicSearch" :data-testid="`${searchTypeAvailableTestId}-disabled`">
+      <div v-if="isFallBacktoBasicSearch" :data-testid="disabledTestId">
         <gl-sprintf :message="disabledMessage">
           <template #link="{ content }">
             <gl-link :href="helpUrl" target="_blank" data-testid="docs-link">{{ content }}</gl-link>
@@ -137,13 +126,13 @@ export default {
           </template>
           <template #docs_link>
             <gl-link :href="syntaxHelpUrl" target="_blank" data-testid="syntax-docs-link"
-              >{{ $options.i18n.more }}
+              >{{ __('Learn more.') }}
             </gl-link>
           </template>
         </gl-sprintf>
       </div>
     </div>
-    <div v-else :data-testid="`${searchTypeTestId}-enabled`">
+    <div v-else :data-testid="enabledTestId">
       <gl-sprintf :message="enabledMessage">
         <template #link="{ content }">
           <gl-link :href="helpUrl" target="_blank" data-testid="docs-link">{{ content }}</gl-link>

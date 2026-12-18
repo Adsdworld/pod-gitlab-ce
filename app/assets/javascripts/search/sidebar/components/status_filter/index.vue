@@ -1,5 +1,4 @@
 <script>
-import { __ } from '~/locale';
 import {
   SCOPE_ISSUES,
   SCOPE_MERGE_REQUESTS,
@@ -13,9 +12,6 @@ export default {
   name: 'StatusFilter',
   components: {
     RadioFilter,
-  },
-  i18n: {
-    header: __('Status'),
   },
   computed: {
     filtersArray() {
@@ -38,7 +34,7 @@ export default {
 <template>
   <radio-filter
     :filters-array="filtersArray"
-    :header="$options.i18n.header"
+    :header="__('Status')"
     :filter-param="$options.STATE_FILTER_PARAM"
   />
 </template>

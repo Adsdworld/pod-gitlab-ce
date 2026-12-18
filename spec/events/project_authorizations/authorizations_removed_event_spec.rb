@@ -9,4 +9,9 @@ RSpec.describe ProjectAuthorizations::AuthorizationsRemovedEvent, feature_catego
     valid_data: { project_id: 1, user_ids: [2, 3] },
     missing_required: %i[project_id user_ids],
     invalid_types: { project_id: 'not_an_integer', user_ids: 'not_an_array' }
+
+  it_behaves_like 'an event with schema',
+    valid_data: { project_ids: [1, 4], user_ids: [2, 3] },
+    missing_required: %i[project_ids user_ids],
+    invalid_types: { project_ids: 'not_an_array', user_ids: 'not_an_array' }
 end

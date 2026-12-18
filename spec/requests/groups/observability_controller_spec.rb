@@ -6,10 +6,9 @@ RSpec.describe Groups::ObservabilityController, feature_category: :observability
   include ContentSecurityPolicyHelpers
 
   let(:group) { create(:group, :public) }
-  let(:user) { create(:user) }
+  let(:user) { create(:user, maintainer_of: group) }
 
   before do
-    group.add_maintainer(user)
     sign_in(user)
   end
 
@@ -96,6 +95,89 @@ RSpec.describe Groups::ObservabilityController, feature_category: :observability
       end
     end
 
+    context 'when the group is covered by a parent group setting' do
+      let_it_be(:parent) { create(:group) }
+      let_it_be(:subgroup) { create(:group, parent: parent) }
+      let_it_be(:parent_developer) { create(:user) }
+      let_it_be(:subgroup_owner) { create(:user) }
+      let_it_be(:parent_o11y_url) { 'https://parent-observability.example.com' }
+      let_it_be(:parent_setting) do
+        create(:observability_group_o11y_setting, group: parent, o11y_service_url: parent_o11y_url)
+      end
+
+      let(:frame_src_values) { find_csp_directive('frame-src', header: response.headers['Content-Security-Policy']) }
+
+      before_all do
+        parent.add_developer(parent_developer)
+        subgroup.add_owner(subgroup_owner)
+      end
+
+      before do
+        stub_feature_flags(observability_sass_features: parent, observability_per_user_bff_auth: parent)
+      end
+
+      context 'when a parent group developer opens the subgroup portal page' do
+        before do
+          sign_in(parent_developer)
+        end
+
+        it 'renders the parent tenant and allows it as a frame source', :aggregate_failures do
+          get group_observability_path(subgroup, 'services')
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response).to render_template(:show)
+          expect(assigns(:data).to_h).to include(path: 'services', o11y_url: parent_o11y_url)
+          expect(frame_src_values).to include("'self'", parent_o11y_url)
+        end
+
+        it 'builds the presenter with the parent group' do
+          expect(Observability::ObservabilityPresenter).to receive(:new)
+            .with(parent, 'services', query_params: {}, include_auth_tokens: false).and_call_original
+
+          get group_observability_path(subgroup, 'services')
+        end
+
+        it 'exposes the session endpoint when the BFF flag is enabled for the parent group' do
+          get group_observability_path(subgroup, 'services')
+
+          expect(assigns(:session_endpoint)).to eq(group_observability_session_path(subgroup))
+        end
+
+        it 'does not expose the session endpoint when the BFF flag is enabled only for the subgroup' do
+          stub_feature_flags(observability_per_user_bff_auth: subgroup)
+
+          get group_observability_path(subgroup, 'services')
+
+          expect(assigns(:session_endpoint)).to be_nil
+        end
+
+        it 'tracks the visit against the subgroup being viewed', :clean_gitlab_redis_shared_state do
+          expect { get group_observability_path(subgroup, 'services') }
+            .to trigger_internal_events('visit_group_observability_dashboard')
+            .with(user: parent_developer, namespace: subgroup, additional_properties: { label: 'services' },
+              category: 'Groups::ObservabilityController')
+        end
+      end
+
+      context 'when a subgroup-only owner opens the subgroup portal page' do
+        before do
+          # Enabled for the subgroup too, so only the permission check can refuse them.
+          stub_feature_flags(observability_sass_features: [parent, subgroup], observability_per_user_bff_auth: false)
+          sign_in(subgroup_owner)
+        end
+
+        where(:format) { [:html, :json] }
+
+        with_them do
+          it 'returns 404' do
+            get group_observability_path(subgroup, 'services', format: format)
+
+            expect(response).to have_gitlab_http_status(:not_found)
+          end
+        end
+      end
+    end
+
     context 'with an invalid path parameter' do
       context 'with HTML format' do
         subject(:invalid_path_page) { get group_observability_path(group, 'invalid-path') }
@@ -121,21 +203,6 @@ RSpec.describe Groups::ObservabilityController, feature_category: :observability
 
       subject(:get_json) { get group_observability_path(group, 'services', format: :json) }
 
-      it 'returns the full JSON structure' do
-        get_json
-
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(response.content_type).to include('application/json')
-        expect(json_response).to include(
-          'o11y_url' => 'https://observability.example.com',
-          'path' => 'services',
-          'title' => s_('Observability|Services'),
-          'query_params' => {}
-        )
-        expect(json_response).to have_key('auth_tokens')
-        expect(json_response['auth_tokens']).to eq({ 'test_token' => 'value' })
-      end
-
       context 'when group has no observability settings' do
         let!(:observability_setting) { nil }
 
@@ -143,6 +210,51 @@ RSpec.describe Groups::ObservabilityController, feature_category: :observability
           get_json
 
           expect(json_response).to include('o11y_url' => nil, 'path' => 'services')
+        end
+      end
+    end
+
+    context 'with the per-user BFF flag' do
+      using RSpec::Parameterized::TableSyntax
+
+      let!(:observability_setting) do
+        create(:observability_group_o11y_setting, group: group, o11y_service_url: 'https://observability.example.com')
+      end
+
+      let(:shared_tokens_json) { { 'auth_tokens' => { 'test_token' => 'value' } } }
+      let(:session_endpoint_attr) { %(data-session-endpoint="#{group_observability_session_path(group)}") }
+
+      subject(:get_json) { get group_observability_path(group, 'services', format: :json) }
+
+      where(:bff_enabled, :expected_auth_tokens, :rendered_attr, :omitted_attr) do
+        false | lazy { shared_tokens_json } | 'data-auth-tokens-test-token="value"' | 'data-session-endpoint'
+        true  | {}                          | lazy { session_endpoint_attr }        | 'data-auth-tokens'
+      end
+
+      with_them do
+        before do
+          stub_feature_flags(observability_per_user_bff_auth: bff_enabled && group)
+        end
+
+        it 'returns the JSON structure with shared auth tokens only when the flag is off', :aggregate_failures do
+          get_json
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.content_type).to include('application/json')
+          expect(json_response).to include(
+            'o11y_url' => 'https://observability.example.com',
+            'path' => 'services',
+            'title' => s_('Observability|Services'),
+            'query_params' => {}
+          )
+          expect(json_response.slice('auth_tokens')).to eq(expected_auth_tokens)
+        end
+
+        it 'renders either the shared auth tokens or the session endpoint into the page', :aggregate_failures do
+          get group_observability_path(group, 'services')
+
+          expect(response.body).to include(rendered_attr)
+          expect(response.body).not_to include(omitted_attr)
         end
       end
     end

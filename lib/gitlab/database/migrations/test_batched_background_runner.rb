@@ -71,7 +71,6 @@ module Gitlab
                 # or just the beginning of the table on the first loop
                 # This way, cursors for our batches start at interesting places in all of their positions
                 prev_end_cursor = table_min_cursor
-                has_yielded_any = false
 
                 loop do
                   first_elem = batch_first_elems.next
@@ -126,7 +125,6 @@ module Gitlab
 
                     completed_batches << (batch_min..batch_max)
 
-                    has_yielded_any = true
                     y << job
                   end
                 end

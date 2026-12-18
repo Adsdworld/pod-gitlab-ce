@@ -7,12 +7,11 @@ module Mcp
         include SaveWorkItemCommon
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'workItemCreate',
           graphql_operation: load_graphql('work_items/create_work_item.mutation.graphql')
         }
 
         UPDATE_ONLY_PARAMS = %i[state add_label_ids add_labels remove_label_ids remove_labels
-          todo_action todo_id clear_weight description_edits].freeze
+          todo_action todo_id clear_weight clear_milestone description_edits].freeze
 
         def build_variables
           ensure_single_parent_identifier!
@@ -41,10 +40,6 @@ module Mcp
         end
 
         private
-
-        def mcp_tool_identifier
-          :create_work_item
-        end
 
         def validate_create_params!
           raise ArgumentError, 'title is required when creating a work item' if params[:title].blank?

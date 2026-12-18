@@ -40,13 +40,9 @@ module Gitlab
           # Chrome will drop SameSite=None cookies without the Secure
           # flag. If we remove this middleware, we may need to ensure
           # that all cookies set this flag.
-          unless SECURE_REGEX.match?(cookie)
-            cookie << '; Secure'
-          end
+          cookie << '; Secure' unless SECURE_REGEX.match?(cookie)
 
-          unless SAME_SITE_REGEX.match?(cookie)
-            cookie << '; SameSite=None'
-          end
+          cookie << '; SameSite=None' unless SAME_SITE_REGEX.match?(cookie)
         end
 
         headers['Set-Cookie'] = cookies.join(COOKIE_SEPARATOR)
@@ -85,9 +81,7 @@ module Gitlab
       end
 
       def drops_unrecognized_same_site_cookies?(user_agent)
-        if uc_browser?(user_agent)
-          return !uc_browser_version_at_least?(12, 13, 2, user_agent)
-        end
+        return !uc_browser_version_at_least?(12, 13, 2, user_agent) if uc_browser?(user_agent)
 
         chromium_based?(user_agent) && chromium_version_between?(51, 66, user_agent)
       end

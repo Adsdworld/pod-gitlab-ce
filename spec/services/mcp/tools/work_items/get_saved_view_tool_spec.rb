@@ -16,11 +16,11 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewTool, feature_category: :mcp_s
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('namespace')
+    it 'relies on inferred root field instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do

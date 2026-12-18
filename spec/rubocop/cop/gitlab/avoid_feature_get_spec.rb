@@ -5,7 +5,10 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/avoid_feature_get'
 
 RSpec.describe RuboCop::Cop::Gitlab::AvoidFeatureGet, feature_category: :scalability do
-  let(:msg) { described_class::MSG }
+  let(:msg) do
+    'Use `stub_feature_flags` method instead of `Feature.get`. See ' \
+      'doc/development/feature_flags/index.md#feature-flags-in-tests for more information.'
+  end
 
   it 'bans use of Feature.ban' do
     expect_offense(<<~RUBY)

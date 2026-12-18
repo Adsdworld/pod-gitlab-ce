@@ -149,5 +149,40 @@ RSpec.describe 'Query.note(id)', feature_category: :team_planning do
         end
       end
     end
+
+    context 'when the discussion has more notes with award emoji' do
+      let_it_be(:discussion_note) { create(:discussion_note_on_issue, noteable: issue, project: project) }
+
+      let(:note_params) { { 'id' => global_id_of(discussion_note) } }
+      let(:note_fields) do
+        'discussion { notes { nodes { id awardEmoji(first: 100) { nodes { name user { id } } } } } }'
+      end
+
+      def award_names
+        notes = graphql_data.dig('note', 'discussion', 'notes', 'nodes')
+        notes.flat_map { |n| n.dig('awardEmoji', 'nodes') }.pluck('name')
+      end
+
+      def add_reply_with_award
+        reply = create(:discussion_note_on_issue, noteable: issue, project: project,
+          discussion_id: discussion_note.discussion_id)
+        create(:award_emoji, :upvote, awardable: reply)
+      end
+
+      before do
+        add_reply_with_award
+        post_graphql(query, current_user: current_user)
+      end
+
+      it 'returns award emoji for every note without a query for each note' do
+        control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: current_user) }
+        expect(award_names).to eq(%w[thumbsup])
+
+        3.times { add_reply_with_award }
+
+        expect { post_graphql(query, current_user: current_user) }.not_to exceed_query_limit(control)
+        expect(award_names).to eq(%w[thumbsup] * 4)
+      end
+    end
   end
 end

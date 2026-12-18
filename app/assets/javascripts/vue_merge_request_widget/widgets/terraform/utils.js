@@ -60,6 +60,15 @@ const reportRow = (report, plainSupportingText) => {
 export const terraformInvalidCount = (data) =>
   Object.values(data || {}).filter(isInvalidReport).length;
 
+// The endpoint skips plans the viewer can't read, so no reports is not a success.
+export const terraformStatusIcon = (data) => {
+  const reports = Object.values(data || {});
+
+  return reports.length && reports.every(isValidReport)
+    ? EXTENSION_ICONS.success
+    : EXTENSION_ICONS.warning;
+};
+
 export const terraformSummary = (data) => {
   const reports = Object.values(data || {});
   const validCount = reports.filter(isValidReport).length;

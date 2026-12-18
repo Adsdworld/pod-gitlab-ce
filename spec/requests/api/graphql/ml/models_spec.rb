@@ -232,39 +232,59 @@ RSpec.describe 'Query.mlModel', feature_category: :mlops do
     end
   end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model] do
-    let(:model_selection) { '_links { showPath }' }
-    let(:skipped_data_path) { %i[ml_model _links] }
-  end
+  describe 'types that their parent authorizes' do
+    context 'with MlModel._links' do
+      let(:model_selection) { '_links { showPath }' }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model, :read_model_version] do
-    let(:model_selection) { 'latestVersion { _links { showPath packagePath importPath } }' }
-    let(:skipped_data_path) { %i[ml_model latest_version _links] }
-  end
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model] do
+        let(:skipped_data_path) { %i[ml_model _links show_path] }
+      end
+    end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model, :read_ml_flow_run] do
-    let(:model_selection) { 'candidates { nodes { _links { showPath artifactPath } } }' }
-    let(:skipped_data_path) { %i[ml_model candidates nodes _links] }
-  end
+    context 'with MlModelVersion._links' do
+      let(:model_selection) { 'latestVersion { _links { showPath packagePath importPath } }' }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model, :read_ml_flow_run] do
-    let(:model_selection) { 'candidates { nodes { metrics { nodes { id name } } } }' }
-    let(:skipped_data_path) { %i[ml_model candidates nodes metrics nodes] }
-  end
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model, :read_model_version] do
+        let(:skipped_data_path) { %i[ml_model latest_version _links show_path] }
+      end
+    end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model, :read_ml_flow_run] do
-    let(:model_selection) { 'candidates { nodes { params { nodes { id name } } } }' }
-    let(:skipped_data_path) { %i[ml_model candidates nodes params nodes] }
-  end
+    context 'with MlCandidate._links' do
+      let(:model_selection) { 'candidates { nodes { _links { showPath artifactPath } } }' }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
-    [:read_ml_model, :read_ml_flow_run] do
-    let(:model_selection) { 'candidates { nodes { metadata { nodes { id name } } } }' }
-    let(:skipped_data_path) { %i[ml_model candidates nodes metadata nodes] }
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model, :read_ml_flow_run] do
+        let(:skipped_data_path) { [:ml_model, :candidates, :nodes, 0, :_links, :show_path] }
+      end
+    end
+
+    context 'with MlCandidate.metrics' do
+      let(:model_selection) { 'candidates { nodes { metrics { nodes { name } } } }' }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model, :read_ml_flow_run] do
+        let(:skipped_data_path) { [:ml_model, :candidates, :nodes, 0, :metrics, :nodes, 0, :name] }
+      end
+    end
+
+    context 'with MlCandidate.params' do
+      let(:model_selection) { 'candidates { nodes { params { nodes { name } } } }' }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model, :read_ml_flow_run] do
+        let(:skipped_data_path) { [:ml_model, :candidates, :nodes, 0, :params, :nodes, 0, :name] }
+      end
+    end
+
+    context 'with MlCandidate.metadata' do
+      let(:model_selection) { 'candidates { nodes { metadata { nodes { name } } } }' }
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_ml_model, :read_ml_flow_run] do
+        let(:skipped_data_path) { [:ml_model, :candidates, :nodes, 0, :metadata, :nodes, 0, :name] }
+      end
+    end
   end
 end

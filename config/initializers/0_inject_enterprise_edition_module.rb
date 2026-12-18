@@ -44,9 +44,7 @@ module InjectEnterpriseEditionModule
   def prepend_module(mod, with_descendants)
     prepend(mod)
 
-    if with_descendants
-      descendants.each { |descendant| descendant.prepend(mod) }
-    end
+    descendants.each { |descendant| descendant.prepend(mod) } if with_descendants
   end
 
   def each_extension_for(constant_name, namespace)

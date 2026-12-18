@@ -4,7 +4,7 @@ import { first } from 'lodash-es';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { truncateSha } from '~/lib/utils/text_utility';
-import { s__, n__ } from '~/locale';
+import { n__ } from '~/locale';
 import Tracking from '~/tracking';
 import { packageTypeToTrackCategory } from '~/packages_and_registries/package_registry/utils';
 import { HISTORY_PIPELINES_LIMIT } from '~/packages_and_registries/shared/constants';
@@ -23,15 +23,6 @@ import PackageHistoryLoader from './package_history_loader.vue';
 export default {
   name: 'PackageHistory',
   i18n: {
-    createdOn: s__('PackageRegistry|Version %{version} was first created %{datetime}'),
-    createdByCommitText: s__('PackageRegistry|Created by commit %{link} on branch %{branch}'),
-    createdByPipelineText: s__(
-      'PackageRegistry|Built by pipeline %{link} triggered %{datetime} by %{author}',
-    ),
-    publishText: s__('PackageRegistry|Published to the %{project} package registry %{datetime}'),
-    combinedUpdateText: s__(
-      'PackageRegistry|Package updated by commit %{link} on branch %{branch}, built by pipeline %{pipeline}, and published to the registry %{datetime}',
-    ),
     fetchPackagePipelinesErrorMessage: FETCH_PACKAGE_PIPELINES_ERROR_MESSAGE,
   },
   components: {
@@ -141,7 +132,9 @@ export default {
     <package-history-loader v-if="isLoading" />
     <ul v-else class="timeline main-notes-list notes gl-mb-4" data-testid="timeline">
       <history-item icon="clock" data-testid="created-on">
-        <gl-sprintf :message="$options.i18n.createdOn">
+        <gl-sprintf
+          :message="s__('PackageRegistry|Version %{version} was first created %{datetime}')"
+        >
           <template #version>
             <strong>{{ packageEntity.version }}</strong>
           </template>
@@ -154,7 +147,9 @@ export default {
       <template v-if="showPipelinesInfo">
         <!-- FIRST PIPELINE BLOCK -->
         <history-item icon="commit" data-testid="first-pipeline-commit">
-          <gl-sprintf :message="$options.i18n.createdByCommitText">
+          <gl-sprintf
+            :message="s__('PackageRegistry|Created by commit %{link} on branch %{branch}')"
+          >
             <template #link>
               <gl-link :href="firstPipeline.commitPath" @click="trackCommitClick">{{
                 truncate(firstPipeline.sha)
@@ -166,7 +161,11 @@ export default {
           </gl-sprintf>
         </history-item>
         <history-item icon="pipeline" data-testid="first-pipeline-pipeline">
-          <gl-sprintf :message="$options.i18n.createdByPipelineText">
+          <gl-sprintf
+            :message="
+              s__('PackageRegistry|Built by pipeline %{link} triggered %{datetime} by %{author}')
+            "
+          >
             <template #link>
               <gl-link :href="firstPipeline.path" @click="trackPipelineClick"
                 >#{{ convertToBaseId(firstPipeline.id) }}</gl-link
@@ -182,7 +181,9 @@ export default {
 
       <!-- PUBLISHED LINE -->
       <history-item icon="package" data-testid="published">
-        <gl-sprintf :message="$options.i18n.publishText">
+        <gl-sprintf
+          :message="s__('PackageRegistry|Published to the %{project} package registry %{datetime}')"
+        >
           <template #project>
             <strong>{{ projectName }}</strong>
           </template>
@@ -207,7 +208,13 @@ export default {
         icon="pencil"
         data-testid="pipeline-entry"
       >
-        <gl-sprintf :message="$options.i18n.combinedUpdateText">
+        <gl-sprintf
+          :message="
+            s__(
+              'PackageRegistry|Package updated by commit %{link} on branch %{branch}, built by pipeline %{pipeline}, and published to the registry %{datetime}',
+            )
+          "
+        >
           <template #link>
             <gl-link :href="pipeline.commitPath" @click="trackCommitClick">{{
               truncate(pipeline.sha)

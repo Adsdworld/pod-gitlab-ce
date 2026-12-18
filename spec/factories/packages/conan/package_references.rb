@@ -2,7 +2,10 @@
 
 FactoryBot.define do
   factory :conan_package_reference, class: 'Packages::Conan::PackageReference' do
-    package { association(:conan_package, without_package_references: true, without_package_files: true) }
+    package do
+      association(:conan_package, without_package_references: true, without_package_files: true,
+        **@overrides.slice(:project).compact)
+    end
     project { package.project }
     recipe_revision { package.conan_recipe_revisions.first }
     info do

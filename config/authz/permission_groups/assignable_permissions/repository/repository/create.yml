@@ -6,5 +6,6 @@ boundaries:
 available_for:
   - granular_access_token
 permissions:
+  - create_repository
   - create_repository_changelog
   - create_repository_file

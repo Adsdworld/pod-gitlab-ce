@@ -3,6 +3,7 @@
 module RapidDiffs
   class MergeRequestPresenter < BasePresenter
     include ::Gitlab::Utils::StrongMemoize
+    include CommentTemplatePaths
     delegator_override_with ::Gitlab::Utils::StrongMemoize
     extend ::Gitlab::Utils::Override
 
@@ -138,13 +139,6 @@ module RapidDiffs
 
     def report_abuse_path
       add_category_abuse_reports_path
-    end
-
-    def new_comment_template_paths
-      [{
-        text: _('Your comment templates'),
-        href: profile_comment_templates_path
-      }]
     end
 
     def code_review_enabled

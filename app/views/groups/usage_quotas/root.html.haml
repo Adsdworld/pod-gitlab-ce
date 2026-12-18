@@ -11,11 +11,11 @@
 
 - content_for :usage_quotas_tabs do
   = render_if_exists 'shared/usage_quotas/tabs_content/seats'
-  = render_if_exists 'shared/usage_quotas/tabs_content/code_suggestions'
   = render_if_exists 'shared/usage_quotas/tabs_content/pipelines'
   #js-storage-usage-app{ data: storage_usage_app_data(@group) }
   = render_if_exists 'shared/usage_quotas/tabs_content/transfer'
   = render_if_exists 'shared/usage_quotas/tabs_content/pages'
   #js-import-usage-app{ data: import_usage_app_data(@group) }
+  = render_if_exists 'shared/usage_quotas/tabs_content/requests'
 
 = render 'shared/usage_quotas/index'

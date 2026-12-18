@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fast_spec_helper'
+require 'labkit/fields'
 
 RSpec.describe Gitlab::FilterEvaluator, feature_category: :duo_agent_platform do
   describe '.evaluate' do
@@ -78,7 +79,9 @@ RSpec.describe Gitlab::FilterEvaluator, feature_category: :duo_agent_platform do
 
       it 'logs the untraversable segment at debug level' do
         expect(Gitlab::AppLogger).to receive(:debug).with(
-          hash_including(class: 'Gitlab::FilterEvaluator', field: 'status.name', stopped_at: 'name')
+          hash_including(
+            Labkit::Fields::CLASS_NAME => 'Gitlab::FilterEvaluator', field: 'status.name', stopped_at: 'name'
+          )
         )
 
         evaluate

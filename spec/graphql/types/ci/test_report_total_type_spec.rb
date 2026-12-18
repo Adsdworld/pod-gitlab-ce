@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Types::Ci::TestReportTotalType do
+RSpec.describe Types::Ci::TestReportTotalType, feature_category: :code_testing do
   specify { expect(described_class.graphql_name).to eq('TestReportTotal') }
 
   it 'contains attributes related to a pipeline test report summary' do

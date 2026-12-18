@@ -385,8 +385,8 @@ query workItemDevelopment($id: WorkItemID!) {
     namespace {
       id
     }
-    widgets {
-      ... on WorkItemWidgetDevelopment {
+    features {
+      development {
         ...WorkItemDevelopmentFragment
       }
     }
@@ -402,8 +402,8 @@ query workItemParticipants($fullPath: ID!, $iid: String!) {
     id
     workItem(iid: $iid) {
       id
-      widgets {
-        ... on WorkItemWidgetParticipants {
+      features {
+        participants {
           type
           participants {
             nodes {
@@ -471,7 +471,8 @@ query workspaceAutocompleteUsersSearch(
 }
 ```
 
-**CAUTION** We have to be careful to make sure that we do not invalidate the existing GraphQL queries when we split queries. We should ensure to check the inspector that the same queries are not called multiple times when we split queries.
+When you split queries, make sure you do not invalidate the existing GraphQL queries.
+In the inspector, check that the same queries are not called multiple times.
 
 ## Query performance
 
@@ -1085,7 +1086,7 @@ export default {
   apollo: {
     user: {
       query() {
-        return this.glFeatures.authorNameEnabled ? NEW_QUERY : ORIGINAL_QUERY,
+        return this.glFeatures.authorNameEnabled ? NEW_QUERY : ORIGINAL_QUERY;
       }
     }
   },

@@ -6,12 +6,11 @@ module Gitlab
       class RepositoryImporter
         include Gitlab::Utils::StrongMemoize
 
-        attr_reader :project, :client, :wiki_formatter
+        attr_reader :project, :client
 
         def initialize(project, client)
           @project = project
           @client = client
-          @wiki_formatter = ::Gitlab::LegacyGithubImport::WikiFormatter.new(project)
         end
 
         # Returns true if we should import the wiki for the project.
@@ -47,8 +46,8 @@ module Gitlab
           project.ensure_repository
 
           refmap = Gitlab::GithubImport.refmap
-          resolved_address = get_resolved_address(project.unsafe_import_url)
-          project.repository.fetch_as_mirror(project.unsafe_import_url, refmap: refmap, forced: true,
+          resolved_address = get_resolved_address(fetch_url)
+          project.repository.fetch_as_mirror(fetch_url, refmap: refmap, forced: true,
             resolved_address: resolved_address)
 
           project.change_head(default_branch) if default_branch
@@ -63,8 +62,8 @@ module Gitlab
         end
 
         def import_wiki_repository
-          resolved_address = get_resolved_address(wiki_formatter.import_url)
-          project.wiki.repository.import_repository(wiki_formatter.import_url, resolved_address: resolved_address)
+          resolved_address = get_resolved_address(wiki_url)
+          project.wiki.repository.import_repository(wiki_url, resolved_address: resolved_address)
 
           true
         rescue ::Gitlab::Git::CommandError, ::Gitlab::Git::Repository::NoRepository => e
@@ -76,7 +75,12 @@ module Gitlab
         end
 
         def wiki_url
-          wiki_formatter.import_url
+          fetch_url.sub(/\.git\z/, '.wiki.git')
+        end
+
+        # Not memoized: a token refreshed during the import must reach the next fetch.
+        def fetch_url
+          ::Import::Github::RefreshOauthTokenService.new(project).fetch_url
         end
 
         def update_clone_time

@@ -76,10 +76,14 @@ describe('RowDisclosureToggle', () => {
     expect(findToggle().attributes('aria-label')).toBe("Rows under Issues & MR's");
   });
 
-  it('does not set aria-controls when an expanded row has no child rows', () => {
-    createComponent({ expandable: true, expanded: true });
+  describe('when an expanded row has no child rows', () => {
+    beforeEach(() => {
+      createComponent({ expandable: true, expanded: true });
+    });
 
-    expect(findToggle().attributes('aria-controls')).toBeUndefined();
+    it('does not set aria-controls', () => {
+      expect(findToggle().attributes('aria-controls')).toBeUndefined();
+    });
   });
 
   it('passes the loading state to the button', () => {
@@ -90,7 +94,7 @@ describe('RowDisclosureToggle', () => {
 
   const findParentText = () => wrapper.findByTestId('row-disclosure-parent');
 
-  it('tells screen readers which row a nested row is under', () => {
+  it('renders the parent row name for screen readers', () => {
     createComponent({ depth: 1, parentLabel: 'Platform' });
 
     expect(findParentText().text()).toBe('Under Platform');

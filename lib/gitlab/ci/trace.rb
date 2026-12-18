@@ -154,8 +154,10 @@ module Gitlab
       private
 
       def read_stream
-        stream = Gitlab::Ci::Trace::Stream.new do
-          if archived?
+        archived = archived?.present?
+
+        stream = Gitlab::Ci::Trace::Stream.new(archived: archived) do
+          if archived
             trace_artifact.open
           elsif job.trace_chunks.any?
             Gitlab::Ci::Trace::ChunkedIO.new(job)

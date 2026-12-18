@@ -33,10 +33,10 @@ module Gitlab
           #   it is uncached due to a size issue around changing the values for
           #   max patch size, manually populate the hash and then set the value.
           #
-          new_cache_content = {}
-          new_cache_content[diff_file.file_path] = diff_file.highlighted_diff_lines.map(&:to_hash)
+          lines = cacheable_lines(diff_file)
+          return unless lines
 
-          write_to_redis_hash(new_cache_content)
+          write_to_redis_hash(diff_file.file_path => lines)
 
           set_highlighted_diff_lines(diff_file, read_file(diff_file))
         else
@@ -55,7 +55,8 @@ module Gitlab
         new_cache_content = {}
 
         cacheable_files.each do |diff_file|
-          new_cache_content[diff_file.file_path] = diff_file.highlighted_diff_lines.map(&:to_hash)
+          lines = cacheable_lines(diff_file)
+          new_cache_content[diff_file.file_path] = lines if lines
         end
 
         write_to_redis_hash(new_cache_content)
@@ -85,6 +86,17 @@ module Gitlab
         diff_file.highlighted_diff_lines = content.map do |line|
           Gitlab::Diff::Line.safe_init_from_hash(line)
         end
+      end
+
+      # The highlight decides whether the file may be cached, so it must run before the check.
+      #
+      # @param diff_file [Gitlab::Diff::File]
+      # @return [Array<Hash>, nil] the lines to cache, or nil when the file may not be cached
+      def cacheable_lines(diff_file)
+        lines = diff_file.highlighted_diff_lines
+        return unless diff_file.highlight_cacheable?
+
+        lines.map(&:to_hash)
       end
 
       def recache_due_to_size?(diff_file)

@@ -333,11 +333,11 @@ export default {
 
       return this.note.duo_session_id;
     },
-    // The summary card shows the depth itself, so the header badge is only for reviews without one.
-    duoCodeReviewHeaderDepth() {
+    // The summary card shows the level itself, so the header badge is only for reviews without one.
+    duoCodeReviewHeaderLevel() {
       if (this.note.duo_code_review_finding_note_ids) return null;
 
-      return this.note.duo_code_review_depth;
+      return this.note.duo_code_review_level;
     },
   },
   created() {
@@ -639,7 +639,7 @@ export default {
         v-if="note.duo_code_review_finding_note_ids"
         :note-id="note.id"
         :finding-note-ids="note.duo_code_review_finding_note_ids"
-        :depth="note.duo_code_review_depth"
+        :level="note.duo_code_review_level"
         class="-gl-mx-3 -gl-mt-2"
       />
       <div class="note-header">
@@ -667,9 +667,10 @@ export default {
         <note-actions
           :author="author"
           :author-id="authorId"
+          :reported-user-id="note.posting_user_id"
           :note-id="note.id"
           :note-url="note.noteable_note_url"
-          :note-preview="note.body_first_line_html"
+          :note-preview="note.note_html"
           :access-level="note.human_access"
           :is-contributor="note.is_contributor"
           :is-author="note.is_noteable_author"
@@ -691,7 +692,7 @@ export default {
           :discussion-id="discussionId"
           :award-path="note.toggle_award_path"
           :duo-session-id="duoSessionId"
-          :duo-code-review-depth="duoCodeReviewHeaderDepth"
+          :duo-code-review-level="duoCodeReviewHeaderLevel"
           :has-comment-todo="Boolean(commentTodoId)"
           :is-comment-todo-loading="isCommentTodoLoading"
           @handle-edit="editHandler"
@@ -725,14 +726,13 @@ export default {
         <div class="timeline-discussion-body-footer">
           <slot name="after-note-body"></slot>
         </div>
+        <note-session-bar
+          v-if="hasSession"
+          :class="discussionRoot ? 'gl-mb-3 gl-ml-3 gl-mt-1' : 'gl-mx-3 gl-mb-1 gl-mt-2'"
+          :session-id="note.duo_session_id_triggered"
+          :status="note.duo_session_status"
+        />
       </div>
-      <note-session-bar
-        v-if="hasSession"
-        :agent-name="note.duo_session_agent_name"
-        :session-id="note.duo_session_id_triggered"
-        :status="note.duo_session_status"
-        :is-reply="!discussionRoot"
-      />
     </div>
   </timeline-entry-item>
 </template>

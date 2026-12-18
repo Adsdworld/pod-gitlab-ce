@@ -24,15 +24,15 @@ RSpec.describe Organizations::Transfer::CiRunnersService, :aggregate_failures, f
   end
 
   let_it_be_with_refind(:group_runner_manager) do
-    create(:ci_runner_machine, runner: group_runner)
+    create(:ci_runner_manager, runner: group_runner)
   end
 
   let_it_be_with_refind(:subgroup_runner_manager) do
-    create(:ci_runner_machine, runner: subgroup_runner)
+    create(:ci_runner_manager, runner: subgroup_runner)
   end
 
   let_it_be_with_refind(:project_runner_manager) do
-    create(:ci_runner_machine, runner: project_runner)
+    create(:ci_runner_manager, runner: project_runner)
   end
 
   let_it_be_with_refind(:group_runner_tagging) do
@@ -57,6 +57,28 @@ RSpec.describe Organizations::Transfer::CiRunnersService, :aggregate_failures, f
 
   describe '#execute' do
     it_behaves_like 'an organization transfer service handling missing records'
+
+    context 'when the source organization is current' do
+      let(:new_organization) { old_organization }
+
+      it 'returns success without querying the database' do
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { expect(execute).to be_success }
+
+        expect(recorder.count).to eq(0)
+      end
+
+      context 'when the group is missing' do
+        let(:group) { nil }
+
+        it 'returns a not found error' do
+          result = execute
+
+          expect(result).to be_error
+          expect(result.message).to eq('Group not found.')
+          expect(result.reason).to eq(:not_found)
+        end
+      end
+    end
 
     it 'updates organization_id for group runners' do
       execute
@@ -94,7 +116,7 @@ RSpec.describe Organizations::Transfer::CiRunnersService, :aggregate_failures, f
       end
 
       let_it_be_with_refind(:other_runner_manager) do
-        create(:ci_runner_machine, runner: other_group_runner)
+        create(:ci_runner_manager, runner: other_group_runner)
       end
 
       let_it_be_with_refind(:other_runner_tagging) do

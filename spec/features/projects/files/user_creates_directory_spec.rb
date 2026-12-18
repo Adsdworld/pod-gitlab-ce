@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe 'Projects > Files > User creates a directory', :js, feature_category: :source_code_management do
+  include Spec::Support::Helpers::ModalHelpers
+
   let(:fork_message) do
     "You're not allowed to make changes to this project directly. " \
     "A fork of this project has been created that you can make changes in, so you can submit a merge request."
@@ -49,10 +51,9 @@ RSpec.describe 'Projects > Files > User creates a directory', :js, feature_categ
       end
     end
 
-    context 'inside sub-folder',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/3862' do
+    context 'inside sub-folder' do
       it 'creates new directory' do
-        click_link 'files'
+        within_testid('file-tree-table') { click_link 'files' }
 
         page.within('.repo-breadcrumb') do
           expect(page).to have_link('files')
@@ -116,9 +117,24 @@ RSpec.describe 'Projects > Files > User creates a directory', :js, feature_categ
       visit(project_tree_path(project2, project2.repository.root_ref))
     end
 
+    it 'asks before forking and returns focus to the add menu when canceled' do
+      find('.add-to-tree').click
+      click_button('New directory')
+
+      within_modal do
+        expect(page).to have_content('Fork to make changes')
+        click_button('Cancel')
+      end
+
+      expect(page).to have_css('.add-to-tree:focus')
+      expect(page).to have_current_path(project_tree_path(project2, project2.repository.root_ref))
+      expect(user.fork_of(project2)).to be_nil
+    end
+
     it 'creates a directory in a forked project', :sidekiq_might_not_need_inline do
       find('.add-to-tree').click
-      click_link('New directory')
+      click_button('New directory')
+      within_modal { click_link('Fork') }
 
       expect(page).to have_content(fork_message)
 

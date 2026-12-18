@@ -229,5 +229,17 @@ module Enums
         true
       end
     end
+
+    # @param name [String] the component name, stored as `<group>/<name>` for namespaced purl types
+    # @param purl_type [String, nil] the purl type of the component
+    # @return [Array<String, nil>] the group (nil when the name has no usable split) and the name
+    # @note Splitting on the last separator keeps multi-segment namespaces
+    #   (e.g. Go module paths) intact.
+    def self.split_namespaced_name(name, purl_type)
+      return [nil, name] unless purl_type.present? && use_namespaced_name?(purl_type)
+
+      group, _, short_name = name.to_s.rpartition('/')
+      group.empty? || short_name.empty? ? [nil, name] : [group, short_name]
+    end
   end
 end

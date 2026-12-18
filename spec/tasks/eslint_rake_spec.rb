@@ -6,7 +6,7 @@ require_relative '../support/matchers/abort_matcher'
 RSpec.describe 'eslint rake task', :silence_stdout, feature_category: :tooling do
   subject(:run_task) { run_rake_task('eslint') }
 
-  let(:install_command) { 'yarn install --pure-lockfile --ignore-engines --prefer-offline' }
+  let(:install_command) { 'yarn install --immutable' }
 
   before do
     allow(Rails).to receive(:env).and_return(double(production?: false)) # rubocop:disable RSpec/VerifiedDoubles -- Rails.env is a StringInquirer

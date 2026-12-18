@@ -2,7 +2,7 @@
 import { GlAlert, GlButton, GlForm, GlFormGroup, GlFormInput, GlFormTextarea } from '@gitlab/ui';
 import { createAdminSshCertificate } from '~/api/admin_ssh_certificates_api';
 import { HTTP_STATUS_UNPROCESSABLE_ENTITY } from '~/lib/utils/http_status';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 
 const VALIDATION_PREFIX = 'Validation failed: ';
@@ -50,10 +50,10 @@ export default {
           );
     },
     titleError() {
-      return this.title.trim() ? '' : this.$options.i18n.titleRequired;
+      return this.title.trim() ? '' : s__('SshCertificates|Title is required.');
     },
     keyError() {
-      return this.key.trim() ? this.serverKeyError : this.$options.i18n.keyRequired;
+      return this.key.trim() ? this.serverKeyError : s__('SshCertificates|Public key is required.');
     },
     isValid() {
       return !this.titleError && !this.keyError;
@@ -112,17 +112,6 @@ export default {
       }
     },
   },
-  i18n: {
-    titleLabel: __('Title'),
-    titleDescription: s__('SshCertificates|Key titles are publicly visible.'),
-    titleRequired: s__('SshCertificates|Title is required.'),
-    keyLabel: s__('SshCertificates|Public key'),
-    keyRequired: s__('SshCertificates|Public key is required.'),
-    submit: s__('SshCertificates|Add certificate authority'),
-    unexpectedError: s__(
-      'SshCertificates|An error occurred while adding the SSH certificate authority. Please try again.',
-    ),
-  },
   TITLE_MAX_LENGTH,
   KEY_MAX_LENGTH,
 };
@@ -137,12 +126,16 @@ export default {
       class="gl-mb-5"
       data-testid="unexpected-error-alert"
     >
-      {{ $options.i18n.unexpectedError }}
+      {{
+        s__(
+          'SshCertificates|An error occurred while adding the SSH certificate authority. Please try again.',
+        )
+      }}
     </gl-alert>
 
     <gl-form-group
-      :label="$options.i18n.titleLabel"
-      :description="$options.i18n.titleDescription"
+      :label="__('Title')"
+      :description="s__('SshCertificates|Key titles are publicly visible.')"
       :state="fieldState(titleError)"
       :invalid-feedback="titleError"
       label-for="certificate-authority-title"
@@ -176,7 +169,7 @@ export default {
     </gl-form-group>
 
     <gl-form-group
-      :label="$options.i18n.keyLabel"
+      :label="s__('SshCertificates|Public key')"
       :description="keyDescription"
       :state="fieldState(keyError)"
       :invalid-feedback="keyError"
@@ -202,7 +195,7 @@ export default {
         :loading="isSaving"
         data-testid="submit-certificate-authority-button"
       >
-        {{ $options.i18n.submit }}
+        {{ s__('SshCertificates|Add certificate authority') }}
       </gl-button>
       <gl-button
         type="button"

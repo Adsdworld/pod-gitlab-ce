@@ -24,7 +24,11 @@ RSpec.describe Gitlab::Ci::Parsers::Coverage::Jacoco, feature_category: :code_te
   end
 
   it 'uses Jacoco parser' do
-    expect(Gitlab::Ci::Parsers::Coverage::Documents::JacocoDocument).to receive(:new)
+    expect(Gitlab::Ci::Parsers::Coverage::Documents::JacocoDocument).to receive(:new).with(
+      coverage_report,
+      merge_request_paths,
+      worktree_paths: paths
+    )
 
     parse_report
   end

@@ -95,17 +95,14 @@
 
 .md-suggestion-diff {
   display: table !important;
+  overflow: clip;
+  @apply gl-rounded-b-lg #{!important};
   @apply gl-border #{!important};
   @apply gl-border-section #{!important};
 
   td {
     border: 0 !important;
-  }
-
-  tr.old {
-    td {
-      border-radius: 0 !important;
-    }
+    border-radius: 0 !important;
   }
 }
 
@@ -120,7 +117,7 @@
   @apply gl-bg-section;
   @apply gl-border;
   @apply gl-border-section;
-  border-radius: $gl-border-radius-base $gl-border-radius-base 0 0;
+  @apply gl-rounded-t-lg;
 }
 
 /* these two styles are important to prevent certain LaTeX from

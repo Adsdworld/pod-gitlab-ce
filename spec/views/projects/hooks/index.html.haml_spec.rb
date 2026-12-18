@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'projects/hooks/index' do
+RSpec.describe 'projects/hooks/index', feature_category: :webhooks do
   let(:user) { build_stubbed(:user) }
   let(:project) { build_stubbed(:project) }
   let(:existing_hook) { build_stubbed(:project_hook, project: project) }
@@ -14,6 +14,12 @@ RSpec.describe 'projects/hooks/index' do
     assign :hook, new_hook
 
     allow(view).to receive_messages(current_user: user, can?: false)
+  end
+
+  it 'renders the delivery logging callout' do
+    render
+
+    expect(rendered).to have_dismissible_callout(feature_id: Users::CalloutsHelper::WEB_HOOK_DELIVERY_LOGGING_CALLOUT)
   end
 
   it 'renders webhooks page with "Webhooks"' do

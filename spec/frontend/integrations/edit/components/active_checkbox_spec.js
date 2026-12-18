@@ -22,7 +22,7 @@ describe('ActiveCheckbox', () => {
     });
 
     wrapper = shallowMount(ActiveCheckbox, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         GlFormCheckbox,
       },

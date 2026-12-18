@@ -73,7 +73,7 @@ export default {
       badgeState.updateStatus = this.fetchState;
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (badgeState.updateStatus && this.query) {
       badgeState.updateStatus = null;
     }

@@ -27,14 +27,24 @@ module PolicyHelpers
     end
 
     stubbed = (@stubbed_permissions ||= {}).merge!(permissions)
-    allow(subject).to receive(:allowed?).and_wrap_original do |original, *abilities|
-      next original.call if abilities.empty?
 
-      abilities.all? { |ability| stubbed.fetch(ability.to_sym) { original.call(ability) } }
+    # Stub the runner, not `allowed?`: a rule that is a single `can?(:x)` copies
+    # in :x's rules when they are all enables, so it never calls `allowed?`.
+    allow(subject).to receive(:runner).and_wrap_original do |original, ability|
+      next original.call(ability) unless stubbed.key?(ability.to_sym)
+
+      stubbed_runner(subject, stubbed[ability.to_sym])
     end
 
     # `can?` rules reuse results computed before the stub, so drop them.
     subject.runners.clear
+  end
+
+  # A runner with a single step that always gives `allowed`.
+  def stubbed_runner(policy, allowed)
+    rule = DeclarativePolicy::Rule::Condition.new(:default)
+
+    DeclarativePolicy::Runner.new([DeclarativePolicy::Step.new(policy, rule, allowed ? :enable : :prevent)])
   end
 
   # Checks `subject` allows nothing a signed-in user with no membership isn't

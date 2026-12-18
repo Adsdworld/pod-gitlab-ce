@@ -364,6 +364,133 @@ describe('TodoItemBody', () => {
       expect(wrapper.find('strong').text()).toBe('this');
       expect(wrapper.find('a').attributes('href')).toBe('/x');
     });
+
+    describe('when the todo is unmergeable', () => {
+      const createUnmergeableComponent = (noteAction) =>
+        createComponent({
+          action: TODO_ACTION_TYPE_UNMERGEABLE,
+          note: {
+            bodyFirstLineHtml:
+              '<p>aborted the automatic merge because the target branch was updated.</p>',
+            systemNoteMetadata: { id: 'gid://gitlab/SystemNoteMetadata/1', action: noteAction },
+          },
+        });
+
+      it.each`
+        noteAction                                    | text
+        ${'auto_merge_aborted_target_branch_updated'} | ${'The automatic merge was canceled because the target branch was updated.'}
+        ${'auto_merge_aborted_target_branch_merged'}  | ${'The automatic merge was canceled because the target branch was merged.'}
+        ${'merge'}                                    | ${'Could not merge.'}
+      `('renders "$text" for a note with the "$noteAction" action', ({ noteAction, text }) => {
+        createUnmergeableComponent(noteAction);
+
+        expect(wrapper.text()).toContain(text);
+      });
+
+      it('does not render the system note or the author', () => {
+        createUnmergeableComponent('auto_merge_aborted_target_branch_updated');
+
+        expect(wrapper.text()).not.toContain('aborted the automatic merge');
+        expect(wrapper.text()).not.toContain('John Doe');
+      });
+    });
+  });
+
+  describe('when the user added a to-do item for a comment', () => {
+    const currentUser = { id: '1', name: 'Current User', webPath: '/me', avatarUrl: '/me.png' };
+    const noteAuthor = {
+      id: '3',
+      name: 'Jane Writer',
+      webPath: '/jane',
+      avatarUrl: '/jane.png',
+    };
+    const findAuthorName = () => wrapper.find('[data-testid="todo-author-name-content"]');
+    const findCommentAuthor = () => wrapper.find('[data-testid="todo-comment-author-content"]');
+    const findActionName = () => wrapper.find('[data-testid="todo-action-name-content"]');
+
+    const createMarkedTodo = ({ author = currentUser, note, ...extras } = {}, props = {}) =>
+      createComponent({ action: TODO_ACTION_TYPE_MARKED, author, note, ...extras }, props);
+    const createMarkedNoteTodo = (commentAuthor = noteAuthor, extras = {}, props = {}) =>
+      createMarkedTodo(
+        { note: { bodyFirstLineHtml: '<p>A comment</p>', author: commentAuthor }, ...extras },
+        props,
+      );
+
+    describe('on a comment by someone else', () => {
+      beforeEach(() => {
+        createMarkedNoteTodo();
+      });
+
+      it('starts the row with the to-do author and credits the comment author', () => {
+        expect(findCommentAuthor().text()).toBe(
+          'You added a to-do item for a comment by Jane Writer:',
+        );
+      });
+
+      it('links both names', () => {
+        const links = findCommentAuthor().findAllComponents(GlLink);
+
+        expect(links.wrappers.map((link) => link.attributes('href'))).toEqual(['/me', '/jane']);
+      });
+
+      it('keeps the to-do author avatar', () => {
+        expect(wrapper.findComponent(GlAvatarLink).attributes('href')).toBe('/me');
+        expect(wrapper.findComponent(GlAvatar).props('src')).toBe('/me.png');
+      });
+
+      it('shows the comment text once, without the plain author or action name', () => {
+        expect(findAuthorName().exists()).toBe(false);
+        expect(findActionName().exists()).toBe(false);
+        expect(wrapper.text()).toContain('A comment');
+      });
+    });
+
+    it('shows "You:" when the user wrote the comment', () => {
+      createMarkedNoteTodo(currentUser);
+
+      expect(findCommentAuthor().exists()).toBe(false);
+      expect(findAuthorName().text()).toBe('You');
+    });
+
+    it('shows the to-do author when someone else added the to-do item', () => {
+      createMarkedNoteTodo(noteAuthor, { author: { id: '2', name: 'John Doe', webPath: '/john' } });
+
+      expect(findCommentAuthor().exists()).toBe(false);
+      expect(findAuthorName().text()).toBe('John Doe');
+    });
+
+    it('shows the to-do author when the comment author is not loaded', () => {
+      createMarkedNoteTodo(null);
+
+      expect(findCommentAuthor().exists()).toBe(false);
+      expect(findAuthorName().text()).toBe('You');
+    });
+
+    it('shows the action name for a to-do item on a whole issue', () => {
+      createMarkedTodo();
+
+      expect(findCommentAuthor().exists()).toBe(false);
+      expect(findAuthorName().text()).toBe('You');
+      expect(findActionName().text()).toBe('added a to-do item.');
+    });
+
+    it('does not show the comment author when the to-do is hidden by SAML', () => {
+      createMarkedNoteTodo(noteAuthor, { targetUrl: '/hidden' }, { isHiddenBySaml: true });
+
+      expect(findCommentAuthor().exists()).toBe(false);
+      expect(findAuthorName().text()).toBe('Someone');
+      expect(wrapper.text()).not.toContain('Jane Writer');
+    });
+  });
+
+  it('shows the to-do author for a mention in a comment', () => {
+    createComponent({
+      action: TODO_ACTION_TYPE_MENTIONED,
+      note: { bodyFirstLineHtml: '<p>Hi</p>', author: { id: '3', name: 'Jane Writer' } },
+    });
+
+    expect(wrapper.find('[data-testid="todo-author-name-content"]').text()).toBe('John Doe');
+    expect(wrapper.find('[data-testid="todo-comment-author-content"]').exists()).toBe(false);
   });
 
   describe('when current user is the author', () => {

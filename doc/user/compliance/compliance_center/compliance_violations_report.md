@@ -45,8 +45,52 @@ The following compliance controls are supported for violation detection:
 - `minimum_approvals_required_2`
 - `merge_request_prevent_author_approval`
 - `merge_request_prevent_committers_approval`
+- `delete_tools_require_approval`, for AI agent actions
 
 For more information about compliance controls, see [Compliance frameworks](../compliance_frameworks/_index.md).
+
+### Violations from AI agent actions
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278624) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `ai_compliance_violation_detection`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+> This feature is available for testing, but not ready for production use.
+
+GitLab detects violations from the actions of
+[GitLab Duo Agent Platform](../../duo_agent_platform/_index.md) agents.
+When an agent runs a Delete-category tool without an approval prompt, because a tool rule
+pre-approved it, and a framework applied to the project includes the
+`delete_tools_require_approval` control, GitLab records a violation for that tool call.
+Calls approved by a person, a session approval, auto mode, or a PreToolUse hook, and calls
+with no recorded approval, do not raise a violation.
+
+A violation is based on how the tool call was approved when it ran.
+Later changes to the [tool governance](../../ai-governance/tool-governance.md) rules
+do not change or remove the violation.
+GitLab records one violation for each tool call and control.
+
+For each violation, GitLab also records an `ai_compliance_violation_detected`
+AI audit event in the agent session.
+
+GitLab detects these violations only when [AI audit event storage](../../ai-governance/ai-audit-events.md#enable-ai-audit-event-storage)
+is turned on for the project.
+
+GitLab does not detect violations for:
+
+- Tool calls that external agents make through the GitLab MCP server or the GitLab CLI.
+- Agent sessions that do not run in a project.
+
+In the report, the {{< ui text="ComplianceReport|Audit Event" >}} column shows
+{{< ui text="ComplianceReport|AI audit event" >}} and the agent session.
+On the violation details page, the AI audit event shows the tool call.
+To view the AI audit event, you must have the Owner or Security Manager role
+for the top-level group or project, or a custom role with the `read_agent_artifacts` permission.
 
 ## View the compliance violations report
 
@@ -169,11 +213,15 @@ Export a CSV report of compliance violations for all projects in a group. The ex
 - Framework
 - Compliance Control
 - Compliance Requirement
+- Audit Event ID
 - Audit Event Author
 - Audit Event Type
 - Audit Event Name
 - Audit Event Message
 - Project ID
+
+For a violation from an AI agent action,
+**Audit Event ID** contains the ID of the AI audit event, and the other audit event columns are empty.
 
 Reports:
 
@@ -193,99 +241,12 @@ To export a compliance violations report:
 
 A report is compiled and delivered to your email inbox as an attachment.
 
-## Static compliance violations report
+## Static compliance violations report (removed)
 
-> [!warning]
-> This feature was [deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/551236) in GitLab 18.2
-> and is planned for removal in 18.8.
+<!--- start_remove The following content will be removed on remove_date: '2027-03-17' -->
 
-The static compliance violations report provides a high-level view of merge request activity for all projects in the group.
+This feature was [deprecated](https://gitlab.com/gitlab-org/gitlab/-/work_items/551236) in GitLab 18.2
+and [removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265556) in GitLab 19.7.
+Use the compliance violations report instead.
 
-When you select a row in the static compliance violations report, a drawer appears that provides:
-
-- The project name and [compliance framework label](../../project/working_with_projects.md#add-a-compliance-framework-to-a-project),
-  if the project has one assigned.
-- A link to the merge request that introduced the violation.
-- The merge request's branch path in the format `[source] into [target]`.
-- A list of users that committed changes to the merge request.
-- A list of users that commented on the merge request.
-- A list of users that approved the merge request.
-- The user that merged the merge request.
-
-### View the static compliance violations report
-
-Prerequisites:
-
-- You must be an administrator or have the Security Manager or Owner role for the project or group.
-
-To view the static compliance violations report:
-
-1. In the top bar, select **Search or go to** and find your project or group.
-1. In the left sidebar, select **Secure** > **Compliance center**.
-
-You can sort the compliance report on:
-
-- Severity level.
-- Type of violation.
-- Merge request title.
-
-You can filter the compliance violations report on:
-
-- The project that the violation was found on.
-- The date range of violation.
-- The target branch of the violation.
-
-Select a row to see details of the compliance violation.
-
-### Severity levels
-
-Each compliance violation has one of the following severities.
-
-<!-- vale gitlab_base.SubstitutionWarning = NO -->
-
-| Icon                                  | Severity level |
-|:--------------------------------------|:---------------|
-| {{< icon name="severity-critical" >}} | Critical       |
-| {{< icon name="severity-high" >}}     | High           |
-| {{< icon name="severity-medium" >}}   | Medium         |
-| {{< icon name="severity-low" >}}      | Low            |
-| {{< icon name="severity-info" >}}     | Info           |
-
-<!-- vale gitlab_base.SubstitutionWarning = YES -->
-
-### Violation types
-
-| Violation                         | Severity level | Category                                      | Description                                                                                                                                                                                                                                            |
-|:----------------------------------|:---------------|:----------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Author approved merge request     | High           | [Separation of duties](#separation-of-duties) | Author of the merge request approved their own merge request. For more information, see [Prevent approval by merge request creator](../../project/merge_requests/approvals/settings.md#prevent-approval-by-merge-request-creator).                     |
-| Committers approved merge request | High           | [Separation of duties](#separation-of-duties) | Committers of the merge request approved the merge request they contributed to. For more information, see [Prevent approvals by users who add commits](../../project/merge_requests/approvals/settings.md#prevent-approvals-by-users-who-add-commits). |
-| Fewer than two approvals          | High           | [Separation of duties](#separation-of-duties) | Merge request was merged with fewer than two approvals. For more information, see [Merge request approval rules](../../project/merge_requests/approvals/rules.md).                                                                                     |
-
-#### Separation of duties
-
-GitLab supports a separation of duties policy between users who create and approve merge requests. Our criteria for the
-separation of duties is:
-
-- [A merge request creator is not allowed to approve their merge request](../../project/merge_requests/approvals/settings.md#prevent-approval-by-merge-request-creator).
-- [A merge request committer is not allowed to approve a merge request they have added commits to](../../project/merge_requests/approvals/settings.md#prevent-approvals-by-users-who-add-commits).
-- [The minimum number of approvals required to merge a merge request is at least two](../../project/merge_requests/approvals/rules.md).
-
-### Export a report of merge request compliance violations on projects in a group
-
-Export a report of merge request compliance violations on merge requests belonging to projects in a group. Reports:
-
-- Do not use filters on the violations report.
-- Are truncated at 15 MB so the email attachment is not too large.
-
-Prerequisites:
-
-- You must be an administrator or have the Security Manager or Owner role for the group.
-
-To export a report of merge request compliance violations for projects in a group:
-
-1. In the top bar, select **Search or go to** and find your group.
-1. In the left sidebar, select **Secure** > **Compliance center**.
-1. In the upper-right corner, select **Export**.
-1. Select **Export violations report**.
-
-A report is compiled and delivered to your email inbox as an attachment.
+<!--- end_remove -->

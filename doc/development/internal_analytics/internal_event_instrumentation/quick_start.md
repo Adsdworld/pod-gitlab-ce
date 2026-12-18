@@ -8,7 +8,7 @@ title: Quick start for Internal Event Tracking
 In an effort to provide a more efficient, scalable, and unified tracking API, GitLab is deprecating existing RedisHLL and Snowplow tracking. Instead, we're implementing a new `track_event` (Backend) and `trackEvent`(Frontend) method.
 With this approach, we can update both RedisHLL counters and send Snowplow events without worrying about the underlying implementation.
 
-**Important**: Starting with GitLab 18.0, event data is collected from GitLab Self-Managed instances, providing more detailed insights than the aggregated metrics collected in previous versions.
+Starting with GitLab 18.0, event data is collected from GitLab Self-Managed instances, providing more detailed insights than the aggregated metrics collected in previous versions.
 
 In order to instrument your code with Internal Events Tracking you need to do three things:
 
@@ -524,7 +524,7 @@ This attribute ensures that if we want to track GitLab internal events for a but
 
 #### Haml
 
-```ruby
+```haml
 = render Pajamas::ButtonComponent.new(button_options: { class: 'js-settings-toggle',  data: { event_tracking: 'click_previous_blame_on_blob_page' }}) do
 ```
 
@@ -532,7 +532,7 @@ This attribute ensures that if we want to track GitLab internal events for a but
 
 Sometimes we want to send internal events when the component is rendered or loaded. In these cases, we can add the `data-event-tracking-load="true"` attribute:
 
-```ruby
+```haml
 = render Pajamas::ButtonComponent.new(button_options: { data: { event_tracking_load: 'true', event_tracking: 'click_previous_blame_on_blob_page' } }) do
         = _("New project")
 ```
@@ -583,7 +583,7 @@ For data-event attributes:
 
 For Haml:
 
-```ruby
+```haml
 = render Pajamas::ButtonComponent.new(button_options: { class: 'js-settings-toggle',  data: { event_tracking: 'action', event_label: 'group_runner_form', event_property: dynamic_property_var, event_value: 2, event_additional: '{"key1": "value1", "key2": "value2"}' }}) do
 ```
 
@@ -741,7 +741,7 @@ you can use the [`trigger_internal_events` matcher](#backend-testing) to assert 
 
 For example, if you need to test the below Haml,
 
-```ruby
+```haml
 %div{ data: { testid: '_testid_', event_tracking: 'some_event', event_label: 'some_label' } }
 ```
 

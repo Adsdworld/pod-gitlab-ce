@@ -80,6 +80,12 @@ describe('ToggleSnoozedStatus', () => {
     });
   };
 
+  it('renders the remove snooze button as a tertiary button', () => {
+    createComponent({ props: { isSnoozed: true, isPending: true } });
+
+    expect(findUnSnoozeButton().props('category')).toBe('tertiary');
+  });
+
   describe('snoozing dropdown', () => {
     it('renders the dropdown if `isSnoozed` is `false` and the todo is pending', () => {
       createComponent({ props: { isSnoozed: false, isPending: true } });

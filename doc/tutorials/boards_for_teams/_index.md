@@ -63,7 +63,7 @@ To create a group:
 
 1. In the upper-right corner, select {{< ui text="Create new" >}} ({{< icon name="plus" >}}) and {{< ui text="New group" >}}.
 1. Select {{< ui text="GroupsNew|Create group" >}}.
-1. Complete the fields. Name your group `Paperclip Software Factory`.
+1. Complete the fields. Name your group `Paperclip Software`.
 1. Select {{< ui text="GroupsNew|Create group" >}}.
 
 You've created an empty group. Next, you'll create a project that will store your issues and code.
@@ -88,12 +88,12 @@ To create a blank project:
 You need a team label and a set of workflow labels to show where in the development cycle an issue is.
 
 You could create these labels in your `Paperclip Assistant` project, but it's better to create them
-in the `Paperclip Software Factory` group. This way, these labels will also be available in all the other
+in the `Paperclip Software` group. This way, these labels will also be available in all the other
 projects you create later.
 
 To create each label:
 
-1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software Factory** group.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software** group.
 1. Select {{< ui text="Navigation|Manage" >}} > {{< ui text="Labels" >}}.
 1. Select {{< ui text="New label" >}}.
 1. In the **Title** text box, enter the name of the label. Start with `Frontend`.
@@ -113,12 +113,12 @@ Repeat these steps to create all the labels you'll need:
 ## Create team issue boards
 
 Like with labels, you could create your issue boards in the **Paperclip Assistant** project,
-but it can be better to have them in the **Paperclip Software Factory** group. This way, you can
+but it can be better to have them in the **Paperclip Software** group. This way, you can
 manage issues from all the projects that you might create later in this group.
 
 To create a new group issue board:
 
-1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software Factory** group.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your **Paperclip Software** group.
 1. Select {{< ui text="Navigation|Plan" >}} > {{< ui text="Issue boards" >}}.
 1. Create the UX workflow and Frontend workflow boards.
 
@@ -168,7 +168,7 @@ To create an issue from your board:
 1. On the `Workflow::Ready for development` list, select {{< ui text="Boards|Create new issue" >}} ({{< icon name="plus" >}}).
 1. Complete the fields:
    1. Under {{< ui text="Title" >}}, enter `Redesign user profile page`.
-   1. Under {{< ui text="BoardNewIssue|Projects" >}}, select **Paperclip Software Factory / Paperclip Assistant**.
+   1. Under {{< ui text="BoardNewIssue|Projects" >}}, select **Paperclip Software / Paperclip Assistant**.
 1. Select {{< ui text="Create issue" >}}. Because you created the new issue in the label list, it gets created
    with this label.
 1. Add the `Frontend` label, because only issues with this label appear on the Frontend team's board:

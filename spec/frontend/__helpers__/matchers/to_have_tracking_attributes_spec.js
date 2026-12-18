@@ -23,7 +23,7 @@ describe('custom matcher toHaveTrackingAttributes', () => {
     }).toThrow('The matching object must be an object.');
   });
 
-  it('prints diff when fails', () => {
+  it('prints diff on failure', () => {
     const expectedDiff = diff({ label: 'foo' }, { label: 'a' });
     expect(() => {
       expect(createElementWithAttrs({ 'data-track-label': 'foo' })).toHaveTrackingAttributes({

@@ -124,7 +124,7 @@ module Types
       def design_management_enabled?
         return false unless object.project_namespace?
 
-        object.project.design_management_enabled?
+        ::DesignManagement.enabled_for?(object.project)
       end
 
       def epics_enabled?

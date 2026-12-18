@@ -24,7 +24,9 @@ RSpec.describe Cells::Claims::BulkClaimService, feature_category: :cell do
       let(:non_claimable_model) do
         Class.new(ApplicationRecord) do
           self.table_name = 'foobar'
-          def self.name = 'FooBar'
+          def self.name
+            'FooBar'
+          end
         end
       end
 

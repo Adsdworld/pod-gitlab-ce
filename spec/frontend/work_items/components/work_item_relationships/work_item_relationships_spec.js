@@ -18,7 +18,6 @@ import removeLinkedItemsMutation from '~/work_items/graphql/remove_linked_items.
 import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 import * as utils from '~/work_items/utils';
 import {
-  WIDGET_TYPE_LINKED_ITEMS,
   WORKITEM_RELATIONSHIPS_SHOWCLOSED_LOCALSTORAGEKEY,
   WORKITEM_RELATIONSHIPS_METADATA_LOCALSTORAGEKEY,
 } from '~/work_items/constants';
@@ -31,14 +30,12 @@ import {
   mockLinkedItemChildFeatures,
 } from '../../mock_data';
 
-// The shared linked items mocks only have `widgets`, but the component queries `features`,
-// and each linked work item needs `features` too.
+// Each linked work item needs the `features` the query selects.
 const withLinkedItemsFeatures = (response) => {
   const workItem = response?.data?.namespace?.workItem;
-  if (!workItem?.widgets) return response;
+  const widget = workItem?.features?.linkedItems;
+  if (!widget) return response;
 
-  const { widgets, ...rest } = workItem;
-  const widget = widgets.find(({ type }) => type === WIDGET_TYPE_LINKED_ITEMS);
   const linkedItems = {
     ...widget,
     linkedItems: {
@@ -55,7 +52,7 @@ const withLinkedItemsFeatures = (response) => {
       ...response.data,
       namespace: {
         ...response.data.namespace,
-        workItem: { ...rest, features: { __typename: 'WorkItemFeatures', linkedItems } },
+        workItem: { ...workItem, features: { ...workItem.features, linkedItems } },
       },
     },
   };
@@ -138,13 +135,12 @@ describe('WorkItemRelationships', () => {
     expect(workItemLinkedItemsSuccessHandler).toHaveBeenCalled();
   });
 
-  it('requests the query with useWorkItemFeatures', async () => {
+  it('requests the query with the work item path and iid', async () => {
     await createComponent();
 
     expect(workItemLinkedItemsSuccessHandler).toHaveBeenCalledWith({
       fullPath: 'gitlab-org/gitlab-test',
       iid: '1',
-      useWorkItemFeatures: true,
     });
   });
 

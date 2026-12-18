@@ -154,11 +154,13 @@ describe('RunnerPauseButton', () => {
     expect(mockOnClick).toHaveBeenCalled();
   });
 
-  it('Emits toggled-paused when done', () => {
-    createComponent();
+  describe('when done', () => {
+    beforeEach(() => {
+      findRunnerPauseAction().vm.$emit('done');
+    });
 
-    findRunnerPauseAction().vm.$emit('done');
-
-    expect(wrapper.emitted('toggled-paused')).toHaveLength(1);
+    it('Emits toggled-paused', () => {
+      expect(wrapper.emitted('toggled-paused')).toHaveLength(1);
+    });
   });
 });

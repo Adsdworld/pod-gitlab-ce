@@ -17,7 +17,7 @@ module Types
           (raise ArgumentError, "Unknown copy state: #{copy_state}")
       end
 
-      ::DesignManagement::DesignCollection.state_machines[:copy_state].states.keys.each do |copy_state|
+      ::DesignManagement::DesignCollection.state_machines[:copy_state].states.map(&:name).each do |copy_state|
         value copy_state.upcase,
           value: copy_state.to_s,
           description: "The DesignCollection #{description_variant(copy_state)}"

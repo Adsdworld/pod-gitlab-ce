@@ -85,12 +85,14 @@ export default {
     },
     namespaceError() {
       return this.submitAttempted && this.missingNamespaces
-        ? this.$options.i18n.namespaceError
+        ? s__('AccessTokens|At least one group or project is required.')
         : '';
     },
     permissionsError() {
       return this.submitAttempted && this.missingNamespacePermissions
-        ? this.$options.i18n.permissionsError
+        ? s__(
+            'OAuthApplication|Selected groups and projects require at least one group and project permission.',
+          )
         : '';
     },
     scopeInputs() {
@@ -113,7 +115,7 @@ export default {
     this.formEl = this.$el.closest('form');
     this.formEl?.addEventListener('submit', this.validateBeforeSubmit);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.formEl?.removeEventListener('submit', this.validateBeforeSubmit);
   },
   methods: {
@@ -144,24 +146,18 @@ export default {
       return `${this.inputName(index, field)}[]`;
     },
   },
-  i18n: {
-    label: s__('OAuthApplication|Fine-grained permissions'),
-    help: s__(
-      'OAuthApplication|Tokens for this application can use only the permissions you select here, and only within what each user can already access. Leave everything cleared to keep a legacy application.',
-    ),
-    mcpHint: s__(
-      'OAuthApplication|Tokens can use the GitLab MCP server only when the set grants execute_mcp_tool.',
-    ),
-    namespaceError: s__('AccessTokens|At least one group or project is required.'),
-    permissionsError: s__(
-      'OAuthApplication|Selected groups and projects require at least one group and project permission.',
-    ),
-  },
 };
 </script>
 
 <template>
-  <gl-form-group :label="$options.i18n.label" :label-description="$options.i18n.help">
+  <gl-form-group
+    :label="s__('OAuthApplication|Fine-grained permissions')"
+    :label-description="
+      s__(
+        'OAuthApplication|Tokens for this application can use only the permissions you select here, and only within what each user can already access. Leave everything cleared to keep a legacy application.',
+      )
+    "
+  >
     <group-hierarchy-namespace-selector
       v-if="showNamespaceSelector"
       ref="namespaceSelector"
@@ -181,7 +177,13 @@ export default {
       @input="selectedPermissions = $event"
     />
 
-    <p class="gl-mb-0 gl-mt-3 gl-text-sm gl-text-subtle">{{ $options.i18n.mcpHint }}</p>
+    <p class="gl-mb-0 gl-mt-3 gl-text-sm gl-text-subtle">
+      {{
+        s__(
+          'OAuthApplication|Tokens can use the GitLab MCP server only when the set grants execute_mcp_tool.',
+        )
+      }}
+    </p>
 
     <div v-for="(scope, index) in scopeInputs" :key="scope.access">
       <!-- authn_oauth_application[granular_scopes][0][access] -->

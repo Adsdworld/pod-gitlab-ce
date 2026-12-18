@@ -9,14 +9,14 @@ RSpec.describe Gitlab::Repositories::DesignManagementRepository, feature_categor
 
   let(:project_path) { project.repository.full_path }
   let(:wiki_path) { project.wiki.repository.full_path }
-  let(:design_path) { project.design_repository.full_path }
+  let(:design_path) { DesignManagement.repository_for(project).full_path }
   let(:personal_snippet_path) { "snippets/#{personal_snippet.id}" }
   let(:project_snippet_path) { "#{project.full_path}/snippets/#{project_snippet.id}" }
 
   subject(:design_repository) { described_class.instance }
 
   it_behaves_like 'a repo type' do
-    let(:expected_repository) { project.design_repository }
+    let(:expected_repository) { DesignManagement.repository_for(project) }
     let(:expected_container) { project.design_management_repository }
     let(:expected_identifier) { "design-#{expected_container.id}" }
     let(:expected_suffix) { '.design' }

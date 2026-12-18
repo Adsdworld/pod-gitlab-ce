@@ -62,6 +62,7 @@ You can create a [custom role](_index.md) by adding one or more custom permissio
 |:-----------|:------------|:--------------|:------|:-----------|
 | Pull Container Image | Grants the ability to pull images from the container registry | [`pull_container_image`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245417) | Group,<br> Project | GitLab [19.6](https://gitlab.com/gitlab-org/gitlab/-/work_items/391760) |
 | Push Container Image | Grants the ability to push images to the container registry | [`push_container_image`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245417) | Project | GitLab [19.6](https://gitlab.com/gitlab-org/gitlab/-/work_items/391760) |
+| View container registry protection rules | Allows read-only access to container registry repository and tag protection rules, including immutable tag rules. | [`read_container_registry_protection_rule`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278079) | Project | GitLab [19.8](https://gitlab.com/gitlab-org/gitlab/-/work_items/640730) |
 
 ## Continuous delivery
 
@@ -104,6 +105,7 @@ You can create a [custom role](_index.md) by adding one or more custom permissio
 | Permission | Description | API Attribute | Scope | Introduced |
 |:-----------|:------------|:--------------|:------|:-----------|
 | Delete packages | Delete packages and package files in the package registry. | [`destroy_package`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/240943) | Group,<br> Project | GitLab [19.2](https://gitlab.com/gitlab-org/gitlab/-/work_items/592019) |
+| View package protection rules | Allows read-only access to package protection rules in the package registry. | [`read_package_protection_rule`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278079) | Project | GitLab [19.8](https://gitlab.com/gitlab-org/gitlab/-/work_items/640729) |
 
 ## Runner
 
@@ -173,6 +175,9 @@ You can create a [custom role](_index.md) by adding one or more custom permissio
 
 | Permission | Description | API Attribute | Scope | Introduced |
 |:-----------|:------------|:--------------|:------|:-----------|
+| Dismiss vulnerabilities | Dismiss vulnerabilities, with an optional comment and dismissal reason. Also requires the `read_vulnerability` permission. | [`dismiss_vulnerability`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/266466) | Group,<br> Project | GitLab [19.7](https://gitlab.com/gitlab-org/gitlab/-/issues/561772) |
+| Edit vulnerability severity | Change the severity of vulnerabilities, with a required comment. Also requires the `read_vulnerability` permission. | [`update_vulnerability_severity`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268155) | Group,<br> Project | GitLab [19.7](https://gitlab.com/gitlab-org/gitlab/-/issues/561772) |
+| Edit vulnerability status | Confirm, resolve, or revert vulnerabilities to Needs triage. Does not include dismissing vulnerabilities. Also requires the `read_vulnerability` permission. | [`update_vulnerability_status`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267318) | Group,<br> Project | GitLab [19.7](https://gitlab.com/gitlab-org/gitlab/-/issues/561772) |
 | Manage vulnerabilities | Edit the status, linked issue, and severity of a vulnerability object. Also requires the `read_vulnerability` permission. | [`admin_vulnerability`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/121534) | Group,<br> Project | GitLab [16.1](https://gitlab.com/gitlab-org/gitlab/-/issues/412536) |
 | Update security AI workflow settings | Update security AI workflow settings such as SAST Vulnerability Resolution. Also requires the `read_vulnerability` permission. | [`update_sec_ai_workflow_settings`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/235831) | Project | GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/issues/599602) |
 | View dependency list | Allows read-only access to the dependencies and licenses. | [`read_dependency`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/126247) | Group,<br> Project | GitLab [16.3](https://gitlab.com/gitlab-org/gitlab/-/issues/415255) |

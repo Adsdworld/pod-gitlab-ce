@@ -130,14 +130,36 @@ module ClickHouse
         raise ClickHouse::MigrationSupport::Errors::Base, "Temporary table #{temp_name} already exists"
       end
 
-      # Perform the three-way swap
-      # This is equivalent to EXCHANGE but works on gVisor (no renameat2 syscall)
-      execute "RENAME TABLE #{table_a} TO #{temp_name}, #{table_b} TO #{table_a}, #{temp_name} TO #{table_b}"
+      # Since ClickHouse 26.4, RENAME leaves materialized views bound to the old table, so they stop firing
+      # and leave stale dependencies behind: https://github.com/ClickHouse/ClickHouse/issues/105021
+      views = dependent_materialized_views(table_a, table_b)
+      detached_views = []
+
+      begin
+        views.each do |view|
+          execute "DETACH TABLE #{view}"
+          detached_views << view
+        end
+
+        # Perform the three-way swap
+        # This is equivalent to EXCHANGE but works on gVisor (no renameat2 syscall)
+        execute "RENAME TABLE #{table_a} TO #{temp_name}, #{table_b} TO #{table_a}, #{temp_name} TO #{table_b}"
+      ensure
+        detached_views.each { |view| execute "ATTACH TABLE #{view}" }
+      end
     rescue StandardError => e
       # If swap fails, provide diagnostic information for manual recovery
       existing = fetch_table_list
       raise ClickHouse::MigrationSupport::Errors::Base,
         "Table swap failed: #{e.message}. Current tables: #{existing.inspect}"
+    end
+
+    # @note ClickHouse 26.7 rejects AggregatingMergeTree columns outside the sorting key, and older
+    #   servers reject this setting as unknown, so it is added only from 26.7.
+    def allow_dimensions_outside_sorting_key
+      return '' if Gem::Version.new(connection.version) < Gem::Version.new('26.7')
+
+      'SETTINGS allow_dimensions_outside_sorting_key = 1'
     end
 
     private
@@ -202,6 +224,28 @@ module ClickHouse
         ClickHouse::Client::Query.new(
           raw_query: query,
           placeholders: { database: connection.database_name }
+        )
+      ).map { |row| row['name'] } # rubocop:disable Rails/Pluck -- ClickHouse results don't support pluck
+    end
+
+    def dependent_materialized_views(*tables)
+      query = <<~SQL
+        SELECT name
+        FROM system.tables
+        WHERE database = {database:String}
+          AND engine = 'MaterializedView'
+          AND name IN (
+            SELECT arrayJoin(dependencies_table)
+            FROM system.tables
+            WHERE database = {database:String} AND name IN {tables:Array(String)}
+          )
+        ORDER BY name
+      SQL
+
+      connection.select(
+        ClickHouse::Client::Query.new(
+          raw_query: query,
+          placeholders: { database: connection.database_name, tables: tables }
         )
       ).map { |row| row['name'] } # rubocop:disable Rails/Pluck -- ClickHouse results don't support pluck
     end

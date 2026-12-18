@@ -117,20 +117,32 @@ describe('RemoveMemberModal', () => {
         expect(findUserDeletionObstaclesList().exists()).toBe(isPartOfOncall);
       });
 
-      it('submits the form when the modal is submitted', () => {
-        const spy = jest.spyOn(findForm().element, 'submit');
+      describe('when the modal is submitted', () => {
+        let spy;
 
-        findGlModal().vm.$emit('primary');
+        beforeEach(() => {
+          spy = jest.spyOn(findForm().element, 'submit');
 
-        expect(spy).toHaveBeenCalled();
+          findGlModal().vm.$emit('primary');
+        });
 
-        spy.mockRestore();
+        afterEach(() => {
+          spy.mockRestore();
+        });
+
+        it('submits the form', () => {
+          expect(spy).toHaveBeenCalled();
+        });
       });
 
-      it('calls Vuex action to hide the modal when `GlModal` emits `hide` event', () => {
-        findGlModal().vm.$emit('hide');
+      describe('when `GlModal` emits `hide` event', () => {
+        beforeEach(() => {
+          findGlModal().vm.$emit('hide');
+        });
 
-        expect(actions.hideRemoveMemberModal).toHaveBeenCalled();
+        it('calls Vuex action to hide the modal', () => {
+          expect(actions.hideRemoveMemberModal).toHaveBeenCalled();
+        });
       });
     },
   );
