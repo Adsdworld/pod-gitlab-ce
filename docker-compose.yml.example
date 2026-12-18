@@ -8,7 +8,7 @@
 # Environment variables:
 #   DOMAIN              required
 #   LOCAL_CERTS         certificates signed by Caddy itself (default). Set it empty for Let's Encrypt
-#   GITLAB_TAG          version of our images: custom-19.6 (default), a release tag or a commit
+#   GITLAB_TAG          version of our images: custom-19.7 (default), a release tag or a commit
 #   SHARED_DATA_DIR     absolute path of a folder of the host kept by the NFS server of the cluster. Set it
 #                       outside the stack: the default is a Docker volume, removed with the others by a reset
 #   NFS_SERVER          address of another NFS server, to use instead of the one of the stack. It must
@@ -67,7 +67,7 @@ x-k3s: &k3s
 
 services:
   setup:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.7}
     user: root
     entrypoint: [/pod/bin/setup.sh]
     environment: *environment
@@ -108,7 +108,7 @@ services:
       retries: 20
 
   gitaly:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.4}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.7.0}
     restart: always
     environment:
       GITALY_CONFIG_FILE: /pod/config/gitaly.toml
@@ -119,7 +119,7 @@ services:
       setup: {condition: service_completed_successfully}
 
   platform:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.7}
     command:
       - /bin/bash
       - -c
@@ -137,7 +137,7 @@ services:
       workhorse: {condition: service_healthy}
 
   kas:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.6.4}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.7.0}
     restart: always
     command: [--configuration-file=/pod/config/kas.yaml]
     environment:
@@ -148,7 +148,7 @@ services:
       redis: {condition: service_healthy}
 
   migrations:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.7}
     command:
       - /bin/bash
       - -c
@@ -172,7 +172,7 @@ services:
       gitaly: {condition: service_started}
 
   webservice:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/webservice:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/webservice:${GITLAB_TAG:-custom-19.7}
     restart: always
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
@@ -192,7 +192,7 @@ services:
       migrations: {condition: service_completed_successfully}
 
   sidekiq:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/sidekiq:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/sidekiq:${GITLAB_TAG:-custom-19.7}
     restart: always
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
@@ -213,7 +213,7 @@ services:
       migrations: {condition: service_completed_successfully}
 
   workhorse:
-    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/workhorse:${GITLAB_TAG:-custom-19.6}
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/workhorse:${GITLAB_TAG:-custom-19.7}
     restart: always
     command: [/bin/bash, -c, 'cp /pod/config/workhorse-config.toml /srv/gitlab/config/ && exec /scripts/start-workhorse']
     environment:
@@ -226,7 +226,7 @@ services:
     depends_on: [webservice]
 
   registry:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.7.0}
     restart: always
     environment:
       CONFIG_TEMPLATE_DIRECTORY: /pod/config
@@ -239,7 +239,7 @@ services:
       registry-migrations: {condition: service_completed_successfully}
 
   registry-migrations:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.7.0}
     entrypoint: [/bin/registry, database, migrate, up, /pod/config/registry.yml]
     volumes: [config:/pod/config:ro]
     depends_on:
@@ -682,7 +682,7 @@ configs:
             hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
             containers:
               - name: agentk
-                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.4
+                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.7.0
                 args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.$$DOMAIN/-/kubernetes-agent/"]
                 env:
                   - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}

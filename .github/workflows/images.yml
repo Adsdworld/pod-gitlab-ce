@@ -5,7 +5,7 @@ name: Images
 #   when its sources changed, and the images take it from the registry
 # - the four images are built at the same time, each on its own machine, and sent to the registry by the build
 #   itself: sidekiq and toolbox do not use the frontend
-# - the tag of the branch (custom-19.6) moves only when the four are built, so that a failed build never leaves a
+# - the tag of the branch (custom-19.7) moves only when the four are built, so that a failed build never leaves a
 #   mix of versions under it
 # The Docker of the runner builds as it is: no buildx builder to set up, and to stop at the end of each job.
 

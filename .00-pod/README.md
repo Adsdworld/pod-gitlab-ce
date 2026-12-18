@@ -4,11 +4,11 @@ A place to host ideas: **Git, sign-in and CI from GitLab, deployment on Kubernet
 Docker Compose file. The goal is to buy a domain name, start the stack, write code, and have it
 deployed.
 
-GitLab CE 19.6.4 runs as separate containers, in place of the Omnibus image. This branch holds the
+GitLab CE 19.7.0 runs as separate containers, in place of the Omnibus image. This branch holds the
 GitLab sources (to change them) and the compose file at the root (to run them), with its scripts in
 `.00-pod/`.
 
-Branches: `upstream/19.6` is the release as published, `custom/19.6` is the release plus our changes.
+Branches: `upstream/19.7` is the release as published, `custom/19.7` is the release plus our changes.
 
 ## The concept
 
@@ -71,7 +71,7 @@ without a real domain, put the names in the `hosts` file of the machines which u
 ```
 
 ```bash
-git clone --depth 1 -b custom/19.6 https://github.com/Adsdworld/pod-gitlab-ce
+git clone --depth 1 -b custom/19.7 https://github.com/Adsdworld/pod-gitlab-ce
 cd pod-gitlab-ce
 cp docker-compose.yml.example docker-compose.yml
 cp .env.example .env && chmod 600 .env
@@ -100,7 +100,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `TUNNEL_PROXY_FROM` | addresses allowed to send the PROXY protocol to Caddy, for example `10.99.0.1/32`: the entry of the tunnel, see Behind a box without port forwarding. Empty by default: Caddy does not read it |
 | `WG_PRIVATE_KEY`, `WG_PEER_PUBLIC_KEY`, `WG_ENDPOINT` | the tunnel, started with `--profile tunnel`: the private key of this side, the public key of the entry and its `host:port` (UDP, 51820 by default) |
 | `WG_ADDRESS`, `WG_ALLOWED_IPS`, `WG_KEEPALIVE`, `WG_MTU` | `10.99.0.2/24`, `10.99.0.1/32` (only the entry goes through the tunnel), `25` and `1380` by default |
-| `GITLAB_TAG` | version of our images: `custom-19.6` by default, a release tag or a commit |
+| `GITLAB_TAG` | version of our images: `custom-19.7` by default, a release tag or a commit |
 | `SPRINT_TIME_ZONE` | time zone of the weekly sprints, `Europe/Paris` by default. Each top-level group and personal project gets one milestone `YY.WW` per ISO week, five years ahead, the board "Sprint planning" selects the one of the current week, and open issues of past weeks move to it. Empty: no sprints |
 | `SCOPED_LABELS` | exclusive labels, on by default: adding `key::value` to an issue or a merge request removes the other label of the same `key`. Empty: off |
 | `BOARD_LABELS` | label columns of a new board, `statut::disponible,statut::en cours,statut::en attente` by default, created on the top-level group or the personal project. Empty: no columns |
@@ -252,8 +252,8 @@ an access token of this project, which expires after one year.
 5. **`.00-pod/build/Dockerfile`** and **`.00-pod/build.sh`**: how the images are built from the sources.
 6. **`.github/workflows/images.yml`**: what builds and publishes them. **`.00-pod/gitlab-ci.yml`** is the
    same delivery as a pipeline of our own GitLab, which replaces the root `.gitlab-ci.yml` of GitLab.
-7. The rest of the repository is GitLab itself, as in the release. The diff of `custom/19.6` against
-   `upstream/19.6` shows what we changed.
+7. The rest of the repository is GitLab itself, as in the release. The diff of `custom/19.7` against
+   `upstream/19.7` shows what we changed.
 
 The scripts of `.00-pod/image/` are copied into the `toolbox` image: a change to them takes effect after
 the images are built again, not when the compose file restarts.
@@ -371,7 +371,7 @@ Then `GITLAB_IMAGES=pod-gitlab GITLAB_TAG=dev docker compose up -d`.
 
 The workflow `.github/workflows/images.yml` builds each push on `custom/**` and each `v*` tag, and
 publishes `ghcr.io/adsdworld/pod-gitlab-ce/<component>`, tagged with the commit and with the branch
-or tag name (`custom-19.6`). The packages must be public, or the server signed in to ghcr.io.
+or tag name (`custom-19.7`). The packages must be public, or the server signed in to ghcr.io.
 `BUILD_STYLES` and `BUILD_GEMS` are read from the variables of the repository (Settings, Secrets and
 variables, Actions). `docker compose up` does not pull a tag which is already on the server: use
 `docker compose pull` to get the new images.
