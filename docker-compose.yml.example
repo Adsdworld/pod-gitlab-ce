@@ -108,7 +108,7 @@ services:
       retries: 20
 
   gitaly:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.4}
     restart: always
     environment:
       GITALY_CONFIG_FILE: /pod/config/gitaly.toml
@@ -137,7 +137,7 @@ services:
       workhorse: {condition: service_healthy}
 
   kas:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.6.4}
     restart: always
     command: [--configuration-file=/pod/config/kas.yaml]
     environment:
@@ -226,7 +226,7 @@ services:
     depends_on: [webservice]
 
   registry:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
     restart: always
     environment:
       CONFIG_TEMPLATE_DIRECTORY: /pod/config
@@ -239,7 +239,7 @@ services:
       registry-migrations: {condition: service_completed_successfully}
 
   registry-migrations:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
     entrypoint: [/bin/registry, database, migrate, up, /pod/config/registry.yml]
     volumes: [config:/pod/config:ro]
     depends_on:
@@ -682,7 +682,7 @@ configs:
             hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
             containers:
               - name: agentk
-                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.4
                 args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.$$DOMAIN/-/kubernetes-agent/"]
                 env:
                   - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
