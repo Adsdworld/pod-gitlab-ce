@@ -247,7 +247,7 @@ services:
 
   # Kubernetes: three servers with embedded etcd, to update one at a time
   k3s-token:
-    image: rancher/k3s:${K3S_VERSION:-v1.34.1-k3s1}
+    image: rancher/k3s:${K3S_VERSION:-v1.34.13-k3s1}
     # privileged to raise a limit of the host kernel, too low for three servers
     privileged: true
     entrypoint: [/bin/sh, -c, "[ $$(cat /proc/sys/fs/inotify/max_user_instances) -ge 512 ] || sysctl -w fs.inotify.max_user_instances=512; [ -s /token/token ] || head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > /token/token"]
@@ -277,7 +277,7 @@ services:
 
   k3s-1:
     <<: *k3s
-    image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-1
     command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_1_PORT:-6443}:6443"]
@@ -298,7 +298,7 @@ services:
 
   k3s-2:
     <<: *k3s
-    image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-2
     command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_2_PORT:-6444}:6443"]
@@ -318,7 +318,7 @@ services:
 
   k3s-3:
     <<: *k3s
-    image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-3
     command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_3_PORT:-6445}:6443"]
