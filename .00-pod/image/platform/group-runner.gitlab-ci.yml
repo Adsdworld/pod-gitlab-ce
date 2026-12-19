@@ -36,6 +36,10 @@ group-runner:
           namespace = "$NS"
           image = "alpine:3"
           poll_timeout = 180
+          # a job may ask for more memory than the default of the namespace (LimitRange), up to these caps, with
+          # the variables KUBERNETES_MEMORY_REQUEST and KUBERNETES_MEMORY_LIMIT of its .gitlab-ci.yml
+          memory_request_overwrite_max_allowed = "4Gi"
+          memory_limit_overwrite_max_allowed = "8Gi"
           [[runners.kubernetes.host_aliases]]
             ip = "$SUBNET.5"
             hostnames = ["gitlab.$DOMAIN", "registry.$DOMAIN"]
