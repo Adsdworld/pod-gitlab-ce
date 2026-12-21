@@ -15,7 +15,7 @@
 #                       export its NFSv4 root on /, and the nfs service of the stack still starts
 #
 # Storage: k3s starts without local-path. The default StorageClass is "shared", one NFS share for every
-# node, exported to the three nodes only. It needs the nfsd module on the host, and the internet on the
+# node, exported to the node only. It needs the nfsd module on the host, and the internet on the
 # first start (Helm chart of the NFS CSI driver, images of registry.k8s.io).
 name: pod-gitlab
 
@@ -245,10 +245,10 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
 
-  # Kubernetes: three servers with embedded etcd, to update one at a time
+  # Kubernetes: one server with the SQLite datastore of k3s, no failover (update it by recreating the container)
   k3s-token:
     image: rancher/k3s:${K3S_VERSION:-v1.34.13-k3s1}
-    # privileged to raise a limit of the host kernel, too low for three servers
+    # privileged to raise a limit of the host kernel, too low for the number of pods
     privileged: true
     entrypoint: [/bin/sh, -c, "[ $$(cat /proc/sys/fs/inotify/max_user_instances) -ge 512 ] || sysctl -w fs.inotify.max_user_instances=512; [ -s /token/token ] || head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > /token/token"]
     volumes: [k3stoken:/token]
@@ -262,7 +262,7 @@ services:
     ulimits:
       nofile: {soft: 1024, hard: 1024}
     environment:
-      NFS_EXPORT_0: "/export ${K8S_SUBNET_PREFIX:-172.30.99}.11(rw,sync,no_subtree_check,no_root_squash,fsid=0) ${K8S_SUBNET_PREFIX:-172.30.99}.12(rw,sync,no_subtree_check,no_root_squash,fsid=0) ${K8S_SUBNET_PREFIX:-172.30.99}.13(rw,sync,no_subtree_check,no_root_squash,fsid=0)"
+      NFS_EXPORT_0: "/export ${K8S_SUBNET_PREFIX:-172.30.99}.11(rw,sync,no_subtree_check,no_root_squash,fsid=0)"
       NFS_DISABLE_VERSION_3: "1"
     volumes:
       - ${SHARED_DATA_DIR:-nfsdata}:/export
@@ -279,7 +279,9 @@ services:
     <<: *k3s
     image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-1
-    command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1, --disable=local-storage]
+    command: [server, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1, --disable=local-storage]
+    # the host is shared with GitLab and the databases: K3S_MEMORY_LIMIT (for example 14g) keeps CI jobs from starving it. 0: no limit
+    mem_limit: ${K3S_MEMORY_LIMIT:-0}
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_1_PORT:-6443}:6443"]
     volumes:
       - k3sdata1:/var/lib/rancher/k3s
@@ -287,7 +289,7 @@ services:
       - k3sjoin:/join
       - caddydata:/caddy:ro
       - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
-    # etcd keeps the address of its members: it must not change when a container is recreated
+    # a fixed address: the NFS export and the certificate of the API name it
     networks:
       default:
         ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.11
@@ -295,46 +297,6 @@ services:
       k3s-token: {condition: service_completed_successfully}
       caddy: {condition: service_started}
       nfs: {condition: service_healthy}
-
-  k3s-2:
-    <<: *k3s
-    image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
-    hostname: k3s-2
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2, --disable=local-storage]
-    ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_2_PORT:-6444}:6443"]
-    volumes:
-      - k3sdata2:/var/lib/rancher/k3s
-      - k3stoken:/token:ro
-      - k3sjoin:/join
-      - caddydata:/caddy:ro
-      - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
-    # etcd keeps the address of its members: it must not change when a container is recreated
-    networks:
-      default:
-        ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.12
-    depends_on:
-      # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-1: {condition: service_started}
-
-  k3s-3:
-    <<: *k3s
-    image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
-    hostname: k3s-3
-    command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3, --disable=local-storage]
-    ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_3_PORT:-6445}:6443"]
-    volumes:
-      - k3sdata3:/var/lib/rancher/k3s
-      - k3stoken:/token:ro
-      - k3sjoin:/join
-      - caddydata:/caddy:ro
-      - oidc:/var/lib/rancher/k3s/server/manifests/gitlab
-    # etcd keeps the address of its members: it must not change when a container is recreated
-    networks:
-      default:
-        ipv4_address: ${K8S_SUBNET_PREFIX:-172.30.99}.13
-    depends_on:
-      # started, not healthy: after a restart no server is healthy before two of them run
-      k3s-2: {condition: service_started}
 
   flux:
     image: ghcr.io/fluxcd/flux-cli:${FLUX_VERSION:-v2.10.2}
@@ -357,8 +319,6 @@ services:
         target: /tenant.sh
     depends_on:
       k3s-1: {condition: service_healthy}
-      k3s-2: {condition: service_healthy}
-      k3s-3: {condition: service_healthy}
       migrations: {condition: service_completed_successfully}
       platform: {condition: service_completed_successfully}
 
@@ -959,7 +919,7 @@ configs:
       # Writes the routes from the environment, then starts Caddy
       set -eu
       f=/etc/caddy/Caddyfile
-      apps="reverse_proxy k3s-1:80 k3s-2:80 k3s-3:80 {
+      apps="reverse_proxy k3s-1:80 {
         lb_try_duration 5s
         fail_duration 10s
       }"
@@ -1014,7 +974,7 @@ configs:
        }
        @headlamp host headlamp.$$DOMAIN
        handle @headlamp {
-        reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080
+        reverse_proxy k3s-1:30080
        }
        handle {
         abort
@@ -1037,7 +997,7 @@ configs:
       $$apps"
       site "gitlab.$$DOMAIN" "$$gitlab"
       site "registry.$$DOMAIN" "reverse_proxy registry:5000"
-      site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080 k3s-2:30080 k3s-3:30080"
+      site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080"
       fi
       }
       current=$$(groups)
@@ -1065,14 +1025,6 @@ configs:
       mount --make-rshared /
       node=$$(hostname)
       (until kubectl get --raw /readyz > /dev/null 2>&1; do sleep 2; done; touch "/join/$$node") &
-      case $$node in
-        k3s-2) previous=k3s-1 ;;
-        k3s-3) previous=k3s-2 ;;
-        *) previous= ;;
-      esac
-      if [ -n "$$previous" ] && [ ! -d /var/lib/rancher/k3s/server/db/etcd ]; then
-        until [ -f "/join/$$previous" ]; do sleep 2; done
-      fi
       if [ -n "$$LOCAL_CERTS" ]; then
         until [ -s /caddy/ca.crt ]; do sleep 1; done
         set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
@@ -1183,8 +1135,6 @@ volumes:
   shared:
   registrydata:
   k3sdata1:
-  k3sdata2:
-  k3sdata3:
   k3stoken:
   apphosts:
   k3sjoin:
