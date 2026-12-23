@@ -2,7 +2,8 @@
 
 module Projects
   module EnvironmentAgents
-    # Daily: replaces the registry token of every environment whose token expires soon.
+    # Daily: replaces the registry token of every environment whose token expires soon, and checks that
+    # every namespace still references its image pull secret.
     class RegistryRenewalWorker
       include ApplicationWorker
 
@@ -28,6 +29,20 @@ module Projects
           # one environment must not stop the others: it is tried again tomorrow
           Gitlab::ErrorTracking.track_exception(e, project_id: record.project_id)
         end
+
+        check_references(platform, user)
+      end
+
+      private
+
+      def check_references(platform, user)
+        return unless ::Projects::EnvironmentAgent.status_ready.exists?
+
+        ::Gitlab::Auth::CurrentUserMode.bypass_session!(user.id) do
+          ::Projects::EnvironmentAgents::RegistryTokenService.check_references(platform, user: user)
+        end
+      rescue StandardError => e
+        Gitlab::ErrorTracking.track_exception(e, project_id: platform.id)
       end
     end
   end

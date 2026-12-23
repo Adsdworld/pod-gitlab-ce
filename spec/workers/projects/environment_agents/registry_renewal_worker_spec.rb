@@ -11,6 +11,7 @@ RSpec.describe Projects::EnvironmentAgents::RegistryRenewalWorker, feature_categ
   before do
     allow(Gitlab::EnvironmentAgent::Cluster).to receive(:platform_project).and_return(platform)
     allow(Gitlab::Auth::CurrentUserMode).to receive(:bypass_session!).and_yield
+    allow(Projects::EnvironmentAgents::RegistryTokenService).to receive(:check_references)
   end
 
   it 'renews the token of an environment which is due' do
@@ -41,5 +42,23 @@ RSpec.describe Projects::EnvironmentAgents::RegistryRenewalWorker, feature_categ
 
     expect { described_class.new.perform }.not_to raise_error
     expect(calls).to contain_exactly(record.id, other.id)
+  end
+
+  it 'checks the references to the image pull secret, also when no token is due' do
+    allow(Projects::EnvironmentAgents::RegistryTokenService).to receive(:due?).and_return(false)
+    expect(Projects::EnvironmentAgents::RegistryTokenService).to receive(:check_references)
+      .with(platform, user: Gitlab::EnvironmentAgent::Cluster.service_user(platform)).once
+
+    described_class.new.perform
+  end
+
+  it 'tracks a check which cannot start' do
+    allow(Projects::EnvironmentAgents::RegistryTokenService).to receive(:due?).and_return(false)
+    allow(Projects::EnvironmentAgents::RegistryTokenService).to receive(:check_references)
+      .and_raise(StandardError, 'boom')
+    expect(Gitlab::ErrorTracking).to receive(:track_exception)
+      .with(an_instance_of(StandardError), project_id: platform.id)
+
+    described_class.new.perform
   end
 end

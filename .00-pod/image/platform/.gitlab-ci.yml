@@ -11,7 +11,7 @@ env-agent:
     - |
       if [ "$ENV_AGENT_ACTION" = "delete-project" ]; then
         echo "$ENV_AGENT_PREFIX" | grep -qE '^p[0-9]+-$'
-      else
+      elif [ "$ENV_AGENT_ACTION" != "registry-check" ]; then
         echo "$ENV_AGENT_NAMESPACE" | grep -qE '^p[0-9]+-[a-z0-9-]+$'
         export CONNECTORS="gl-$ENV_AGENT_NAMESPACE"
       fi
@@ -22,11 +22,17 @@ env-agent:
       registry_secret() {
         [ -n "$ENV_AGENT_REGISTRY_TOKEN" ] || return 0
         kubectl -n "$ENV_AGENT_NAMESPACE" create secret docker-registry registry --docker-server="$ENV_AGENT_REGISTRY" --docker-username="$ENV_AGENT_REGISTRY_USER" --docker-password="$ENV_AGENT_REGISTRY_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+        reference_registry_secret "$ENV_AGENT_NAMESPACE"
+      }
+      # without this reference nothing fails here, but the next new image of the environment is refused (403)
+      reference_registry_secret() {
         # the default service account is created a moment after the namespace
         for i in 1 2 3 4 5 6 7 8 9 10; do
-          kubectl -n "$ENV_AGENT_NAMESPACE" patch serviceaccount default -p '{"imagePullSecrets":[{"name":"registry"}]}' && break
+          kubectl -n "$1" patch serviceaccount default -p '{"imagePullSecrets":[{"name":"registry"}]}' && return 0
           sleep 3
         done
+        echo "$1: the default service account does not reference the image pull secret registry" >&2
+        return 1
       }
       case "$ENV_AGENT_ACTION" in
         apply)
@@ -43,6 +49,20 @@ env-agent:
           ;;
         registry)
           registry_secret
+          ;;
+        registry-check)
+          # every environment: the reference is put back where it is missing, no pod is restarted
+          kubectl get namespaces -l pod-gitlab/environment-agent=true -o name > namespaces
+          failed=""
+          for ns in $(sed 's|^namespace/||' namespaces); do
+            secret="$(kubectl -n "$ns" get secret registry --ignore-not-found -o name)" || { failed="$failed $ns"; continue; }
+            [ -n "$secret" ] || continue
+            names="$(kubectl -n "$ns" get serviceaccount default -o 'jsonpath={.imagePullSecrets[*].name}')" || { failed="$failed $ns"; continue; }
+            case " $names " in *" registry "*) continue;; esac
+            echo "$ns: reference to the image pull secret missing, put back"
+            reference_registry_secret "$ns" || failed="$failed $ns"
+          done
+          if [ -n "$failed" ]; then echo "not checked or not repaired:$failed" >&2; exit 1; fi
           ;;
         suspend)
           kubectl -n "$CONNECTORS" scale deploy/gitlab-agent --replicas=0 || true

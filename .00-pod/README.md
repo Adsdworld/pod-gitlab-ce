@@ -314,6 +314,8 @@ Anyone who can push CI configuration can create an environment.
   environment has a deploy token (`env-agent-<agent>`, `read_registry` only, valid 30 days) stored by the platform job
   as the image pull secret `registry` of the namespace and of its default service account. It is replaced, by a daily job
   (`RegistryRenewalWorker`, 03:30), once less than ten days are left, and revoked with the environment.
+  The same daily job puts the reference back in the service accounts which lost it; no pod is restarted. The platform job
+  fails when the reference cannot be set.
 - The environment is linked to its agent and namespace (Edit environment), so that its Kubernetes overview shows the pods;
   the configuration of the agent authorizes the project for that (`user_access`). A daily job (`SyncWorker`, 03:40) brings
   the agents which run already up to date.

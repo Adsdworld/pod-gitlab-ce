@@ -20,6 +20,18 @@ module Projects
           .exists?(['expires_at > ?', ::Gitlab::EnvironmentAgent::Cluster::REGISTRY_RENEW_BEFORE.from_now])
       end
 
+      # Has the platform pipeline put back the reference to the image pull secret in the environments which lost it.
+      def self.check_references(platform, user:)
+        run_pipeline(platform, user, ENV_AGENT_ACTION: 'registry-check')
+      end
+
+      def self.run_pipeline(platform, user, variables)
+        result = ::Ci::CreatePipelineService.new(platform, user, ref: platform.default_branch_or_main,
+          variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
+          .execute(:api, ignore_skip_ci: true)
+        raise Error, "platform: #{result.message}" if result.error?
+      end
+
       def initialize(record, user:)
         @record = record
         @user = user
@@ -48,10 +60,7 @@ module Projects
 
         variables = ::Gitlab::EnvironmentAgent::Cluster.pipeline_variables(action: 'registry',
           namespace: record.namespace, agent_name: record.agent_name, registry: issue)
-        result = ::Ci::CreatePipelineService.new(platform, user, ref: platform.default_branch_or_main,
-          variables_attributes: variables.map { |key, value| { key: key.to_s, value: value } })
-          .execute(:api, ignore_skip_ci: true)
-        raise Error, "platform: #{result.message}" if result.error?
+        self.class.run_pipeline(platform, user, variables)
       end
 
       # The environment is gone or stopped for good: the credentials go with it.
