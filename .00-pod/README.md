@@ -309,6 +309,8 @@ Anyone who can push CI configuration can create an environment.
   job fails with `unmet_prerequisites` after that, and a retry resumes). The agent is registered in the
   project itself (GitLab only authorizes an agent for the projects of its own top-level group), with its `.gitlab/agents/<name>/config.yaml` on the default branch (only that project and that
   environment may use it, and only protected branches for `K8S_PROTECTED_ENVIRONMENTS`); changing it takes a merge into that branch.
+  When nobody can push to the default branch, the platform cannot write this file: the job fails and its log gives the
+  file to add with a merge request. The app template adds those of its environments itself.
   A job selects it with `kubectl config use-context <project path>:p<project id>-<environment>`.
 - The registry of GitLab refuses anonymous pulls of private projects and the agent does not set that up, so each
   environment has a deploy token (`env-agent-<agent>`, `read_registry` only, valid 30 days) stored by the platform job
@@ -381,7 +383,8 @@ variables, Actions). `docker compose up` does not pull a tag which is already on
 ## App template (new project page)
 
 The card **Create an app with environments** of the page of a new project (in a group, for its maintainers) creates a
-project from `lib/gitlab/environment_agent/template`: an nginx page, with the environments production, develop,
-preview and custom (see Environment agents). The markers `__APP__`, `__GROUP__` and `__DOMAIN__` are replaced when the
-files are committed; the first commit on the default branch starts the pipeline, which deploys production.
+project from `lib/gitlab/environment_agent/template`: an nginx page, with the environments production and
+preview (see Environment agents), each deployed by the protected branch of the same name; `production` is the default
+branch. Nobody pushes to them directly; Developers merge into `preview`, Maintainers into `production`. The markers `__APP__`, `__GROUP__` and `__DOMAIN__` are replaced when the
+files are committed; the first pipeline of each branch deploys its environment.
 Service: `Projects::AppTemplates::CreateService`.

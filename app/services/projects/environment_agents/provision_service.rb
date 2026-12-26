@@ -9,6 +9,7 @@ module Projects
     # provisioning   -> ready once agentk has connected, otherwise Result#waiting
     class ProvisionService
       Error = Class.new(StandardError)
+      ProtectedBranchError = Class.new(Error)
       Result = Struct.new(:state, keyword_init: true) # :ready or :waiting
 
       def initialize(record, user: nil)
@@ -112,6 +113,11 @@ module Projects
         branch = project.default_branch_or_main
         existing = project.repository.blob_at(branch, path)
         return if existing&.data == text
+
+        unless ::Gitlab::UserAccess.new(user, container: project).can_push_to_branch?(branch)
+          raise ProtectedBranchError, "The branch #{branch} of #{project.full_path} is protected against pushes. " \
+            "Add the file #{path} to it with a merge request, then retry the job. Its content:\n#{text}"
+        end
 
         result = ::Files::MultiService.new(project, user, branch_name: branch, start_branch: branch,
           commit_message: "Configure the agent #{record.agent_name} [ci skip]",

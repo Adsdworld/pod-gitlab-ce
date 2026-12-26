@@ -54,6 +54,29 @@ RSpec.describe Projects::EnvironmentAgents::ProvisionService, feature_category: 
       'access_as' => { 'agent' => {} }, 'projects' => [{ 'id' => project.full_path }])
   end
 
+  context 'when nobody can push to the default branch' do
+    let(:path) { ".gitlab/agents/#{record.agent_name}/config.yaml" }
+
+    before do
+      create(:protected_branch, :no_one_can_push, project: project, name: project.default_branch)
+    end
+
+    it 'says which file to add' do
+      expect { service.execute }.to raise_error(described_class::ProtectedBranchError, /#{Regexp.escape(path)}/)
+    end
+
+    it 'goes on when the file is there already' do
+      text = Gitlab::EnvironmentAgent::Cluster.config_yaml(project_path: project.full_path,
+        environment_slug: record.environment_slug)
+      allow(project.repository).to receive(:blob_at).and_call_original
+      allow(project.repository).to receive(:blob_at).with(project.default_branch, path)
+        .and_return(instance_double(Blob, data: text))
+      allow(record).to receive(:project).and_return(project)
+
+      expect(service.execute.state).to eq(:waiting)
+    end
+  end
+
   it 'links the environment to its agent and namespace' do
     service.execute
 

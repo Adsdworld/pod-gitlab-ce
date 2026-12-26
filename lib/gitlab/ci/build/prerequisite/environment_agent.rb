@@ -27,6 +27,9 @@ module Gitlab
             record = ::Projects::EnvironmentAgent.for_environment!(environment)
             record.update!(status: :pending) if record.status_failed?
             wait_until_ready(record)
+          rescue ::Projects::EnvironmentAgents::ProvisionService::ProtectedBranchError => e
+            build.trace.set("#{e.message}\n") # what to do about it: the job is dropped with :unmet_prerequisites only
+            raise
           end
 
           private
