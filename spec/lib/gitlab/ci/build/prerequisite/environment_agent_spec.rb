@@ -82,6 +82,16 @@ RSpec.describe Gitlab::Ci::Build::Prerequisite::EnvironmentAgent, feature_catego
       expect { prerequisite.complete! }.to raise_error(/is not ready/)
     end
 
+    it 'writes in the job log which file to add when the branch is protected' do
+      error = Projects::EnvironmentAgents::ProvisionService::ProtectedBranchError
+      service = instance_double(Projects::EnvironmentAgents::ProvisionService)
+      allow(service).to receive(:execute).and_raise(error, 'Add the file x')
+      allow(Projects::EnvironmentAgents::ProvisionService).to receive(:new).and_return(service)
+
+      expect { prerequisite.complete! }.to raise_error(error)
+      expect(build.trace.raw).to include('Add the file x')
+    end
+
     context 'with a limit of environments' do
       let(:service) { instance_double(Projects::EnvironmentAgents::ProvisionService, execute: ready) }
 

@@ -50,6 +50,17 @@ RSpec.describe Projects::EnvironmentAgents::TeardownService, feature_category: :
   end
 
   describe 'delete' do
+    it 'leaves the configuration of the agent when nobody can push to the default branch' do
+      path = ".gitlab/agents/#{agent_name}/config.yaml"
+      project.repository.create_file(user, path, 'x', message: 'add', branch_name: project.default_branch)
+      create(:protected_branch, :no_one_can_push, project: project, name: project.default_branch)
+
+      service('delete').execute
+
+      expect(project.repository.blob_at(project.default_branch, path)).to be_present
+      expect(project.cluster_agents.find_by_name(agent_name)).to be_nil
+    end
+
     it 'removes the agent, its row and triggers the delete pipeline' do
       service('delete').execute
 

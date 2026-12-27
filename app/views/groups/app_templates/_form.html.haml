@@ -1,5 +1,5 @@
 %p.gl-text-subtle
-  = s_('AppTemplate|A web page served by nginx, with its environments on Kubernetes: production, develop, preview and custom. Production is deployed by the first pipeline.')
+  = s_('AppTemplate|A web page served by nginx, with its environments on Kubernetes: production and preview, each on its own protected branch. The first pipelines deploy both.')
 = form_tag group_app_template_path(group), method: :post, class: 'gl-mt-3', data: { testid: 'app-template-form' } do
   .form-group
     = label_tag :name, s_('AppTemplate|Name of the app')

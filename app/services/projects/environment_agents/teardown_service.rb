@@ -106,6 +106,8 @@ module Projects
         path = ::Gitlab::EnvironmentAgent::Cluster.config_path(agent_name)
         branch = project.default_branch_or_main
         return unless project.repository.blob_at(branch, path)
+        # Left there when nobody can push to the branch: without its agent, the file gives access to nothing.
+        return unless ::Gitlab::UserAccess.new(user, container: project).can_push_to_branch?(branch)
 
         result = ::Files::MultiService.new(project, user, branch_name: branch, start_branch: branch,
           commit_message: "Remove the agent #{agent_name} [ci skip]",
