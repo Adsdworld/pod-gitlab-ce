@@ -32,6 +32,8 @@ group-runner:
         limit = $GROUP_RUNNER_CONCURRENCY
         request_concurrency = 2
         executor = "kubernetes"
+        # the "cache:" of the jobs is kept on the claim ci-cache of the namespace, mounted there in every job pod
+        cache_dir = "/cache"
         [runners.kubernetes]
           namespace = "$NS"
           image = "alpine:3"
@@ -43,6 +45,9 @@ group-runner:
           [[runners.kubernetes.host_aliases]]
             ip = "$SUBNET.5"
             hostnames = ["gitlab.$DOMAIN", "registry.$DOMAIN"]
+          [[runners.kubernetes.volumes.pvc]]
+            name = "ci-cache"
+            mount_path = "/cache"
       EOT
           SUM="$(sha256sum config.toml | cut -d' ' -f1)"
           kubectl get namespace ci-system > /dev/null 2>&1 || kubectl create namespace ci-system

@@ -43,7 +43,16 @@ spec:
   limits:
     - type: Container
       defaultRequest: {cpu: 100m, memory: 128Mi}
-      default: {cpu: "1", memory: 1Gi}
+      # a ceiling, not a reservation: a compilation may use the 4 cores of the node when they are free
+      default: {cpu: "4", memory: 1Gi}
+---
+# the cache of the jobs of the group, on the default storage class (shared, over NFS)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: ci-cache, namespace: __NS__}
+spec:
+  accessModes: [ReadWriteMany]
+  resources: {requests: {storage: 20Gi}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
