@@ -70,11 +70,11 @@ begin
   end
 
   # The runner of this project only: its jobs run as pods of k3s, installed by the service flux with this token. It takes
-  # the jobs without a tag, and the tag container while the pipelines of the users are moved off it.
+  # the jobs without a tag.
   runner_path = '/pod/oidc/platform.runner'
   unless File.size?(runner_path)
     result = Ci::Runners::CreateRunnerService.new(user: root, params: { runner_type: 'project_type', scope: project,
-      description: 'platform', run_untagged: true, tag_list: ['container'] }).execute
+      description: 'platform', run_untagged: true }).execute
     raise result.errors.join(', ') if result.error?
 
     File.write(runner_path, result.payload[:runner].token, perm: 0o600)

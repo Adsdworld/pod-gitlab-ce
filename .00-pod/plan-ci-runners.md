@@ -32,8 +32,8 @@ applications need the replacement of `docker build` first. It is also the way ba
 
 - Remove `tags: [container]` from `.00-pod/image/platform/.gitlab-ci.yml`, from the template of the applications
   (`lib/gitlab/environment_agent/template/.gitlab-ci.yml`) and from the documentation.
-- The runners of the groups answer to untagged jobs and keep the tag `container` while the pipelines are migrated, so
-  that a job which still asks for it is not stuck (a job needs its tags on the runner).
+- The runners of the groups answer to untagged jobs and have no tag. A job which still asks for `container` is stuck, so
+  its pipeline is changed first (a job needs its tags on the runner).
 - Pipelines in other projects (the landing page) change when their owners decide.
 
 ### 2. Create the runners on demand in k3s
