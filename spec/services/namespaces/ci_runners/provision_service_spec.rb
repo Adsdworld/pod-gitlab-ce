@@ -30,7 +30,7 @@ RSpec.describe Namespaces::CiRunners::ProvisionService, feature_category: :group
     expect(record).to be_status_provisioning
     expect(runner).to be_group_type
     expect(runner.groups).to eq([group])
-    expect(runner.tag_list).to eq(['container'])
+    expect(runner.tag_list).to be_empty
     expect(runner.run_untagged).to be(true)
     expect(platform.ci_pipelines.last.variables.map(&:key))
       .to include('GROUP_RUNNER_ACTION', 'GROUP_RUNNER_GROUP', 'GROUP_RUNNER_TOKEN', 'GROUP_RUNNER_CONCURRENCY')

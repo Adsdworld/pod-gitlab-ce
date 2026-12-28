@@ -69,7 +69,7 @@ module Namespaces
 
         result = ::Ci::Runners::CreateRunnerService.new(user: user, params: {
           runner_type: 'group_type', scope: group, description: "k3s #{group.full_path}",
-          run_untagged: true, tag_list: ['container']
+          run_untagged: true
         }).execute
         raise Error, "The runner of #{group.full_path} was not created: #{Array(result.errors).join(', ')}" if result.error?
 

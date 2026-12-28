@@ -340,7 +340,7 @@ The only runners of the stack (`plan-ci-runners.md`). `CI_GROUP_RUNNERS=false` t
 - The first job of a top-level group is held (like the first deployment of an environment) until the runner of the group
   is ready; the platform job `group-runner` makes it. Projects of a user namespace, and the project `platform`, are not
   held.
-- The runner (type group, jobs without a tag, and the tag `container`) is made in GitLab by
+- The runner (type group, jobs without a tag) is made in GitLab by
   `Namespaces::CiRunners::ProvisionService`. The platform pipeline creates the namespace `ci-g<group id>` (job pods:
   baseline pod security, a quota, default limits, a network policy without the local network, the cluster or the API) and
   the manager of the runner in `ci-system`. The state is in `namespace_ci_runners`.
