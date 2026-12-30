@@ -20,7 +20,7 @@ Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workh
                              └─▶ *.<owner>.apps.k3s.$DOMAIN ─▶ Traefik, inside k3s ─▶ your applications
 
  runners ── one for each top-level group, jobs as pods of k3s, no Docker socket
- k3s-1, k3s-2, k3s-3 ── Kubernetes, three servers with embedded etcd
+ k3s-1 ── Kubernetes, one server with the SQLite datastore of k3s (no failover)
 ```
 
 - **One door.** Caddy is the only service that listens, in HTTPS on port 443. Nothing answers in HTTP.
@@ -174,7 +174,7 @@ WireGuard module of the kernel.
 ```bash
 docker compose ps                                          # every service healthy, or exited with 0 for the one-shot ones
 curl -k https://gitlab.$DOMAIN/users/sign_in               # 200
-docker compose exec k3s-1 kubectl get nodes                # three nodes Ready
+docker compose exec k3s-1 kubectl get nodes                # one node Ready
 ```
 
 ## Applications from Git (Flux)
@@ -190,7 +190,7 @@ sign-in with GitLab: GitLab gets an application whose redirection is `https://<s
 a Secret `stack-oidc` with `client_id`, `client_secret` and `issuer`; `stack.issuer` is then set. Each namespace holds a ConfigMap `stack` whose
 `values.yaml` gives `stack.domain`, `stack.appsDomain` (`<owner>.apps.k3s.$DOMAIN`) and `stack.host`
 (`<repository>.<owner>.apps.k3s.$DOMAIN`), for the `valuesFrom` of a HelmRelease. The names of the `Ingress` of a
-repository must end with its `appsDomain`. At each `docker compose up`, once the three nodes are ready, the service `flux`
+repository must end with its `appsDomain`. At each `docker compose up`, once the node is ready, the service `flux`
 installs Flux and tells it to follow each repository. Then Flux applies what the repository says, and keeps doing it.
 
 The keys of a repository are in `FLUX_KEYS_DIR`, outside the stack, so that a reset keeps them:
@@ -268,7 +268,7 @@ the images are built again, not when the compose file restarts.
 | `sidekiq` | background jobs |
 | `registry` | container registry |
 | `caddy` | the only entry, HTTPS on 443 |
-| `k3s-1`, `k3s-2`, `k3s-3` | Kubernetes, with Traefik and Headlamp |
+| `k3s-1` | Kubernetes (one server, SQLite), with Traefik and Headlamp |
 | `setup`, `migrations`, `registry-migrations`, `k3s-token` | run once at each start |
 
 The GitLab components run GitLab's Cloud Native images, or the ones built from these sources.
@@ -288,14 +288,18 @@ The members of the GitLab group `k8s-admins` have all rights, those of `k8s-view
 secrets. Both groups are created at each start, with `root` in them. The others have none until a role binds
 `gitlab:<username>` or `gitlab:<group>`.
 
-Update one server at a time (`K3S_1_VERSION`, `K3S_2_VERSION`, `K3S_3_VERSION`), one minor version
-at most, and keep the variables afterwards:
+There is one server and no failover: updating it (`K3S_1_VERSION`, one minor version at most, and keep the
+variable afterwards) stops Kubernetes for a minute, and the applications keep running meanwhile.
 
 ```bash
-docker compose exec k3s-1 kubectl drain k3s-2 --ignore-daemonsets --delete-emptydir-data
-K3S_2_VERSION=v1.34.2-k3s1 docker compose up -d --wait --no-deps k3s-2
-docker compose exec k3s-1 kubectl uncordon k3s-2
+K3S_1_VERSION=v1.34.2-k3s1 docker compose up -d --wait --no-deps k3s-1
 ```
+
+`K3S_MEMORY_LIMIT` (for example `14g`) caps the memory of the container, so that a CI job cannot starve GitLab and the
+databases on the same host.
+
+A stack that ran three servers with etcd cannot become one in place: the datastore is another one. Save the objects
+(`kubectl get ... -o yaml`), remove the volume `k3sdata1` and start again, then apply them back.
 
 The k3s containers are privileged, and `up` raises `fs.inotify.max_user_instances` on the host.
 
