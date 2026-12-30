@@ -50,6 +50,16 @@ database() {
 printf 'production:\n  url: redis://redis:6379\n' > resque.yml
 printf 'production:\n  adapter: redis\n  url: redis://redis:6379\n' > cable.yml
 printf '[redis]\nURL = "redis://redis:6379"\n' > workhorse-config.toml
+if [ -n "${LFS_S3_ENDPOINT:-}" ]; then
+  : "${LFS_S3_ACCESS_KEY:?set LFS_S3_ACCESS_KEY}" "${LFS_S3_SECRET_KEY:?set LFS_S3_SECRET_KEY}"
+  cat >> workhorse-config.toml <<Y
+[object_storage]
+provider = "AWS"
+[object_storage.s3]
+aws_access_key_id = "$LFS_S3_ACCESS_KEY"
+aws_secret_access_key = "$LFS_S3_SECRET_KEY"
+Y
+fi
 
 cat > gitlab.yml <<Y
 production: &base
@@ -87,6 +97,30 @@ cat >> gitlab.yml <<Y
     key: /srv/gitlab/config/registry.key
     issuer: gitlab-issuer
 Y
+# The files of Git LFS on another server, in an S3 storage. Everything else stays in the volumes. Through GitLab by
+# default; with LFS_S3_DIRECT_DOWNLOAD the clients download from the endpoint itself, which they must reach
+if [ -n "${LFS_S3_ENDPOINT:-}" ]; then
+  proxy_download=true
+  [ -z "${LFS_S3_DIRECT_DOWNLOAD:-}" ] || proxy_download=false
+  cat >> gitlab.yml <<Y
+  object_store:
+    enabled: true
+    proxy_download: $proxy_download
+    connection:
+      provider: AWS
+      endpoint: "$LFS_S3_ENDPOINT"
+      path_style: true
+      region: "$LFS_S3_REGION"
+      aws_access_key_id: "$LFS_S3_ACCESS_KEY"
+      aws_secret_access_key: "$LFS_S3_SECRET_KEY"
+    objects:
+      lfs: {bucket: "$LFS_S3_BUCKET"}
+Y
+  for type in artifacts external_diffs uploads packages dependency_proxy terraform_state pages ci_secure_files \
+    agent_plan_content ci_catalog_bundles duo_session_capsules; do
+    echo "      $type: {enabled: false}" >> gitlab.yml
+  done
+fi
 
 cat > kas.yaml <<Y
 gitlab:

@@ -95,6 +95,9 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 |---|---|
 | `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.<owner>.apps.k3s.` under it |
 | `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt, with a domain which points to the server |
+| `K8S_DOMAIN` | domain of the applications and of Headlamp (`headlamp.` and `*.<owner>.apps.k3s.` under it), `DOMAIN` by default. For GitLab and Kubernetes on two servers |
+| `LFS_S3_ENDPOINT`, `LFS_S3_ACCESS_KEY`, `LFS_S3_SECRET_KEY` | the files of Git LFS in an S3 storage, see Git LFS on another server. Empty by default: on the disk of GitLab, in the volume `shared` |
+| `LFS_S3_DIRECT_DOWNLOAD` | empty: the downloads go through GitLab. `1`: GitLab sends the clients to `LFS_S3_ENDPOINT`, with an address signed for a few minutes |
 | `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. One more wildcard `*.<owner>.apps.k3s.$DOMAIN` for each owner of `FLUX_REPOS`. DuckDNS keeps one TXT value per domain, so wildcards asked at the same time may need a retry of Caddy |
 | `CADDY_IMAGE` | image of Caddy: `ghcr.io/adsdworld/container-caddy-duckdns:latest` by default, Caddy with the DuckDNS module (the official `caddy:2` works without `DUCKDNS_API_TOKEN`) |
 | `TUNNEL_PROXY_FROM` | addresses allowed to send the PROXY protocol to Caddy, for example `10.99.0.1/32`: the entry of the tunnel, see Behind a box without port forwarding. Empty by default: Caddy does not read it |
@@ -168,6 +171,96 @@ own route.
 The names of the stack point to the entry. The wildcard certificates come from the DNS challenge, so they need
 no port either. The local network may still reach the stack directly, without the entry. The host needs the
 WireGuard module of the kernel.
+
+### GitLab and Kubernetes on two servers
+
+The compose file starts everything on one server. Two small files keep one half of it each:
+
+| File | Keeps |
+|---|---|
+| `docker-compose.gitlab.yml` | GitLab, its registry, Caddy for `gitlab.` and `registry.` |
+| `docker-compose.k8s.yml` | k3s, its NFS server, Flux, Caddy for `headlamp.` and the applications |
+
+```
+                 gitlab. registry.                      headlamp. *.apps.k3s.
+visitors ──────▶ server of GitLab ◀── https, 443 ────── server of Kubernetes ◀────── visitors
+                                      agents, runners,
+                                      images, sign-in
+```
+
+**Kubernetes calls GitLab, never the contrary.** The agents keep a connection open to GitLab and the deployments come
+back through it, the runners ask for their jobs, k3s pulls the images from the registry. The API of Kubernetes stays
+closed, no tunnel is needed, and Kubernetes can move to another server without telling GitLab.
+When the link is down the applications keep running; no job and no deployment runs until it is back.
+
+What it needs:
+
+- names: `gitlab.$DOMAIN` and `registry.$DOMAIN` lead to the first server, `*.$K8S_DOMAIN` to the second one. A DuckDNS
+  domain has a single address for all its names, so the two servers need two domains (`DOMAIN` and `K8S_DOMAIN`);
+- certificates everybody knows on GitLab (`LOCAL_CERTS=`): Kubernetes does not know the authority of another Caddy.
+
+On both servers `.env` holds the same `DOMAIN`, `K8S_DOMAIN` and `FLUX_REPOS`, and `COMPOSE_FILE`:
+
+```bash
+# server of GitLab: COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml
+docker compose up -d
+docker compose run --rm --no-deps -T --entrypoint tar setup -cf - -C /pod/oidc . > k8s-keys.tar
+
+# server of Kubernetes: COMPOSE_FILE=docker-compose.yml:docker-compose.k8s.yml
+docker compose run --rm -T handover < k8s-keys.tar
+docker compose up -d
+```
+
+`k8s-keys.tar` holds the keys of the agent and of the runner of the platform, which has all rights on the cluster:
+send it over SSH, then delete it from both servers. Copy it again when `FLUX_REPOS` gets a repository with `oidc=` or
+`provision=`.
+
+**Behind Dokploy.** Its Traefik already holds the port 443. `docker-compose.dokploy.yml`, added after
+`docker-compose.gitlab.yml`, makes Traefik hand the two names to Caddy without opening the TLS. The command to give to
+Dokploy is at the top of the file. Caddy still gets its own certificates.
+
+**Splitting a stack which runs.** The volumes of GitLab (`config`, `pgdata`, `redisdata`, `repositories`, `uploads`,
+`shared`, `registrydata`, `oidc`) go to the new server, with GitLab stopped and the same `GITLAB_TAG`. `config` holds the
+keys which decrypt the database: without it the rest is lost. `k3sdata1`, `k3stoken`, `k3sjoin`, `caddydata`, `apphosts`, `oidc` and the data of the
+NFS server stay with Kubernetes, which needs no handover then. The agents and the runners installed before still call the former
+address of GitLab. On the server of GitLab:
+
+```bash
+docker compose run --rm --no-deps -T platform /bin/bash -c 'cd /pod/config && cp gitlab.yml database.yml resque.yml \
+  cable.yml secrets.yml /srv/gitlab/config/ && /srv/gitlab/bin/rails runner /pod/bin/reprovision.rb'
+```
+
+The next job of each group and the next deployment of each environment then install them again. When `DOMAIN` changes,
+deploy every environment once: the images are pulled from the new name of the registry. The clones and the runners
+outside of the stack need the new address too.
+
+### Git LFS on another server
+
+The files of Git LFS may be too big for the server of GitLab. `docker-compose.lfs.yml` serves the folder which holds
+them over S3 ([VersityGW](https://github.com/versity/versitygw)), and GitLab reads and writes them there. Only LFS goes there: when the link is down GitLab
+works, except for the LFS files.
+
+The objects are plain files under the names GitLab gives them on a disk, so **a folder which GitLab already filled is
+served as it is, without a copy**.
+
+1. On the server which has the disks, next to Kubernetes here:
+
+   ```
+   COMPOSE_FILE=docker-compose.yml:docker-compose.k8s.yml:docker-compose.lfs.yml
+   LFS_DATA_DIR=/path/of/lfs-objects       # the folder which contains 00, 01, ... ff
+   LFS_S3_ACCESS_KEY=...                   # openssl rand -hex 16
+   LFS_S3_SECRET_KEY=...                   # openssl rand -hex 32
+   LFS_UPSTREAM=lfs:7070                   # Caddy answers on https://lfs.$K8S_DOMAIN
+   ```
+
+2. On the server of GitLab, the same two keys and `LFS_S3_ENDPOINT=https://lfs.$K8S_DOMAIN`, then
+   `docker compose up -d`.
+3. Once, for the files which were there before: the command of `reprovision.rb` above, with `/pod/bin/lfs-remote.rb`.
+   It looks for each file on the other server and records those it finds with the right size.
+
+By default a file goes through the server of GitLab in both directions. With `LFS_S3_DIRECT_DOWNLOAD=1` the downloads go
+straight from the server of the disks to the client: better when the jobs of the CI run next to the disks. The uploads
+always go through GitLab. The files sent this way belong to `root` on the disk. GitLab deletes there the files which no project uses any more, as it did on its own disk.
 
 ### Check that it works
 

@@ -10,6 +10,8 @@ path = '/pod/oidc/gitlab-oidc.json'
 return unless File.directory?(File.dirname(path))
 
 domain = ENV.fetch('DOMAIN')
+# the applications and Headlamp, on another server perhaps
+k8s_domain = ENV['K8S_DOMAIN'].to_s.empty? ? domain : ENV['K8S_DOMAIN']
 admin_group = ENV.fetch('K8S_ADMIN_GROUP', 'k8s-admins')
 viewer_group = ENV.fetch('K8S_VIEWER_GROUP', 'k8s-viewers')
 
@@ -32,7 +34,7 @@ end
 app = Authn::OauthApplication.find_by(uid: 'kubernetes') ||
   Authn::OauthApplication.new(uid: 'kubernetes', name: 'Kubernetes', trusted: true, confidential: true,
     organization: Organizations::Organization.first)
-app.redirect_uri = "https://headlamp.#{domain}/oidc-callback\nhttp://localhost:8000"
+app.redirect_uri = "https://headlamp.#{k8s_domain}/oidc-callback\nhttp://localhost:8000"
 app.scopes = 'openid profile email'
 
 previous = File.exist?(path) ? JSON.parse(File.read(path)).dig('stringData', 'HEADLAMP_CONFIG_OIDC_CLIENT_SECRET') : nil
@@ -49,7 +51,7 @@ data = {
 secret = { apiVersion: 'v1', kind: 'Secret', metadata: { name: 'headlamp-oidc', namespace: 'kube-system' },
            stringData: data }
 File.write(path, JSON.generate(secret), perm: 0o600)
-puts "oidc: application kubernetes ready for headlamp.#{domain}"
+puts "oidc: application kubernetes ready for headlamp.#{k8s_domain}"
 
 # one application for each repository of FLUX_REPOS which asks for it with ?oidc=<path>, handed to its namespace by
 # the service flux of the compose file
@@ -63,7 +65,7 @@ ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
     owner, name = address.sub(%r{\A[a-z]+://}, '').sub(%r{//.*}, '').sub(%r{/+\z}, '').sub(/\.git\z/, '')
       .split(%r{[/:]}).last(2)
     namespace = slug.call("#{owner}-#{name}")[0, 63].sub(/-+\z/, '')
-    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{domain}"
+    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{k8s_domain}"
 
     client = Authn::OauthApplication.find_by(uid: namespace) ||
       Authn::OauthApplication.new(uid: namespace, name: namespace, trusted: true, confidential: true,
@@ -97,7 +99,7 @@ ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
     owner, name = address.sub(%r{\A[a-z]+://}, '').sub(%r{//.*}, '').sub(%r{/+\z}, '').sub(/\.git\z/, '')
       .split(%r{[/:]}).last(2)
     namespace = slug.call("#{owner}-#{name}")[0, 63].sub(/-+\z/, '')
-    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{domain}"
+    host = "#{slug.call(name).sub(/-+\z/, '')}.#{owner.downcase}.apps.k3s.#{k8s_domain}"
     service = options['groups'].split(':').first
 
     file = "/pod/oidc/#{namespace}.provision"
@@ -107,7 +109,7 @@ ENV.fetch('FLUX_REPOS', '').split(/[,\s]+/).each do |entry|
 
     FileUtils.mkdir_p('/srv/gitlab/shared/pod')
     File.write('/srv/gitlab/shared/pod/zulip.json', JSON.generate(
-      host_pattern: "#{service}.{}.apps.k3s.#{domain}",
+      host_pattern: "#{service}.{}.apps.k3s.#{k8s_domain}",
       api_url: "https://#{host}#{options['provision']}",
       secret: secret), perm: 0o600)
     puts "zulip: organizations are created on #{host}"

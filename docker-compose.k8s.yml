@@ -1,0 +1,46 @@
+# Kubernetes alone: GitLab runs on another server, with docker-compose.gitlab.yml.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.k8s.yml        in .env, then docker compose up -d
+# DOMAIN is the domain of GitLab, K8S_DOMAIN the one of the applications. This server must reach gitlab.$DOMAIN and
+# registry.$DOMAIN by their names, on port 443, with certificates known to everybody (not the ones Caddy signs itself).
+# The API of Kubernetes stays closed: the agents call GitLab, never the contrary.
+# See "GitLab and Kubernetes on two servers" in .00-pod/README.md.
+x-gitlab: &gitlab
+  profiles: [gitlab]
+
+services:
+  # The keys which GitLab made for Kubernetes (agent and runner of the platform, sign-in of Headlamp), copied once:
+  #   docker compose run --rm -T handover < k8s-keys.tar
+  handover:
+    profiles: [handover]
+    image: alpine:3
+    command: [tar, -xf, "-", -C, /oidc]
+    volumes: [oidc:/oidc]
+
+  caddy:
+    environment:
+      CADDY_ROLE: k8s
+    # the names of GitLab lead to the other server
+    networks:
+      default:
+        aliases: !override []
+  k3s-1:
+    environment: {GITLAB_REMOTE: "1"}
+    volumes: [apphosts:/apphosts]
+  flux:
+    environment: {GITLAB_REMOTE: "1"}
+    depends_on: !override
+      k3s-1: {condition: service_healthy}
+
+  # behind a profile which is not turned on: not started
+  setup: *gitlab
+  postgres: *gitlab
+  redis: *gitlab
+  gitaly: *gitlab
+  platform: *gitlab
+  kas: *gitlab
+  migrations: *gitlab
+  webservice: *gitlab
+  sidekiq: *gitlab
+  workhorse: *gitlab
+  registry: *gitlab
+  registry-migrations: *gitlab

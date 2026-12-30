@@ -1,0 +1,29 @@
+# GitLab on a server run by Dokploy, whose Traefik already holds the port 443. Traefik gives the names of GitLab to
+# Caddy without opening the TLS: the certificates stay in Caddy, and the routes are the same as anywhere else.
+# In Dokploy, a service "Docker Compose" on this repository, with this command (Advanced):
+#   compose -p <name of the service> -f docker-compose.yml.example -f docker-compose.gitlab.yml
+#     -f docker-compose.dokploy.yml up -d --remove-orphans
+# and the variables of .env in Environment, with LOCAL_CERTS= empty for certificates of Let's Encrypt.
+# Do not add a domain to it in Dokploy: the labels below do it.
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      # Traefik gives the address of the visitor with the PROXY protocol. Caddy has no port of its own here: only the
+      # containers of this server reach it
+      TUNNEL_PROXY_FROM: ${TUNNEL_PROXY_FROM:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
+    networks:
+      dokploy-network: {}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.tcp.routers.pod-gitlab.rule: HostSNI(`gitlab.${DOMAIN}`) || HostSNI(`registry.${DOMAIN}`)
+      traefik.tcp.routers.pod-gitlab.entrypoints: websecure
+      traefik.tcp.routers.pod-gitlab.tls.passthrough: "true"
+      traefik.tcp.routers.pod-gitlab.service: pod-gitlab
+      traefik.tcp.services.pod-gitlab.loadbalancer.server.port: "443"
+      traefik.tcp.services.pod-gitlab.loadbalancer.proxyprotocol.version: "2"
+
+networks:
+  dokploy-network:
+    external: true

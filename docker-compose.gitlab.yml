@@ -1,0 +1,13 @@
+# GitLab alone: Kubernetes runs on another server, with docker-compose.k8s.yml.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml     in .env, then docker compose up -d
+# Nothing here calls Kubernetes: its agents and its runners open the connection, to gitlab.$DOMAIN on port 443.
+# See "GitLab and Kubernetes on two servers" in .00-pod/README.md.
+services:
+  caddy:
+    environment:
+      CADDY_ROLE: gitlab
+  # behind a profile which is not turned on: not started
+  nfs: {profiles: [k8s]}
+  k3s-token: {profiles: [k8s]}
+  k3s-1: {profiles: [k8s]}
+  flux: {profiles: [k8s]}

@@ -20,6 +20,7 @@ group-runner:
           echo "$GROUP_RUNNER_IMAGE" | grep -qE '^[a-z0-9./-]+:[A-Za-z0-9._-]+$'
           kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.domain}" > domain
           kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.subnet}" > subnet
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.gitlab-remote}" > gitlab-remote
           DOMAIN="$(cat domain)"; SUBNET="$(cat subnet)"
           cat > config.toml <<EOT
       concurrent = $GROUP_RUNNER_CONCURRENCY
@@ -49,10 +50,17 @@ group-runner:
             name = "ci-cache"
             mount_path = "/cache"
       EOT
+          # GitLab on another server: its name comes from the DNS
+          if [ -s gitlab-remote ]; then
+            sed -i '/host_aliases/,/hostnames/d' config.toml
+            sed -i '/hostAliases:/d' group-runner.yaml
+          fi
           SUM="$(sha256sum config.toml | cut -d' ' -f1)"
           kubectl get namespace ci-system > /dev/null 2>&1 || kubectl create namespace ci-system
           kubectl -n ci-system create secret generic "runner-g$GROUP_RUNNER_GROUP-config" --from-file=config.toml=config.toml --dry-run=client -o yaml | kubectl apply -f -
           sed -e "s/__NS__/$NS/g" -e "s/__GROUP__/$GROUP_RUNNER_GROUP/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" -e "s/__PODS__/$GROUP_RUNNER_QUOTA_PODS/g" -e "s/__CPU__/$GROUP_RUNNER_QUOTA_CPU/g" -e "s/__MEMORY__/$GROUP_RUNNER_QUOTA_MEMORY/g" -e "s|__IMAGE__|$GROUP_RUNNER_IMAGE|g" -e "s/__SUM__/$SUM/g" group-runner.yaml | kubectl apply -f -
+          # GitLab waits for a call of the manager: one which runs already, with the same configuration, would not make it
+          kubectl -n ci-system rollout restart "deploy/runner-g$GROUP_RUNNER_GROUP"
           kubectl -n ci-system rollout status "deploy/runner-g$GROUP_RUNNER_GROUP" --timeout=300s
           ;;
         delete)

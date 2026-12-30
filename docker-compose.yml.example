@@ -11,8 +11,13 @@
 #   GITLAB_TAG          version of our images: custom-19.7 (default), a release tag or a commit
 #   SHARED_DATA_DIR     absolute path of a folder of the host kept by the NFS server of the cluster. Set it
 #                       outside the stack: the default is a Docker volume, removed with the others by a reset
+#   K8S_DOMAIN          domain of the applications and of Headlamp, when it is not DOMAIN
+#   LFS_S3_ENDPOINT     address of an S3 storage for the files of Git LFS, see docker-compose.lfs.yml
 #   NFS_SERVER          address of another NFS server, to use instead of the one of the stack. It must
 #                       export its NFSv4 root on /, and the nfs service of the stack still starts
+#
+# GitLab and Kubernetes may run on two servers: docker-compose.gitlab.yml and docker-compose.k8s.yml each keep one
+# half of this file, see "GitLab and Kubernetes on two servers" in .00-pod/README.md.
 #
 # Storage: k3s starts without local-path. The default StorageClass is "shared", one NFS share for every
 # node, exported to the node only. It needs the nfsd module on the host, and the internet on the
@@ -22,6 +27,13 @@ name: pod-gitlab
 x-environment: &environment
   DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
   LOCAL_CERTS: ${LOCAL_CERTS-1}
+  K8S_DOMAIN: ${K8S_DOMAIN:-}
+  LFS_S3_ENDPOINT: ${LFS_S3_ENDPOINT:-}
+  LFS_S3_ACCESS_KEY: ${LFS_S3_ACCESS_KEY:-}
+  LFS_S3_SECRET_KEY: ${LFS_S3_SECRET_KEY:-}
+  LFS_S3_BUCKET: ${LFS_S3_BUCKET:-lfs-objects}
+  LFS_S3_REGION: ${LFS_S3_REGION:-us-east-1}
+  LFS_S3_DIRECT_DOWNLOAD: ${LFS_S3_DIRECT_DOWNLOAD:-}
   K8S_ADMIN_GROUP: ${K8S_ADMIN_GROUP:-k8s-admins}
   K8S_PLATFORM_GROUP: ${K8S_PLATFORM_GROUP:-k8s-platform}
   K8S_VIEWER_GROUP: ${K8S_VIEWER_GROUP:-k8s-viewers}
@@ -51,12 +63,13 @@ x-k3s: &k3s
   entrypoint: [/bin/sh, /k3s.sh]
   environment:
     DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+    K8S_DOMAIN: ${K8S_DOMAIN:-}
     LOCAL_CERTS: ${LOCAL_CERTS-1}
   configs:
     - source: k3s
       target: /k3s.sh
     - source: headlamp
-      target: /var/lib/rancher/k3s/server/manifests/headlamp.yaml
+      target: /headlamp.yaml
     - source: nfs
       target: /var/lib/rancher/k3s/server/manifests/nfs.yaml
   healthcheck:
@@ -177,6 +190,7 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       WORKER_PROCESSES: "2"
+      K8S_DOMAIN: ${K8S_DOMAIN:-}
       DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,type::support,type::commercial,type::technique,client,rust,typescript,python,go}"
       SCOPED_LABELS: ${SCOPED_LABELS-1}
       BOARD_LABELS: "${BOARD_LABELS-statut::disponible,statut::en cours,statut::en attente}"
@@ -305,6 +319,7 @@ services:
     environment:
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+      K8S_DOMAIN: ${K8S_DOMAIN:-}
       K8S_SUBNET_PREFIX: ${K8S_SUBNET_PREFIX:-172.30.99}
       LOCAL_CERTS: ${LOCAL_CERTS-1}
       RUNNER_VERSION: ${RUNNER_VERSION:-latest}
@@ -327,10 +342,12 @@ services:
     restart: always
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN, the domain of the stack}
+      K8S_DOMAIN: ${K8S_DOMAIN:-}
       LOCAL_CERTS: ${LOCAL_CERTS-1}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN-}
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
       TUNNEL_PROXY_FROM: ${TUNNEL_PROXY_FROM-}
+      LFS_UPSTREAM: ${LFS_UPSTREAM-}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -393,7 +410,7 @@ configs:
   tenant:
     content: |
       set -eu
-      APPS_DOMAIN=$$(printf '%s' "$$OWNER" | tr 'A-Z' 'a-z').apps.k3s.$$DOMAIN
+      APPS_DOMAIN=$$(printf '%s' "$$OWNER" | tr 'A-Z' 'a-z').apps.k3s.$${K8S_DOMAIN:-$$DOMAIN}
       kubectl apply -f - > /dev/null <<EOF
       apiVersion: v1
       kind: Namespace
@@ -441,6 +458,16 @@ configs:
     content: |
       set -eu
       export KUBECONFIG=/tmp/kubeconfig
+      K8S_DOMAIN=$${K8S_DOMAIN:-$$DOMAIN}
+      # GitLab in this stack is reached at the address of Caddy, on another server (GITLAB_REMOTE) by its name in the DNS
+      host_aliases="[{ip: \"$$K8S_SUBNET_PREFIX.5\", hostnames: [\"gitlab.$$DOMAIN\"]}]"
+      runner_aliases="[[runners.kubernetes.host_aliases]]
+            ip = \"$$K8S_SUBNET_PREFIX.5\"
+            hostnames = [\"gitlab.$$DOMAIN\", \"registry.$$DOMAIN\"]"
+      if [ -n "$${GITLAB_REMOTE-}" ]; then
+        host_aliases='[]' runner_aliases=
+        [ -s /oidc/platform.agent ] || echo "GitLab is on another server and its keys are not here yet: see the service handover"
+      fi
       sed 's|server: https://127.0.0.1:[0-9]*|server: https://k3s-1:6443|' /var/lib/rancher/k3s/server/cred/admin.kubeconfig > $$KUBECONFIG
 
       mkdir -p /tmp/flux
@@ -610,8 +637,9 @@ configs:
 
       kubectl -n flux-system create configmap stack-tenant --from-file=tenant.sh=/tenant.sh \
         --from-literal=domain="$$DOMAIN" --from-literal=subnet="$$K8S_SUBNET_PREFIX" \
+        --from-literal=k8s-domain="$$K8S_DOMAIN" --from-literal=gitlab-remote="$${GITLAB_REMOTE-}" \
         --dry-run=client -o yaml | kubectl apply -f - > /dev/null
-      export DOMAIN SUBNET="$$K8S_SUBNET_PREFIX"
+      export DOMAIN K8S_DOMAIN SUBNET="$$K8S_SUBNET_PREFIX"
 
       if [ -s /oidc/platform.agent ]; then
         kubectl apply -f - > /dev/null <<EOF
@@ -639,7 +667,7 @@ configs:
           metadata: {labels: {app: gitlab-agent}}
           spec:
             serviceAccountName: gitlab-agent
-            hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
+            hostAliases: $$host_aliases
             containers:
               - name: agentk
                 image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.7.0
@@ -659,7 +687,7 @@ configs:
       # The runner of the project platform: its jobs are pods of k3s, without the Docker socket of the host. The manager
       # lives in ci-system, its job pods in ci-platform (no access to the cluster, nor to the local network).
       # Not with certificates signed by Caddy itself: the manager does not know that authority yet.
-      if [ -s /oidc/platform.runner ] && [ -z "$${LOCAL_CERTS-}" ]; then
+      if [ -s /oidc/platform.runner ] && [ -z "$${LOCAL_CERTS-}" -o -n "$${GITLAB_REMOTE-}" ]; then
         cat > /tmp/runner.toml <<EOT
       concurrent = 2
       check_interval = 3
@@ -673,9 +701,7 @@ configs:
           namespace = "ci-platform"
           image = "alpine:3"
           poll_timeout = 180
-          [[runners.kubernetes.host_aliases]]
-            ip = "$$K8S_SUBNET_PREFIX.5"
-            hostnames = ["gitlab.$$DOMAIN", "registry.$$DOMAIN"]
+          $$runner_aliases
       EOT
         sum=$$(sha256sum /tmp/runner.toml | cut -d' ' -f1)
         kubectl apply -f - > /dev/null <<EOT
@@ -754,7 +780,7 @@ configs:
             annotations: {pod-gitlab/config-sha256: "$$sum"}
           spec:
             serviceAccountName: runner-platform
-            hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
+            hostAliases: $$host_aliases
             initContainers:
               - name: config
                 image: gitlab/gitlab-runner:$${RUNNER_VERSION:-latest}
@@ -823,7 +849,7 @@ configs:
           return 1
         fi
 
-        apps_domain=$$(lower "$$owner").apps.k3s.$$DOMAIN
+        apps_domain=$$(lower "$$owner").apps.k3s.$$K8S_DOMAIN
         host=$$(lower "$$name" | tr -c 'a-z0-9-' '-' | sed 's/-*$$//').$$apps_domain
 
         NS="$$ns" URL="$$url" OWNER="$$owner" sh /tenant.sh
@@ -857,8 +883,8 @@ configs:
         if [ -n "$$groups" ]; then
           service=$${groups%:*}
           port=$${groups#*:}
-          group_host="$$service.{}.apps.k3s.$$DOMAIN"
-          re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
+          group_host="$$service.{}.apps.k3s.$$K8S_DOMAIN"
+          re=$$(printf '%s' "$$K8S_DOMAIN" | sed 's/\./[.]/g')
           kubectl apply -f - > /dev/null <<EOF
       apiVersion: traefik.io/v1alpha1
       kind: IngressRoute
@@ -872,7 +898,7 @@ configs:
             services: [{name: $$service, port: $$port}]
       EOF
         fi
-        kubectl -n "$$ns" create configmap stack --dry-run=client -o yaml --from-literal=values.yaml="$$(printf 'stack:\n  domain: "%s"\n  appsDomain: "%s"\n  host: "%s"\n  issuer: "%s"\n  groupHost: "%s"\n' "$$DOMAIN" "$$apps_domain" "$$host" "$$issuer" "$$group_host")" | kubectl apply -f - > /dev/null
+        kubectl -n "$$ns" create configmap stack --dry-run=client -o yaml --from-literal=values.yaml="$$(printf 'stack:\n  domain: "%s"\n  appsDomain: "%s"\n  host: "%s"\n  issuer: "%s"\n  groupHost: "%s"\n' "$$K8S_DOMAIN" "$$apps_domain" "$$host" "$$issuer" "$$group_host")" | kubectl apply -f - > /dev/null
 
         kubectl apply -f - > /dev/null <<EOF
       apiVersion: source.toolkit.fluxcd.io/v1
@@ -916,8 +942,11 @@ configs:
   caddy:
     content: |
       #!/bin/sh
-      # Writes the routes from the environment, then starts Caddy
+      # Writes the routes from the environment, then starts Caddy. CADDY_ROLE: all, gitlab or k8s, the half of the
+      # stack which runs on this server
       set -eu
+      role=$${CADDY_ROLE:-all}
+      K8S_DOMAIN=$${K8S_DOMAIN:-$$DOMAIN}
       f=/etc/caddy/Caddyfile
       apps="reverse_proxy k3s-1:80 {
         lb_try_duration 5s
@@ -956,49 +985,62 @@ configs:
        }"
       fi
       write() {
-      if [ -n "$$DUCKDNS_API_TOKEN" ]; then
-        LOCAL_CERTS=
-        cat > $$f <<EOF
-      {
-       acme_dns duckdns {env.DUCKDNS_API_TOKEN}
-      $$servers
-      }
-      *.$$DOMAIN {
-       @gitlab host gitlab.$$DOMAIN
+      gitlab_routes=" @gitlab host gitlab.$$DOMAIN
        handle @gitlab {
         $$gitlab
        }
        @registry host registry.$$DOMAIN
        handle @registry {
         reverse_proxy registry:5000
-       }
-       @headlamp host headlamp.$$DOMAIN
+       }"
+      headlamp_routes=" @headlamp host headlamp.$$K8S_DOMAIN
        handle @headlamp {
         reverse_proxy k3s-1:30080
-       }
-       handle {
+       }"
+      other=" handle {
         abort
-       }
-      }
-      EOF
-      for o in $$(printf '%s\n%s\n' "$$owners" "$$current" | sort -u); do
-        site "*.$$o.apps.k3s.$$DOMAIN" "$$apps"
-      done
+       }"
+      nl='
+      '
+      if [ -n "$$DUCKDNS_API_TOKEN" ]; then
+        LOCAL_CERTS=
+        printf '{\n acme_dns duckdns {env.DUCKDNS_API_TOKEN}\n%s\n}\n' "$$servers" > $$f
+        case $$role in
+          gitlab) site "*.$$DOMAIN" "$$gitlab_routes$$nl$$other" ;;
+          k8s) site "*.$$K8S_DOMAIN" "$$headlamp_routes$$nl$$other" ;;
+          *)
+            if [ "$$K8S_DOMAIN" = "$$DOMAIN" ]; then
+              site "*.$$DOMAIN" "$$gitlab_routes$$nl$$headlamp_routes$$nl$$other"
+            else
+              site "*.$$DOMAIN" "$$gitlab_routes$$nl$$other"
+              site "*.$$K8S_DOMAIN" "$$headlamp_routes$$nl$$other"
+            fi ;;
+        esac
+        [ "$$role" = gitlab ] || for o in $$(printf '%s\n%s\n' "$$owners" "$$current" | sort -u); do
+          site "*.$$o.apps.k3s.$$K8S_DOMAIN" "$$apps"
+        done
       else
-      local_certs=
-      [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
-      # a certificate for each application at its first visit, only under <owner>.apps.k3s.DOMAIN
-      printf '{\n %s\n%s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" "$$servers" > $$f
-      re=$$(printf '%s' "$$DOMAIN" | sed 's/\./[.]/g')
-      printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.][a-z0-9-]+[.]apps[.]k3s[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
-      site "https://" "tls {
+        local_certs=
+        [ -z "$$LOCAL_CERTS" ] || local_certs=local_certs
+        if [ "$$role" = gitlab ]; then
+          printf '{\n %s\n%s\n}\n' "$$local_certs" "$$servers" > $$f
+        else
+          # a certificate for each application at its first visit, only under <owner>.apps.k3s.K8S_DOMAIN
+          printf '{\n %s\n%s\n on_demand_tls {\n  ask http://localhost:9123\n }\n}\n' "$$local_certs" "$$servers" > $$f
+          re=$$(printf '%s' "$$K8S_DOMAIN" | sed 's/\./[.]/g')
+          printf 'http://localhost:9123 {\n @ok vars_regexp {query.domain} ^[a-z0-9-]+[.][a-z0-9-]+[.]apps[.]k3s[.]%s$$\n respond @ok 200\n respond 403\n}\n' "$$re" >> $$f
+          site "https://" "tls {
         on_demand
       }
       $$apps"
-      site "gitlab.$$DOMAIN" "$$gitlab"
-      site "registry.$$DOMAIN" "reverse_proxy registry:5000"
-      site "headlamp.$$DOMAIN" "reverse_proxy k3s-1:30080"
+          site "headlamp.$$K8S_DOMAIN" "reverse_proxy k3s-1:30080"
+        fi
+        if [ "$$role" != k8s ]; then
+          site "gitlab.$$DOMAIN" "$$gitlab"
+          site "registry.$$DOMAIN" "reverse_proxy registry:5000"
+        fi
       fi
+      if [ -n "$${LFS_UPSTREAM-}" ]; then site "lfs.$$K8S_DOMAIN" "reverse_proxy $$LFS_UPSTREAM"; fi
       }
       current=$$(groups)
       write
@@ -1024,8 +1066,22 @@ configs:
       set -eu
       mount --make-rshared /
       node=$$(hostname)
+      manifests=/var/lib/rancher/k3s/server/manifests
+      mkdir -p $$manifests
+      if [ -n "$${GITLAB_REMOTE-}" ]; then
+        # GitLab is on another server: its name comes from the DNS, not from the address of Caddy
+        sed '/hostAliases:/d' /headlamp.yaml > $$manifests/headlamp.yaml
+        # and it cannot tell Caddy which groups have applications: their namespaces do
+        [ "$$node" != k3s-1 ] || (while sleep 10; do
+          kubectl get namespaces -o 'jsonpath={range .items[*]}{.metadata.annotations.pod-gitlab/apps-domain}{"\n"}{end}' 2> /dev/null \
+            | sed -n "s/[.]apps[.]k3s[.]$${K8S_DOMAIN:-$$DOMAIN}\$$//p" | sort -u > /apphosts/groups.new || continue
+          [ ! -s /apphosts/groups.new ] || cmp -s /apphosts/groups.new /apphosts/groups || cat /apphosts/groups.new > /apphosts/groups
+        done) &
+      else
+        cp /headlamp.yaml $$manifests/headlamp.yaml
+      fi
       (until kubectl get --raw /readyz > /dev/null 2>&1; do sleep 2; done; touch "/join/$$node") &
-      if [ -n "$$LOCAL_CERTS" ]; then
+      if [ -n "$$LOCAL_CERTS" ] && [ -z "$${GITLAB_REMOTE-}" ]; then
         until [ -s /caddy/ca.crt ]; do sleep 1; done
         set -- "$$@" --kube-apiserver-arg=oidc-ca-file=/caddy/ca.crt
       fi
