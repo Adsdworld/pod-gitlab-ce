@@ -34,6 +34,13 @@ RSpec.describe Projects::AppTemplates::CreateService, feature_category: :groups_
     expect(ci).not_to include('__APP__', '__GROUP__', '__DOMAIN__')
   end
 
+  it 'uses the domain of the applications when they have one of their own' do
+    stub_env('K8S_DOMAIN', 'apps.example.org')
+
+    ci = result.payload[:project].repository.blob_at('production', '.gitlab-ci.yml').data
+    expect(ci).to include('DOMAIN_SUFFIX: acme-corp.apps.k3s.apps.example.org')
+  end
+
   it 'creates one branch per environment, closed to direct pushes' do
     project = result.payload[:project]
     levels = project.protected_branches.to_h do |branch|
