@@ -1,0 +1,90 @@
+# Copy of GitLab in one encrypted file, on demand, and its restoration on a new server. Git LFS is not in it.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml:docker-compose.backup.yml
+#   BACKUP_GPG_KEY=<public key: gpg --export NAME | base64 -w0>     only its private key opens the file
+#   docker compose run --rm backup
+# See "Backups" in .00-pod/README.md.
+x-backup: &backup
+  image: postgres:17
+  user: root
+  entrypoint: [/bin/bash, /backup.sh]
+  configs: [{source: backup, target: /backup.sh}]
+  profiles: [backup]
+  depends_on:
+    postgres: {condition: service_healthy}
+
+services:
+  backup:
+    <<: *backup
+    command: [backup]
+    environment:
+      BACKUP_GPG_KEY: ${BACKUP_GPG_KEY:-}
+      # the images can be built again: BACKUP_REGISTRY= leaves them out, the file is much smaller
+      BACKUP_REGISTRY: ${BACKUP_REGISTRY-1}
+    volumes:
+      - backups:/backups
+      - config:/data/config:ro
+      - oidc:/data/oidc:ro
+      - repositories:/data/repositories:ro
+      - uploads:/data/uploads:ro
+      - shared:/data/shared:ro
+      - registrydata:/data/registrydata:ro
+
+  restore:
+    <<: *backup
+    command: [restore]
+    volumes:
+      - config:/data/config
+      - oidc:/data/oidc
+      - repositories:/data/repositories
+      - uploads:/data/uploads
+      - shared:/data/shared
+      - registrydata:/data/registrydata
+
+volumes:
+  backups:
+
+configs:
+  backup:
+    content: |
+      set -euo pipefail
+      export PGHOST=postgres PGUSER=git PGPASSWORD="$$(cat /data/config/db_password)"
+      databases="gitlabhq_production registry"
+
+      backup() {
+        [ -n "$$BACKUP_GPG_KEY" ] || { echo "set BACKUP_GPG_KEY" >&2; exit 1; }
+        echo "$$BACKUP_GPG_KEY" | base64 -d > /tmp/key
+
+        # the databases first: a file added afterwards is only one too many
+        mkdir /tmp/databases
+        for db in $$databases; do pg_dump -Fc -d "$$db" -f "/tmp/databases/$$db.dump"; done
+
+        folders="config oidc repositories uploads shared"
+        [ -z "$$BACKUP_REGISTRY" ] || folders="$$folders registrydata"
+        # a file which changes while tar reads it (1) is normal, GitLab runs. The rest is an error
+        { tar -c --numeric-owner --exclude='shared/lfs-objects/*' --exclude='shared/tmp/*' \
+            -C /tmp databases -C /data $$folders || [ $$? = 1 ]; } |
+          gpg --batch --yes --trust-model always --recipient-file /tmp/key --output /backups/unfinished --encrypt
+        file="gitlab_complet-$$(date -u +%Y%m%d-%H%M%S).tar.gpg"
+        mv /backups/unfinished "/backups/$$file"
+        echo "$$file $$(stat -c %s "/backups/$$file") bytes"
+      }
+
+      # Reads the decrypted tar: the private key never has to come to this server. Only fills a GitLab which never
+      # started, it does not erase anything
+      restore() {
+        for folder in repositories uploads shared registrydata; do
+          [ -z "$$(find "/data/$$folder" -type f -print -quit)" ] ||
+            { echo "$$folder is not empty: restore into new volumes" >&2; exit 1; }
+        done
+        tables="$$(psql -d gitlabhq_production -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
+        [ "$$tables" = 0 ] || { echo "the database is not empty: restore into new volumes" >&2; exit 1; }
+
+        # PostgreSQL here keeps the password it was created with
+        tar -x --numeric-owner --exclude=config/db_password -C /data
+        for db in $$databases; do
+          pg_restore --no-owner --exit-on-error -j 4 -d "$$db" "/data/databases/$$db.dump"
+        done
+        echo restored
+      }
+
+      "$$1"
