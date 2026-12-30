@@ -196,7 +196,7 @@ When the link is down the applications keep running; no job and no deployment ru
 What it needs:
 
 - names: `gitlab.$DOMAIN` and `registry.$DOMAIN` lead to the first server, `*.$K8S_DOMAIN` to the second one. A DuckDNS
-  domain has a single address for all its names, so the two servers need two domains (`DOMAIN` and `K8S_DOMAIN`);
+  domain has a single address for all its names: use two domains, or [relay one of them](#one-domain-for-both-servers);
 - certificates everybody knows on GitLab (`LOCAL_CERTS=`): Kubernetes does not know the authority of another Caddy.
 
 On both servers `.env` holds the same `DOMAIN`, `K8S_DOMAIN` and `FLUX_REPOS`, and `COMPOSE_FILE`:
@@ -233,6 +233,38 @@ docker compose run --rm --no-deps -T platform /bin/bash -c 'cd /pod/config && cp
 The next job of each group and the next deployment of each environment then install them again. When `DOMAIN` changes,
 deploy every environment once: the images are pulled from the new name of the registry. The clones and the runners
 outside of the stack need the new address too.
+
+### One domain for both servers
+
+When all the names lead to the server of Kubernetes, a router there which reads the name of the TLS connection (SNI)
+hands `gitlab.` and `registry.` to the server of GitLab. Both servers then have the same `DOMAIN` and `K8S_DOMAIN`, and
+nothing changes for the clones, the runners and the images. With nginx:
+
+```nginx
+stream {
+  map $ssl_preread_server_name $upstream {
+    gitlab.example.org    203.0.113.10:443;   # server of GitLab
+    registry.example.org  203.0.113.10:443;
+    default               127.0.0.1:10082;    # Caddy of this server
+  }
+  server { listen 443; ssl_preread on; proxy_pass $upstream; }
+}
+```
+
+GitLab is down when this server or its connection is, everything it sends goes through that connection, and it sees the
+address of the router instead of the one of the visitor. Pods must be able to reach the public address from inside.
+
+### A new, empty Kubernetes
+
+GitLab knows the environments, their agents, the groups and the last deployment of each environment: a new k3s is
+filled from GitLab alone. Start it with the handover above and wait until the service `flux` has ended with
+`runner: the runner of the project platform is installed`. It gives up after five minutes when the first images come
+slowly: `docker compose up -d flux` runs it again. Then, on the server of GitLab, the command of `reprovision.rb` above
+and the same one with `/pod/bin/redeploy.rb`, which runs the last successful deployment of each environment again on the
+same commit. `docker compose run -e DRY_RUN=1 ...` only lists them, `-e ONLY=group/project` takes some of them.
+
+GitLab does not have the volumes of the applications (`nfsdata`, keep it: a volume claim with the same name finds its
+files again), the keys of Flux in `FLUX_KEYS_DIR`, and what somebody added to the cluster by hand.
 
 ### Git LFS on another server
 
