@@ -39,9 +39,14 @@ env-agent:
           echo "$ENV_AGENT_OWNER" | grep -qE '^[A-Za-z0-9_.-]+$'
           kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.domain}" > domain
           kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.subnet}" > subnet
-          DOMAIN="$(cat domain)"; SUBNET="$(cat subnet)"
-          APPS_DOMAIN="$(printf '%s' "$ENV_AGENT_OWNER" | tr 'A-Z' 'a-z').apps.k3s.$DOMAIN"
-          sed -e "s/__NAMESPACE__/$ENV_AGENT_NAMESPACE/g" -e "s/__CONNECTORS__/$CONNECTORS/g" -e "s/__OWNER__/$ENV_AGENT_OWNER/g" -e "s/__APPS_DOMAIN__/$APPS_DOMAIN/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" project-agent.yaml | kubectl apply -f -
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.k8s-domain}" > k8s-domain
+          kubectl -n flux-system get configmap stack-tenant -o "jsonpath={.data.gitlab-remote}" > gitlab-remote
+          DOMAIN="$(cat domain)"; SUBNET="$(cat subnet)"; K8S_DOMAIN="$(cat k8s-domain)"
+          # GitLab on another server: its name comes from the DNS, and the agent may go out to it
+          GITLAB_CIDR="$SUBNET.5/32"
+          if [ -s gitlab-remote ]; then GITLAB_CIDR=0.0.0.0/0; sed -i '/hostAliases:/d' project-agent.yaml; fi
+          APPS_DOMAIN="$(printf '%s' "$ENV_AGENT_OWNER" | tr 'A-Z' 'a-z').apps.k3s.${K8S_DOMAIN:-$DOMAIN}"
+          sed -e "s/__NAMESPACE__/$ENV_AGENT_NAMESPACE/g" -e "s/__CONNECTORS__/$CONNECTORS/g" -e "s/__OWNER__/$ENV_AGENT_OWNER/g" -e "s/__APPS_DOMAIN__/$APPS_DOMAIN/g" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__SUBNET__/$SUBNET/g" -e "s|__GITLAB_CIDR__|$GITLAB_CIDR|g" project-agent.yaml | kubectl apply -f -
           kubectl -n "$CONNECTORS" create secret generic gitlab-agent-token --from-literal=token="$ENV_AGENT_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
           registry_secret
           kubectl -n "$CONNECTORS" rollout restart deploy/gitlab-agent

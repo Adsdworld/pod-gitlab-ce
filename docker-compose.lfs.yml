@@ -1,0 +1,19 @@
+# The files of Git LFS, kept on the server which has the disks and lent to GitLab on another one, over S3.
+# VersityGW serves a plain folder: <LFS_DATA_DIR>/ab/cd/ef01... is the object ab/cd/ef01..., the layout GitLab uses on
+# a disk. A folder already filled by GitLab is served as it is, nothing is copied.
+#   next to Kubernetes:  COMPOSE_FILE=docker-compose.yml:docker-compose.k8s.yml:docker-compose.lfs.yml
+#                        LFS_UPSTREAM=lfs:7070   Caddy then answers on https://lfs.$K8S_DOMAIN
+#   alone:               docker compose -f docker-compose.lfs.yml up -d
+# See "Git LFS on another server" in .00-pod/README.md.
+services:
+  lfs:
+    image: versity/versitygw:${VERSITYGW_VERSION:-v1.12.0}
+    restart: always
+    # --fsync: GitLab is told that a file is stored only once it is on the disk
+    command: [--port, ":7070", --region, "${LFS_S3_REGION:-us-east-1}", posix, --fsync, /s3]
+    environment:
+      ROOT_ACCESS_KEY: ${LFS_S3_ACCESS_KEY:?set LFS_S3_ACCESS_KEY}
+      ROOT_SECRET_KEY: ${LFS_S3_SECRET_KEY:?set LFS_S3_SECRET_KEY}
+    # this server only by default: the traffic is not encrypted, put HTTPS or a tunnel in front of it
+    ports: ["${LFS_BIND:-127.0.0.1}:${LFS_PORT:-7070}:7070"]
+    volumes: ["${LFS_DATA_DIR:?set LFS_DATA_DIR}:/s3/${LFS_S3_BUCKET:-lfs-objects}"]

@@ -88,6 +88,8 @@ spec:
       ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
     - to: [{ipBlock: {cidr: __SUBNET__.0/24}}]
       ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 6443}]
+    - to: [{ipBlock: {cidr: __GITLAB_CIDR__}}]
+      ports: [{protocol: TCP, port: 443}]
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -125,9 +125,9 @@ module Projects
         group.root_ancestor.path.downcase.tr('_.', '-')
       end
 
-      # gitlab.example.org -> example.org
+      # K8S_DOMAIN when the applications have a domain of their own, otherwise gitlab.example.org -> example.org
       def domain
-        ::Gitlab.config.gitlab.host.sub(/\A[^.]+\./, '')
+        ENV['K8S_DOMAIN'].presence || ::Gitlab.config.gitlab.host.sub(/\A[^.]+\./, '')
       end
 
       def error(message, reason)
