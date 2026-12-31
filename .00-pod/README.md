@@ -226,8 +226,7 @@ NFS server stay with Kubernetes, which needs no handover then. The agents and th
 address of GitLab. On the server of GitLab:
 
 ```bash
-docker compose run --rm --no-deps -T platform /bin/bash -c 'cd /pod/config && cp gitlab.yml database.yml resque.yml \
-  cable.yml secrets.yml /srv/gitlab/config/ && /srv/gitlab/bin/rails runner /pod/bin/reprovision.rb'
+docker compose run --rm --no-deps -T -e SCRIPT=reprovision platform
 ```
 
 The next job of each group and the next deployment of each environment then install them again. When `DOMAIN` changes,
@@ -260,8 +259,8 @@ GitLab knows the environments, their agents, the groups and the last deployment 
 filled from GitLab alone. Start it with the handover above and wait until the service `flux` has ended with
 `runner: the runner of the project platform is installed`. It gives up after five minutes when the first images come
 slowly: `docker compose up -d flux` runs it again. Then, on the server of GitLab, the command of `reprovision.rb` above
-and the same one with `/pod/bin/redeploy.rb`, which runs the last successful deployment of each environment again on the
-same commit. `docker compose run -e DRY_RUN=1 ...` only lists them, `-e ONLY=group/project` takes some of them.
+and the same one with `SCRIPT=redeploy`, which runs the last successful deployment of each environment again on the same
+commit. `-e DRY_RUN=1` only lists them, `-e ONLY=group/project` takes some of them.
 
 GitLab does not have the volumes of the applications (`nfsdata`, keep it: a volume claim with the same name finds its
 files again), the keys of Flux in `FLUX_KEYS_DIR`, and what somebody added to the cluster by hand.

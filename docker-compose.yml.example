@@ -139,7 +139,7 @@ services:
       - >-
         cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret
         workhorse_secret initial_root_password registry.key /srv/gitlab/config/ &&
-        /srv/gitlab/bin/rails runner /pod/bin/platform.rb
+        /srv/gitlab/bin/rails runner /pod/bin/$${SCRIPT:-platform}.rb
     environment: *environment
     volumes:
       - config:/pod/config:ro
