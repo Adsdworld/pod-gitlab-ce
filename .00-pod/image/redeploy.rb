@@ -2,9 +2,12 @@
 
 # After a new, empty Kubernetes: runs the last successful deployment of each environment again, production first, on the commit it had. The
 # job itself makes the agent and the namespace again. DRY_RUN=1 only lists. ONLY=group/project[,group/other] narrows it.
+# A job which waits for its agent holds a thread of Sidekiq, which the agent needs too: at most BATCH jobs wait at the same time.
 dry_run = ENV['DRY_RUN'].present?
 only = ENV['ONLY'].to_s.split(',').map(&:strip)
+batch = ENV.fetch('BATCH', 2).to_i.clamp(1, 5)
 failures = 0
+waiting = []
 
 Environment.active.where(id: Projects::EnvironmentAgent.where.not(status: :deleting).select(:environment_id))
   .preload(project: :route).sort_by { |env| [env.name == 'production' ? 0 : 1, env.project.full_path, env.name] }.each do |env|
@@ -29,7 +32,17 @@ Environment.active.where(id: Projects::EnvironmentAgent.where.not(status: :delet
   what = "#{label}: #{deployment.short_sha} (#{deployment.ref}), job #{job.id}"
   next puts("would deploy #{what}") if dry_run
 
+  deadline = 10.minutes.from_now
+  while waiting.size >= batch
+    # uncached: the same query again would give the first answer for ever
+    waiting = Ci::Build.uncached { Ci::Build.where(id: waiting, status: %w[created preparing]).pluck(:id) }
+    break waiting.clear if Time.current > deadline
+
+    sleep 5 if waiting.size >= batch
+  end
+
   result = Ci::RetryJobService.new(env.project, job.user, rate_limit: false).execute(job)
+  waiting << result.payload[:job].id if result.success?
   result.success? ? puts("deploying #{what} -> #{result.payload[:job].id}") : puts("NOT DEPLOYED #{label}: #{result.message}")
   failures += 1 if result.error?
 rescue Gitlab::Access::AccessDeniedError
