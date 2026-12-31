@@ -305,7 +305,9 @@ its keys, the repositories, the uploads, the artifacts, the packages and the ima
 docker compose run --rm backup            # the file is in the volume "backups", its name and its size are printed
 ```
 
-Only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
+`BACKUP_PLAIN=1` makes a `.tar.gz` which is not encrypted: whoever reads it has the code, the accounts and the secrets.
+
+Otherwise only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
 old ones is up to you. `BACKUP_REGISTRY=` leaves out the images, which are then to build again.
 
 To restore, start only the database on a server with new volumes, the same `GITLAB_TAG` and the same compose files. The
@@ -331,6 +333,15 @@ RESTORE_FILE=gitlab_complet-….tar.gpg docker compose run --rm restore      # n
 In Dokploy each of these lines is the command of the service for one deployment (`compose … run --rm backup-keys`), its
 output is in the logs of the deployment. Whoever holds the volume `backupkeys` can open the files made for it: use
 another GPG key for the backups to keep.
+
+**Every night**, `docker-compose.backup-nightly.yml` is a stack of its own next to GitLab, which can be changed without
+touching it. Its first backup starts at once. The other server removes the old ones; only the last stays here.
+
+```bash
+# in its .env: GITLAB_PROJECT=<Compose project of GitLab>, BACKUP_GPG_KEY or BACKUP_PLAIN=1,
+#              BACKUP_SSH, BACKUP_SSH_KNOWN_HOST, BACKUP_HOUR=2 (UTC)
+docker compose -p backup-nightly -f docker-compose.backup.yml -f docker-compose.backup-nightly.yml up -d
+```
 
 `restore` erases nothing: it refuses a GitLab which already started. A copy acts like the original (webhooks, mails,
 schedules): to only look at it, start `webservice workhorse registry` instead of everything.
@@ -523,6 +534,22 @@ Checked on a stack: first job of a new group, runner and manager made, a BuildKi
 Not done yet: the domain `<service>.<environment>.<group>.apps.k3s.$DOMAIN` (the Ingress rule already accepts it, Caddy
 certificates and routes do not), private environments, existing projects (only environments deployed after the update
 get an agent).
+
+### A runner next to GitLab
+
+When Kubernetes is on another server, `docker-compose.runner.yml` adds one runner for one group on the server of GitLab,
+as a stack of its own. It makes its runner in GitLab itself, no token to copy.
+
+```bash
+# in its .env: DOMAIN, GITLAB_PROJECT=<Compose project of GitLab>, CI_LOCAL_RUNNER_GROUP=<group>
+docker compose -p ci-runner -f docker-compose.runner.yml up -d
+```
+
+One job at a time. The jobs run in a Podman without root inside one container, not in the Docker of the server. This
+container takes at most `CI_LOCAL_RUNNER_MEMORY` (`2200m`), `CI_LOCAL_RUNNER_MEMORY_AND_SWAP` (`3700m`) and
+`CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`) everything the current job does not use is removed
+(one job alone can go over it). It runs with seccomp and AppArmor turned off, which Podman needs: only jobs of people you trust.
+A job which needs more memory is stopped. To remove the runner, `docker compose down` and delete it in the group.
 
 ## Build from the sources
 
