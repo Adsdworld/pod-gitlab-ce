@@ -96,6 +96,7 @@ runner and Kubernetes already trust it. Docker clients which pull from the regis
 | `DOMAIN` | required: `gitlab.`, `registry.`, `headlamp.` and `*.<owner>.apps.k3s.` under it |
 | `LOCAL_CERTS` | certificates signed by Caddy, by default. Set it empty for Let's Encrypt, with a domain which points to the server |
 | `K8S_DOMAIN` | domain of the applications and of Headlamp (`headlamp.` and `*.<owner>.apps.k3s.` under it), `DOMAIN` by default. For GitLab and Kubernetes on two servers |
+| `FORMER_DOMAIN` | the `DOMAIN` that GitLab had before. `gitlab.` and `registry.` under it still answer, for the clones, the images and the runners which know them. Its names have to lead to this server. Empty by default |
 | `LFS_S3_ENDPOINT`, `LFS_S3_ACCESS_KEY`, `LFS_S3_SECRET_KEY` | the files of Git LFS in an S3 storage, see Git LFS on another server. Empty by default: on the disk of GitLab, in the volume `shared` |
 | `LFS_S3_DIRECT_DOWNLOAD` | empty: the downloads go through GitLab. `1`: GitLab sends the clients to `LFS_S3_ENDPOINT`, with an address signed for a few minutes |
 | `DUCKDNS_API_TOKEN` | Let's Encrypt with the DNS challenge on a DuckDNS `DOMAIN`: one wildcard certificate `*.$DOMAIN` for `gitlab.`, `registry.` and `headlamp.`, so their names stay out of the Certificate Transparency logs and no inbound port is needed. Needs `LOCAL_CERTS` set empty. One more wildcard `*.<owner>.apps.k3s.$DOMAIN` for each owner of `FLUX_REPOS`. DuckDNS keeps one TXT value per domain, so wildcards asked at the same time may need a retry of Caddy |
@@ -232,7 +233,7 @@ docker compose run --rm --no-deps -T platform /bin/bash -c 'cd /pod/config && cp
 
 The next job of each group and the next deployment of each environment then install them again. When `DOMAIN` changes,
 deploy every environment once: the images are pulled from the new name of the registry. The clones and the runners
-outside of the stack need the new address too.
+outside of the stack need the new address too, or `FORMER_DOMAIN` to keep the former one.
 
 ### Git LFS on another server
 

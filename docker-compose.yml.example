@@ -12,6 +12,7 @@
 #   SHARED_DATA_DIR     absolute path of a folder of the host kept by the NFS server of the cluster. Set it
 #                       outside the stack: the default is a Docker volume, removed with the others by a reset
 #   K8S_DOMAIN          domain of the applications and of Headlamp, when it is not DOMAIN
+#   FORMER_DOMAIN       the DOMAIN that GitLab had before, whose gitlab. and registry. still answer
 #   LFS_S3_ENDPOINT     address of an S3 storage for the files of Git LFS, see docker-compose.lfs.yml
 #   NFS_SERVER          address of another NFS server, to use instead of the one of the stack. It must
 #                       export its NFSv4 root on /, and the nfs service of the stack still starts
@@ -348,6 +349,7 @@ services:
       FLUX_REPOS: ${FLUX_REPOS-https://github.com/Adsdworld/pod-zulip.git//.00-pod/k8s?ref=custom/13.5&oidc=/complete/oidc/&groups=zulip:80&provision=/api/pod/organizations}
       TUNNEL_PROXY_FROM: ${TUNNEL_PROXY_FROM-}
       LFS_UPSTREAM: ${LFS_UPSTREAM-}
+      FORMER_DOMAIN: ${FORMER_DOMAIN-}
     command: [/bin/sh, /caddy.sh]
     # HTTPS only: the port 80 of Caddy is not published
     ports: ["${CADDY_HTTPS_PORT:-443}:443"]
@@ -1039,6 +1041,11 @@ configs:
           site "gitlab.$$DOMAIN" "$$gitlab"
           site "registry.$$DOMAIN" "reverse_proxy registry:5000"
         fi
+      fi
+      # served and not redirected: Git, npm and Docker do not send their credentials to another name
+      if [ "$$role" != k8s ] && [ -n "$${FORMER_DOMAIN-}" ]; then
+        site "gitlab.$$FORMER_DOMAIN" "$$gitlab"
+        site "registry.$$FORMER_DOMAIN" "reverse_proxy registry:5000"
       fi
       if [ -n "$${LFS_UPSTREAM-}" ]; then site "lfs.$$K8S_DOMAIN" "reverse_proxy $$LFS_UPSTREAM"; fi
       }

@@ -17,7 +17,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.tcp.routers.pod-gitlab.rule: HostSNI(`gitlab.${DOMAIN}`) || HostSNI(`registry.${DOMAIN}`)
+      traefik.tcp.routers.pod-gitlab.rule: HostSNI(`gitlab.${DOMAIN}`) || HostSNI(`registry.${DOMAIN}`) || HostSNI(`gitlab.${FORMER_DOMAIN:-$DOMAIN}`) || HostSNI(`registry.${FORMER_DOMAIN:-$DOMAIN}`)
       traefik.tcp.routers.pod-gitlab.entrypoints: websecure
       traefik.tcp.routers.pod-gitlab.tls.passthrough: "true"
       traefik.tcp.routers.pod-gitlab.service: pod-gitlab
