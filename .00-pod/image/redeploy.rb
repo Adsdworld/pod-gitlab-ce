@@ -16,7 +16,7 @@ Environment.active.where(id: Projects::EnvironmentAgent.where.not(status: :delet
   reason = 'never deployed' unless deployment
   reason ||= 'its job does not exist any more' unless job
   # a second run of this script must not deploy twice
-  reason ||= "job #{job.id} was already run again" if job.retried? && env.deployments.active.exists?
+  reason ||= "job #{job.id} was already run again" if job&.retried? && env.deployments.active.exists?
   job = env.project.builds.latest.find_by(pipeline: job.pipeline, name: job.name) || job if job&.retried?
   reason ||= "job #{job.id} cannot be run again (#{job.status}, archived or not allowed)" unless job&.retryable?
 
