@@ -261,7 +261,7 @@ filled from GitLab alone. Start it with the handover above and wait until the se
 `runner: the runner of the project platform is installed`. It gives up after five minutes when the first images come
 slowly: `docker compose up -d flux` runs it again. Then, on the server of GitLab, the command of `reprovision.rb` above
 and the same one with `SCRIPT=redeploy`, which runs the last successful deployment of each environment again, production first, on the same
-commit. `-e DRY_RUN=1` only lists them, `-e ONLY=group/project` takes some of them.
+commit, two at a time (`-e BATCH=3` for three). `-e DRY_RUN=1` only lists them, `-e ONLY=group/project` takes some of them.
 
 GitLab does not have the volumes of the applications (`nfsdata`, keep it: a volume claim with the same name finds its
 files again), the keys of Flux in `FLUX_KEYS_DIR`, and what somebody added to the cluster by hand.
