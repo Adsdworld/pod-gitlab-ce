@@ -19,8 +19,8 @@ networks:
   gitlab: {external: true, name: "${GITLAB_PROJECT:?set GITLAB_PROJECT}_default"}
 
 volumes:
-  # the key which the other server knows
-  backupkeys: {external: true, name: "${BACKUP_KEYS_VOLUME:-${GITLAB_PROJECT}_backupkeys}"}
+  # the key which the other server knows; a new name makes an empty volume, to fill before the next night
+  backupkeys: {name: "${BACKUP_KEYS_VOLUME:-${GITLAB_PROJECT}_backupkeys}"}
   config: {external: true, name: "${GITLAB_PROJECT}_config"}
   oidc: {external: true, name: "${GITLAB_PROJECT}_oidc"}
   repositories: {external: true, name: "${GITLAB_PROJECT}_repositories"}
