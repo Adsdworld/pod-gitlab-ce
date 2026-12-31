@@ -547,8 +547,8 @@ docker compose -p ci-runner -f docker-compose.runner.yml up -d
 
 One job at a time. The jobs run in a Podman without root inside one container, not in the Docker of the server. This
 container takes at most `CI_LOCAL_RUNNER_MEMORY` (`2200m`), `CI_LOCAL_RUNNER_MEMORY_AND_SWAP` (`3700m`) and
-`CI_LOCAL_RUNNER_CPUS` (`3`), and is cleaned between two jobs over `CI_LOCAL_RUNNER_DISK_GB` (`12`; a job can go over it
-while it runs). It runs with seccomp and AppArmor turned off, which Podman needs: only jobs of people you trust.
+`CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`) everything the current job does not use is removed
+(one job alone can go over it). It runs with seccomp and AppArmor turned off, which Podman needs: only jobs of people you trust.
 A job which needs more memory is stopped. To remove the runner, `docker compose down` and delete it in the group.
 
 ## Build from the sources

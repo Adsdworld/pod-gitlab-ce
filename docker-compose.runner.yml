@@ -166,11 +166,13 @@ configs:
         elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net)" != true ]; then
           as_podman podman start ci-net > /dev/null
         fi && touch /run/podman/ready
-        # over the limit, and only between two jobs: all but ci-net goes, the next jobs download it again
-        if [ $$((ticks % 20)) = 0 ] && [ "$$(as_podman podman ps -q | wc -l)" -le 1 ] &&
-          [ "$$(du -s --block-size=1G $$storage 2> /dev/null | cut -f1)" -ge "$$DISK_GB" ]; then
+        # over the limit: what no job uses goes, the next jobs download it again. The job which runs keeps
+        # its containers, and a full queue leaves no moment without one
+        if [ $$((ticks % 4)) = 0 ] && [ "$$(du -s --block-size=1G $$storage 2> /dev/null | cut -f1)" -ge "$$DISK_GB" ]; then
           echo "ci-engine: more than $$DISK_GB GB, cleaning"
-          as_podman podman system prune -af --volumes > /dev/null
+          as_podman podman container prune -f --filter until=3h > /dev/null
+          as_podman podman image prune -af > /dev/null
+          as_podman podman volume prune -af > /dev/null
         fi
         ticks=$$((ticks + 1))
         sleep 30
