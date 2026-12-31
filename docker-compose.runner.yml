@@ -173,13 +173,16 @@ configs:
       as_podman() { chroot --userspec=podman:podman --groups=podman / "$$@"; }
       as_podman podman system service --time=0 unix:///run/ci-engine/podman.sock &
       service=$$!
+      # no job survives a start of this container: the networks are made again, with the options below
+      as_podman podman rm -af > /dev/null
       ticks=0
       while kill -0 $$service 2> /dev/null; do
         # one network for each job at the same time: their services listen on the same ports of localhost
+        # some jobs call their database `postgres`, not localhost: a shared network has no name for the services
         ready=1
         for i in $$(seq "$$JOBS"); do
           if ! as_podman podman container exists ci-net-$$i; then
-            as_podman podman run -d --name ci-net-$$i docker.io/library/alpine:3 sleep infinity > /dev/null
+            as_podman podman run -d --name ci-net-$$i --add-host postgres:127.0.0.1 docker.io/library/alpine:3 sleep infinity > /dev/null
           elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net-$$i)" != true ]; then
             as_podman podman start ci-net-$$i > /dev/null
           fi || ready=
