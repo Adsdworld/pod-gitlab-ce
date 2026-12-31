@@ -305,7 +305,9 @@ its keys, the repositories, the uploads, the artifacts, the packages and the ima
 docker compose run --rm backup            # the file is in the volume "backups", its name and its size are printed
 ```
 
-Only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
+`BACKUP_PLAIN=1` makes a `.tar.gz` which is not encrypted: whoever reads it has the code, the accounts and the secrets.
+
+Otherwise only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
 old ones is up to you. `BACKUP_REGISTRY=` leaves out the images, which are then to build again.
 
 To restore, start only the database on a server with new volumes, the same `GITLAB_TAG` and the same compose files. The
@@ -336,7 +338,8 @@ another GPG key for the backups to keep.
 touching it. Its first backup starts at once. The other server removes the old ones; only the last stays here.
 
 ```bash
-# in its .env: GITLAB_PROJECT=<Compose project of GitLab>, BACKUP_GPG_KEY, BACKUP_SSH, BACKUP_SSH_KNOWN_HOST, BACKUP_HOUR=2 (UTC)
+# in its .env: GITLAB_PROJECT=<Compose project of GitLab>, BACKUP_GPG_KEY or BACKUP_PLAIN=1,
+#              BACKUP_SSH, BACKUP_SSH_KNOWN_HOST, BACKUP_HOUR=2 (UTC)
 docker compose -p backup-nightly -f docker-compose.backup.yml -f docker-compose.backup-nightly.yml up -d
 ```
 

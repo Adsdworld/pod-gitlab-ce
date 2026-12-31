@@ -1,6 +1,6 @@
 # One backup of GitLab every night, sent to another server. A stack of its own, on the server of GitLab:
 #   GITLAB_PROJECT=pod-gitlab      the name of the Compose project of GitLab, for its volumes and its network
-#   BACKUP_GPG_KEY, BACKUP_SSH, BACKUP_SSH_KNOWN_HOST   see docker-compose.backup.yml, no secret in them
+#   BACKUP_GPG_KEY or BACKUP_PLAIN=1, BACKUP_SSH, BACKUP_SSH_KNOWN_HOST   see docker-compose.backup.yml, no secret
 #   docker compose -p backup-nightly -f docker-compose.backup.yml -f docker-compose.backup-nightly.yml up -d
 services:
   backup:

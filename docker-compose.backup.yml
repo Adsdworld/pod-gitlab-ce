@@ -1,4 +1,4 @@
-# Copy of GitLab in one encrypted file, on demand, and its restoration on a new server. Git LFS is not in it.
+# Copy of GitLab in one file, encrypted unless BACKUP_PLAIN=1, on demand, and its restoration on a new server. Git LFS is not in it.
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml:docker-compose.backup.yml
 #   BACKUP_GPG_KEY=<public key: gpg --export NAME | base64 -w0>     only its private key opens the file
 #   docker compose run --rm backup
@@ -33,6 +33,8 @@ services:
     environment:
       <<: *remote
       BACKUP_GPG_KEY: ${BACKUP_GPG_KEY:-}
+      # 1: not encrypted. Whoever reads the file has the code, the accounts and the secrets of GitLab
+      BACKUP_PLAIN: ${BACKUP_PLAIN:-}
       # the images can be built again: BACKUP_REGISTRY= leaves them out, the file is much smaller
       BACKUP_REGISTRY: ${BACKUP_REGISTRY-1}
     volumes:
@@ -99,10 +101,13 @@ configs:
       }
 
       backup() {
-        [ -n "$$BACKUP_GPG_KEY" ] || { echo "set BACKUP_GPG_KEY" >&2; exit 1; }
+        [ -n "$$BACKUP_GPG_KEY$$BACKUP_PLAIN" ] || { echo "set BACKUP_GPG_KEY, or BACKUP_PLAIN=1" >&2; exit 1; }
         [ -z "$$BACKUP_SSH" ] || remote_ready
         export GNUPGHOME=/tmp PGPASSWORD="$$(cat /data/config/db_password)"
         echo "$$BACKUP_GPG_KEY" | base64 -d > /tmp/key
+        umask 077
+        suffix=gpg
+        [ -z "$$BACKUP_PLAIN" ] || suffix=gz
 
         # the databases first: a file added afterwards is only one too many
         mkdir -p /tmp/databases
@@ -113,8 +118,10 @@ configs:
         # a file which changes while tar reads it (1) is normal, GitLab runs. The rest is an error
         { tar -c --numeric-owner --exclude='shared/lfs-objects/*' --exclude='shared/tmp/*' \
             -C /tmp databases -C /data $$folders || [ $$? = 1 ]; } |
-          gpg --batch --yes --trust-model always --recipient-file /tmp/key --output /backups/unfinished --encrypt
-        file="gitlab_complet-$$(date -u +%Y%m%d-%H%M%S).tar.gpg"
+          if [ $$suffix = gz ]; then gzip -1 > /backups/unfinished; else
+            gpg --batch --yes --trust-model always --recipient-file /tmp/key --output /backups/unfinished --encrypt
+          fi
+        file="gitlab_complet-$$(date -u +%Y%m%d-%H%M%S).tar.$$suffix"
         mv /backups/unfinished "/backups/$$file"
         size="$$(stat -c %s "/backups/$$file")"
         echo "$$file $$size bytes"
@@ -143,7 +150,11 @@ configs:
       }
 
       archive() {
-        if [ -n "$$RESTORE_FILE" ]; then remote get "$$RESTORE_FILE" | gpg --batch --quiet --decrypt; else cat; fi
+        case "$$RESTORE_FILE" in
+          "") cat ;;
+          *.gz) remote get "$$RESTORE_FILE" | gunzip ;;
+          *) remote get "$$RESTORE_FILE" | gpg --batch --quiet --decrypt ;;
+        esac
       }
 
       # Only fills a GitLab which never started, it does not erase anything
