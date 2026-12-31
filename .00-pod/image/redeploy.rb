@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# After a new, empty Kubernetes: runs the last successful deployment of each environment again, on the commit it had. The
+# After a new, empty Kubernetes: runs the last successful deployment of each environment again, production first, on the commit it had. The
 # job itself makes the agent and the namespace again. DRY_RUN=1 only lists. ONLY=group/project[,group/other] narrows it.
 dry_run = ENV['DRY_RUN'].present?
 only = ENV['ONLY'].to_s.split(',').map(&:strip)
 failures = 0
 
 Environment.active.where(id: Projects::EnvironmentAgent.where.not(status: :deleting).select(:environment_id))
-  .preload(project: :route).sort_by { |env| [env.project.full_path, env.name] }.each do |env|
+  .preload(project: :route).sort_by { |env| [env.name == 'production' ? 0 : 1, env.project.full_path, env.name] }.each do |env|
   next if only.any? && only.exclude?(env.project.full_path)
 
   deployment = env.last_deployment
