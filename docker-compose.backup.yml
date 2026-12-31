@@ -1,0 +1,147 @@
+# Copy of GitLab in one encrypted file, on demand, and its restoration on a new server. Git LFS is not in it.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml:docker-compose.backup.yml
+#   BACKUP_GPG_KEY=<public key: gpg --export NAME | base64 -w0>     only its private key opens the file
+#   docker compose run --rm backup
+# With BACKUP_SSH the file also goes to another server, and restore reads it from there: a server which nobody reaches
+# over SSH, behind Dokploy for example, calls it.
+# See "Backups" in .00-pod/README.md.
+x-backup: &backup
+  image: postgres:17
+  user: root
+  entrypoint: [/bin/bash, /backup.sh]
+  configs: [{source: backup, target: /backup.sh}]
+  profiles: [backup]
+  depends_on:
+    postgres: {condition: service_healthy}
+
+x-remote: &remote
+  # another server which answers put NAME BYTES, get NAME and list, and its key: ssh-keyscan -t ed25519 HOST
+  BACKUP_SSH: ${BACKUP_SSH:-}
+  BACKUP_SSH_KNOWN_HOST: ${BACKUP_SSH_KNOWN_HOST:-}
+
+services:
+  # the keys of this server: one to call the other one, one to open a backup made for it. Prints their public halves
+  backup-keys:
+    <<: *backup
+    command: [keys]
+    depends_on: {}
+    volumes: [backupkeys:/keys]
+
+  backup:
+    <<: *backup
+    command: [backup]
+    environment:
+      <<: *remote
+      BACKUP_GPG_KEY: ${BACKUP_GPG_KEY:-}
+      # the images can be built again: BACKUP_REGISTRY= leaves them out, the file is much smaller
+      BACKUP_REGISTRY: ${BACKUP_REGISTRY-1}
+    volumes:
+      - backups:/backups
+      - backupkeys:/keys
+      - config:/data/config:ro
+      - oidc:/data/oidc:ro
+      - repositories:/data/repositories:ro
+      - uploads:/data/uploads:ro
+      - shared:/data/shared:ro
+      - registrydata:/data/registrydata:ro
+
+  restore:
+    <<: *backup
+    command: [restore]
+    environment:
+      <<: *remote
+      # name of a file of BACKUP_SSH. Empty: the decrypted tar comes on the standard input
+      RESTORE_FILE: ${RESTORE_FILE:-}
+    volumes:
+      - backupkeys:/keys
+      - config:/data/config
+      - oidc:/data/oidc
+      - repositories:/data/repositories
+      - uploads:/data/uploads
+      - shared:/data/shared
+      - registrydata:/data/registrydata
+
+volumes:
+  backups:
+  backupkeys:
+
+configs:
+  backup:
+    content: |
+      set -euo pipefail
+      export GNUPGHOME=/keys/gnupg PGHOST=postgres PGUSER=git
+      databases="gitlabhq_production registry"
+
+      ssh_client() {
+        command -v ssh > /dev/null || { apt-get -qq update && apt-get -qq install -y --no-install-recommends openssh-client; } > /dev/null
+      }
+
+      remote() {
+        ssh -i /keys/ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+          -o UserKnownHostsFile=/tmp/known_hosts "$$BACKUP_SSH" "$$@"
+      }
+
+      remote_ready() {
+        [ -n "$$BACKUP_SSH_KNOWN_HOST" ] || { echo "set BACKUP_SSH_KNOWN_HOST" >&2; exit 1; }
+        [ -s /keys/ssh ] || { echo "run backup-keys first" >&2; exit 1; }
+        echo "$$BACKUP_SSH_KNOWN_HOST" > /tmp/known_hosts
+        ssh_client
+      }
+
+      keys() {
+        ssh_client
+        [ -s /keys/ssh ] || ssh-keygen -q -t ed25519 -N "" -C gitlab-backup -f /keys/ssh
+        mkdir -p -m 700 "$$GNUPGHOME"
+        gpg --batch --list-secret-keys gitlab-restore > /dev/null 2>&1 ||
+          gpg --batch --quiet --passphrase "" --quick-generate-key gitlab-restore default default never
+        echo "SSH: $$(cat /keys/ssh.pub)"
+        echo "GPG: $$(gpg --export gitlab-restore | base64 -w0)"
+      }
+
+      backup() {
+        [ -n "$$BACKUP_GPG_KEY" ] || { echo "set BACKUP_GPG_KEY" >&2; exit 1; }
+        [ -z "$$BACKUP_SSH" ] || remote_ready
+        export GNUPGHOME=/tmp PGPASSWORD="$$(cat /data/config/db_password)"
+        echo "$$BACKUP_GPG_KEY" | base64 -d > /tmp/key
+
+        # the databases first: a file added afterwards is only one too many
+        mkdir /tmp/databases
+        for db in $$databases; do pg_dump -Fc -d "$$db" -f "/tmp/databases/$$db.dump"; done
+
+        folders="config oidc repositories uploads shared"
+        [ -z "$$BACKUP_REGISTRY" ] || folders="$$folders registrydata"
+        # a file which changes while tar reads it (1) is normal, GitLab runs. The rest is an error
+        { tar -c --numeric-owner --exclude='shared/lfs-objects/*' --exclude='shared/tmp/*' \
+            -C /tmp databases -C /data $$folders || [ $$? = 1 ]; } |
+          gpg --batch --yes --trust-model always --recipient-file /tmp/key --output /backups/unfinished --encrypt
+        file="gitlab_complet-$$(date -u +%Y%m%d-%H%M%S).tar.gpg"
+        mv /backups/unfinished "/backups/$$file"
+        size="$$(stat -c %s "/backups/$$file")"
+        echo "$$file $$size bytes"
+        [ -z "$$BACKUP_SSH" ] || remote put "$$file" "$$size" < "/backups/$$file"
+      }
+
+      archive() {
+        if [ -n "$$RESTORE_FILE" ]; then remote get "$$RESTORE_FILE" | gpg --batch --quiet --decrypt; else cat; fi
+      }
+
+      # Only fills a GitLab which never started, it does not erase anything
+      restore() {
+        [ -z "$$RESTORE_FILE" ] || remote_ready
+        export PGPASSWORD="$$(cat /data/config/db_password)"
+        for folder in repositories uploads shared registrydata; do
+          [ -z "$$(find "/data/$$folder" -type f -print -quit)" ] ||
+            { echo "$$folder is not empty: restore into new volumes" >&2; exit 1; }
+        done
+        tables="$$(psql -d gitlabhq_production -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
+        [ "$$tables" = 0 ] || { echo "the database is not empty: restore into new volumes" >&2; exit 1; }
+
+        # PostgreSQL here keeps the password it was created with
+        archive | tar -x --numeric-owner --exclude=config/db_password -C /data
+        for db in $$databases; do
+          pg_restore --no-owner --exit-on-error -j 4 -d "$$db" "/data/databases/$$db.dump"
+        done
+        echo restored
+      }
+
+      "$$1"

@@ -33,7 +33,7 @@ Internet / LAN ──▶  Caddy  ──┬─▶ gitlab.$DOMAIN     ─▶ workh
 - **The images are ours.** GitHub builds them from these sources and publishes them on ghcr.io, so the
   server only needs the compose file.
 
-This is a setup for a lab: no Git over SSH, no backups, no object storage. CI jobs run as pods of k3s, in a namespace of their group. Telemetry is off: service ping, version check, product usage data, Snowplow, Sentry and Gravatar.
+This is a setup for a lab: no Git over SSH, no scheduled backups, no object storage. CI jobs run as pods of k3s, in a namespace of their group. Telemetry is off: service ping, version check, product usage data, Snowplow, Sentry and Gravatar.
 
 ### What exists, and what does not yet
 
@@ -292,6 +292,47 @@ served as it is, without a copy**.
 By default a file goes through the server of GitLab in both directions. With `LFS_S3_DIRECT_DOWNLOAD=1` the downloads go
 straight from the server of the disks to the client: better when the jobs of the CI run next to the disks. The uploads
 always go through GitLab. The files sent this way belong to `root` on the disk. GitLab deletes there the files which no project uses any more, as it did on its own disk.
+
+### Backups
+
+`docker-compose.backup.yml` copies GitLab into one encrypted file while it runs: both databases, the configuration and
+its keys, the repositories, the uploads, the artifacts, the packages and the images of the registry. Git LFS is not in it.
+
+```bash
+# in .env: COMPOSE_FILE=docker-compose.yml:docker-compose.gitlab.yml:docker-compose.backup.yml
+#          BACKUP_GPG_KEY=<output of: gpg --export NAME | base64 -w0>
+docker compose run --rm backup            # the file is in the volume "backups", its name and its size are printed
+```
+
+Only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
+old ones is up to you. `BACKUP_REGISTRY=` leaves out the images, which are then to build again.
+
+To restore, start only the database on a server with new volumes, the same `GITLAB_TAG` and the same compose files. The
+file is decrypted where the private key is:
+
+```bash
+docker compose up -d postgres
+gpg -d gitlab_complet-*.tar.gpg | ssh SERVER 'cd STACK && docker compose run --rm -T --no-deps restore'
+docker compose up -d
+```
+
+**To a server without SSH**, behind Dokploy for example, the file goes through a third server which both call. It gives
+an account with three orders, `put NAME BYTES`, `get NAME` and `list`. The new server makes its own keys, and the private
+halves never leave it:
+
+```bash
+docker compose run --rm backup-keys       # new server: prints SSH, for the account, and GPG, for BACKUP_GPG_KEY
+# on both: BACKUP_SSH=user@host   BACKUP_SSH_KNOWN_HOST=<output of: ssh-keyscan -t ed25519 host>
+docker compose run --rm backup            # former server: the file is also sent
+RESTORE_FILE=gitlab_complet-….tar.gpg docker compose run --rm restore      # new server
+```
+
+In Dokploy each of these lines is the command of the service for one deployment (`compose … run --rm backup-keys`), its
+output is in the logs of the deployment. Whoever holds the volume `backupkeys` can open the files made for it: use
+another GPG key for the backups to keep.
+
+`restore` erases nothing: it refuses a GitLab which already started. A copy acts like the original (webhooks, mails,
+schedules): to only look at it, start `webservice workhorse registry` instead of everything.
 
 ### Check that it works
 
