@@ -1,0 +1,178 @@
+# One more runner for the CI, next to GitLab on its own server, for one group. A stack of its own: it can be stopped,
+# changed or removed without touching GitLab.
+#   DOMAIN=example.com                the one of GitLab
+#   GITLAB_PROJECT=pod-gitlab         the name of the Compose project of GitLab, for its volumes and its network
+#   CI_LOCAL_RUNNER_GROUP=my-group    the group which uses this runner
+#   docker compose -p ci-runner -f docker-compose.runner.yml up -d
+# One job at a time. The jobs do not get the Docker of this server, whoever has it controls the whole machine: they run
+# in a Podman of their own, without root, inside the container `ci-engine`. All of them together never take more than
+# its limits, so that GitLab keeps its memory. See "A runner next to GitLab" in .00-pod/README.md.
+services:
+  ci-runner-token:
+    image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.7}
+    user: "0:0"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        [ -s /run/ci-runner/token ] && exit 0
+        chown git /run/ci-runner
+        cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret \
+          initial_root_password registry.key /srv/gitlab/config/ && chown -R git /srv/gitlab/config
+        cd /srv/gitlab && exec setpriv --reuid=git --regid=git --init-groups bin/rails runner /pod/ci-runner.rb
+    environment:
+      HOME: /home/git
+      CI_LOCAL_RUNNER_GROUP: ${CI_LOCAL_RUNNER_GROUP:?set CI_LOCAL_RUNNER_GROUP, the group which uses this runner}
+    configs: [{source: ci-runner-rb, target: /pod/ci-runner.rb}]
+    volumes:
+      - config:/pod/config:ro
+      - shared:/srv/gitlab/shared
+      - ci-runner-token:/run/ci-runner
+    networks: [gitlab]
+
+  ci-engine:
+    image: quay.io/podman/stable:${PODMAN_VERSION:-v6.2}
+    restart: always
+    init: true
+    command: [/bin/bash, /pod/ci-engine.sh]
+    # What a Podman without root needs to make its own containers. No capability is added and nothing of the host is
+    # mounted, but the kernel is less protected from the jobs than with a usual container
+    security_opt: [seccomp=unconfined, apparmor=unconfined, systempaths=unconfined]
+    devices: [/dev/net/tun]
+    mem_limit: ${CI_LOCAL_RUNNER_MEMORY:-2200m}
+    memswap_limit: ${CI_LOCAL_RUNNER_MEMORY_AND_SWAP:-3700m}
+    cpus: ${CI_LOCAL_RUNNER_CPUS:-3}
+    cpu_shares: 256
+    pids_limit: 4096
+    # the first to be stopped when the server has no memory left
+    oom_score_adj: 700
+    environment:
+      CONTAINERS_CONF: /etc/containers/containers.conf
+      CONTAINERS_STORAGE_CONF: /etc/containers/storage.conf
+      DISK_GB: ${CI_LOCAL_RUNNER_DISK_GB:-12}
+    configs:
+      - {source: ci-engine-sh, target: /pod/ci-engine.sh}
+      - {source: ci-containers-conf, target: /etc/containers/containers.conf}
+      - {source: ci-storage-conf, target: /etc/containers/storage.conf}
+    volumes:
+      - ci-storage:/home/podman/.local/share/containers
+      - ci-socket:/run/ci-engine
+    # empty at each start: Podman then knows that its containers are stopped
+    tmpfs: ["/run/podman:uid=1000,gid=1000,mode=700"]
+    networks: [ci]
+    healthcheck:
+      # ci-net is the last thing made
+      test: [CMD, test, -e, /run/podman/ready]
+      interval: 5s
+      retries: 24
+
+  ci-runner:
+    image: gitlab/gitlab-runner:${RUNNER_VERSION:-latest}
+    restart: always
+    entrypoint: [/bin/bash, -c]
+    command:
+      - |
+        umask 077
+        sed "s#__TOKEN__#$$(cat /run/ci-runner/token)#" /pod/config.toml > /etc/gitlab-runner/config.toml
+        exec gitlab-runner run --config /etc/gitlab-runner/config.toml
+    mem_limit: 256m
+    stop_grace_period: 1m
+    configs: [{source: ci-runner-toml, target: /pod/config.toml}]
+    volumes:
+      - ci-runner-token:/run/ci-runner:ro
+      - ci-socket:/run/ci-engine
+    networks: [ci]
+    depends_on:
+      ci-runner-token: {condition: service_completed_successfully}
+      ci-engine: {condition: service_healthy}
+
+networks:
+  # not the one of GitLab: the jobs reach neither its database nor its redis
+  ci: {}
+  gitlab: {external: true, name: "${GITLAB_PROJECT:?set GITLAB_PROJECT}_default"}
+
+volumes:
+  config: {external: true, name: "${GITLAB_PROJECT}_config"}
+  shared: {external: true, name: "${GITLAB_PROJECT}_shared"}
+  ci-runner-token:
+  ci-storage:
+  ci-socket:
+
+configs:
+  ci-runner-rb:
+    content: |
+      group = Group.find_by_full_path(ENV.fetch('CI_LOCAL_RUNNER_GROUP')) || abort('ci-runner: this group does not exist')
+      result = Ci::Runners::CreateRunnerService.new(user: User.find_by!(username: 'root'), params: {
+        runner_type: 'group_type', scope: group, description: "next to GitLab #{group.full_path}", run_untagged: true
+      }).execute
+      abort("ci-runner: #{result.errors.join(', ')}") if result.error?
+      File.write('/run/ci-runner/token', result.payload[:runner].token, perm: 0o600)
+      puts "ci-runner: the runner #{result.payload[:runner].id} of #{group.full_path} is made"
+
+  ci-runner-toml:
+    content: |
+      concurrent = 1
+      check_interval = 3
+
+      [[runners]]
+        name = "next to GitLab"
+        url = "https://gitlab.${DOMAIN:?set DOMAIN}"
+        token = "__TOKEN__"
+        limit = 1
+        executor = "docker"
+        [runners.docker]
+          host = "unix:///run/ci-engine/podman.sock"
+          image = "alpine:3"
+          pull_policy = ["if-not-present"]
+          allowed_pull_policies = ["if-not-present", "always"]
+          # a job and its services share localhost, as in a pod of Kubernetes
+          network_mode = "container:ci-net"
+          # BuildKit without root makes its own namespaces
+          security_opt = ["seccomp=unconfined"]
+          volumes = ["/cache"]
+          shm_size = 268435456
+
+  ci-containers-conf:
+    content: |
+      # private namespaces for the jobs: the file of the image shares those of the container
+      [containers]
+      cgroups = "disabled"
+      [engine]
+      cgroup_manager = "cgroupfs"
+      events_logger = "file"
+
+  ci-storage-conf:
+    content: |
+      # the overlay of the kernel: the file of the image asks for FUSE, slower and with one more device
+      [storage]
+      driver = "overlay"
+
+  ci-engine-sh:
+    content: |
+      # BuildKit takes 65536 ids of its own inside a job: more ids than the image gives
+      echo podman:100000:1000000 | tee /etc/subuid > /etc/subgid
+      home=/home/podman
+      storage=$$home/.local/share/containers
+      chown podman:podman $$storage /run/ci-engine
+      export HOME=$$home XDG_RUNTIME_DIR=/run/podman
+      cd $$home
+      as_podman() { chroot --userspec=podman:podman --groups=podman / "$$@"; }
+      as_podman podman system service --time=0 unix:///run/ci-engine/podman.sock &
+      service=$$!
+      ticks=0
+      while kill -0 $$service 2> /dev/null; do
+        if ! as_podman podman container exists ci-net; then
+          as_podman podman run -d --name ci-net docker.io/library/alpine:3 sleep infinity > /dev/null
+        elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net)" != true ]; then
+          as_podman podman start ci-net > /dev/null
+        fi && touch /run/podman/ready
+        # over the limit, and only between two jobs: all but ci-net goes, the next jobs download it again
+        if [ $$((ticks % 20)) = 0 ] && [ "$$(as_podman podman ps -q | wc -l)" -le 1 ] &&
+          [ "$$(du -s --block-size=1G $$storage 2> /dev/null | cut -f1)" -ge "$$DISK_GB" ]; then
+          echo "ci-engine: more than $$DISK_GB GB, cleaning"
+          as_podman podman system prune -af --volumes > /dev/null
+        fi
+        ticks=$$((ticks + 1))
+        sleep 30
+      done
+      exit 1

@@ -1,0 +1,29 @@
+# One backup of GitLab every night, sent to another server. A stack of its own, on the server of GitLab:
+#   GITLAB_PROJECT=pod-gitlab      the name of the Compose project of GitLab, for its volumes and its network
+#   BACKUP_GPG_KEY, BACKUP_SSH, BACKUP_SSH_KNOWN_HOST   see docker-compose.backup.yml, no secret in them
+#   docker compose -p backup-nightly -f docker-compose.backup.yml -f docker-compose.backup-nightly.yml up -d
+services:
+  backup:
+    depends_on: !reset {}
+    profiles: !reset []
+    restart: always
+    command: [nightly]
+    environment:
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+    networks: [gitlab]
+  # these two belong to the stack of GitLab
+  backup-keys: !reset null
+  restore: !reset null
+
+networks:
+  gitlab: {external: true, name: "${GITLAB_PROJECT:?set GITLAB_PROJECT}_default"}
+
+volumes:
+  # the key which the other server knows
+  backupkeys: {external: true, name: "${BACKUP_KEYS_VOLUME:-${GITLAB_PROJECT}_backupkeys}"}
+  config: {external: true, name: "${GITLAB_PROJECT}_config"}
+  oidc: {external: true, name: "${GITLAB_PROJECT}_oidc"}
+  repositories: {external: true, name: "${GITLAB_PROJECT}_repositories"}
+  uploads: {external: true, name: "${GITLAB_PROJECT}_uploads"}
+  shared: {external: true, name: "${GITLAB_PROJECT}_shared"}
+  registrydata: {external: true, name: "${GITLAB_PROJECT}_registrydata"}
