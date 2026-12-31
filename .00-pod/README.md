@@ -285,6 +285,21 @@ gpg -d gitlab_complet-*.tar.gpg | ssh SERVER 'cd STACK && docker compose run --r
 docker compose up -d
 ```
 
+**To a server without SSH**, behind Dokploy for example, the file goes through a third server which both call. It gives
+an account with three orders, `put NAME BYTES`, `get NAME` and `list`. The new server makes its own keys, and the private
+halves never leave it:
+
+```bash
+docker compose run --rm backup-keys       # new server: prints SSH, for the account, and GPG, for BACKUP_GPG_KEY
+# on both: BACKUP_SSH=user@host   BACKUP_SSH_KNOWN_HOST=<output of: ssh-keyscan -t ed25519 host>
+docker compose run --rm backup            # former server: the file is also sent
+RESTORE_FILE=gitlab_complet-….tar.gpg docker compose run --rm restore      # new server
+```
+
+In Dokploy each of these lines is the command of the service for one deployment (`compose … run --rm backup-keys`), its
+output is in the logs of the deployment. Whoever holds the volume `backupkeys` can open the files made for it: use
+another GPG key for the backups to keep.
+
 `restore` erases nothing: it refuses a GitLab which already started. A copy acts like the original (webhooks, mails,
 schedules): to only look at it, start `webservice workhorse registry` instead of everything.
 
