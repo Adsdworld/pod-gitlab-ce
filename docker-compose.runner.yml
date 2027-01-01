@@ -164,12 +164,12 @@ configs:
       stop=
       trap 'stop=1; kill -QUIT $$(jobs -p) 2> /dev/null' QUIT TERM
 
-      # what the job says: 512, 512M, 512Mi, 4G, 4Gi. Otherwise what it took the last times and a quarter more, or the default
+      # what the job says: 512, 512M, 512Mi, 4G, 4Gi. Otherwise what it took the last times and a margin, or the default
       megabytes() {
         local last=$$(cat "$$history/$$2" 2> /dev/null)
         if [[ $$1 =~ ^([0-9]{1,6})(M|Mi|MB)?$$ ]]; then echo $$((10#$${BASH_REMATCH[1]}))
         elif [[ $$1 =~ ^([0-9]{1,3})(G|Gi|GB)$$ ]]; then echo $$((10#$${BASH_REMATCH[1]} * 1024))
-        elif [ -n "$$last" ]; then echo $$((last * 5 / 4 + 64))
+        elif [ -n "$$last" ]; then last=$$((last * 5 / 4 + 64)); echo $$((last < 256 ? 256 : last))
         else echo "$$JOB_MEMORY_MB"; fi
       }
 
@@ -270,7 +270,8 @@ configs:
       service=$$!
       # no job survives a start of this container: the networks are made again, with the options below
       as_podman podman rm -af > /dev/null
-      as_podman /bin/bash /pod/ci-memory.sh &
+      # with the users of the containers: an image with a user of its own hides its processes from the others
+      as_podman podman unshare /bin/bash /pod/ci-memory.sh &
       ticks=0
       while kill -0 $$service 2> /dev/null; do
         # one network for each job at the same time: their services listen on the same ports of localhost
