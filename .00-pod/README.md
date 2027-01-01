@@ -557,7 +557,7 @@ check:rust:
 | The job | It reserves |
 |---|---|
 | has `CI_JOB_MEMORY` | this |
-| has nothing, but already ran here | the most it took, a quarter more, and 64 MB |
+| has nothing, but already ran here | the most it took, a quarter more, and 64 MB (256 MB at least) |
 | has nothing and never ran here | `CI_LOCAL_RUNNER_JOB_MEMORY_MB` (`1024`) |
 | asks for more than everything | everything, so it runs alone |
 
