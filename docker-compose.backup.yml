@@ -125,26 +125,22 @@ configs:
         mv /backups/unfinished "/backups/$$file"
         size="$$(stat -c %s "/backups/$$file")"
         echo "$$file $$size bytes"
-        # sent or not, it does not stay here: the other server has it, or the next try makes a new one
-        if [ -n "$$BACKUP_SSH" ]; then
-          remote put "$$file" "$$size" < "/backups/$$file" || { rm -f "/backups/$$file"; exit 1; }
-          rm -f "/backups/$$file"
-        fi
+        # not sent: it does not stay here either, every try would add one
+        [ -z "$$BACKUP_SSH" ] || remote put "$$file" "$$size" < "/backups/$$file" || { rm -f "/backups/$$file"; exit 1; }
         echo "$$file" > /backups/last
       }
 
       # Every night at BACKUP_HOUR (UTC), and at once when the last one is too old: the first start, or a server which
-      # was off. The other server has the file, it is the one which removes the old ones. `previous`: the one
-      # which an older version of this script left here
+      # was off. The other server has the file, it is the one which removes the old ones: only the last stays here
       nightly() {
         [ -n "$$BACKUP_SSH" ] || { echo "set BACKUP_SSH" >&2; exit 1; }
         while true; do
           age=$$(( ($$(date +%s) - $$(stat -c %Y /backups/last 2> /dev/null || echo 0)) / 3600 ))
           if [ $$age -ge 26 ] || { [ $$age -ge 12 ] && [ "$$(date -u +%-H)" = "$$BACKUP_HOUR" ]; }; then
+            # before the new one: never two on the disk. Its name is in `last` only when the other server has it
             previous="$$(cat /backups/last 2> /dev/null || true)"
-            if bash /backup.sh backup; then
-              [ -z "$$previous" ] || rm -f "/backups/$$previous"
-            else
+            [ -z "$$previous" ] || rm -f "/backups/$$previous"
+            if ! bash /backup.sh backup; then
               echo "the backup failed, next try in one hour" >&2
               sleep 3000
             fi
