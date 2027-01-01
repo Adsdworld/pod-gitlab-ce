@@ -4,9 +4,10 @@
 #   GITLAB_PROJECT=pod-gitlab         the name of the Compose project of GitLab, for its volumes and its network
 #   CI_LOCAL_RUNNER_GROUP=my-group    the group which uses this runner
 #   docker compose -p ci-runner -f docker-compose.runner.yml up -d
-# CI_LOCAL_RUNNER_JOBS jobs at the same time (1). They do not get the Docker of this server, whoever has it controls the
-# whole machine: they run in a Podman of their own, without root, inside the container `ci-engine`. All of them together never take more than
-# its limits, so that GitLab keeps its memory. See "A runner next to GitLab" in .00-pod/README.md.
+# The jobs share CI_LOCAL_RUNNER_MEMORY_MB of memory (2048): each one reserves what its variable CI_JOB_MEMORY says, or what
+# it took the last times, and as many run as fit, CI_LOCAL_RUNNER_JOBS (16) at most. The processors are not reserved, the jobs divide them.
+# They do not get the Docker of this server, whoever has it controls the whole machine: they run in a Podman of their own,
+# without root, inside the container `ci-engine`. See "A runner next to GitLab" in .00-pod/README.md.
 services:
   ci-runner-token:
     image: ${GITLAB_IMAGES:-ghcr.io/adsdworld/pod-gitlab-ce}/toolbox:${GITLAB_TAG:-custom-19.7}
@@ -39,8 +40,9 @@ services:
     # mounted, but the kernel is less protected from the jobs than with a usual container
     security_opt: [seccomp=unconfined, apparmor=unconfined, systempaths=unconfined]
     devices: [/dev/net/tun]
-    mem_limit: ${CI_LOCAL_RUNNER_MEMORY:-2200m}
-    memswap_limit: ${CI_LOCAL_RUNNER_MEMORY_AND_SWAP:-3700m}
+    # CI_LOCAL_RUNNER_MEMORY_MB and about 300 MB for Podman
+    mem_limit: ${CI_LOCAL_RUNNER_MEMORY:-2350m}
+    memswap_limit: ${CI_LOCAL_RUNNER_MEMORY_AND_SWAP:-3850m}
     cpus: ${CI_LOCAL_RUNNER_CPUS:-3}
     cpu_shares: 256
     pids_limit: 4096
@@ -50,9 +52,12 @@ services:
       CONTAINERS_CONF: /etc/containers/containers.conf
       CONTAINERS_STORAGE_CONF: /etc/containers/storage.conf
       DISK_GB: ${CI_LOCAL_RUNNER_DISK_GB:-12}
-      JOBS: ${CI_LOCAL_RUNNER_JOBS:-1}
+      JOBS: ${CI_LOCAL_RUNNER_JOBS:-16}
+      MEMORY_MB: ${CI_LOCAL_RUNNER_MEMORY_MB:-2048}
     configs:
       - {source: ci-engine-sh, target: /pod/ci-engine.sh}
+      - {source: ci-memory-sh, target: /pod/ci-memory.sh}
+      - {source: ci-wait-sh, target: /pod/ci-wait.sh}
       - {source: ci-containers-conf, target: /etc/containers/containers.conf}
       - {source: ci-storage-conf, target: /etc/containers/storage.conf}
     volumes:
@@ -70,28 +75,17 @@ services:
   ci-runner:
     image: gitlab/gitlab-runner:${RUNNER_VERSION:-latest}
     restart: always
-    entrypoint: [/bin/bash, -c]
-    command:
-      - |
-        umask 077
-        # one process for each job at the same time, with a system ID of its own: without it two jobs of the same project
-        # would share their volumes
-        for i in $$(seq "$$JOBS"); do
-          mkdir -p /etc/gitlab-runner/$$i
-          printf 'r_ciengine%04d' $$i > /etc/gitlab-runner/$$i/.runner_system_id
-          sed -e "s#__TOKEN__#$$(cat /run/ci-runner/token)#" -e "s#__N__#$$i#" /pod/config.toml > /etc/gitlab-runner/$$i/config.toml
-          gitlab-runner run --config /etc/gitlab-runner/$$i/config.toml &
-        done
-        # QUIT: the current jobs finish. When one process stops, the others follow and the container starts again
-        trap 'kill -QUIT $$(jobs -p)' QUIT TERM
-        wait -n
-        kill -QUIT $$(jobs -p) 2> /dev/null
-        wait
+    entrypoint: [/bin/bash, /pod/ci-runner.sh]
     environment:
-      JOBS: ${CI_LOCAL_RUNNER_JOBS:-1}
-    mem_limit: 256m
+      JOBS: ${CI_LOCAL_RUNNER_JOBS:-16}
+      MEMORY_MB: ${CI_LOCAL_RUNNER_MEMORY_MB:-2048}
+      # a job which says nothing and never ran here
+      JOB_MEMORY_MB: ${CI_LOCAL_RUNNER_JOB_MEMORY_MB:-1024}
+    mem_limit: 768m
     stop_grace_period: 1m
-    configs: [{source: ci-runner-toml, target: /pod/config.toml}]
+    configs:
+      - {source: ci-runner-toml, target: /pod/config.toml}
+      - {source: ci-runner-sh, target: /pod/ci-runner.sh}
     volumes:
       - ci-runner-token:/run/ci-runner:ro
       - ci-socket:/run/ci-engine
@@ -134,6 +128,9 @@ configs:
         token = "__TOKEN__"
         limit = 1
         executor = "docker"
+        # the job waits for its memory before its sources, or before its script when it has GIT_STRATEGY none: see ci-wait-sh
+        pre_get_sources_script = "sh /ci-slot/wait.sh"
+        pre_build_script = "sh /ci-slot/wait.sh"
         [runners.docker]
           host = "unix:///run/ci-engine/podman.sock"
           image = "alpine:3"
@@ -143,8 +140,97 @@ configs:
           network_mode = "container:ci-net-__N__"
           # BuildKit without root makes its own namespaces
           security_opt = ["seccomp=unconfined"]
-          volumes = ["/cache"]
+          volumes = ["/cache", "/run/ci-engine/slots/__N__:/ci-slot"]
           shm_size = 268435456
+
+  ci-wait-sh:
+    content: |
+      # runs inside the job
+      [ ! -s /ci-slot/go ] || exit 0
+      printf '%s\n' "$${CI_JOB_MEMORY:-unknown}" "$$CI_PROJECT_ID-$$CI_JOB_NAME" > /ci-slot/ask
+      sleep 2
+      [ -s /ci-slot/go ] || echo "Waiting for the memory of the other jobs"
+      while [ ! -s /ci-slot/go ]; do sleep 1; done
+      cat /ci-slot/go
+
+  ci-runner-sh:
+    content: |
+      # GitLab gives a job before anyone knows its memory. So one process at a time asks for a job, and no other one asks
+      # until this job has its memory: a big job is never overtaken, and the next jobs go to the other runners
+      umask 077
+      declare -A pid reserved key
+      history=/run/ci-engine/history
+      mkdir -p $$history
+      stop=
+      trap 'stop=1; kill -QUIT $$(jobs -p) 2> /dev/null' QUIT TERM
+
+      # what the job says: 512, 512M, 512Mi, 4G, 4Gi. Otherwise what it took the last times and a quarter more, or the default
+      megabytes() {
+        local last=$$(cat "$$history/$$2" 2> /dev/null)
+        if [[ $$1 =~ ^([0-9]{1,6})(M|Mi|MB)?$$ ]]; then echo $$((10#$${BASH_REMATCH[1]}))
+        elif [[ $$1 =~ ^([0-9]{1,3})(G|Gi|GB)$$ ]]; then echo $$((10#$${BASH_REMATCH[1]} * 1024))
+        elif [ -n "$$last" ]; then echo $$((last * 5 / 4 + 64))
+        else echo "$$JOB_MEMORY_MB"; fi
+      }
+
+      # the most this job took: a higher value counts at once, a lower one little by little
+      remember() {
+        local peak=$$(cat "$$1/peak") last=$$(cat "$$history/$$2" 2> /dev/null)
+        [ -n "$$peak" ] || return
+        [ "$${last:-0}" -le "$$peak" ] || peak=$$(((last * 9 + peak) / 10))
+        echo "$$peak" > "$$history/$$2"
+      }
+
+      # a system ID for each slot: without it two jobs of the same project would share their volumes
+      for i in $$(seq "$$JOBS"); do
+        mkdir -p /etc/gitlab-runner/$$i
+        printf 'r_ciengine%04d' $$i > /etc/gitlab-runner/$$i/.runner_system_id
+        sed -e "s#__TOKEN__#$$(cat /run/ci-runner/token)#" -e "s#__N__#$$i#" /pod/config.toml > /etc/gitlab-runner/$$i/config.toml
+      done
+
+      while [ -z "$$stop" ]; do
+        used=0 asking= free=
+        for i in $$(seq "$$JOBS"); do
+          slot=/run/ci-engine/slots/$$i
+          if [ -z "$${pid[$$i]}" ] || ! kill -0 "$${pid[$$i]}" 2> /dev/null; then
+            if [ -n "$${reserved[$$i]}" ]; then
+              echo "ci-runner: slot $$i gives back $${reserved[$$i]} MB, it took $$(cat $$slot/peak)"
+              remember $$slot "$${key[$$i]}"
+            fi
+            [ -n "$$free" ] || free=$$i
+            pid[$$i]= reserved[$$i]=
+          elif [ -n "$${reserved[$$i]}" ]; then
+            used=$$((used + reserved[$$i]))
+          else
+            asking=$$i
+          fi
+        done
+        if [ -n "$$asking" ]; then
+          slot=/run/ci-engine/slots/$$asking
+          if [ -s $$slot/ask ]; then
+            key[$$asking]=$$(sed -n 2p $$slot/ask | tr -c 'A-Za-z0-9_.\n-' _ | head -c 120)
+            need=$$(megabytes "$$(sed -n 1p $$slot/ask | tr -d '[:space:]')" "$${key[$$asking]}")
+            # a job which asks for more than everything gets everything, alone
+            [ "$$need" -le "$$MEMORY_MB" ] || need=$$MEMORY_MB
+            if [ $$((used + need)) -le "$$MEMORY_MB" ]; then
+              reserved[$$asking]=$$need
+              echo $$need > $$slot/limit
+              echo "$$need MB of memory reserved, out of $$MEMORY_MB" > $$slot/go
+              echo "ci-runner: slot $$asking takes $$need MB, $$((used + need)) of $$MEMORY_MB are reserved"
+            fi
+          fi
+        elif [ -n "$$free" ] && [ $$((used + JOB_MEMORY_MB)) -le "$$MEMORY_MB" ]; then
+          slot=/run/ci-engine/slots/$$free
+          : > $$slot/ask
+          : > $$slot/go
+          : > $$slot/limit
+          : > $$slot/peak
+          gitlab-runner run-single --config /etc/gitlab-runner/$$free/config.toml --runner "next to GitLab" --max-builds 1 &
+          pid[$$free]=$$!
+        fi
+        sleep 1
+      done
+      wait
 
   ci-containers-conf:
     content: |
@@ -167,6 +253,15 @@ configs:
       echo podman:100000:1000000 | tee /etc/subuid > /etc/subgid
       home=/home/podman
       storage=$$home/.local/share/containers
+      # what each job asks and gets, see ci-runner-sh: the files are made here so that both sides can write them
+      for i in $$(seq "$$JOBS"); do
+        mkdir -p /run/ci-engine/slots/$$i
+        touch /run/ci-engine/slots/$$i/{ask,go,limit,peak}
+        cp /pod/ci-wait.sh /run/ci-engine/slots/$$i/wait.sh
+        # an image can have a user of its own
+        chmod 666 /run/ci-engine/slots/$$i/ask
+      done
+      chown -R podman:podman /run/ci-engine/slots
       chown podman:podman $$storage /run/ci-engine
       export HOME=$$home XDG_RUNTIME_DIR=/run/podman
       cd $$home
@@ -175,17 +270,18 @@ configs:
       service=$$!
       # no job survives a start of this container: the networks are made again, with the options below
       as_podman podman rm -af > /dev/null
+      as_podman /bin/bash /pod/ci-memory.sh &
       ticks=0
       while kill -0 $$service 2> /dev/null; do
         # one network for each job at the same time: their services listen on the same ports of localhost
         # some jobs call their database `postgres`, not localhost: a shared network has no name for the services
         ready=1
+        running=" $$(as_podman podman ps --format '{{.Names}}' | tr '\n' ' ')"
         for i in $$(seq "$$JOBS"); do
-          if ! as_podman podman container exists ci-net-$$i; then
-            as_podman podman run -d --name ci-net-$$i --add-host postgres:127.0.0.1 docker.io/library/alpine:3 sleep infinity > /dev/null
-          elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net-$$i)" != true ]; then
-            as_podman podman start ci-net-$$i > /dev/null
-          fi || ready=
+          [[ $$running != *" ci-net-$$i "* ]] || continue
+          as_podman podman start ci-net-$$i > /dev/null 2>&1 ||
+            as_podman podman run -d --name ci-net-$$i --add-host postgres:127.0.0.1 docker.io/library/alpine:3 sleep infinity > /dev/null ||
+            ready=
         done
         [ -z "$$ready" ] || touch /run/podman/ready
         # over the limit: what no job uses goes, the next jobs download it again. The jobs which run keep
@@ -200,3 +296,48 @@ configs:
         sleep 30
       done
       exit 1
+
+  ci-memory-sh:
+    content: |
+      # Measures each job, and keeps the most it took for ci-runner-sh.
+      # Podman without root cannot limit the memory of one job. So when the jobs together take more than their memory, the one
+      # which is the most over what it reserved loses its biggest process: the jobs which keep their word are not touched.
+      # The processes of a job are those of its network, and their children (BuildKit makes networks of its own)
+      while sleep 3; do
+        networks=$$(podman ps --filter name=ci-net- --format '{{.Names}} {{.Pid}}' | while read -r name net; do
+          echo "$${name#ci-net-} $$net $$(readlink /proc/$$net/ns/net) $$(cat /run/ci-engine/slots/$${name#ci-net-}/limit)"
+        done)
+        result=$$({
+          sed 's/^/slot /' <<< "$$networks"
+          find /proc -mindepth 3 -maxdepth 3 -path '/proc/[0-9]*/ns/net' -printf 'net %h %l\n' 2> /dev/null
+          awk '/^(Pid|PPid|RssAnon|RssShmem):/ { print "mem", $$1, $$2 }' /proc/[0-9]*/status 2> /dev/null
+        } | awk -v total="$$MEMORY_MB" '
+          $$1 == "slot" { slot[$$4] = $$2; idle[$$3] = 1; limit[$$2] = $$5 }
+          $$1 == "net" { split($$2, part, "/"); if ($$3 in slot) owner[part[3]] = slot[$$3] }
+          $$2 == "Pid:" { pid = $$3; pids[pid] = 1 }
+          $$2 == "PPid:" { parent[pid] = $$3 }
+          $$2 ~ /^Rss/ { memory[pid] += $$3 / 1024 }
+          function find_owner(p, q) {
+            for (q = p; q > 1; q = parent[q]) if (q in owner) return owner[q]
+            return ""
+          }
+          END {
+            for (p in pids) if (!(p in idle) && (o = find_owner(p)) != "") {
+              used[o] += memory[p]; sum += memory[p]
+              if (memory[p] > most[o]) { most[o] = memory[p]; biggest[o] = p }
+            }
+            for (o in used) printf "used %d %d\n", o, used[o]
+            if (sum <= total) exit
+            for (o in used) if (limit[o] != "" && used[o] - limit[o] > over) { over = used[o] - limit[o]; worst = o }
+            if (worst != "") printf "over %d %d %d %d\n", worst, used[worst], limit[worst], biggest[worst]
+          }')
+        while read -r what slot used limit process; do
+          if [ "$$what" = used ]; then
+            peak=$$(cat /run/ci-engine/slots/$$slot/peak)
+            [ "$$used" -le "$${peak:-0}" ] || echo "$$used" > /run/ci-engine/slots/$$slot/peak
+          elif [ "$$what" = over ]; then
+            echo "ci-engine: the job of the slot $$slot takes $$used MB and reserved $$limit: its biggest process is stopped"
+            kill -KILL "$$process"
+          fi
+        done <<< "$$result"
+      done

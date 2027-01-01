@@ -545,12 +545,35 @@ as a stack of its own. It makes its runner in GitLab itself, no token to copy.
 docker compose -p ci-runner -f docker-compose.runner.yml up -d
 ```
 
-`CI_LOCAL_RUNNER_JOBS` (`1`) jobs run at the same time and share the limits below, so raise the memory with it. The jobs run
-in a Podman without root inside one container, not in the Docker of the server. This
-container takes at most `CI_LOCAL_RUNNER_MEMORY` (`2200m`), `CI_LOCAL_RUNNER_MEMORY_AND_SWAP` (`3700m`) and
-`CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`) everything the current jobs do not use is removed
-(one job alone can go over it). It runs with seccomp and AppArmor turned off, which Podman needs: only jobs of people you trust.
-A job which needs more memory is stopped. To remove the runner, `docker compose down` and delete it in the group.
+The jobs share `CI_LOCAL_RUNNER_MEMORY_MB` (`2048`) of memory. Each one reserves its part before it starts, and as many run
+as fit, `CI_LOCAL_RUNNER_JOBS` (`16`) at most. The processors are not reserved: the jobs divide them.
+
+```yaml
+check:rust:
+  variables:
+    CI_JOB_MEMORY: 1500M # or 2G; the job and its services together
+```
+
+| The job | It reserves |
+|---|---|
+| has `CI_JOB_MEMORY` | this |
+| has nothing, but already ran here | the most it took, a quarter more, and 64 MB |
+| has nothing and never ran here | `CI_LOCAL_RUNNER_JOB_MEMORY_MB` (`1024`) |
+| asks for more than everything | everything, so it runs alone |
+
+GitLab gives a job before its memory is known. So when a job waits for memory, this runner takes no other one: the next
+jobs go to the other runners, and small jobs never overtake a big one. The time a job waits counts in its timeout.
+The runner also takes no job while less than `CI_LOCAL_RUNNER_JOB_MEMORY_MB` is free.
+
+A job can take more than it reserved as long as the others leave room. When all of them together take more than
+`CI_LOCAL_RUNNER_MEMORY_MB`, the one which is the most over its part loses its biggest process (exit code 137), and it
+reserves more the next time. The logs of `ci-runner` say what each job reserved and took.
+
+The jobs run in a Podman without root inside one container, not in the Docker of the server. This container takes at most
+`CI_LOCAL_RUNNER_MEMORY` (`2350m`, to keep about 300 MB above `CI_LOCAL_RUNNER_MEMORY_MB`),
+`CI_LOCAL_RUNNER_MEMORY_AND_SWAP` (`3850m`) and `CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`)
+everything the current jobs do not use is removed (one job alone can go over it). It runs with seccomp and AppArmor turned
+off, which Podman needs: only jobs of people you trust. To remove the runner, `docker compose down` and delete it in the group.
 
 ## Build from the sources
 
