@@ -237,6 +237,9 @@ services:
     environment:
       GITLAB_WORKHORSE_AUTH_BACKEND: http://webservice:8080
       GITLAB_WORKHORSE_SECRET_FILE: /pod/config/workhorse_secret
+      # as long as GITLAB_RAILS_RACK_TIMEOUT of webservice: after 5 minutes (the default), Workhorse answers 502 for a Git LFS
+      # file which the storage still copies (2.25 GB on slow disks)
+      GITLAB_WORKHORSE_EXTRA_ARGS: -proxyHeadersTimeout ${GITLAB_RAILS_RACK_TIMEOUT:-900}s
     volumes:
       - config:/pod/config:ro
       - uploads:/srv/gitlab/public/uploads
