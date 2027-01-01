@@ -113,6 +113,8 @@ if [ -n "${LFS_S3_ENDPOINT:-}" ]; then
       region: "$LFS_S3_REGION"
       aws_access_key_id: "$LFS_S3_ACCESS_KEY"
       aws_secret_access_key: "$LFS_S3_SECRET_KEY"
+      # the storage puts the parts of a big file together in one request: 100 s for 1.7 GB on slow disks, over the 60 s of Excon
+      connection_options: {read_timeout: 600}
     objects:
       lfs: {bucket: "$LFS_S3_BUCKET"}
 Y

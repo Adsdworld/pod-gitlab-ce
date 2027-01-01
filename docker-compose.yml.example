@@ -191,6 +191,9 @@ services:
     command: [/bin/bash, -c, 'cd /pod/config && cp gitlab.yml database.yml resque.yml cable.yml secrets.yml shell_secret workhorse_secret initial_root_password registry.key /srv/gitlab/config/ && exec /scripts/process-wrapper']
     environment:
       WORKER_PROCESSES: "2"
+      # seconds (60 in GitLab). At the end of the upload of a Git LFS file, the storage of LFS_S3_ENDPOINT copies it
+      # during the request: 4 minutes for 1.7 GB on slow disks
+      GITLAB_RAILS_RACK_TIMEOUT: ${GITLAB_RAILS_RACK_TIMEOUT:-900}
       K8S_DOMAIN: ${K8S_DOMAIN:-}
       DEFAULT_LABELS: "${DEFAULT_LABELS-priorité::haute,priorité::moyenne,priorité::basse,type::bug,type::fonctionnalité,type::documentation,type::support,type::commercial,type::technique,client,rust,typescript,python,go}"
       SCOPED_LABELS: ${SCOPED_LABELS-1}
