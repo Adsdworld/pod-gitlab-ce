@@ -137,10 +137,10 @@ configs:
         while true; do
           age=$$(( ($$(date +%s) - $$(stat -c %Y /backups/last 2> /dev/null || echo 0)) / 3600 ))
           if [ $$age -ge 26 ] || { [ $$age -ge 12 ] && [ "$$(date -u +%-H)" = "$$BACKUP_HOUR" ]; }; then
+            # before the new one: never two on the disk. Its name is in `last` only when the other server has it
             previous="$$(cat /backups/last 2> /dev/null || true)"
-            if bash /backup.sh backup; then
-              [ -z "$$previous" ] || rm -f "/backups/$$previous"
-            else
+            [ -z "$$previous" ] || rm -f "/backups/$$previous"
+            if ! bash /backup.sh backup; then
               echo "the backup failed, next try in one hour" >&2
               sleep 3000
             fi
