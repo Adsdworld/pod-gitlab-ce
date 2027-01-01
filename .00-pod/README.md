@@ -335,7 +335,7 @@ output is in the logs of the deployment. Whoever holds the volume `backupkeys` c
 another GPG key for the backups to keep.
 
 **Every night**, `docker-compose.backup-nightly.yml` is a stack of its own next to GitLab, which can be changed without
-touching it. Its first backup starts at once. The other server removes the old ones; only the last stays here.
+touching it. Its first backup starts at once. The other server removes the old ones; once sent, a backup does not stay here.
 
 ```bash
 # in its .env: GITLAB_PROJECT=<Compose project of GitLab>, BACKUP_GPG_KEY or BACKUP_PLAIN=1,
