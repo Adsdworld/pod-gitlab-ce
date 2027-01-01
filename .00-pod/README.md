@@ -545,9 +545,10 @@ as a stack of its own. It makes its runner in GitLab itself, no token to copy.
 docker compose -p ci-runner -f docker-compose.runner.yml up -d
 ```
 
-One job at a time. The jobs run in a Podman without root inside one container, not in the Docker of the server. This
+`CI_LOCAL_RUNNER_JOBS` (`1`) jobs run at the same time and share the limits below, so raise the memory with it. The jobs run
+in a Podman without root inside one container, not in the Docker of the server. This
 container takes at most `CI_LOCAL_RUNNER_MEMORY` (`2200m`), `CI_LOCAL_RUNNER_MEMORY_AND_SWAP` (`3700m`) and
-`CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`) everything the current job does not use is removed
+`CI_LOCAL_RUNNER_CPUS` (`3`), and over `CI_LOCAL_RUNNER_DISK_GB` (`12`) everything the current jobs do not use is removed
 (one job alone can go over it). It runs with seccomp and AppArmor turned off, which Podman needs: only jobs of people you trust.
 A job which needs more memory is stopped. To remove the runner, `docker compose down` and delete it in the group.
 

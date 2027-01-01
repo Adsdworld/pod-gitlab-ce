@@ -4,8 +4,8 @@
 #   GITLAB_PROJECT=pod-gitlab         the name of the Compose project of GitLab, for its volumes and its network
 #   CI_LOCAL_RUNNER_GROUP=my-group    the group which uses this runner
 #   docker compose -p ci-runner -f docker-compose.runner.yml up -d
-# One job at a time. The jobs do not get the Docker of this server, whoever has it controls the whole machine: they run
-# in a Podman of their own, without root, inside the container `ci-engine`. All of them together never take more than
+# CI_LOCAL_RUNNER_JOBS jobs at the same time (1). They do not get the Docker of this server, whoever has it controls the
+# whole machine: they run in a Podman of their own, without root, inside the container `ci-engine`. All of them together never take more than
 # its limits, so that GitLab keeps its memory. See "A runner next to GitLab" in .00-pod/README.md.
 services:
   ci-runner-token:
@@ -50,6 +50,7 @@ services:
       CONTAINERS_CONF: /etc/containers/containers.conf
       CONTAINERS_STORAGE_CONF: /etc/containers/storage.conf
       DISK_GB: ${CI_LOCAL_RUNNER_DISK_GB:-12}
+      JOBS: ${CI_LOCAL_RUNNER_JOBS:-1}
     configs:
       - {source: ci-engine-sh, target: /pod/ci-engine.sh}
       - {source: ci-containers-conf, target: /etc/containers/containers.conf}
@@ -61,7 +62,7 @@ services:
     tmpfs: ["/run/podman:uid=1000,gid=1000,mode=700"]
     networks: [ci]
     healthcheck:
-      # ci-net is the last thing made
+      # the networks of the jobs are the last things made
       test: [CMD, test, -e, /run/podman/ready]
       interval: 5s
       retries: 24
@@ -73,8 +74,21 @@ services:
     command:
       - |
         umask 077
-        sed "s#__TOKEN__#$$(cat /run/ci-runner/token)#" /pod/config.toml > /etc/gitlab-runner/config.toml
-        exec gitlab-runner run --config /etc/gitlab-runner/config.toml
+        # one process for each job at the same time, with a system ID of its own: without it two jobs of the same project
+        # would share their volumes
+        for i in $$(seq "$$JOBS"); do
+          mkdir -p /etc/gitlab-runner/$$i
+          printf 'r_ciengine%04d' $$i > /etc/gitlab-runner/$$i/.runner_system_id
+          sed -e "s#__TOKEN__#$$(cat /run/ci-runner/token)#" -e "s#__N__#$$i#" /pod/config.toml > /etc/gitlab-runner/$$i/config.toml
+          gitlab-runner run --config /etc/gitlab-runner/$$i/config.toml &
+        done
+        # QUIT: the current jobs finish. When one process stops, the others follow and the container starts again
+        trap 'kill -QUIT $$(jobs -p)' QUIT TERM
+        wait -n
+        kill -QUIT $$(jobs -p) 2> /dev/null
+        wait
+    environment:
+      JOBS: ${CI_LOCAL_RUNNER_JOBS:-1}
     mem_limit: 256m
     stop_grace_period: 1m
     configs: [{source: ci-runner-toml, target: /pod/config.toml}]
@@ -126,7 +140,7 @@ configs:
           pull_policy = ["if-not-present"]
           allowed_pull_policies = ["if-not-present", "always"]
           # a job and its services share localhost, as in a pod of Kubernetes
-          network_mode = "container:ci-net"
+          network_mode = "container:ci-net-__N__"
           # BuildKit without root makes its own namespaces
           security_opt = ["seccomp=unconfined"]
           volumes = ["/cache"]
@@ -159,15 +173,23 @@ configs:
       as_podman() { chroot --userspec=podman:podman --groups=podman / "$$@"; }
       as_podman podman system service --time=0 unix:///run/ci-engine/podman.sock &
       service=$$!
+      # no job survives a start of this container: the networks are made again, with the options below
+      as_podman podman rm -af > /dev/null
       ticks=0
       while kill -0 $$service 2> /dev/null; do
-        if ! as_podman podman container exists ci-net; then
-          as_podman podman run -d --name ci-net docker.io/library/alpine:3 sleep infinity > /dev/null
-        elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net)" != true ]; then
-          as_podman podman start ci-net > /dev/null
-        fi && touch /run/podman/ready
-        # over the limit: what no job uses goes, the next jobs download it again. The job which runs keeps
-        # its containers, and a full queue leaves no moment without one
+        # one network for each job at the same time: their services listen on the same ports of localhost
+        # some jobs call their database `postgres`, not localhost: a shared network has no name for the services
+        ready=1
+        for i in $$(seq "$$JOBS"); do
+          if ! as_podman podman container exists ci-net-$$i; then
+            as_podman podman run -d --name ci-net-$$i --add-host postgres:127.0.0.1 docker.io/library/alpine:3 sleep infinity > /dev/null
+          elif [ "$$(as_podman podman inspect -f '{{.State.Running}}' ci-net-$$i)" != true ]; then
+            as_podman podman start ci-net-$$i > /dev/null
+          fi || ready=
+        done
+        [ -z "$$ready" ] || touch /run/podman/ready
+        # over the limit: what no job uses goes, the next jobs download it again. The jobs which run keep
+        # their containers, and a full queue leaves no moment without one
         if [ $$((ticks % 4)) = 0 ] && [ "$$(du -s --block-size=1G $$storage 2> /dev/null | cut -f1)" -ge "$$DISK_GB" ]; then
           echo "ci-engine: more than $$DISK_GB GB, cleaning"
           as_podman podman container prune -f --filter until=3h > /dev/null
