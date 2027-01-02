@@ -309,6 +309,7 @@ docker compose run --rm backup            # the file is in the volume "backups",
 
 Otherwise only the private key opens the file: keep it away from the server. Copying the file to another server and removing the
 old ones is up to you. `BACKUP_REGISTRY=` leaves out the images, which are then to build again.
+`BACKUP_ARTIFACTS=` leaves out the logs and the files of the CI jobs.
 
 To restore, start only the database on a server with new volumes, the same `GITLAB_TAG` and the same compose files. The
 file is decrypted where the private key is:
