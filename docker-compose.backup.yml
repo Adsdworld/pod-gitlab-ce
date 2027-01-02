@@ -37,6 +37,8 @@ services:
       BACKUP_PLAIN: ${BACKUP_PLAIN:-}
       # the images can be built again: BACKUP_REGISTRY= leaves them out, the file is much smaller
       BACKUP_REGISTRY: ${BACKUP_REGISTRY-1}
+      # BACKUP_ARTIFACTS= leaves out the logs and the files of the CI jobs, which also grow every day
+      BACKUP_ARTIFACTS: ${BACKUP_ARTIFACTS-1}
     volumes:
       - backups:/backups
       - backupkeys:/keys
@@ -115,8 +117,12 @@ configs:
 
         folders="config oidc repositories uploads shared"
         [ -z "$$BACKUP_REGISTRY" ] || folders="$$folders registrydata"
+        excludes="--exclude=shared/lfs-objects/* --exclude=shared/tmp/*"
+        [ -n "$$BACKUP_ARTIFACTS" ] || excludes="$$excludes --exclude=shared/artifacts/*"
+        # these patterns are for tar, not for the shell
+        set -f
         # a file which changes while tar reads it (1) is normal, GitLab runs. The rest is an error
-        { tar -c --numeric-owner --exclude='shared/lfs-objects/*' --exclude='shared/tmp/*' \
+        { tar -c --numeric-owner $$excludes \
             -C /tmp databases -C /data $$folders || [ $$? = 1 ]; } |
           if [ $$suffix = gz ]; then gzip -1 > /backups/unfinished; else
             gpg --batch --yes --trust-model always --recipient-file /tmp/key --output /backups/unfinished --encrypt
